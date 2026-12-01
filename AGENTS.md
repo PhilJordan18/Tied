@@ -64,7 +64,7 @@ The procedures and specialist briefs are plain documents; each tool gets thin wr
 | Sub-agent `permissions-reviewer` | [docs/specialists.md](docs/specialists.md) | `.codex/agents/permissions-reviewer.toml` | `.claude/agents/permissions-reviewer.md` |
 | Sub-agent `a11y-i18n-reviewer` | [docs/specialists.md](docs/specialists.md) | `.codex/agents/a11y-i18n-reviewer.toml` | `.claude/agents/a11y-i18n-reviewer.md` |
 
-Sub-agents review; they do not write on the branch. Delegating to one never replaces the QA & Integration verdict or Philippe's GO.
+Sub-agents review; they do not write on the branch. This is enforced by the tools allowlist on Claude Code and by instruction only on Codex, where a sub-agent inherits the parent session's sandbox. Delegating to one never replaces the QA & Integration verdict or Philippe's GO.
 
 ## Resuming a session
 

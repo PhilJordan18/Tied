@@ -19,7 +19,7 @@ The [board](https://github.com/users/PhilJordan18/projects/4), its statuses and 
 | Ready for Dev | The plan has a `GO QA` verdict and **Philippe's explicit GO**. Development may still be waiting for a dependency. |
 | In Progress | One writer on the card's branch. |
 | In Review | PR to `dev` open with its acceptance invitation. QA & Integration gives a verdict on the last SHA; Philippe replays the steps and reviews. Ends with Philippe's merge into `dev`. |
-| Done | PR merged into `dev`. QA & Integration verifies the result on `dev` and records it on the issue. The issue stays open. |
+| Done | PR merged into `dev` by Philippe; the merge is what moves the card. QA & Integration then verifies the result on `dev` and records it on the issue; a problem found there is reported on the issue. The issue stays open. |
 | Closed | End of the milestone: the `dev → main` PR is merged by Philippe and closes the issue. |
 
 The card's status, not the issue's open or closed state, says where the work stands. Moving a card to “In Analysis” is how a session signals it has taken the card. A blocked card carries the label `blocked` and states the reason, the owner of the blocker and the exit condition.
@@ -63,7 +63,7 @@ Issue kinds: an implementation slice has a testable result; an investigation sta
 5. Validate and hand off: [procedures/validate-and-hand-off.md](procedures/validate-and-hand-off.md).
 6. Open the PR to `dev` once the agreed local validations pass; Philippe's GO on the plan authorises it. State the tested SHA, commands, results and checks still pending, and end with an acceptance invitation Philippe can replay. Use `Refs #n`. The card moves to “In Review”.
 7. QA & Integration gives its verdict on the last SHA. Philippe reviews and merges into `dev`. The card moves to “Done”.
-8. QA & Integration verifies the result on `dev` and records it on the issue.
+8. With the card in “Done”, QA & Integration verifies the result on `dev` and records it on the issue. The status does not wait for this check; a problem found is reported on the issue.
 9. At the end of the milestone, after the global acceptance, the `dev → main` PR carries the `Closes #n` list. Philippe merges it; the cards move to “Closed”. A merge is not a distribution.
 
 When several cards form one indivisible journey, the plan proposes a grouped acceptance on the epic and states what each card verifies locally.

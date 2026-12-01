@@ -2,7 +2,9 @@
 
 Specialists are brought in according to risk, as stated in the plan's *Specialist review* line. They review; they do not write on the branch. A specialist keeps their own evidence and reports it on the issue or the PR. Their report informs the QA & Integration verdict and Philippe's review; it replaces neither.
 
-Each brief below is exposed as a read-only sub-agent for Codex (`.codex/agents/`) and Claude Code (`.claude/agents/`). Edit the brief here, not the wrappers.
+Each brief below is exposed as a review-only sub-agent for Codex (`.codex/agents/`) and Claude Code (`.claude/agents/`). Edit the brief here, not the wrappers.
+
+How “review-only” is enforced differs by tool. On Claude Code it is enforced by the `tools` allowlist (`Read, Grep, Glob`). On Codex it holds by instruction only: a custom agent inherits the parent session's sandbox and approvals, so the definition cannot make it read-only by itself.
 
 ## Permissions and data retention — `permissions-reviewer`
 
