@@ -2,18 +2,33 @@
 
 The [board](https://github.com/users/PhilJordan18/projects/4), its statuses and the milestones are the reference. [AGENTS.md](../AGENTS.md) is the short version of this page.
 
+## Branches and integration
+
+- `main` is the default branch and only moves at the end of a milestone.
+- `dev` is the integration branch. Card branches start from `dev` and card PRs target `dev`.
+- At the end of each milestone, after the milestone's global acceptance on `dev`, one `dev → main` PR is opened. Same cadence for every milestone.
+- Philippe is the only one who merges, after his review.
+- Until the first `dev → main` PR, GitHub does not offer the issue templates in *New issue*, does not prefill PRs with the template, and the repository landing page does not show this documentation: these are read from the default branch. Agents read the rules and copy the PR template from `dev`.
+
 ## Statuses
 
 | Status | Meaning |
 |---|---|
-| Backlog | Written, not approved. A well-written card stays here until its plan is approved. |
-| Prêt | Scope understood, dependencies identified, **plan explicitly approved by Philippe**. |
-| En cours | One owner is working on it. |
-| En revue | PR open or deliverable under review. |
-| À valider | Waiting for human validation or acceptance. |
-| Terminé | Criteria met and, for a PR delivery, merged by a human. |
+| Backlog | Written; no approved plan. A well-written card stays here until its plan is approved. |
+| Prêt | The plan has a `GO QA` verdict and **Philippe's explicit GO**. |
+| En cours | One writer on the card's branch. |
+| En revue | PR to `dev` open with its acceptance invitation. QA & Integration gives a verdict on the last SHA; Philippe replays the steps and reviews. Ends with Philippe's merge into `dev`. |
+| À valider | Merged into `dev`. QA & Integration verifies the result on `dev` and records it on the issue. Waiting for the milestone's global acceptance. The issue stays open. |
+| Terminé | The milestone `dev → main` PR is merged by Philippe; the issue is closed by that PR. |
 
-A blocked card carries the label `blocked` and states the reason, the owner of the blocker and the exit condition.
+The card's status, not the issue's open or closed state, says where the work stands. A blocked card carries the label `blocked` and states the reason, the owner of the blocker and the exit condition.
+
+## QA & Integration verdict
+
+- The verdict is posted on the issue: `GO QA` or `À RÉVISER`, with the reason and the corrections requested.
+- After `À RÉVISER`, the plan is revised on the issue and gets a new verdict before Philippe's GO.
+- A `GO QA` is not the development GO. Only Philippe gives it, in the conversation.
+- On a PR, a verdict applies to the last SHA only. A new push needs a new verdict.
 
 ## Milestones
 
@@ -40,12 +55,17 @@ Issue kinds: an implementation slice has a testable result; an investigation sta
 
 ## From issue to merge
 
-1. Plan the issue: [procedures/plan-an-issue.md](procedures/plan-an-issue.md). Wait for Philippe's explicit approval in the conversation.
-2. Branch `feat|fix|chore|docs|spike/<issue>-<slug>`, one main issue per branch.
-3. Implement within the approved scope. Return to Philippe for a significant change to a product rule, scope, security, cost or a contract.
-4. Validate and hand off: [procedures/validate-and-hand-off.md](procedures/validate-and-hand-off.md).
-5. Open the PR when Philippe says “deliver”. `Closes` for a card fully delivered, `Refs` for a partial contribution.
-6. Philippe merges. A merge is not a distribution.
+1. Read the card, its parent, its dependencies and the decisions that concern it. Publish the plan on the issue: [procedures/plan-an-issue.md](procedures/plan-an-issue.md).
+2. Give the link to QA & Integration and wait for its verdict on the issue, then for Philippe's explicit GO in the conversation.
+3. Branch from `dev`: `feat|fix|chore|docs|spike/<issue>-<slug>`, one main issue per branch, one writer.
+4. Implement within the approved scope. If the scope changes, or for a significant change to a product rule, security, cost or a contract, go back to the issue before continuing.
+5. Validate and hand off: [procedures/validate-and-hand-off.md](procedures/validate-and-hand-off.md).
+6. Open the PR to `dev` once the agreed local validations pass; Philippe's GO on the plan authorises it. State the tested SHA, commands, results and checks still pending, and end with an acceptance invitation Philippe can replay. Use `Refs #n`.
+7. QA & Integration gives its verdict on the last SHA. Philippe reviews and merges into `dev`. The card moves to “À valider”.
+8. QA & Integration verifies the result on `dev` and records it on the issue.
+9. At the end of the milestone, after the global acceptance, the `dev → main` PR carries the `Closes #n` list. Philippe merges it; the cards move to “Terminé”. A merge is not a distribution.
+
+When several cards form one indivisible journey, the plan proposes a grouped acceptance on the epic and states what each card verifies locally.
 
 ## Tests
 
@@ -57,7 +77,7 @@ Choose tests by actual risk.
 
 ## CI policy
 
-No workflow exists yet ([#75](https://github.com/PhilJordan18/Tied/issues/75)). The intended shape is proportionate to the change:
+No workflow exists yet ([#75](https://github.com/PhilJordan18/Tied/issues/75)). Workflows will have to trigger on PRs whose base is `dev`. The intended shape is proportionate to the change:
 
 | Change | Checks |
 |---|---|

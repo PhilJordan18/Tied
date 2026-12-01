@@ -1,4 +1,4 @@
-<!-- English. One main issue per PR. Philippe merges. -->
+<!-- English. One main issue per PR. Base: `dev` (only the milestone PR targets `main`). Philippe merges. -->
 
 ## Result
 
@@ -12,18 +12,28 @@
 
 ## Evidence
 
+**Tested SHA**:
+
 | Check | Command or action | Environment | By | SHA | Result |
 |---|---|---|---|---|---|
 | | | | | | |
 
-<!-- Keep CI runner, Mac and physical-device validations separate. -->
+<!-- Keep CI runner, Mac and physical-device validations separate. A QA & Integration verdict applies to the last SHA only. -->
+
+## Checks still pending
+
+<!-- Platforms or cases not verified, who can verify them, CI status. -->
 
 ## Impact on data, permissions and migrations
 
 ## Limits and known gaps
 
-## Human acceptance steps
+## Acceptance invitation
+
+<!-- Steps Philippe can replay. For an indivisible journey, point to the grouped acceptance on the epic. -->
+
+1.
 
 ## Linked issues
 
-<!-- "Closes #n" only for a card fully delivered; "Refs #n" for a partial contribution. -->
+<!-- Card PRs: "Refs #n". The milestone dev → main PR carries the "Closes #n" list. -->

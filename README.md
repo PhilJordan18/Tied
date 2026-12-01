@@ -76,4 +76,6 @@ Remaining baseline validations are tracked in [#78](https://github.com/PhilJorda
 - [docs/decisions.md](docs/decisions.md): technical and product decisions still open.
 - [docs/procedures/](docs/procedures/): plan an issue before approval; validate a change and hand off evidence.
 
+Card branches start from `dev` and card PRs target `dev`. `main` receives one `dev → main` PR at the end of each milestone, after its global acceptance; Philippe is the only one who merges.
+
 A merge and a distribution are two different events. Nothing in this repository is deployed publicly.
