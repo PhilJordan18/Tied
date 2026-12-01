@@ -14,14 +14,15 @@ The [board](https://github.com/users/PhilJordan18/projects/4), its statuses and 
 
 | Status | Meaning |
 |---|---|
-| Backlog | Written; no approved plan. A well-written card stays here until its plan is approved. |
-| Prêt | The plan has a `GO QA` verdict and **Philippe's explicit GO**. |
-| En cours | One writer on the card's branch. |
-| En revue | PR to `dev` open with its acceptance invitation. QA & Integration gives a verdict on the last SHA; Philippe replays the steps and reviews. Ends with Philippe's merge into `dev`. |
-| À valider | Merged into `dev`. QA & Integration verifies the result on `dev` and records it on the issue. Waiting for the milestone's global acceptance. The issue stays open. |
-| Terminé | The milestone `dev → main` PR is merged by Philippe; the issue is closed by that PR. |
+| Written | The card is written; nobody is analysing it. |
+| In Analysis | A session holds the card: analysis in progress, then the plan is published and awaits the QA & Integration verdict and Philippe's GO. |
+| Ready for Dev | The plan has a `GO QA` verdict and **Philippe's explicit GO**. Development may still be waiting for a dependency. |
+| In Progress | One writer on the card's branch. |
+| In Review | PR to `dev` open with its acceptance invitation. QA & Integration gives a verdict on the last SHA; Philippe replays the steps and reviews. Ends with Philippe's merge into `dev`. |
+| Done | PR merged into `dev`. QA & Integration verifies the result on `dev` and records it on the issue. The issue stays open. |
+| Closed | End of the milestone: the `dev → main` PR is merged by Philippe and closes the issue. |
 
-The card's status, not the issue's open or closed state, says where the work stands. A blocked card carries the label `blocked` and states the reason, the owner of the blocker and the exit condition.
+The card's status, not the issue's open or closed state, says where the work stands. Moving a card to “In Analysis” is how a session signals it has taken the card. A blocked card carries the label `blocked` and states the reason, the owner of the blocker and the exit condition.
 
 ## QA & Integration verdict
 
@@ -51,19 +52,19 @@ Issue kinds: an implementation slice has a testable result; an investigation sta
 
 - **One writer per branch.** Only one agent writes on a branch at a time. A second agent reviews, or works on a different branch.
 - **One owner per shared contract.** When several slices touch the same contract or migration, an owner is designated on the issue before work starts. Other slices state what they need; the owner makes the change. Contract changes after merge go through a PR labelled `contract`.
-- **Specialists according to risk.** An independent, focused review is worth it for permissions and data retention; accessibility and native builds get a specialist pass when the change can affect them. A documentation change needs none. The reviewer keeps their own evidence.
+- **Specialists according to risk.** Their briefs are in [specialists.md](specialists.md). An independent, focused review is worth it for permissions and data retention; accessibility and native builds get a specialist pass when the change can affect them. A documentation change needs none. The reviewer keeps their own evidence.
 
 ## From issue to merge
 
-1. Read the card, its parent, its dependencies and the decisions that concern it. Publish the plan on the issue: [procedures/plan-an-issue.md](procedures/plan-an-issue.md).
-2. Give the link to QA & Integration and wait for its verdict on the issue, then for Philippe's explicit GO in the conversation.
-3. Branch from `dev`: `feat|fix|chore|docs|spike/<issue>-<slug>`, one main issue per branch, one writer.
+1. Move the card to “In Analysis”. Read the card, its parent, its dependencies and the decisions that concern it. Publish the plan on the issue: [procedures/plan-an-issue.md](procedures/plan-an-issue.md).
+2. Give the link to QA & Integration and wait for its verdict on the issue, then for Philippe's explicit GO in the conversation. The card moves to “Ready for Dev”.
+3. Branch from `dev`: `feat|fix|chore|docs|spike/<issue>-<slug>`, one main issue per branch, one writer. The card moves to “In Progress”.
 4. Implement within the approved scope. If the scope changes, or for a significant change to a product rule, security, cost or a contract, go back to the issue before continuing.
 5. Validate and hand off: [procedures/validate-and-hand-off.md](procedures/validate-and-hand-off.md).
-6. Open the PR to `dev` once the agreed local validations pass; Philippe's GO on the plan authorises it. State the tested SHA, commands, results and checks still pending, and end with an acceptance invitation Philippe can replay. Use `Refs #n`.
-7. QA & Integration gives its verdict on the last SHA. Philippe reviews and merges into `dev`. The card moves to “À valider”.
+6. Open the PR to `dev` once the agreed local validations pass; Philippe's GO on the plan authorises it. State the tested SHA, commands, results and checks still pending, and end with an acceptance invitation Philippe can replay. Use `Refs #n`. The card moves to “In Review”.
+7. QA & Integration gives its verdict on the last SHA. Philippe reviews and merges into `dev`. The card moves to “Done”.
 8. QA & Integration verifies the result on `dev` and records it on the issue.
-9. At the end of the milestone, after the global acceptance, the `dev → main` PR carries the `Closes #n` list. Philippe merges it; the cards move to “Terminé”. A merge is not a distribution.
+9. At the end of the milestone, after the global acceptance, the `dev → main` PR carries the `Closes #n` list. Philippe merges it; the cards move to “Closed”. A merge is not a distribution.
 
 When several cards form one indivisible journey, the plan proposes a grouped acceptance on the epic and states what each card verifies locally.
 

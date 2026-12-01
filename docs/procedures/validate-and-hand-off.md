@@ -18,7 +18,7 @@ Use when a slice is believed complete, and whenever a session stops with work in
 5. **State the impact.** Data, permissions, migrations, contracts, translations. “None” is a valid answer when checked.
 6. **Write the hand-off note** using the template below and post it on the issue.
 7. **Open the PR to `dev`** when the agreed local validations pass. Give the tested SHA, the commands, the results and the checks still pending, and end with an acceptance invitation Philippe can replay. Tell QA & Integration the head SHA: its verdict applies to that SHA only, and a new push needs a new verdict.
-8. **Update the board.** Status, assignee, `blocked` label with reason, owner and exit condition if applicable.
+8. **Update the board.** Status (“In Review” once the PR is open), assignee, `blocked` label with reason, owner and exit condition if applicable.
 
 ## Hand-off note template
 

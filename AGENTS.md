@@ -6,7 +6,7 @@ The default branch is `main`, which only moves at the end of a milestone. **Read
 
 ## Before writing code
 
-1. Read the issue, its parent, its dependencies and the decisions that concern it, and the code it touches.
+1. Move the card to “In Analysis”. Read the issue, its parent, its dependencies and the decisions that concern it, and the code it touches.
 2. Check the issue has one owner and that its dependencies are done or explicitly not needed.
 3. Map the contracts it touches (data, permissions, routes, vocabulary).
 4. Publish a plan in English on the issue: scope, exclusions, contracts touched, planned local validations. Follow [docs/procedures/plan-an-issue.md](docs/procedures/plan-an-issue.md).
@@ -24,7 +24,7 @@ Philippe's GO on the plan authorises opening the PR to `dev` as soon as the agre
 - **Philippe is the only one who merges**, after his review.
 - **One agent writes on a branch at a time.** Others read, review or work on their own branch.
 - **Shared contract or migration: one named owner at a time** (label `contract`). When several slices touch the same contract, an owner is designated on the issue before work starts; other slices send their needs to that owner instead of editing the contract.
-- Specialists (permissions, data retention, accessibility, native build) are brought in according to risk, not by default. A reviewer keeps their own evidence.
+- Specialists (permissions, data retention, accessibility, native build) are brought in according to risk, not by default. A reviewer keeps their own evidence. Briefs: [docs/specialists.md](docs/specialists.md).
 
 ## Pull requests
 
@@ -32,7 +32,7 @@ Philippe's GO on the plan authorises opening the PR to `dev` as soon as the agre
 - Keep the PR to the issue's scope. Use the PR template: result, changes, criteria, evidence with the tested SHA, checks still pending, impact on data / permissions / migrations, limits, acceptance invitation with steps Philippe can replay, linked issues.
 - Card PRs use `Refs #n`. The milestone `dev → main` PR carries the `Closes #n` list, so an issue stays open until its work reaches `main`.
 - A QA & Integration verdict on a PR applies to the last SHA only.
-- Statuses: “En revue” until Philippe merges into `dev`; “À valider” once merged into `dev`; “Terminé” when the milestone `dev → main` PR is merged.
+- Statuses: Written → In Analysis → Ready for Dev → In Progress → In Review → Done (merged into `dev`) → Closed (milestone `dev → main` PR merged). Definitions in [docs/workflow.md](docs/workflow.md).
 - If several cards form one indivisible journey, propose in the plan a grouped acceptance on the epic and say what each card verifies locally.
 
 ## Validation
@@ -52,6 +52,19 @@ flutter test
 - Removing a member revokes their access to the room; their own history is preserved.
 - Destructive tests run only in an identified disposable environment.
 - No purchases, public deployments or production secrets.
+
+## Skills and sub-agents
+
+The procedures and specialist briefs are plain documents; each tool gets thin wrappers that point to them. Edit the documents, not the wrappers.
+
+| | Source | Codex | Claude Code |
+|---|---|---|---|
+| Skill `plan-issue` | [docs/procedures/plan-an-issue.md](docs/procedures/plan-an-issue.md) | `.agents/skills/plan-issue/` (`$plan-issue`) | `.claude/skills/plan-issue` (`/plan-issue`) |
+| Skill `validate-handoff` | [docs/procedures/validate-and-hand-off.md](docs/procedures/validate-and-hand-off.md) | `.agents/skills/validate-handoff/` | `.claude/skills/validate-handoff` |
+| Sub-agent `permissions-reviewer` | [docs/specialists.md](docs/specialists.md) | `.codex/agents/permissions-reviewer.toml` | `.claude/agents/permissions-reviewer.md` |
+| Sub-agent `a11y-i18n-reviewer` | [docs/specialists.md](docs/specialists.md) | `.codex/agents/a11y-i18n-reviewer.toml` | `.claude/agents/a11y-i18n-reviewer.md` |
+
+Sub-agents review; they do not write on the branch. Delegating to one never replaces the QA & Integration verdict or Philippe's GO.
 
 ## Resuming a session
 

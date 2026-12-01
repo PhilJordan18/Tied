@@ -4,7 +4,7 @@ about: An implementation slice with a testable result
 labels: ["type:feature"]
 ---
 
-<!-- Keep it proportionate: delete sections that do not apply. New cards stay in Backlog until Philippe approves a plan. -->
+<!-- Keep it proportionate: delete sections that do not apply. New cards start in "Written"; development starts only after a GO QA verdict and Philippe's GO on a plan. -->
 
 ## Outcome
 
