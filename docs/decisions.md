@@ -9,7 +9,7 @@ Recorded decisions are in [decisions/](decisions/README.md), one record each. Th
 | Routing | `go_router`, path URLs on web | [0001](decisions/0001-routing.md) |
 | Localisation tooling | `flutter_localizations`, `gen_l10n`, ARB files in FR and EN | [0002](decisions/0002-localisation.md) |
 | State management | Riverpod 3, hand-written providers | [0003](decisions/0003-state-management.md) |
-| Dependency injection and build-time values | Riverpod providers; `TIED_DATA_SOURCE` next to the Supabase values | [0004](decisions/0004-dependency-injection.md) |
+| Dependency injection and build-time values | Riverpod providers; `TIED_DATA_SOURCE` next to the Supabase values, explicit in `release` builds | [0004](decisions/0004-dependency-injection.md) |
 
 Source layout and ownership of shared files: [decisions/README.md](decisions/README.md#shared-conventions).
 

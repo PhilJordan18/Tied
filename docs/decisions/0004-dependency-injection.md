@@ -25,16 +25,26 @@
 |---|---|---|
 | `SUPABASE_URL` | Supabase API origin | #71 |
 | `SUPABASE_PUBLISHABLE_KEY` | Public key (locally, the public anon equivalent) | #71 |
-| `TIED_DATA_SOURCE` | `fixtures` or `supabase`. Absent means `fixtures`. | #7 |
+| `TIED_DATA_SOURCE` | `fixtures` or `supabase`. Whether it may be absent depends on the build: see below. | #7 |
 
 Rules:
 
 - Values are read with `String.fromEnvironment` in `lib/config/` only, parsed and validated there. The rest of the app receives typed values.
-- `TIED_DATA_SOURCE` lives in the same file as the Supabase values. A fixture run needs no file at all, so the app starts offline on a fresh clone. For a one-off, `--dart-define=TIED_DATA_SOURCE=…` also works.
+- `TIED_DATA_SOURCE` lives in the same file as the Supabase values. For a one-off, `--dart-define=TIED_DATA_SOURCE=…` also works.
 - **No silent fallback.** An unknown `TIED_DATA_SOURCE` stops start-up with a clear error. So does `supabase` with a missing or invalid Supabase value. This is separate from #71's debug probe, which keeps its own rule (skip with a diagnostic).
 - Names: a provider's values keep its prefix (`SUPABASE_`); application-level values start with `TIED_`.
 - Only public values. A privileged key is never a build-time value of the client.
 - **#71 owns the list**: the example file `config/supabase.example.json` and its documentation in the README. #7 introduces `TIED_DATA_SOURCE` in code and adds it to that example file in its own pull request, labelled `contract`, once #71 is merged.
+
+**`TIED_DATA_SOURCE` by context.** A fresh clone must start offline, and a forgotten configuration must never put fixture data in front of real users. Decided by Philippe on 2026-12-01:
+
+| Context | Rule |
+|---|---|
+| Local development in debug, and tests | Absent means `fixtures`. No file is needed. |
+| `release` build, including one made for a local acceptance | An explicit value is required. `fixtures` is allowed, for a deliberate acceptance on fixtures. |
+| Distribution or production hosting | `supabase` is required, with a valid Supabase configuration. An absent or unknown value, or `fixtures`, blocks the publication. |
+
+The app cannot tell a local `release` build from a distributed one, so the third line is a check of the publication procedure, not of the app.
 
 The source layout, the ownership of shared files and the hand-over of the entry point from #71 to #4 are in the [index](README.md#shared-conventions).
 
@@ -49,9 +59,23 @@ Common evidence is in the [index](README.md). Specific to injection:
 | The value comes from the build | `flutter test` with no define, with `--dart-define-from-file=<json>` holding the three values, and with `--dart-define=TIED_DATA_SOURCE=supabase` | Passed in the three cases: `fixtures`, `supabase`, `supabase` |
 | An unknown value fails | Unit test on the parser | Throws |
 
+**Shown by the spike:** selection of the implementation by one value, the two ways of passing it, the default to `fixtures` when absent (in tests, which run in debug), and the failure on an unknown value.
+
+**Not shown by the spike, to be implemented and tested:**
+
+| Control | Card |
+|---|---|
+| A `release` build with `TIED_DATA_SOURCE` absent fails instead of using fixtures | [#7](https://github.com/PhilJordan18/Tied/issues/7) |
+| `supabase` with a missing or invalid Supabase value stops start-up | #7 |
+| The web publication is blocked unless the value is `supabase` and the Supabase configuration is valid | [#77](https://github.com/PhilJordan18/Tied/issues/77) |
+| The same control in the distribution preparation for the other targets | [#85](https://github.com/PhilJordan18/Tied/issues/85) |
+
+The spike's parser defaults to `fixtures` in every build mode; it does not implement the `release` rule.
+
 ## Consequences
 
-- **#7** defines the interfaces, the fixtures, the data-source value and the root override; it also adds the check that nothing under `lib/features/` imports a fixture.
+- **#7** defines the interfaces, the fixtures, the data-source value and the root override, and implements and tests the selection rule for debug and `release` builds; it also adds the check that nothing under `lib/features/` imports a fixture.
+- **#77** specifies the control that runs before a web publication; **#85** takes it up in the distribution preparation.
 - Supabase-backed repositories arrive later as new classes behind the same interfaces; screens do not change.
 - **#71** keeps its paths and names as they are.
 - The file name `config/supabase.<env>.json` now also carries one application-level value. If more appear, renaming the file is #71's call, through a `contract` pull request.
