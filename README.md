@@ -20,9 +20,9 @@ The repository contains the Flutter skeleton only. No product feature is impleme
 
 | | What | State |
 |---|---|---|
-| **Present in the repository** | Dart `^3.14.0`, Flutter app `tied` with iOS, Android and web targets; `material_ui`, `cupertino_icons`; `flutter_test`, `flutter_lints` | Template app in `lib/main.dart`, one widget test |
-| **Planned** | Custom Material 3 theme; Supabase (PostgreSQL, Auth, Flutter SDK, versioned migrations, row-level security, transactional operations for business writes) | Not in the repository yet |
-| **Decided, not in the repository yet** | `go_router`; `flutter_localizations` / `gen_l10n` / ARB files; Riverpod 3 for state and dependency injection | Each package is added by the first issue that uses it. See [docs/decisions/](docs/decisions/README.md) |
+| **Present in the repository** | Flutter for iOS, Android and web (Dart `^3.14.0`); Material 3 theme and preview; Riverpod 3; local Supabase CLI configuration, baseline migration and connectivity probe | Theme selector persists the appearance locally. Offline Flutter tests and local Supabase configuration are available. |
+| **Planned** | Supabase Flutter SDK, Auth flows, product schema, row-level security and transactional writes | Tracked in their own issues |
+| **Decided, not in the repository yet** | `go_router`; `flutter_localizations` / `gen_l10n` / ARB files | See [docs/decisions/](docs/decisions/README.md) |
 | **Proposed, to confirm** | TMDB as first catalog candidate; TypeScript Edge Functions for private calls; Railway for Flutter Web (Neon only if a concrete Supabase constraint justifies it) | See [docs/decisions.md](docs/decisions.md) |
 
 ## Layout
@@ -50,7 +50,88 @@ flutter run -d chrome      # or an iOS simulator / Android emulator id from `flu
 flutter build web
 ```
 
-`flutter analyze` and `flutter test` are the validation commands for every change today. Checks for migrations and permissions will be added with the Supabase setup ([#71](https://github.com/PhilJordan18/Tied/issues/71)); CI runs the same commands on each pull request, without the golden tests; see the CI policy in [docs/workflow.md](docs/workflow.md).
+`flutter analyze` and `flutter test` are the validation commands for every change today; they run without Supabase. CI runs the same commands on each pull request, without the golden tests; see the CI policy in [docs/workflow.md](docs/workflow.md).
+
+Changes under `supabase/**` start no CI job yet: the local reset and the permission checks for migrations are delivered by the second pull request of [#75](https://github.com/PhilJordan18/Tied/issues/75). Until then they are validated on a Mac with the commands below.
+
+### Supabase environments
+
+| Target | Project API URL | Flutter defines file |
+|---|---|---|
+| Local | `http://127.0.0.1:54321` | `config/supabase.local.json` |
+| Disposable test | `http://127.0.0.1:55321` | `config/supabase.test.json` |
+| Shared development | HTTPS project URL from the `tied-dev` dashboard | `config/supabase.dev.json` |
+
+Use Docker with Node 20 or newer. Before starting both stacks, check free space
+on the host and in Docker Desktop. Images consume several GiB, and running
+both stacks and resetting one requires additional space for container data
+and volumes. Check host space with `df -h .` and Docker usage with
+`docker system df`.
+
+The CLI publishes local and disposable ports on all interfaces (for
+example, `0.0.0.0:54321` and `0.0.0.0:55321`). Use a trusted network or
+restrict inbound access with the host firewall before starting either stack.
+Run `start` and `status` in a private terminal. Their output can contain API
+keys, database credentials and connection URLs. Share only sanitized
+results, such as container health, port numbers or the probe's HTTP status.
+
+From the repository root:
+
+```bash
+docker info
+npx --yes supabase@3.4.0 --version
+npx --yes supabase@3.4.0 start
+npx --yes supabase@3.4.0 status
+```
+
+Copy `config/supabase.example.json` to the appropriate ignored file and set
+the URL and publishable key (or legacy anon key). Only the public key belongs
+in Flutter. Keep the CLI's key values and database URLs out of shared logs.
+
+```bash
+flutter devices
+flutter run -d <simulator-id> --dart-define-from-file=config/supabase.local.json
+```
+
+Use loopback on the iOS simulator and `10.0.2.2` on the standard Android
+emulator. Without defines, the app starts offline. With valid defines, a debug
+launch logs the origin and HTTP result for `GET /auth/v1/settings`.
+Expect HTTP 200 while local Supabase is running. Run
+`npx --yes supabase@3.4.0 stop --project-id tied-local` and relaunch to observe
+the connection failure.
+
+### Disposable database reset
+
+Check that `tied-test` and its ports are free before starting. From the
+repository root:
+
+```bash
+tied_test_dir=$(mktemp -d)
+mkdir "$tied_test_dir/supabase"
+cp -R supabase/migrations "$tied_test_dir/supabase/"
+cp supabase/config.test.jsonc "$tied_test_dir/supabase/config.jsonc"
+npx --yes supabase@3.4.0 --workdir "$tied_test_dir" start
+npx --yes supabase@3.4.0 --workdir "$tied_test_dir" status
+docker ps --filter name=tied-test --format '{{.Names}} {{.Ports}}'
+```
+
+Check the temporary path, the project ID `tied-test`, ports 55321/55322,
+the matching containers and that there is no linked remote. The reset
+discards the disposable database state. It must leave the regular local
+stack untouched.
+
+```bash
+npx --yes supabase@3.4.0 --workdir "$tied_test_dir" db reset
+npx --yes supabase@3.4.0 --workdir "$tied_test_dir" stop --project-id tied-test --no-backup
+```
+
+With CLI 3.4.0, bare `db reset` targets the local stack. Apply the same
+identity checks before resetting a fresh and disposable `tied-local` stack
+(ports 54321/54322). Shared development is read-only for #71. Philippe controls
+hosted deployment.
+
+Migration files use UTC `YYYYMMDDHHMMSS_description.sql` with a snake_case
+description. The first migration records a baseline without creating objects.
 
 ## Validation record
 
@@ -67,6 +148,7 @@ Each line says who ran what, where. A CI runner, a Mac and a physical device are
 | Web in a browser | Not validated yet | — | — | — |
 | Android emulator or device | Not validated yet | — | — | — |
 | Physical iPhone | Not validated yet | — | — | — |
+| Supabase local reset, disposable-stack isolation and live probe | Passed: local and disposable resets, local stack untouched by the disposable reset, probe HTTP 200 then `request failed` with the stack stopped; see the [replay of 2026-12-16](https://github.com/PhilJordan18/Tied/issues/71#issuecomment-7761027750) | QA & Integration session (Claude) | Intel Mac, Docker 29.9.2, Supabase CLI 3.4.0, iPhone 16e simulator (iOS 26.3) | `c18e87e` |
 | CI runner | Workflow `ci`: runs recorded in [#90](https://github.com/PhilJordan18/Tied/pull/90); the result of a change is its `ci-ok` check | GitHub Actions | `ubuntu-26.04`, `macos-26-arm64` for iOS | see the run |
 
 Remaining baseline validations are tracked in [#78](https://github.com/PhilJordan18/Tied/issues/78).
