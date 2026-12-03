@@ -22,7 +22,8 @@ The repository contains the Flutter skeleton only. No product feature is impleme
 |---|---|---|
 | **Present in the repository** | Dart `^3.14.0`, Flutter app `tied` with iOS, Android and web targets; `material_ui`, `cupertino_icons`; `flutter_test`, `flutter_lints` | Template app in `lib/main.dart`, one widget test |
 | **Planned** | Custom Material 3 theme; Supabase (PostgreSQL, Auth, Flutter SDK, versioned migrations, row-level security, transactional operations for business writes) | Not in the repository yet |
-| **Proposed, to confirm** | `go_router`; `flutter_localizations` / `gen_l10n` / ARB; state management and dependency injection; TMDB as first catalog candidate; TypeScript Edge Functions for private calls; Railway for Flutter Web (Neon only if a concrete Supabase constraint justifies it) | See [docs/decisions.md](docs/decisions.md) |
+| **Decided, not in the repository yet** | `go_router`; `flutter_localizations` / `gen_l10n` / ARB files; Riverpod 3 for state and dependency injection | Each package is added by the first issue that uses it. See [docs/decisions/](docs/decisions/README.md) |
+| **Proposed, to confirm** | TMDB as first catalog candidate; TypeScript Edge Functions for private calls; Railway for Flutter Web (Neon only if a concrete Supabase constraint justifies it) | See [docs/decisions.md](docs/decisions.md) |
 
 ## Layout
 
@@ -75,7 +76,7 @@ Remaining baseline validations are tracked in [#78](https://github.com/PhilJorda
 - [AGENTS.md](AGENTS.md): the short rules to read before taking an issue.
 - [docs/product.md](docs/product.md): vocabulary, shared contracts and the acceptance scenario.
 - [docs/workflow.md](docs/workflow.md): board statuses, milestones, branches, PRs, tests and CI policy.
-- [docs/decisions.md](docs/decisions.md): technical and product decisions still open.
+- [docs/decisions.md](docs/decisions.md): decisions recorded and decisions still open. Records, source layout and shared-file ownership: [docs/decisions/](docs/decisions/README.md).
 - [docs/procedures/](docs/procedures/): plan an issue before approval; validate a change and hand off evidence.
 - [docs/specialists.md](docs/specialists.md): briefs for risk-based specialist reviews.
 

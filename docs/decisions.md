@@ -1,14 +1,26 @@
-# Open decisions
+# Decisions
 
-Nothing on this page is decided. Each line names the issue where the decision is prepared and what must wait for it. Accepted decisions are recorded on their issue and then reflected in the README.
+Recorded decisions are in [decisions/](decisions/README.md), one record each. The tables below list what is still open: each line names the issue where the decision is prepared and what must wait for it. Accepted decisions are recorded on their issue or in a record, then reflected in the README.
 
-## Technical
+## Recorded
+
+| Topic | Decision | Record |
+|---|---|---|
+| Routing | `go_router`, path URLs on web | [0001](decisions/0001-routing.md) |
+| Localisation tooling | `flutter_localizations`, `gen_l10n`, ARB files in FR and EN | [0002](decisions/0002-localisation.md) |
+| State management | Riverpod 3, hand-written providers | [0003](decisions/0003-state-management.md) |
+| Dependency injection and build-time values | Riverpod providers; `TIED_DATA_SOURCE` next to the Supabase values, explicit in `release` builds | [0004](decisions/0004-dependency-injection.md) |
+
+Source layout and ownership of shared files: [decisions/README.md](decisions/README.md#shared-conventions).
+
+## Open
+
+Nothing below is decided.
+
+### Technical
 
 | Topic | Proposed | Decide before | Issue |
 |---|---|---|---|
-| Routing | `go_router` | App shell and deep links | [#70](https://github.com/PhilJordan18/Tied/issues/70) |
-| Localisation tooling | `flutter_localizations`, `gen_l10n`, ARB files in FR and EN | First user-visible strings | [#70](https://github.com/PhilJordan18/Tied/issues/70) |
-| State management and dependency injection | Open | Fixture layer and first feature | [#70](https://github.com/PhilJordan18/Tied/issues/70) |
 | Sign-in method | Open | Sign-up and invitation acceptance | [#13](https://github.com/PhilJordan18/Tied/issues/13) |
 | Catalog source | TMDB as first candidate; AniList, Jikan and others compared | Catalog access layer, search, title detail | [#29](https://github.com/PhilJordan18/Tied/issues/29) |
 | Regional offers and languages | Depends on what sources can verify | Regional display | [#30](https://github.com/PhilJordan18/Tied/issues/30) |
@@ -17,7 +29,7 @@ Nothing on this page is decided. Each line names the issue where the decision is
 | Flutter Web hosting | Railway | Distribution preparation | [#77](https://github.com/PhilJordan18/Tied/issues/77) |
 | Database host | Supabase. Neon is considered only if a concrete Supabase constraint is written down | — | [#71](https://github.com/PhilJordan18/Tied/issues/71) |
 
-## Product arbitrations (owner: Philippe)
+### Product arbitrations (owner: Philippe)
 
 | Question | Blocks only | Issue |
 |---|---|---|
