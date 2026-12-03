@@ -378,4 +378,88 @@ void main() {
       },
     );
   }
+  testWidgets('the keyboard brings the selected row into view', (tester) async {
+    await _pump(tester, size: const Size(390, 520));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    final viewport = tester.getRect(find.byType(AppearanceScreen));
+
+    for (final mode in AppearanceMode.values.skip(1)) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      final row = tester.getRect(_row(mode));
+      expect(row.top, greaterThanOrEqualTo(viewport.top), reason: mode.id);
+      expect(row.bottom, lessThanOrEqualTo(viewport.bottom), reason: mode.id);
+    }
+
+    // Wrapping round to the first row scrolls back up to it.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    final first = tester.getRect(_row(AppearanceMode.noirEtBlanc));
+    expect(first.top, greaterThanOrEqualTo(viewport.top));
+    expect(first.bottom, lessThanOrEqualTo(viewport.bottom));
+  });
+
+  testWidgets('keyboard focus is announced on the selected radio', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, stored: AppearanceMode.cacao);
+    bool focused(AppearanceMode mode) =>
+        _semantics(
+          tester,
+          mode,
+        ).getSemanticsData().flagsCollection.isFocused.toBoolOrNull() ??
+        false;
+
+    expect(focused(AppearanceMode.cacao), isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(focused(AppearanceMode.cacao), isTrue);
+    expect(focused(AppearanceMode.encre), isFalse);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(focused(AppearanceMode.encre), isTrue);
+    expect(focused(AppearanceMode.cacao), isFalse);
+    handle.dispose();
+  });
+
+  testWidgets('with large text the Actif tag goes under the description', (
+    tester,
+  ) async {
+    await _pump(tester, stored: AppearanceMode.amethyste);
+    final labels = AppearanceLabels.fr;
+    Rect tag() => tester.getRect(find.text(labels.active));
+    Rect description() =>
+        tester.getRect(find.text(labels.descriptionAmethyste));
+    expect(tag().left, greaterThan(description().right));
+
+    await _pump(
+      tester,
+      stored: AppearanceMode.amethyste,
+      size: const Size(320, 640),
+      textScale: 2,
+    );
+    await tester.scrollUntilVisible(
+      find.text(labels.active),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tag().top, greaterThanOrEqualTo(description().bottom));
+    // The name keeps one line: it is not broken inside the word.
+    final name = tester.renderObject<RenderParagraph>(
+      find.text(labels.modeAmethyste),
+    );
+    expect(
+      name.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: labels.modeAmethyste.length),
+      ),
+      hasLength(1),
+    );
+  });
 }

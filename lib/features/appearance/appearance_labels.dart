@@ -36,6 +36,7 @@ class AppearanceLabels {
     required this.descriptionCacao,
     required this.descriptionOr,
     required this.positionPattern,
+    required this.rowLabelPattern,
   });
 
   factory AppearanceLabels.of(AppearanceLanguage language) =>
@@ -69,6 +70,7 @@ class AppearanceLabels {
   final String descriptionCacao;
   final String descriptionOr;
   final String positionPattern;
+  final String rowLabelPattern;
 
   String modeName(AppearanceMode mode) => switch (mode) {
     AppearanceMode.noirEtBlanc => modeNoirEtBlanc,
@@ -94,6 +96,11 @@ class AppearanceLabels {
   String position(int index, int count) => positionPattern
       .replaceFirst('{index}', '$index')
       .replaceFirst('{count}', '$count');
+
+  /// What a screen reader says for a row: "Cacao, Marron et rose".
+  String rowLabel(AppearanceMode mode) => rowLabelPattern
+      .replaceFirst('{name}', modeName(mode))
+      .replaceFirst('{description}', modeDescription(mode));
 
   static const AppearanceLabels fr = AppearanceLabels._(
     title: 'Apparence',
@@ -123,19 +130,20 @@ class AppearanceLabels {
     descriptionCacao: 'Marron et rose',
     descriptionOr: 'Noir chaud et doré',
     positionPattern: '{index} sur {count}',
+    rowLabelPattern: '{name}, {description}',
   );
 
   static const AppearanceLabels en = AppearanceLabels._(
     title: 'Appearance',
     intro: 'The mode changes the colours. Posters and layout stay the same.',
     previewHeading: 'Preview · Les Corbeaux',
-    previewSemantics: 'Preview of the mode',
+    previewSemantics: 'Mode preview',
     previewPill: 'Resume · Episode 10',
     previewPrimaryAction: 'Confirm a session',
     previewSecondaryAction: 'Catch up',
     groupHeading: 'Mode',
     active: 'Active',
-    footer: 'Applied at once and kept for the next launch.',
+    footer: 'Applied right away and kept the next time you open the app.',
     modeNoirEtBlanc: 'Black and white',
     modeMinuit: 'Midnight',
     modeAmethyste: 'Amethyst',
@@ -144,12 +152,13 @@ class AppearanceLabels {
     modeCacao: 'Cocoa',
     modeOr: 'Gold',
     descriptionNoirEtBlanc: 'Default mode',
-    descriptionMinuit: 'Night blue',
+    descriptionMinuit: 'Dark blue',
     descriptionAmethyste: 'Dark violet',
     descriptionForet: 'Deep green',
     descriptionEncre: 'Black and coral',
     descriptionCacao: 'Brown and pink',
     descriptionOr: 'Warm black and gold',
     positionPattern: '{index} of {count}',
+    rowLabelPattern: '{name}, {description}',
   );
 }

@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsRole;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,6 +37,7 @@ class AppearanceScreen extends ConsumerWidget {
             header: true,
             child: Text(
               labels.title.toUpperCase(),
+              semanticsLabel: labels.title,
               style: theme.textTheme.headlineLarge,
             ),
           ),
@@ -52,6 +55,7 @@ class AppearanceScreen extends ConsumerWidget {
             header: true,
             child: Text(
               labels.groupHeading.toUpperCase(),
+              semanticsLabel: labels.groupHeading,
               style: theme.textTheme.titleLarge,
             ),
           ),
@@ -176,16 +180,38 @@ class _ModeGroup extends StatefulWidget {
 class _ModeGroupState extends State<_ModeGroup> {
   static const _modes = AppearanceMode.values;
 
+  final _rowKeys = {for (final mode in _modes) mode: GlobalKey()};
+
   bool _showFocus = false;
 
   void _move(int step) {
-    final next = (widget.selected.index + step) % _modes.length;
-    widget.onSelected(_modes[next]);
+    final next = _modes[(widget.selected.index + step) % _modes.length];
+    widget.onSelected(next);
+    // The ring follows the selection: bring its row into view, as moving
+    // focus would.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final row = _rowKeys[next]?.currentContext;
+      if (row == null) return;
+      final box = row.findRenderObject();
+      if (box == null) return;
+      final scrollable = Scrollable.maybeOf(row);
+      if (scrollable == null) return;
+      // Both ends: wrapping round can put the row on either side.
+      for (final policy in const [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        scrollable.position.ensureVisible(box, alignmentPolicy: policy);
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return FocusableActionDetector(
+      // The rows carry the focus semantics, so a screen reader hears the
+      // focused radio and not an unnamed group.
+      includeFocusSemantics: false,
       shortcuts: const {
         SingleActivator(LogicalKeyboardKey.arrowDown): _MoveSelectionIntent(1),
         SingleActivator(LogicalKeyboardKey.arrowRight): _MoveSelectionIntent(1),
@@ -201,22 +227,30 @@ class _ModeGroupState extends State<_ModeGroup> {
         ),
       },
       onShowFocusHighlight: (show) => setState(() => _showFocus = show),
-      child: Column(
-        children: [
-          for (final mode in _modes) ...[
-            if (mode != _modes.first) const SizedBox(height: TiedSpacing.sm),
-            TiedFocusRingBox(
-              visible: _showFocus && mode == widget.selected,
-              radius: TiedRadii.card,
-              child: _ModeRow(
-                mode: mode,
-                labels: widget.labels,
-                selected: mode == widget.selected,
-                onTap: () => widget.onSelected(mode),
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        role: SemanticsRole.radioGroup,
+        label: widget.labels.groupHeading,
+        child: Column(
+          children: [
+            for (final mode in _modes) ...[
+              if (mode != _modes.first) const SizedBox(height: TiedSpacing.sm),
+              TiedFocusRingBox(
+                key: _rowKeys[mode],
+                visible: _showFocus && mode == widget.selected,
+                radius: TiedRadii.card,
+                child: _ModeRow(
+                  mode: mode,
+                  labels: widget.labels,
+                  selected: mode == widget.selected,
+                  focused: _showFocus && mode == widget.selected,
+                  onTap: () => widget.onSelected(mode),
+                ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -229,12 +263,18 @@ class _ModeRow extends StatelessWidget {
     required this.mode,
     required this.labels,
     required this.selected,
+    required this.focused,
     required this.onTap,
   });
+
+  /// Above this text scale the "Actif" tag moves under the description, so
+  /// the name keeps the width of the row.
+  static const double _stackTagAbove = 1.3;
 
   final AppearanceMode mode;
   final AppearanceLabels labels;
   final bool selected;
+  final bool focused;
   final VoidCallback onTap;
 
   @override
@@ -250,11 +290,25 @@ class _ModeRow extends StatelessWidget {
         width: TiedSizes.stateOutline,
       ),
     );
+    final tag = Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: TiedSpacing.sm,
+        vertical: TiedSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.primary,
+        borderRadius: BorderRadius.circular(TiedSpacing.sm),
+      ),
+      child: Text(labels.active, style: tied.tag),
+    );
+    final stackTag = MediaQuery.textScalerOf(context).scale(1) > _stackTagAbove;
     return Semantics(
       container: true,
       inMutuallyExclusiveGroup: true,
       checked: selected,
-      label: '${labels.modeName(mode)}, ${labels.modeDescription(mode)}',
+      focusable: selected,
+      focused: focused,
+      label: labels.rowLabel(mode),
       value: labels.position(mode.index + 1, AppearanceMode.values.length),
       onTap: onTap,
       child: ExcludeSemantics(
@@ -292,22 +346,16 @@ class _ModeRow extends StatelessWidget {
                             labels.modeDescription(mode),
                             style: theme.textTheme.bodySmall,
                           ),
+                          if (selected && stackTag) ...[
+                            const SizedBox(height: TiedSpacing.xs),
+                            tag,
+                          ],
                         ],
                       ),
                     ),
-                    if (selected) ...[
+                    if (selected && !stackTag) ...[
                       const SizedBox(width: TiedSpacing.sm),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: TiedSpacing.sm,
-                          vertical: TiedSpacing.xs,
-                        ),
-                        decoration: BoxDecoration(
-                          color: scheme.primary,
-                          borderRadius: BorderRadius.circular(TiedSpacing.sm),
-                        ),
-                        child: Text(labels.active, style: tied.tag),
-                      ),
+                      tag,
                     ],
                     const SizedBox(width: TiedSpacing.md),
                     _RadioMark(selected: selected),
