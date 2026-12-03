@@ -1,0 +1,188 @@
+"""Unit tests for the CI scripts. Run: python3 -m unittest discover tool/ci"""
+import json, os, sys, tempfile, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import check_flutter_version, check_l10n, check_links, ci_ok, classify_changes, plugin_sets  # noqa: E402
+
+
+def on(found):
+    return sorted(name for name, value in found.items() if value)
+
+
+class ClassifyChanges(unittest.TestCase):
+    def test_each_category(self):
+        cases = {
+            'docs/product.md': ['docs'],
+            'README.md': ['docs'],
+            'AGENTS.md': ['docs'],
+            '.github/pull_request_template.md': ['docs'],
+            '.github/ISSUE_TEMPLATE/config.yml': ['docs'],
+            '.claude/agents/permissions-reviewer.md': ['docs'],
+            '.codex/agents/permissions-reviewer.toml': ['docs'],
+            'docs/design/screens/home-1.png': ['docs'],
+            'tool/check_design_docs.py': ['docs'],
+            'lib/main.dart': ['dart'],
+            'test/widget_test.dart': ['dart'],
+            'pubspec.yaml': ['dart'],
+            'analysis_options.yaml': ['dart'],
+            'l10n.yaml': ['dart'],
+            'web/index.html': ['dart'],
+            'pubspec.lock': ['dart', 'lock'],
+            'supabase/migrations/20261201000000_initial.sql': ['supabase'],
+            'android/app/build.gradle.kts': ['android'],
+            'ios/Podfile': ['ios'],
+            '.github/workflows/ci.yml': ['ci'],
+            '.github/actions/setup-flutter/action.yml': ['ci'],
+            'tool/ci/classify_changes.py': ['ci'],
+        }
+        for path, expected in cases.items():
+            self.assertEqual(on(classify_changes.classify([path])), expected, path)
+
+    def test_unknown_path_gets_the_full_check(self):
+        for path in ('.editorconfig', '.gitignore', 'config/supabase.example.json', 'tool/other.py', 'Makefile'):
+            self.assertEqual(on(classify_changes.classify([path])), ['dart'], path)
+
+    def test_markdown_inside_a_platform_folder_follows_the_folder(self):
+        self.assertEqual(on(classify_changes.classify(['ios/README.md'])), ['ios'])
+
+    def test_mixed_change(self):
+        self.assertEqual(on(classify_changes.classify(['docs/workflow.md', 'lib/main.dart'])), ['dart', 'docs'])
+
+    def test_deletion_and_rename_are_plain_paths(self):
+        # `git diff --name-only --no-renames` lists the old and the new path.
+        self.assertEqual(on(classify_changes.classify(['lib/old.dart', 'docs/new.md'])), ['dart', 'docs'])
+
+    def test_empty_diff_starts_nothing(self):
+        self.assertEqual(on(classify_changes.classify(['', '  '])), [])
+
+    def test_prefix_is_a_folder_not_a_name(self):
+        self.assertEqual(on(classify_changes.classify(['docs_old/file.txt', 'iosx/file'])), ['dart'])
+
+    def test_everything_leaves_ios_and_supabase_to_their_own_triggers(self):
+        self.assertEqual(on(classify_changes.everything()), ['android', 'ci', 'dart', 'docs', 'lock'])
+
+
+class PluginSets(unittest.TestCase):
+    def setUp(self):
+        with open(os.path.join(HERE, 'fixtures', 'plugins_url_launcher.json'), encoding='utf-8') as handle:
+            self.document = json.load(handle)
+
+    def test_name_and_version_of_native_plugins_only(self):
+        sets = plugin_sets.native_sets(self.document)
+        self.assertEqual(sets['ios'], {'url_launcher_ios@6.4.2'})
+        self.assertEqual(sets['android'], {'url_launcher_android@6.3.35'})
+
+    def test_no_file_means_no_plugin(self):
+        with tempfile.TemporaryDirectory() as empty:
+            self.assertEqual(plugin_sets.load(empty), {'android': set(), 'ios': set()})
+
+    def test_added_plugin_changes_both_platforms(self):
+        difference = plugin_sets.compare(plugin_sets.native_sets({}), plugin_sets.native_sets(self.document))
+        self.assertTrue(difference['android'] and difference['ios'])
+
+    def test_version_bump_changes_only_its_platform(self):
+        bumped = json.loads(json.dumps(self.document).replace('url_launcher_ios-6.4.2', 'url_launcher_ios-6.4.1'))
+        difference = plugin_sets.compare(plugin_sets.native_sets(bumped), plugin_sets.native_sets(self.document))
+        self.assertEqual(difference['ios'], ['url_launcher_ios@6.4.1', 'url_launcher_ios@6.4.2'])
+        self.assertEqual(difference['android'], [])
+
+    def test_pub_cache_location_is_irrelevant(self):
+        moved = json.loads(json.dumps(self.document).replace('/home/runner/', '/Users/someone/'))
+        difference = plugin_sets.compare(plugin_sets.native_sets(moved), plugin_sets.native_sets(self.document))
+        self.assertEqual(difference, {'android': [], 'ios': []})
+
+    def test_dart_only_implementation_is_ignored(self):
+        document = {'plugins': {'ios': [{'name': 'p', 'path': '/c/p-1.0.0/', 'native_build': False}]}}
+        self.assertEqual(plugin_sets.native_sets(document)['ios'], set())
+
+
+class CiOk(unittest.TestCase):
+    def needs(self, **results):
+        base = {'changes': 'success', 'docs': 'skipped', 'dart': 'skipped', 'android': 'skipped', 'ios': 'skipped'}
+        base.update(results)
+        return {name: {'result': result} for name, result in base.items()}
+
+    def test_green_when_everything_passed_or_was_skipped(self):
+        self.assertEqual(ci_ok.verdict(self.needs(docs='success', dart='success')), [])
+        self.assertEqual(ci_ok.verdict(self.needs()), [])
+
+    def test_red_when_a_job_failed(self):
+        self.assertEqual(ci_ok.verdict(self.needs(dart='failure')), ['dart: failure'])
+
+    def test_red_when_a_job_was_cancelled(self):
+        self.assertEqual(ci_ok.verdict(self.needs(ios='cancelled')), ['ios: cancelled'])
+
+    def test_red_when_changes_did_not_succeed(self):
+        for result in ('failure', 'cancelled', 'skipped'):
+            self.assertEqual(ci_ok.verdict(self.needs(changes=result)), ['changes: %s' % result])
+
+    def test_every_problem_is_named(self):
+        self.assertEqual(ci_ok.verdict(self.needs(docs='failure', android='cancelled')), ['android: cancelled', 'docs: failure'])
+
+
+class CheckL10n(unittest.TestCase):
+    def project(self, config=None, report=None):
+        directory = tempfile.mkdtemp()
+        if config is not None:
+            with open(os.path.join(directory, 'l10n.yaml'), 'w', encoding='utf-8') as handle:
+                handle.write(config)
+        if report is not None:
+            with open(os.path.join(directory, 'l10n_untranslated.json'), 'w', encoding='utf-8') as handle:
+                handle.write(report)
+        return directory
+
+    CONFIG = 'arb-dir: lib/l10n\nuntranslated-messages-file: l10n_untranslated.json\n'
+
+    def test_not_configured_passes_and_says_so(self):
+        code, lines = check_l10n.check(self.project())
+        self.assertEqual(code, 0)
+        self.assertIn('not configured', lines[0])
+
+    def test_complete_translations_pass(self):
+        self.assertEqual(check_l10n.check(self.project(self.CONFIG, '{}'))[0], 0)
+
+    def test_missing_key_fails_and_is_named(self):
+        code, lines = check_l10n.check(self.project(self.CONFIG, '{"fr": ["onlyInEnglish"]}'))
+        self.assertEqual(code, 1)
+        self.assertIn('  fr: onlyInEnglish', lines)
+
+    def test_config_without_the_option_fails(self):
+        self.assertEqual(check_l10n.check(self.project('arb-dir: lib/l10n\n'))[0], 1)
+
+    def test_report_not_generated_fails(self):
+        self.assertEqual(check_l10n.check(self.project(self.CONFIG))[0], 1)
+
+
+class CheckLinks(unittest.TestCase):
+    def test_broken_and_valid_links(self):
+        root = tempfile.mkdtemp()
+        os.mkdir(os.path.join(root, 'docs'))
+        with open(os.path.join(root, 'docs', 'a.md'), 'w', encoding='utf-8') as handle:
+            handle.write('[ok](b.md) [anchor](b.md#x) [web](https://example.com) [gone](missing.md)\n```\n[code](nope.md)\n```\n')
+        with open(os.path.join(root, 'docs', 'b.md'), 'w', encoding='utf-8') as handle:
+            handle.write('[up](../docs/a.md)\n')
+        errors, count = check_links.broken_links(root, ['docs/a.md', 'docs/b.md'])
+        self.assertEqual(errors, ['docs/a.md: broken link missing.md'])
+        self.assertEqual(count, 4)
+
+
+class CheckFlutterVersion(unittest.TestCase):
+    def repo(self, readme, workflow):
+        root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(root, '.github', 'workflows'))
+        with open(os.path.join(root, 'README.md'), 'w', encoding='utf-8') as handle:
+            handle.write('Requires Flutter %s (Dart 3.14.0).\n' % readme)
+        with open(os.path.join(root, '.github', 'workflows', 'ci.yml'), 'w', encoding='utf-8') as handle:
+            handle.write('env:\n  FLUTTER_VERSION: %s\n' % workflow)
+        return root
+
+    def test_same_and_different(self):
+        self.assertEqual(check_flutter_version.versions(self.repo('3.50.1', '3.50.1')), ('3.50.1', '3.50.1'))
+        readme, workflow = check_flutter_version.versions(self.repo('3.50.0', '3.50.1'))
+        self.assertNotEqual(readme, workflow)
+
+
+if __name__ == '__main__':
+    unittest.main()

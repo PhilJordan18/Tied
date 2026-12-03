@@ -1,0 +1,200 @@
+# CI proportionate to the change. Policy: docs/workflow.md, "CI policy".
+#
+# `changes` classifies the changed files (tool/ci/classify_changes.py); each
+# other job runs only if its category changed; `ci-ok` is the single result.
+#
+# Safe on a public repository: `pull_request` only (never pull_request_target),
+# read-only token, no secret, every action pinned to a commit.
+name: ci
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [dev, main, 'ci-push-proof/**']
+
+permissions:
+  contents: read
+
+# One run per pull request: a newer push replaces the older run of the same
+# pull request only. Runs on dev and main are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Must equal "Requires Flutter x.y.z" in README.md; `changes` checks it.
+  FLUTTER_VERSION: 3.50.1
+  FLUTTER_COMMIT: ae9b586f34a8443573f82ef57c3bf914a908cbf7
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ci: ${{ steps.classify.outputs.ci }}
+      docs: ${{ steps.classify.outputs.docs }}
+      dart: ${{ steps.classify.outputs.dart }}
+      supabase: ${{ steps.classify.outputs.supabase }}
+      android: ${{ steps.classify.outputs.android }}
+      ios: ${{ steps.classify.outputs.ios }}
+      lock: ${{ steps.classify.outputs.lock }}
+      flutter-version: ${{ env.FLUTTER_VERSION }}
+      flutter-commit: ${{ env.FLUTTER_COMMIT }}
+    steps:
+      # Pull request: GitHub checks out the merge commit; its first parent is
+      # the tip of the base, so depth 2 is enough. Push: the full history, to
+      # reach the commit that was the tip before the push.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ github.event_name == 'push' && 0 || 2 }}
+      - name: Flutter version matches the README
+        run: python3 tool/ci/check_flutter_version.py
+      - name: Classify the changed files
+        id: classify
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
+            python3 tool/ci/classify_changes.py < "$RUNNER_TEMP/changed.txt" > "$RUNNER_TEMP/categories.txt"
+          elif git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            git diff --name-only --no-renames "$BEFORE" "$GITHUB_SHA" > "$RUNNER_TEMP/changed.txt"
+            python3 tool/ci/classify_changes.py < "$RUNNER_TEMP/changed.txt" > "$RUNNER_TEMP/categories.txt"
+          else
+            # New branch or forced push: no diff can be trusted. Every Linux
+            # check runs. iOS is left out on purpose: it keeps its own triggers.
+            echo "No previous commit to compare with ($BEFORE): running every Linux check." | tee "$RUNNER_TEMP/changed.txt"
+            python3 tool/ci/classify_changes.py --all > "$RUNNER_TEMP/categories.txt"
+          fi
+          echo "Changed files:"; cat "$RUNNER_TEMP/changed.txt"
+          echo "Categories:"; cat "$RUNNER_TEMP/categories.txt"
+          cat "$RUNNER_TEMP/categories.txt" >> "$GITHUB_OUTPUT"
+      - name: Supabase changes have no job yet
+        if: steps.classify.outputs.supabase == 'true'
+        run: |
+          echo "::notice::supabase: changed, no job yet (#75, second pull request, after #71)."
+
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true' || needs.changes.outputs.ci == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Markdown links
+        run: python3 tool/ci/check_links.py
+      - name: Design documents
+        # Without --issues: no token, no network.
+        run: python3 tool/check_design_docs.py
+
+  dart:
+    needs: changes
+    if: needs.changes.outputs.dart == 'true' || needs.changes.outputs.ci == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      android-plugins: ${{ steps.plugins.outputs.android_plugins }}
+      ios-plugins: ${{ steps.plugins.outputs.ios_plugins }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ github.event_name == 'push' && 0 || 2 }}
+      - name: CI scripts
+        run: python3 -m unittest discover tool/ci
+      - uses: ./.github/actions/setup-flutter
+        with:
+          version: ${{ env.FLUTTER_VERSION }}
+          commit: ${{ env.FLUTTER_COMMIT }}
+      - name: Dependencies
+        run: flutter pub get
+      - name: Format
+        run: git ls-files '*.dart' | xargs dart format --output=none --set-exit-if-changed
+      - name: Analyze
+        run: flutter analyze
+      - name: Localisation
+        # gen-l10n exits 0 on a missing translation; the script reads its report.
+        run: |
+          if [ -f l10n.yaml ]; then flutter gen-l10n; fi
+          python3 tool/ci/check_l10n.py
+      - name: Test
+        # Golden tests carry the tag `golden` and are compared on macOS only
+        # (font rendering differs on Linux). On a Mac, plain `flutter test` runs them.
+        run: flutter test --exclude-tags golden
+      - name: Build web
+        run: flutter build web
+      - name: Native plugins
+        # Did the set of plugins with native code change, per platform, by
+        # name and version? Only that starts a native build from a dependency
+        # change: a pure-Dart package must not start a macOS runner.
+        id: plugins
+        if: needs.changes.outputs.lock == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base="HEAD^1"
+          if [ "$EVENT" = "push" ]; then base="$BEFORE"; fi
+          if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            # New branch or forced push. Android already runs (every Linux
+            # check); iOS keeps its own triggers, so nothing is requested here.
+            echo "No base to compare with: the plugin sets are not compared."
+            { echo "android_plugins=false"; echo "ios_plugins=false"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git worktree add --detach "$RUNNER_TEMP/base" "$base"
+          (cd "$RUNNER_TEMP/base" && flutter pub get)
+          python3 tool/ci/plugin_sets.py "$RUNNER_TEMP/base" . | tee -a "$GITHUB_OUTPUT"
+
+  android:
+    needs: [changes, dart]
+    # Android: only when the Gradle project can have changed. That is the
+    # android/ folder, a change in the set of native Android plugins (the one
+    # thing that alters the Gradle build without touching android/), the CI
+    # itself, or an explicit request by the label ci:android.
+    if: >-
+      always() && needs.changes.result == 'success' && needs.dart.result != 'failure' && needs.dart.result != 'cancelled' && (
+        needs.changes.outputs.android == 'true' ||
+        needs.changes.outputs.ci == 'true' ||
+        needs.dart.outputs.android-plugins == 'true' ||
+        contains(github.event.pull_request.labels.*.name, 'ci:android')
+      )
+    uses: ./.github/workflows/native-build.yml
+    with:
+      platform: android
+      flutter-version: ${{ needs.changes.outputs.flutter-version }}
+      flutter-commit: ${{ needs.changes.outputs.flutter-commit }}
+
+  ios:
+    needs: [changes, dart]
+    # iOS: a macOS runner, so never by default and not even on a CI change.
+    # Only the ios/ folder, a change in the set of native iOS plugins (a new
+    # or upgraded pod is what breaks the Xcode build), or an explicit request
+    # by the label ci:ios. Not started for a new branch or a forced push either.
+    if: >-
+      always() && needs.changes.result == 'success' && needs.dart.result != 'failure' && needs.dart.result != 'cancelled' && (
+        needs.changes.outputs.ios == 'true' ||
+        needs.dart.outputs.ios-plugins == 'true' ||
+        contains(github.event.pull_request.labels.*.name, 'ci:ios')
+      )
+    uses: ./.github/workflows/native-build.yml
+    with:
+      platform: ios
+      flutter-version: ${{ needs.changes.outputs.flutter-version }}
+      flutter-commit: ${{ needs.changes.outputs.flutter-commit }}
+
+  ci-ok:
+    # The single result of the run. Red if any job failed or was cancelled, or
+    # if `changes` did not succeed. No run at all (for example a pull request
+    # in conflict has no merge commit) means no `ci-ok`: absent is not green.
+    needs: [changes, docs, dart, android, ios]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Result
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 tool/ci/ci_ok.py

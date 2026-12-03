@@ -1,0 +1,53 @@
+# Reusable native build, called by ci.yml and native-on-demand.yml so that a
+# triggered build and an on-demand build cannot differ.
+#
+# Two phases, to tell an infrastructure problem from a project problem:
+#   Environment: everything up to and including the description of the runner.
+#     A failure here, or a job that never starts, is infrastructure.
+#   Build: the single `flutter build` command. A failure here is the project
+#     and is reported on #78.
+# No signing, no secret: this proves that the native project still builds.
+name: native-build
+
+on:
+  workflow_call:
+    inputs:
+      platform:
+        description: android or ios
+        required: true
+        type: string
+      flutter-version:
+        required: true
+        type: string
+      flutter-commit:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # iOS needs Xcode, so a macOS runner: the slowest runner, and the most
+    # expensive one if the repository ever becomes private. Android builds on Linux.
+    runs-on: ${{ inputs.platform == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: ${{ inputs.platform == 'ios' && 45 || 30 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-flutter
+        with:
+          version: ${{ inputs.flutter-version }}
+          commit: ${{ inputs.flutter-commit }}
+      - name: Environment
+        run: |
+          echo "Runner image: ${ImageOS:-unknown} ${ImageVersion:-unknown} (${RUNNER_OS} ${RUNNER_ARCH})"
+          if [ "${{ inputs.platform }}" = "ios" ]; then xcodebuild -version; else java -version 2>&1; echo "ANDROID_HOME=${ANDROID_HOME:-unset}"; fi
+          flutter pub get
+          flutter doctor -v || true
+      - name: Build
+        run: |
+          if [ "${{ inputs.platform }}" = "ios" ]; then
+            flutter build ios --debug --no-codesign
+          else
+            flutter build apk --debug
+          fi
