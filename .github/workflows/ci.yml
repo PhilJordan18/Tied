@@ -137,8 +137,10 @@ jobs:
           base="HEAD^1"
           if [ "$EVENT" = "push" ]; then base="$BEFORE"; fi
           if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
-            echo "No base to compare with: both native builds are requested."
-            { echo "android_plugins=true"; echo "ios_plugins=true"; } >> "$GITHUB_OUTPUT"
+            # New branch or forced push. Android already runs (every Linux
+            # check); iOS keeps its own triggers, so nothing is requested here.
+            echo "No base to compare with: the plugin sets are not compared."
+            { echo "android_plugins=false"; echo "ios_plugins=false"; } >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git worktree add --detach "$RUNNER_TEMP/base" "$base"
