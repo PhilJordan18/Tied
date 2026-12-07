@@ -50,7 +50,7 @@ flutter run -d chrome      # or an iOS simulator / Android emulator id from `flu
 flutter build web
 ```
 
-`flutter analyze` and `flutter test` are the validation commands for every change today. Checks for migrations and permissions will be added with the Supabase setup ([#71](https://github.com/PhilJordan18/Tied/issues/71)); CI is tracked in [#75](https://github.com/PhilJordan18/Tied/issues/75).
+`flutter analyze` and `flutter test` are the validation commands for every change today. Checks for migrations and permissions will be added with the Supabase setup ([#71](https://github.com/PhilJordan18/Tied/issues/71)); CI runs the same commands on each pull request, without the golden tests; see the CI policy in [docs/workflow.md](docs/workflow.md).
 
 ## Validation record
 

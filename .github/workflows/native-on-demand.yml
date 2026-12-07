@@ -1,0 +1,44 @@
+# Native builds on demand: add the label `ci:ios` or `ci:android` to a pull
+# request, or (once this file is on the default branch) run it by hand.
+#
+# This is a separate workflow on purpose. A label event cannot be filtered by
+# label name, so any label starts a run here; with another label every job is
+# skipped. Because this file has no `ci-ok` job, such a run can neither cancel
+# nor replace the result of a full run of ci.yml. A red on-demand build does
+# not make `ci-ok` red: read it on its own.
+name: native-on-demand
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build
+        required: true
+        type: choice
+        options: [ios, android]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-on-demand-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name || inputs.platform }}
+  cancel-in-progress: true
+
+jobs:
+  ios-on-demand:
+    if: github.event.label.name == 'ci:ios' || (github.event_name == 'workflow_dispatch' && inputs.platform == 'ios')
+    uses: ./.github/workflows/native-build.yml
+    with:
+      platform: ios
+      flutter-version: "3.50.1"
+      flutter-commit: ae9b586f34a8443573f82ef57c3bf914a908cbf7
+
+  android-on-demand:
+    if: github.event.label.name == 'ci:android' || (github.event_name == 'workflow_dispatch' && inputs.platform == 'android')
+    uses: ./.github/workflows/native-build.yml
+    with:
+      platform: android
+      flutter-version: "3.50.1"
+      flutter-commit: ae9b586f34a8443573f82ef57c3bf914a908cbf7
