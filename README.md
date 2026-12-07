@@ -40,7 +40,7 @@ CLAUDE.md                Imports AGENTS.md for Claude Code
 
 ## Run and validate
 
-Requires Flutter 3.50.1 (Dart 3.14.0). From the repository root:
+Requires Flutter 3.50.0 (Dart 3.14.0). From the repository root:
 
 ```bash
 flutter pub get
