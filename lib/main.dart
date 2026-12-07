@@ -120,3 +120,5 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 }
+
+int probe() => "not an int";
