@@ -2,12 +2,12 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/theme/appearance_mode.dart';
-import 'package:tied/theme/preview/reference_labels.dart';
-import 'package:tied/theme/preview/reference_screen.dart';
 import 'package:tied/theme/tied_theme.dart';
 import 'package:tied/theme/tied_tokens.dart';
 
 import '../support/fonts.dart';
+import '../support/reference/reference_labels.dart';
+import '../support/reference/reference_screen.dart';
 
 Future<void> pumpReference(
   WidgetTester tester,

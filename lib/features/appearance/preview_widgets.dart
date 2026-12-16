@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../tied_theme.dart';
-import '../tied_tokens.dart';
+import '../../theme/tied_theme.dart';
+import '../../theme/tied_tokens.dart';
 
 /// Small pieces drawn by the appearance preview and the reference screen.
 /// They are stand-ins until the shared components (#6) exist.

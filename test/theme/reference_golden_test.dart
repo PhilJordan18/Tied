@@ -3,9 +3,9 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/theme/appearance_mode.dart';
-import 'package:tied/theme/preview/reference_screen.dart';
 
 import '../support/fonts.dart';
+import '../support/reference/reference_screen.dart';
 import 'reference_screen_test.dart' show pumpReference;
 
 /// The same screen in the seven modes, to set next to
