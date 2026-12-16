@@ -38,7 +38,7 @@ def problems(root):
     for path in sorted(glob.glob(os.path.join(root, '.github', 'workflows', '*.yml'))):
         text = read(path)
         for name, pattern in LITERALS:
-            for value in re.findall(pattern, text, re.M):
+            for value in sorted(set(re.findall(pattern, text, re.M))):
                 if value != expected[name]:
                     found.append('%s writes the Flutter %s %s, ci.yml says %s'
                                  % (os.path.relpath(path, root), name, value, expected[name]))

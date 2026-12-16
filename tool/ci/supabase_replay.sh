@@ -8,7 +8,7 @@
 #
 # Local only: a temporary work directory with no linked project, no secret.
 # The CLI prints local keys and database URLs: its output goes to a file, and
-# on failure the lines that can carry one are left out of what is shown.
+# on failure it is shown with those values replaced (tool/ci/redact.py).
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -49,8 +49,15 @@ trap cleanup EXIT
 run() {
   echo "+ supabase $*"
   if ! npx --yes "$cli" --workdir "$work" "$@" > "$log" 2>&1; then
-    grep -v -i -E 'key|secret|password|token|jwt|postgres(ql)?://' "$log" || true
-    echo "::error::supabase $1 failed."
+    python3 tool/ci/redact.py < "$log"
+    # The CLI applies the migrations inside `start` and `db reset`. An SQL
+    # error is the project; anything else (an image that cannot be pulled, a
+    # container that does not become healthy) is infrastructure: run again.
+    if grep -q 'SQLSTATE' "$log"; then
+      echo "::error::supabase $1 failed on a migration: project."
+    else
+      echo "::error::supabase $1 failed outside the migrations: infrastructure, run the job again."
+    fi
     return 1
   fi
 }

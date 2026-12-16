@@ -4,7 +4,7 @@ import json, os, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-import check_flutter_version, check_l10n, check_links, check_migrations, ci_ok, classify_changes, plugin_sets  # noqa: E402
+import check_flutter_version, check_l10n, check_links, check_migrations, ci_ok, classify_changes, plugin_sets, redact  # noqa: E402
 
 
 def on(found):
@@ -222,6 +222,37 @@ class CheckMigrations(unittest.TestCase):
     def test_two_files_with_the_same_version(self):
         found = check_migrations.problems(['20261201155433_a.sql', '20261201155433_b.sql'])
         self.assertEqual(found, ['20261201155433_b.sql: same version as 20261201155433_a.sql'])
+
+
+class Redact(unittest.TestCase):
+    def test_values_are_replaced_by_their_shape(self):
+        # Built here, not written out: nothing in this file has the shape of a key.
+        for secret in ('eyJ' + 'a' * 20 + '.' + 'eyJ' + 'b' * 20 + '.' + 'c' * 20,
+                       'sb_' + 'secret_' + 'x' * 30,
+                       'sb_' + 'publishable_' + 'y' * 30,
+                       'postgresql://' + 'user:word' + '@127.0.0.1:55322/postgres',
+                       '0123456789abcdef' * 4):
+            shown = redact.redact('Value: %s\n' % secret)
+            self.assertEqual(shown, 'Value: [redacted]\n', secret)
+
+    def test_errors_that_only_name_a_key_stay_readable(self):
+        for line in ('ERROR: duplicate key value violates unique constraint "t_pkey" (SQLSTATE 23505)',
+                     'ERROR: insert or update on table "a" violates foreign key constraint "a_b_fkey"',
+                     'Applying migration 20261201155433_initial.sql...',
+                     'API URL: http://127.0.0.1:55321',
+                     'supabase_db_tied-test container is not ready: unhealthy'):
+            self.assertEqual(redact.redact(line), line)
+
+    def test_compact_json_keeps_what_is_not_a_credential(self):
+        line = '{"API_URL":"http://127.0.0.1:55321","DB_URL":"postgresql://' + 'user:word' + '@127.0.0.1:55322/postgres","REGION":"local"}'
+        self.assertEqual(redact.redact(line), '{"API_URL":"http://127.0.0.1:55321","DB_URL":"[redacted]","REGION":"local"}')
+
+    def test_same_literal_twice_is_reported_once(self):
+        root = CheckFlutterVersion().repo('3.50.1', '3.50.1', '3.49.0')
+        path = os.path.join(root, '.github', 'workflows', 'native-on-demand.yml')
+        with open(path, 'a', encoding='utf-8') as handle:
+            handle.write('  b:\n    with:\n      flutter-version: "3.49.0"\n')
+        self.assertEqual(len(check_flutter_version.problems(root)), 1)
 
 
 if __name__ == '__main__':
