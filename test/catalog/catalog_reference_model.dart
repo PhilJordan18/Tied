@@ -51,8 +51,10 @@ class Episode {
     required this.kind,
     required this.number,
     required this.ordinal,
-  }) : assert((kind == EpisodeKind.special) == (ordinal == null),
-            'only specials have no ordinal');
+  }) : assert(
+         (kind == EpisodeKind.special) == (ordinal == null),
+         'only specials have no ordinal',
+       );
   final String id;
   final String workId;
   final String segmentId;
@@ -68,6 +70,40 @@ class RoomSession {
   final Set<String> attendees;
   final DateTime at;
 }
+
+/// A viewing: one person's pass through a work, with its own coverage and
+/// rating (docs/product.md: a rewatch is a new viewing; the earlier one is
+/// kept). [roomId] is the room whose sessions this viewing follows, or null for
+/// a viewing outside any room (for example Phil's complete 2021 solo viewing).
+///
+/// A solo catch-up done for a room (S6) is modelled as episodes added to the
+/// member's viewing for that room. Whether the product stores it that way or as
+/// a separate solo viewing linked to the room is open (#49, #52); either way it
+/// must count for that room and only for it.
+class Viewing {
+  Viewing(this.id, this.member, this.workId, this.roomId, Set<String> episodes)
+    : episodes = {...episodes};
+  final String id;
+  final String member;
+  final String workId;
+  final String? roomId;
+  final Set<String> episodes;
+}
+
+/// Coverage a room's catch-up is measured against: the episodes of the
+/// member's viewings attached to that room. Viewings outside the room (an
+/// earlier complete viewing, another room) never close its gap.
+Set<String> roomCoverage(
+  String roomId,
+  String member,
+  String workId,
+  List<Viewing> viewings,
+) => viewings
+    .where(
+      (v) => v.member == member && v.workId == workId && v.roomId == roomId,
+    )
+    .expand((v) => v.episodes)
+    .toSet();
 
 class Catalog {
   final Map<String, Work> works = {};
@@ -93,7 +129,9 @@ class Catalog {
       throw StateError('a series has no film unit');
     }
     if (e.ordinal != null &&
-        episodes.values.any((x) => x.workId == e.workId && x.ordinal == e.ordinal)) {
+        episodes.values.any(
+          (x) => x.workId == e.workId && x.ordinal == e.ordinal,
+        )) {
       throw StateError('ordinal ${e.ordinal} already used in ${e.workId}');
     }
     episodes[e.id] = e;
@@ -101,41 +139,48 @@ class Catalog {
 
   /// Regular (or film) episodes of a work, in sequence order.
   List<Episode> sequence(String workId) {
-    final list = episodes.values
-        .where((e) => e.workId == workId && e.ordinal != null)
-        .toList()
-      ..sort((a, b) => a.ordinal!.compareTo(b.ordinal!));
+    final list =
+        episodes.values
+            .where((e) => e.workId == workId && e.ordinal != null)
+            .toList()
+          ..sort((a, b) => a.ordinal!.compareTo(b.ordinal!));
     return list;
   }
 
   /// Episodes that count for progress: same work, in the numbered sequence.
   Set<String> _counted(String workId, Iterable<String> ids) => ids
-      .where((id) => episodes[id]?.workId == workId && episodes[id]?.ordinal != null)
+      .where(
+        (id) => episodes[id]?.workId == workId && episodes[id]?.ordinal != null,
+      )
       .toSet();
 
   /// Room marker: the first episode after the highest one confirmed in a room
   /// session. Null when the work is finished. Specials never move it.
   Episode? roomMarker(String workId, List<RoomSession> sessions) {
     final confirmed = _counted(
-        workId, sessions.where((s) => s.workId == workId).expand((s) => s.episodeIds));
+      workId,
+      sessions.where((s) => s.workId == workId).expand((s) => s.episodeIds),
+    );
     final seq = sequence(workId);
     if (confirmed.isEmpty) return seq.isEmpty ? null : seq.first;
-    final highest =
-        confirmed.map((id) => episodes[id]!.ordinal!).reduce((a, b) => a > b ? a : b);
+    final highest = confirmed
+        .map((id) => episodes[id]!.ordinal!)
+        .reduce((a, b) => a > b ? a : b);
     for (final e in seq) {
       if (e.ordinal! > highest) return e;
     }
     return null;
   }
 
-  /// Catch-up gap of one member: episodes confirmed in room sessions held while
-  /// they were a member, minus every episode they recorded (in any context).
-  /// A set, not a counter: attending a later session never closes a gap.
+  /// Catch-up gap of one member in one room: episodes confirmed in that room's
+  /// sessions held while they were a member, minus [roomViewingCoverage], the
+  /// coverage of their viewing for that room (see [roomCoverage]). A set, not a
+  /// counter: attending a later session never closes a gap.
   List<Episode> catchUp(
     String workId,
     String member,
     List<RoomSession> sessions,
-    Set<String> recordedByMember, {
+    Set<String> roomViewingCoverage, {
     DateTime? joinedAt,
   }) {
     final confirmed = _counted(
@@ -145,7 +190,7 @@ class Catalog {
           .where((s) => joinedAt == null || !s.at.isBefore(joinedAt))
           .expand((s) => s.episodeIds),
     );
-    final missing = confirmed.difference(recordedByMember);
+    final missing = confirmed.difference(roomViewingCoverage);
     return missing.map((id) => episodes[id]!).toList()
       ..sort((a, b) => a.ordinal!.compareTo(b.ordinal!));
   }
@@ -187,7 +232,9 @@ class ExternalMapping {
   final List<ExternalRef> refs = [];
 
   void put(ExternalRef r) {
-    refs.removeWhere((x) => x.provider == r.provider && x.externalId == r.externalId);
+    refs.removeWhere(
+      (x) => x.provider == r.provider && x.externalId == r.externalId,
+    );
     refs.removeWhere((x) => x.provider == r.provider && x.tiedId == r.tiedId);
     refs.add(r);
   }
@@ -227,10 +274,13 @@ class Relations {
 
   void add(Relation r) {
     if (r.from == r.to) throw StateError('a work cannot relate to itself');
-    if (!catalog.works.containsKey(r.from) || !catalog.works.containsKey(r.to)) {
+    if (!catalog.works.containsKey(r.from) ||
+        !catalog.works.containsKey(r.to)) {
       throw StateError('both works must exist');
     }
-    if (_links.any((l) => l.from == r.from && l.to == r.to && l.type == r.type)) {
+    if (_links.any(
+      (l) => l.from == r.from && l.to == r.to && l.type == r.type,
+    )) {
       throw StateError('duplicate relation');
     }
     if (r.type == RelationType.sequel && _reachesBySequel(r.to, r.from)) {
@@ -246,9 +296,11 @@ class Relations {
       final w = stack.removeLast();
       if (w == target) return true;
       if (!seen.add(w)) continue;
-      stack.addAll(_links
-          .where((l) => l.from == w && l.type == RelationType.sequel)
-          .map((l) => l.to));
+      stack.addAll(
+        _links
+            .where((l) => l.from == w && l.type == RelationType.sequel)
+            .map((l) => l.to),
+      );
     }
     return false;
   }
@@ -265,7 +317,9 @@ class Relations {
       .toList();
 
   RelationState stateBetween(String a, String b) =>
-      _links.any((l) => (l.from == a && l.to == b) || (l.from == b && l.to == a))
-          ? RelationState.verified
-          : RelationState.unknown;
+      _links.any(
+        (l) => (l.from == a && l.to == b) || (l.from == b && l.to == a),
+      )
+      ? RelationState.verified
+      : RelationState.unknown;
 }

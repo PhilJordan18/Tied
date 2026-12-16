@@ -39,6 +39,7 @@ These definitions apply to Tied. They replace the working terms used in #29.
 | Work | Tied id | kind: `series` or `film` | Never derived from a provider id. |
 | Segment | Tied id | work, season number, part (null when the season is a single block), specials flag | Unique on (work, season, part). |
 | Episode | Tied id | work, segment, kind, number, ordinal | Regular and film units have an ordinal; specials do not. Unique on (work, ordinal). A film holds exactly one unit, of kind `film`, ordinal 1. A series holds no `film` unit. |
+| Viewing (defined by #46 and #53, shown here for the catch-up rule) | Tied id | person, work, room (null outside any room), coverage, rating | Progress is stored here. A rewatch is a new viewing. See §4. |
 | Relation | (from, to, type) | type, verified date | See §5. |
 | External reference | (provider, external id) | Tied entity, fetched date | See §6. Progress never references it. |
 
@@ -49,8 +50,9 @@ A **film** is shaped like a one-episode work. A session or a viewing therefore r
 1. **Order comes from the ordinal**, never from a provider id. TMDB episode ids are not in episode order (#29 §2.1).
 2. **A range is a set of episodes of one work.** It never spans two works and never contains a special. It is shown as runs of consecutive ordinals, for example "6 à 9" or "7 et 9". A run may cross a part or season boundary, such as *86* 10–12 or *Haikyu!!* S1E25 → S2E1. Formatting by language belongs to #8.
 3. **Room marker** = the first regular episode whose ordinal is above the highest ordinal confirmed in that room's sessions. It is the first episode if nothing is confirmed, and none when the work is finished. Specials never move it.
-4. **Catch-up** = the episodes confirmed in room sessions held while the member belonged to the room, minus every episode the member has recorded in any context. It is a **set, not a counter**: attending a later session never closes an earlier gap. Episodes confirmed before the member joined are not theirs to catch up (design rule 14, to be confirmed by #52).
-5. A member's progress is the **set of Tied episode ids** they recorded. It changes only when they record something.
+4. **Progress belongs to a viewing, not to a member.** A viewing is one person's pass through a work, with its own coverage (a set of Tied episode ids) and its own rating. A rewatch is a new viewing, and the earlier one is kept (`docs/product.md`). A member can therefore hold several viewings of one work: Phil's complete 2021 solo viewing and his viewing for the room.
+5. **Catch-up in a room** = the episodes confirmed in that room's sessions held while the member belonged to it, minus the coverage of **the member's viewing for that room**. Viewings outside that room never close its gap: an earlier complete viewing does not, and neither does another room's viewing. It is a **set, not a counter**: attending a later session never closes an earlier gap. Episodes confirmed before the member joined are not theirs to catch up (design rule 14, to be confirmed by #52).
+6. **A solo catch-up (S6) differs from an earlier viewing** because it is done for the room. It counts for that room's viewing and only for it. Whether the product stores it as episodes added to the room viewing or as a separate solo viewing linked to the room is **open** (§8.2, #49 and #52). The model fixes only the result: it counts for that room, and an unlinked viewing never does.
 
 ### Worked example: scenario #1 on *Haikyu!!*
 
@@ -69,7 +71,7 @@ Other cases checked:
 - with 6 and 8 watched, the reminder is **7 and 9** (two runs);
 - a newcomer has no gap for sessions held before they joined.
 
-Step S7 (an earlier complete viewing and its rating) concerns viewings and ratings (#53, #55), not the catalog.
+**S7**, checked by the test `S7`: Phil's complete 2021 solo viewing, rated 9/10, stays as it was. His room catch-up is still 6–9, then 8–9 after S6. A viewing for another room does not close it either. The rating itself belongs to #53 and #55.
 
 ### Worked example: the change of part in *86*
 
@@ -164,7 +166,7 @@ This list is for Infrastructure. Each item can become a constraint or a database
    - number unique within (work, season) for regular episodes.
 5. A film work holds exactly one episode, of kind `film`, ordinal 1. A series holds no `film` unit.
 6. A range or a session covers episodes of **one** work. Specials are recorded but excluded from ranges, the marker and the catch-up.
-7. The room marker and the catch-up are **derived** (§4), never stored as counters. Catch-up = room-confirmed episodes since joining, minus the member's recorded set.
+7. The room marker and the catch-up are **derived** (§4), never stored as counters. Progress is stored **per viewing**, not per member. A room's catch-up = that room's confirmed episodes since joining, minus the coverage of the member's viewing for that room. A viewing not attached to that room never reduces it. How a solo catch-up attaches to the room viewing (same viewing or a linked one) is left open for #49 and #52, and the schema must not settle it by accident.
 8. External reference: unique (provider, kind, external id). At most one per (Tied entity, provider, kind). It carries `fetched_at`. TMDB rows are refreshed or deleted before 6 months. AniList and Jikan rows never exist.
 9. Deleting an external reference never deletes or changes a Tied entity or a recorded episode.
 10. Relation:
@@ -184,8 +186,8 @@ This list is for Infrastructure. Each item can become a constraint or a database
 
 Evidence: #29 §2.1 and §2.4, observed 2026-12-16.
 
-- The progression rules of §4 and the invariants of §7 hold on the reference model: 25 tests pass.
-- Two deliberate breaks are each caught: a counter-style catch-up, and counting specials.
+- The progression rules of §4 and the invariants of §7 hold on the reference model: 26 tests pass.
+- Three deliberate breaks are each caught: a counter-style catch-up, counting specials, and counting every viewing of the member instead of the room's viewing (S7).
 
 ### 8.2 Unknown
 
@@ -196,6 +198,7 @@ Evidence: #29 §2.1 and §2.4, observed 2026-12-16.
 
   To be clarified with TMDB if the risk becomes real.
 - **Who curates relations, and how often.** Philippe decides; this is outside this card.
+- **How a solo catch-up attaches to the room viewing** (S6). It is either the same viewing or a separate solo viewing linked to the room. Both satisfy §4 rules 5 and 6. To be decided by #49 and #52.
 - **The joining rule.** Episodes confirmed before a member joined are excluded, as an assumption from the design notes, to be confirmed by #52.
 
 ### 8.3 Allowed to store
