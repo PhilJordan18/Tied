@@ -27,7 +27,7 @@ Nothing below is decided.
 | Catalog identifiers and episode model | Open | Initial data contract | [#31](https://github.com/PhilJordan18/Tied/issues/31) |
 | Private catalog calls | Supabase Edge Function in TypeScript | Catalog access layer | [#32](https://github.com/PhilJordan18/Tied/issues/32) |
 | Flutter Web hosting | Railway | Distribution preparation | [#77](https://github.com/PhilJordan18/Tied/issues/77) |
-| Database host | Supabase. Neon is considered only if a concrete Supabase constraint is written down | — | [#71](https://github.com/PhilJordan18/Tied/issues/71) |
+| Database host | Supabase CLI with Docker for local and disposable test. Shared development uses `tied-dev`. Neon is considered only if a concrete Supabase constraint is written down | — | [#71](https://github.com/PhilJordan18/Tied/issues/71) |
 
 ### Product arbitrations (owner: Philippe)
 

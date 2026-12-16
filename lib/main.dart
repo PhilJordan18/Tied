@@ -1,7 +1,27 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+
+import 'config/supabase_config.dart';
+import 'services/supabase_probe.dart';
 
 void main() {
   runApp(const MyApp());
+  const config = SupabaseConfig.fromEnvironment;
+  if (kDebugMode && config.state != SupabaseConfigState.absent) {
+    unawaited(_reportSupabaseConnectivity(config));
+  }
+}
+
+Future<void> _reportSupabaseConnectivity(SupabaseConfig config) async {
+  final client = http.Client();
+  try {
+    debugPrint(await probeSupabase(config, client));
+  } finally {
+    client.close();
+  }
 }
 
 class MyApp extends StatelessWidget {

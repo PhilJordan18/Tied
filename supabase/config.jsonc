@@ -1,0 +1,17 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "tied-local",
+  "api": { "enabled": true, "port": 54321 },
+  "db": {
+    "port": 54322,
+    "shadow_port": 54320,
+    "major_version": 17,
+    "pooler": { "enabled": false, "port": 54329 },
+    "migrations": { "enabled": true },
+    "seed": { "enabled": false }
+  },
+  "studio": { "enabled": true, "port": 54323 },
+  "local_smtp": { "enabled": true, "port": 54324 },
+  "analytics": { "enabled": true, "port": 54327 },
+  "edge_runtime": { "enabled": true, "inspector_port": 8083 }
+}

@@ -46,3 +46,10 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Supabase environment files and CLI state
+/config/supabase.*.json
+!/config/supabase.example.json
+/supabase/.temp/
+/supabase/.branches/
+/supabase/.env*

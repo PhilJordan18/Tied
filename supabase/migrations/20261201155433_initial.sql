@@ -1,0 +1,1 @@
+-- Initial migration baseline. Intentionally creates no database objects.
