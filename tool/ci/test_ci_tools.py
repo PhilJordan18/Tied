@@ -4,7 +4,7 @@ import json, os, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-import check_flutter_version, check_l10n, check_links, ci_ok, classify_changes, plugin_sets  # noqa: E402
+import check_flutter_version, check_l10n, check_links, check_migrations, ci_ok, classify_changes, plugin_sets  # noqa: E402
 
 
 def on(found):
@@ -60,8 +60,8 @@ class ClassifyChanges(unittest.TestCase):
     def test_prefix_is_a_folder_not_a_name(self):
         self.assertEqual(on(classify_changes.classify(['docs_old/file.txt', 'iosx/file'])), ['dart'])
 
-    def test_everything_leaves_ios_and_supabase_to_their_own_triggers(self):
-        self.assertEqual(on(classify_changes.everything()), ['android', 'ci', 'dart', 'docs', 'lock'])
+    def test_everything_is_every_linux_check_and_leaves_ios_to_its_own_triggers(self):
+        self.assertEqual(on(classify_changes.everything()), ['android', 'ci', 'dart', 'docs', 'lock', 'supabase'])
 
 
 class PluginSets(unittest.TestCase):
@@ -169,19 +169,59 @@ class CheckLinks(unittest.TestCase):
 
 
 class CheckFlutterVersion(unittest.TestCase):
-    def repo(self, readme, workflow):
+    COMMIT = 'ae9b586f34a8443573f82ef57c3bf914a908cbf7'
+
+    def repo(self, readme, workflow, on_demand=None, on_demand_commit=None):
         root = tempfile.mkdtemp()
         os.makedirs(os.path.join(root, '.github', 'workflows'))
         with open(os.path.join(root, 'README.md'), 'w', encoding='utf-8') as handle:
             handle.write('Requires Flutter %s (Dart 3.14.0).\n' % readme)
         with open(os.path.join(root, '.github', 'workflows', 'ci.yml'), 'w', encoding='utf-8') as handle:
-            handle.write('env:\n  FLUTTER_VERSION: %s\n' % workflow)
+            handle.write('env:\n  FLUTTER_VERSION: %s\n  FLUTTER_COMMIT: %s\n' % (workflow, self.COMMIT))
+            handle.write('jobs:\n  a:\n    with:\n      flutter-version: ${{ needs.changes.outputs.flutter-version }}\n')
+        if on_demand:
+            with open(os.path.join(root, '.github', 'workflows', 'native-on-demand.yml'), 'w', encoding='utf-8') as handle:
+                handle.write('jobs:\n  a:\n    with:\n      flutter-version: "%s"\n      flutter-commit: %s\n'
+                             % (on_demand, on_demand_commit or self.COMMIT))
         return root
 
     def test_same_and_different(self):
         self.assertEqual(check_flutter_version.versions(self.repo('3.50.1', '3.50.1')), ('3.50.1', '3.50.1'))
         readme, workflow = check_flutter_version.versions(self.repo('3.50.0', '3.50.1'))
         self.assertNotEqual(readme, workflow)
+
+    def test_no_problem_when_every_file_agrees(self):
+        self.assertEqual(check_flutter_version.problems(self.repo('3.50.1', '3.50.1', '3.50.1')), [])
+
+    def test_readme_that_differs_is_named(self):
+        self.assertIn('README.md says 3.50.0', check_flutter_version.problems(self.repo('3.50.0', '3.50.1'))[0])
+
+    def test_literal_version_in_another_workflow_is_checked(self):
+        found = check_flutter_version.problems(self.repo('3.50.1', '3.50.1', '3.49.0'))
+        self.assertEqual(len(found), 1)
+        self.assertIn('native-on-demand.yml writes the Flutter version 3.49.0', found[0])
+
+    def test_literal_commit_in_another_workflow_is_checked(self):
+        found = check_flutter_version.problems(self.repo('3.50.1', '3.50.1', '3.50.1', '0' * 40))
+        self.assertEqual(len(found), 1)
+        self.assertIn('writes the Flutter commit', found[0])
+
+
+class CheckMigrations(unittest.TestCase):
+    def test_valid_names(self):
+        self.assertEqual(check_migrations.problems(['20261201155433_initial.sql', '20261202090000_add_rooms_2.sql']), [])
+
+    def test_name_outside_the_convention(self):
+        for name in ('initial.sql', '202612011554_initial.sql', '20261201155433_Initial.sql',
+                     '20261201155433-initial.sql', '20261201155433_initial.SQL', '20261201155433_.sql'):
+            self.assertEqual(len(check_migrations.problems([name])), 1, name)
+
+    def test_version_that_is_not_a_date(self):
+        self.assertIn('not a date', check_migrations.problems(['20261332250000_initial.sql'])[0])
+
+    def test_two_files_with_the_same_version(self):
+        found = check_migrations.problems(['20261201155433_a.sql', '20261201155433_b.sql'])
+        self.assertEqual(found, ['20261201155433_b.sql: same version as 20261201155433_a.sql'])
 
 
 if __name__ == '__main__':
