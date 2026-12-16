@@ -1,0 +1,4 @@
+# Golden tests compare images and depend on the host's text rendering.
+# They run on macOS; the Linux CI job runs `flutter test --exclude-tags golden`.
+tags:
+  golden:

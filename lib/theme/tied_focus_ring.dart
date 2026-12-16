@@ -1,0 +1,109 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'tied_theme.dart';
+import 'tied_tokens.dart';
+
+/// Draws the focus ring of the design: 3 px in the accent, 2 px away from
+/// the control, so it stays visible around a control filled with the accent.
+/// The ring is painted outside [child] and does not change its size.
+class TiedFocusRingBox extends StatelessWidget {
+  const TiedFocusRingBox({
+    super.key,
+    required this.visible,
+    required this.child,
+    this.radius = TiedRadii.control,
+  });
+
+  final bool visible;
+  final double radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      foregroundPainter: visible
+          ? _RingPainter(TiedTheme.of(context).palette.accent, radius)
+          : null,
+      child: child,
+    );
+  }
+}
+
+/// Shows the focus ring around [child] while a control inside it has
+/// keyboard focus. Touch and mouse focus show no ring.
+class TiedFocusRing extends StatefulWidget {
+  const TiedFocusRing({
+    super.key,
+    required this.child,
+    this.radius = TiedRadii.control,
+  });
+
+  final double radius;
+  final Widget child;
+
+  @override
+  State<TiedFocusRing> createState() => _TiedFocusRingState();
+}
+
+class _TiedFocusRingState extends State<TiedFocusRing> {
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addHighlightModeListener(_onHighlightMode);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onHighlightMode);
+    super.dispose();
+  }
+
+  void _onHighlightMode(FocusHighlightMode mode) {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboard =
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (focused) => setState(() => _focused = focused),
+      child: TiedFocusRingBox(
+        visible: _focused && keyboard,
+        radius: widget.radius,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.color, this.radius);
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const gap = TiedSizes.focusRingOffset + TiedSizes.focusRingWidth / 2;
+    final ring = RRect.fromRectAndRadius(
+      (Offset.zero & size).inflate(gap),
+      Radius.circular(radius + gap),
+    );
+    canvas.drawRRect(
+      ring,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = TiedSizes.focusRingWidth
+        ..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.radius != radius;
+}

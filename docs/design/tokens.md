@@ -47,6 +47,7 @@ Identical in every mode.
 - Radii: buttons and fields 12, cards and rows 14, hero 20, pills and chips fully rounded.
 - Targets: buttons 48 high (44 for the small size), episode cells 48, icon buttons 44. Sizes are logical pixels and describe what is drawn; whether the hit area must be at least 48 × 48 everywhere is for #10 to settle.
 - Focus: 3 px ring in the accent, 2 px offset.
+- Spacing: 4, 8, 12, 16, 24. The page gutter is 16. Added with the Flutter theme (#5), from the mock-ups.
 
 ## Rules that hold across modes
 
