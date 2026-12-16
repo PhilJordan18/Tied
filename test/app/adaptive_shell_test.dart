@@ -31,6 +31,12 @@ bool _ringOn(WidgetTester tester, String id) => tester
     )
     .visible;
 
+bool _ringInside(WidgetTester tester, String id) => tester
+    .widget<TiedFocusRingBox>(
+      find.ancestor(of: nav(id), matching: find.byType(TiedFocusRingBox)).first,
+    )
+    .inside;
+
 Future<void> _tab(WidgetTester tester) async {
   await tester.sendKeyEvent(LogicalKeyboardKey.tab);
   await tester.pump();
@@ -419,9 +425,24 @@ void main() {
     );
   });
 
+  testWidgets('the ring of a bar item is inside it, of a rail item outside', (
+    tester,
+  ) async {
+    await pumpApp(tester, language: AppLanguage.fr);
+    expect(_ringInside(tester, 'home'), isTrue);
+    expect(_ringInside(tester, 'myList'), isTrue);
+
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      size: const Size(1280, 800),
+    );
+    expect(_ringInside(tester, 'home'), isFalse);
+  });
+
   group('narrow phone and large text', () {
     for (final language in AppLanguage.values) {
-      for (final scale in [1.0, 1.3, 2.0]) {
+      for (final scale in [1.0, 1.3, 2.0, 3.1]) {
         testWidgets(
           '320 wide, text x$scale, ${language.name}: no overflow, labels whole',
           (tester) async {

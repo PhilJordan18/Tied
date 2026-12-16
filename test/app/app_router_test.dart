@@ -57,6 +57,13 @@ void main() {
     });
   }
 
+  testWidgets('the way back from Apparence is spoken in correct French', (
+    tester,
+  ) async {
+    await pumpApp(tester, language: AppLanguage.fr, location: '/me/appearance');
+    expect(find.bySemanticsLabel('Retour au profil'), findsOneWidget);
+  });
+
   testWidgets('/me/appearance opens the appearance selector of #5', (
     tester,
   ) async {

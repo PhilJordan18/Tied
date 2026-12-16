@@ -12,17 +12,22 @@ class TiedFocusRingBox extends StatelessWidget {
     required this.visible,
     required this.child,
     this.radius = TiedRadii.control,
+    this.inside = false,
   });
 
   final bool visible;
   final double radius;
+
+  /// Paints the ring just inside [child], for a control that touches the
+  /// edge of the window, where a ring outside would be cut.
+  final bool inside;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
       foregroundPainter: visible
-          ? _RingPainter(TiedTheme.of(context).palette.accent, radius)
+          ? _RingPainter(TiedTheme.of(context).palette.accent, radius, inside)
           : null,
       child: child,
     );
@@ -82,17 +87,20 @@ class _TiedFocusRingState extends State<TiedFocusRing> {
 }
 
 class _RingPainter extends CustomPainter {
-  _RingPainter(this.color, this.radius);
+  _RingPainter(this.color, this.radius, this.inside);
 
   final Color color;
   final double radius;
+  final bool inside;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const gap = TiedSizes.focusRingOffset + TiedSizes.focusRingWidth / 2;
+    final gap = inside
+        ? -TiedSizes.focusRingWidth / 2
+        : TiedSizes.focusRingOffset + TiedSizes.focusRingWidth / 2;
     final ring = RRect.fromRectAndRadius(
       (Offset.zero & size).inflate(gap),
-      Radius.circular(radius + gap),
+      Radius.circular(radius + (inside ? 0 : gap)),
     );
     canvas.drawRRect(
       ring,
@@ -105,5 +113,7 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RingPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.radius != radius;
+      oldDelegate.color != color ||
+      oldDelegate.radius != radius ||
+      oldDelegate.inside != inside;
 }

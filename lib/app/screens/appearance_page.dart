@@ -34,7 +34,7 @@ class AppearancePage extends StatelessWidget {
           ),
           child: BackLink(
             destination: labels.profile,
-            semanticsLabel: labels.back(labels.profile),
+            semanticsLabel: labels.backToProfile,
             onTap: onBack,
           ),
         ),

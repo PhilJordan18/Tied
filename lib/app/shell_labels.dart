@@ -16,7 +16,7 @@ class ShellLabels {
     required this.profile,
     required this.appearance,
     required this.placeholderBody,
-    required this.backPattern,
+    required this.backToProfile,
     required this.pageTitlePattern,
     required this.notFoundTitle,
     required this.notFoundBody,
@@ -45,8 +45,8 @@ class ShellLabels {
   final String appearance;
   final String placeholderBody;
 
-  /// What a screen reader says for a back control: "Retour à Profil".
-  final String backPattern;
+  /// What a screen reader says for the way back to the profile.
+  final String backToProfile;
 
   /// Browser tab title: "Salons · Tied".
   final String pageTitlePattern;
@@ -60,9 +60,6 @@ class ShellLabels {
     AppDestination.discover => discover,
     AppDestination.myList => myList,
   };
-
-  String back(String destination) =>
-      backPattern.replaceFirst('{destination}', destination);
 
   String pageTitle(String page) => pageTitlePattern
       .replaceFirst('{page}', page)
@@ -79,7 +76,7 @@ class ShellLabels {
     profile: 'Profil',
     appearance: 'Apparence',
     placeholderBody: 'Cet écran arrive bientôt.',
-    backPattern: 'Retour à {destination}',
+    backToProfile: 'Retour au profil',
     pageTitlePattern: '{page} · {app}',
     notFoundTitle: 'Page introuvable',
     notFoundBody: 'Cette adresse ne mène à aucun écran de Tied.',
@@ -97,10 +94,10 @@ class ShellLabels {
     profile: 'Profile',
     appearance: 'Appearance',
     placeholderBody: 'This screen is coming soon.',
-    backPattern: 'Back to {destination}',
+    backToProfile: 'Back to Profile',
     pageTitlePattern: '{page} · {app}',
     notFoundTitle: 'Page not found',
-    notFoundBody: 'This address does not lead to any screen of Tied.',
+    notFoundBody: 'This address does not lead to any screen in Tied.',
     notFoundAction: 'Go to Home',
   );
 }

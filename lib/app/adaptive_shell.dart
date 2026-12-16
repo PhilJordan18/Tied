@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:ui' show SemanticsRole;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/tied_focus_ring.dart';
@@ -354,6 +357,7 @@ class _BottomBar extends StatelessWidget {
     return Semantics(
       container: true,
       explicitChildNodes: true,
+      role: SemanticsRole.navigation,
       label: labels.navigation,
       child: Material(
         key: const ValueKey('shell-bar'),
@@ -364,7 +368,7 @@ class _BottomBar extends StatelessWidget {
             builder: (context, constraints) {
               // Labels are never cut. Four equal cells when every label fits
               // in a quarter; cells as wide as their labels when only the sum
-              // fits; two rows of two otherwise.
+              // fits; two rows of two, then one destination per row.
               final cells = _cellWidths(context);
               final width = constraints.maxWidth;
               if (cells.every((cell) => cell <= width / cells.length)) {
@@ -375,11 +379,29 @@ class _BottomBar extends StatelessWidget {
                   for (final cell in cells) cell.round(),
                 ]);
               }
+              if (cells.every((cell) => cell <= width / 2)) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    row(AppDestination.values.take(2)),
+                    row(AppDestination.values.skip(2)),
+                  ],
+                );
+              }
+              // The largest accessibility sizes: one destination per row.
               return Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  row(AppDestination.values.take(2)),
-                  row(AppDestination.values.skip(2)),
+                  for (final destination in AppDestination.values)
+                    _NavItem(
+                      id: destination.name,
+                      label: labels.destination(destination),
+                      selected: destination == current,
+                      rail: false,
+                      focusNode: nodes[destination]!,
+                      onTap: () => onDestination(destination),
+                    ),
                 ],
               );
             },
@@ -411,12 +433,16 @@ class _Rail extends StatelessWidget {
     return Semantics(
       container: true,
       explicitChildNodes: true,
+      role: SemanticsRole.navigation,
       label: labels.navigation,
       child: Material(
         key: const ValueKey('shell-rail'),
         color: scheme.surfaceContainer,
         child: SizedBox(
-          width: AdaptiveShell.railWidth,
+          // Beyond twice the default text size the rail grows with it.
+          width:
+              AdaptiveShell.railWidth *
+              math.max(1, MediaQuery.textScalerOf(context).scale(100) / 200),
           child: LayoutBuilder(
             builder: (context, constraints) => SingleChildScrollView(
               padding: const EdgeInsets.all(TiedSpacing.md),
@@ -527,6 +553,8 @@ class _NavItem extends StatelessWidget {
       label: label,
       selected: selected,
       radius: rail ? TiedRadii.control : 0,
+      // Bar items touch the edges of the window.
+      ringInside: !rail,
       onTap: onTap,
       child: Material(
         key: ValueKey('nav-$id'),
@@ -636,6 +664,7 @@ class _NavControl extends StatefulWidget {
     required this.label,
     required this.selected,
     required this.radius,
+    this.ringInside = false,
     required this.onTap,
     required this.child,
   });
@@ -644,6 +673,7 @@ class _NavControl extends StatefulWidget {
   final String label;
   final bool selected;
   final double radius;
+  final bool ringInside;
   final VoidCallback onTap;
   final Widget child;
 
@@ -689,6 +719,7 @@ class _NavControlState extends State<_NavControl> {
             child: TiedFocusRingBox(
               visible: focused && keyboard,
               radius: widget.radius,
+              inside: widget.ringInside,
               child: child!,
             ),
           ),
