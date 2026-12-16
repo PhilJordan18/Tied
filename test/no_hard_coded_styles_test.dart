@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Acceptance criterion of #5: no hard-coded colours or text styles in
-/// screens. Screens live in `lib/features/`; colours and text styles come
+/// screens. Screens live in `lib/features/` and the shell in `lib/app/` (#4); colours and text styles come
 /// from `Theme.of(context)` or `TiedTheme.of(context)`. Adjusting a themed
 /// style with `copyWith` is allowed.
 final Map<String, RegExp> forbidden = {
@@ -55,13 +55,25 @@ void main() {
     );
   });
 
-  test('no screen under lib/features/ hard-codes a colour or a text style', () {
-    final files = Directory('lib/features')
-        .listSync(recursive: true)
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.dart'))
-        .toList();
-    expect(files, isNotEmpty, reason: 'lib/features/ holds the screens');
+  test('no screen under lib/features/ or lib/app/ hard-codes a colour or a '
+      'text style', () {
+    final files = [
+      for (final directory in ['lib/features', 'lib/app'])
+        ...Directory(directory)
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.dart')),
+    ];
+    expect(
+      files.where((f) => f.path.startsWith('lib/features')),
+      isNotEmpty,
+      reason: 'lib/features/ holds the screens',
+    );
+    expect(
+      files.where((f) => f.path.startsWith('lib/app')),
+      isNotEmpty,
+      reason: 'lib/app/ holds the shell (#4)',
+    );
 
     final found = <String>[
       for (final file in files)

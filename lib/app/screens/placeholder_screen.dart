@@ -1,0 +1,90 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../theme/tied_focus_ring.dart';
+import '../../theme/tied_tokens.dart';
+
+/// A page that only says where the person is, until its feature is built.
+class PlaceholderScreen extends StatelessWidget {
+  const PlaceholderScreen({
+    super.key,
+    required this.title,
+    required this.body,
+    this.back,
+    this.children = const [],
+  });
+
+  final String title;
+  final String body;
+
+  /// The back control of a page opened from another one.
+  final Widget? back;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.all(TiedSpacing.lg),
+      children: [
+        if (back != null) ...[
+          Align(alignment: Alignment.centerLeft, child: back),
+          const SizedBox(height: TiedSpacing.sm),
+        ],
+        PageHeading(title: title),
+        const SizedBox(height: TiedSpacing.xs),
+        Text(
+          body,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        if (children.isNotEmpty) const SizedBox(height: TiedSpacing.lg),
+        ...children,
+      ],
+    );
+  }
+}
+
+/// The title of a page: uppercase on screen, sentence case for a screen
+/// reader, and exposed as a heading.
+class PageHeading extends StatelessWidget {
+  const PageHeading({super.key, required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      header: true,
+      child: Text(
+        title.toUpperCase(),
+        semanticsLabel: title,
+        style: Theme.of(context).textTheme.headlineLarge,
+      ),
+    );
+  }
+}
+
+/// A back control that names where it leads: "‹ Profil".
+class BackLink extends StatelessWidget {
+  const BackLink({
+    super.key,
+    required this.destination,
+    required this.semanticsLabel,
+    required this.onTap,
+  });
+
+  final String destination;
+  final String semanticsLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return TiedFocusRing(
+      child: TextButton(
+        onPressed: onTap,
+        child: Text('‹ $destination', semanticsLabel: semanticsLabel),
+      ),
+    );
+  }
+}

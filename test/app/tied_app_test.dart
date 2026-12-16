@@ -1,0 +1,224 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tied/app/adaptive_shell.dart';
+import 'package:tied/app/app_language.dart';
+import 'package:tied/theme/appearance_mode.dart';
+import 'package:tied/theme/tied_tokens.dart';
+
+import '../support/fonts.dart';
+import 'support.dart';
+
+ColorScheme _scheme(WidgetTester tester) =>
+    Theme.of(tester.element(find.byType(AdaptiveShell))).colorScheme;
+
+void main() {
+  setUpAll(loadTiedFonts);
+
+  group('theme', () {
+    testWidgets('first launch is in Noir et blanc', (tester) async {
+      await pumpApp(tester, language: AppLanguage.fr);
+      final palette = TiedPalette.of(AppearanceMode.noirEtBlanc);
+      expect(_scheme(tester).surface, palette.background);
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor,
+        palette.background,
+      );
+    });
+
+    testWidgets('the saved mode is used from the first frame', (tester) async {
+      await pumpApp(
+        tester,
+        language: AppLanguage.fr,
+        stored: AppearanceMode.cacao,
+      );
+      expect(
+        _scheme(tester).primary,
+        TiedPalette.of(AppearanceMode.cacao).accent,
+      );
+    });
+
+    testWidgets(
+      'choosing a mode in /me/appearance recolours the shell at once',
+      (tester) async {
+        final store = await pumpApp(
+          tester,
+          language: AppLanguage.fr,
+          location: '/me/appearance',
+          size: const Size(390, 1600),
+        );
+        await tester.tap(find.byKey(const ValueKey('appearance-row-foret')));
+        await tester.pump();
+
+        final palette = TiedPalette.of(AppearanceMode.foret);
+        expect(store.read(), AppearanceMode.foret);
+        expect(_scheme(tester).primary, palette.accent);
+        expect(tester.widget<Material>(bar).color, palette.surface);
+        expect(location(tester), '/me/appearance', reason: 'the page stays');
+      },
+    );
+  });
+
+  group('language', () {
+    testWidgets('given explicitly, it does not read the device', (
+      tester,
+    ) async {
+      tester.platformDispatcher.localesTestValue = const [Locale('fr', 'CA')];
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      await pumpApp(tester, language: AppLanguage.en);
+      expect(heading(tester), 'Home');
+    });
+
+    for (final (locale, title) in [
+      (const Locale('fr', 'CA'), 'Accueil'),
+      (const Locale('fr', 'FR'), 'Accueil'),
+      (const Locale('en', 'CA'), 'Home'),
+      (const Locale('es', 'MX'), 'Home'),
+    ]) {
+      testWidgets(
+        'with no language given, a device in $locale shows "$title"',
+        (tester) async {
+          tester.platformDispatcher.localesTestValue = [locale];
+          addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+          await pumpApp(tester, language: null);
+          expect(heading(tester), title);
+        },
+      );
+    }
+
+    test('only the first device language counts', () {
+      expect(
+        AppLanguage.fromLocales(const [Locale('en'), Locale('fr')]),
+        AppLanguage.en,
+      );
+      expect(AppLanguage.fromLocales(const []), AppLanguage.en);
+    });
+
+    testWidgets('the language follows the device when it changes', (
+      tester,
+    ) async {
+      tester.platformDispatcher.localesTestValue = const [Locale('en')];
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      await pumpApp(tester, language: null, location: '/rooms');
+      expect(heading(tester), 'Rooms');
+
+      tester.platformDispatcher.localesTestValue = const [Locale('fr')];
+      await tester.pumpAndSettle();
+      expect(heading(tester), 'Salons');
+      expect(location(tester), '/rooms', reason: 'the page stays');
+    });
+  });
+
+  group('keyboard through a page', () {
+    testWidgets('Tab goes avatar, page controls, then the bar; and back', (
+      tester,
+    ) async {
+      await pumpApp(tester, language: AppLanguage.fr, location: '/me');
+      Future<String?> press(
+        LogicalKeyboardKey key, {
+        bool shift = false,
+      }) async {
+        if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+        await tester.sendKeyEvent(key);
+        if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+        await tester.pump();
+        return focusedLabel();
+      }
+
+      expect(await press(LogicalKeyboardKey.tab), 'nav-profile');
+      final inPage = await press(LogicalKeyboardKey.tab);
+      expect(inPage, isNot(startsWith('nav-')), reason: 'the Apparence button');
+      expect(await press(LogicalKeyboardKey.tab), 'nav-home');
+      expect(await press(LogicalKeyboardKey.tab, shift: true), inPage);
+      expect(await press(LogicalKeyboardKey.tab, shift: true), 'nav-profile');
+      expect(
+        await press(LogicalKeyboardKey.tab, shift: true),
+        'nav-myList',
+        reason: 'wraps round',
+      );
+
+      // The page control works from the keyboard.
+      await press(LogicalKeyboardKey.tab);
+      await press(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(location(tester), '/me/appearance');
+    });
+
+    testWidgets(
+      'the appearance selector stays one stop, then Tab reaches the bar',
+      (tester) async {
+        final store = await pumpApp(
+          tester,
+          language: AppLanguage.fr,
+          location: '/me/appearance',
+          size: const Size(390, 1600),
+        );
+        final stops = <String?>[];
+        for (var i = 0; i < 4; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          stops.add(focusedLabel());
+        }
+        expect(stops.first, 'nav-profile');
+        expect(stops.last, 'nav-home', reason: 'back link, selector, then bar');
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+        expect(store.read(), AppearanceMode.minuit);
+      },
+    );
+
+    testWidgets('pages of the other branches are not tab stops', (
+      tester,
+    ) async {
+      await pumpApp(tester, language: AppLanguage.fr, location: '/me');
+      await tester.tap(nav('home'));
+      await tester.pumpAndSettle();
+      final stops = <String?>[];
+      for (var i = 0; i < 5; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        stops.add(focusedLabel());
+      }
+      expect(stops, [
+        'nav-profile',
+        'nav-home',
+        'nav-rooms',
+        'nav-discover',
+        'nav-myList',
+      ]);
+    });
+  });
+
+  testWidgets('the browser tab names the page', (tester) async {
+    final titles = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'SystemChrome.setApplicationSwitcherDescription') {
+          titles.add((call.arguments as Map)['label'] as String);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await pumpApp(tester, language: AppLanguage.fr);
+    expect(titles.last, 'Accueil · Tied');
+    await tester.tap(nav('rooms'));
+    await tester.pumpAndSettle();
+    expect(titles.last, 'Salons · Tied');
+    await tester.tap(nav('profile'));
+    await tester.pumpAndSettle();
+    expect(titles.last, 'Profil · Tied');
+  });
+}

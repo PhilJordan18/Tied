@@ -1,0 +1,700 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/tied_focus_ring.dart';
+import '../theme/tied_theme.dart';
+import '../theme/tied_tokens.dart';
+import 'app_routes.dart';
+import 'shell_labels.dart';
+import 'width_class.dart';
+
+/// The frame around every page: a bottom bar under 840, a labelled rail from
+/// 840, and the avatar that opens the profile. The layout follows the width
+/// class alone; the page shown and its state are owned by the router.
+class AdaptiveShell extends StatefulWidget {
+  const AdaptiveShell({
+    super.key,
+    required this.labels,
+    required this.current,
+    required this.profileCurrent,
+    required this.onDestination,
+    required this.onProfile,
+    required this.child,
+  });
+
+  final ShellLabels labels;
+
+  /// The destination being shown, or null on the profile pages.
+  final AppDestination? current;
+
+  /// Whether the profile, or one of its pages, is being shown.
+  final bool profileCurrent;
+  final ValueChanged<AppDestination> onDestination;
+  final VoidCallback onProfile;
+  final Widget child;
+
+  /// Width of the rail.
+  static const double railWidth = 220;
+
+  @override
+  State<AdaptiveShell> createState() => _AdaptiveShellState();
+}
+
+class _AdaptiveShellState extends State<AdaptiveShell> {
+  // The focus nodes outlive the bar and the rail, so keyboard focus can be
+  // given back to the same destination when the layout switches.
+  final Map<AppDestination, FocusNode> _destinationNodes = {
+    for (final destination in AppDestination.values)
+      destination: FocusNode(debugLabel: 'nav-${destination.name}'),
+  };
+  final FocusNode _profileNode = FocusNode(debugLabel: 'nav-profile');
+
+  // Marks the page area, to list what can take focus inside it.
+  final FocusNode _contentNode = FocusNode(
+    debugLabel: 'shell-content',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
+  bool? _usedRail;
+
+  @override
+  void dispose() {
+    for (final node in _destinationNodes.values) {
+      node.dispose();
+    }
+    _profileNode.dispose();
+    _contentNode.dispose();
+    super.dispose();
+  }
+
+  /// What can take focus in the page on screen, in reading order. Pages kept
+  /// alive by the other branches are off stage and left out.
+  List<FocusNode> _contentStops() {
+    bool onStage(FocusNode node) {
+      final context = node.context;
+      if (context == null) return false;
+      var visible = true;
+      context.visitAncestorElements((element) {
+        final widget = element.widget;
+        if (widget is Offstage && widget.offstage) visible = false;
+        return visible && widget is! AdaptiveShell;
+      });
+      return visible;
+    }
+
+    final stops = _contentNode.traversalDescendants
+        .where((node) => node is! FocusScopeNode && onStage(node))
+        .toList();
+    if (stops.length < 2) return stops;
+    return ReadingOrderTraversalPolicy()
+        .sortDescendants(stops, stops.first)
+        .toList();
+  }
+
+  /// Tab order of the whole frame, in reading order: the rail, then the
+  /// page; or the avatar, the page, then the bottom bar.
+  ///
+  /// Each page lives in the focus scope of its own navigator, and Tab does
+  /// not leave a scope by itself: without this, the keyboard would never
+  /// reach the bar or the rail from a page.
+  void _moveFocus({required bool forward}) {
+    final destinations = _destinationNodes.values;
+    final order = _usedRail ?? false
+        ? [...destinations, _profileNode, ..._contentStops()]
+        : [_profileNode, ..._contentStops(), ...destinations];
+    final at = order.indexOf(FocusManager.instance.primaryFocus!);
+    final next = forward
+        ? (at + 1) % order.length
+        : (at <= 0 ? order.length - 1 : at - 1);
+    final node = order[next]..requestFocus();
+    final context = node.context;
+    if (context != null) {
+      Scrollable.ensureVisible(
+        context,
+        alignmentPolicy: forward
+            ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+            : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      );
+    }
+  }
+
+  void _keepFocusAcross(bool usesRail) {
+    final before = _usedRail;
+    _usedRail = usesRail;
+    if (before == null || before == usesRail) return;
+    for (final node in [..._destinationNodes.values, _profileNode]) {
+      if (node.hasPrimaryFocus) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) node.requestFocus();
+        });
+        return;
+      }
+    }
+  }
+
+  /// Runs [action] for the control of [node]. Opening a page moves focus to
+  /// that page; when the control was operated from the keyboard, focus is
+  /// given back to it, so the person keeps their place in the navigation.
+  void _activate(FocusNode node, VoidCallback action) {
+    final hadFocus = node.hasPrimaryFocus;
+    action();
+    if (!hadFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) node.requestFocus();
+    });
+  }
+
+  void _openDestination(AppDestination destination) => _activate(
+    _destinationNodes[destination]!,
+    () => widget.onDestination(destination),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final widthClass = WidthClass.of(
+      media.size.width,
+      textScale: media.textScaler.scale(100) / 100,
+    );
+    _keepFocusAcross(widthClass.usesRail);
+
+    final scheme = Theme.of(context).colorScheme;
+    final avatar = _AvatarButton(
+      label: widget.labels.profileAndSettings,
+      selected: widget.profileCurrent,
+      showLabel: widthClass == WidthClass.large,
+      focusNode: _profileNode,
+      onTap: () => _activate(_profileNode, widget.onProfile),
+    );
+
+    final page = Focus(focusNode: _contentNode, child: widget.child);
+
+    final Widget body;
+    if (widthClass.usesRail) {
+      body = Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: widthClass == WidthClass.large
+                ? WidthClass.largeCap
+                : double.infinity,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Rail(
+                labels: widget.labels,
+                current: widget.current,
+                nodes: _destinationNodes,
+                onDestination: _openDestination,
+                avatar: avatar,
+              ),
+              Expanded(child: page),
+            ],
+          ),
+        ),
+      );
+    } else {
+      body = Column(
+        children: [
+          _TopBar(labels: widget.labels, avatar: avatar),
+          Expanded(
+            child: widthClass == WidthClass.medium
+                ? Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: WidthClass.mediumContent,
+                      ),
+                      child: page,
+                    ),
+                  )
+                : page,
+          ),
+          _BottomBar(
+            labels: widget.labels,
+            current: widget.current,
+            nodes: _destinationNodes,
+            onDestination: _openDestination,
+          ),
+        ],
+      );
+    }
+
+    return Actions(
+      actions: {
+        NextFocusIntent: CallbackAction<NextFocusIntent>(
+          onInvoke: (_) => _moveFocus(forward: true),
+        ),
+        PreviousFocusIntent: CallbackAction<PreviousFocusIntent>(
+          onInvoke: (_) => _moveFocus(forward: false),
+        ),
+      },
+      child: Scaffold(
+        backgroundColor: scheme.surface,
+        // The bar paints under the home indicator; its items stay above it.
+        body: SafeArea(bottom: widthClass.usesRail, child: body),
+      ),
+    );
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.labels, required this.avatar});
+
+  final ShellLabels labels;
+  final Widget avatar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        TiedSpacing.lg,
+        TiedSpacing.sm,
+        TiedSpacing.sm,
+        TiedSpacing.xs,
+      ),
+      child: Row(
+        children: [
+          Expanded(child: _Wordmark(labels: labels)),
+          avatar,
+        ],
+      ),
+    );
+  }
+}
+
+class _Wordmark extends StatelessWidget {
+  const _Wordmark({required this.labels});
+
+  final ShellLabels labels;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      labels.appName.toUpperCase(),
+      semanticsLabel: labels.appName,
+      style: Theme.of(context).textTheme.titleLarge,
+    );
+  }
+}
+
+TextStyle _navStyle(BuildContext context, Color color) =>
+    TiedTheme.of(context).overline.copyWith(fontSize: 16, color: color);
+
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({
+    required this.labels,
+    required this.current,
+    required this.nodes,
+    required this.onDestination,
+  });
+
+  final ShellLabels labels;
+  final AppDestination? current;
+  final Map<AppDestination, FocusNode> nodes;
+  final ValueChanged<AppDestination> onDestination;
+
+  static const double _cellPadding = 2 * TiedSpacing.xs;
+
+  /// Width of each label on one line, with the padding of its cell.
+  List<double> _cellWidths(BuildContext context) {
+    final style = _navStyle(context, Theme.of(context).colorScheme.primary);
+    final scaler = MediaQuery.textScalerOf(context);
+    return [
+      for (final destination in AppDestination.values)
+        _lineWidth(
+              labels.destination(destination).toUpperCase(),
+              style,
+              scaler,
+              Directionality.of(context),
+            ) +
+            _cellPadding,
+    ];
+  }
+
+  static double _lineWidth(
+    String text,
+    TextStyle style,
+    TextScaler scaler,
+    TextDirection direction,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: direction,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width.ceilToDouble();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget item(AppDestination destination, int flex) => Expanded(
+      flex: flex,
+      child: _NavItem(
+        id: destination.name,
+        label: labels.destination(destination),
+        selected: destination == current,
+        rail: false,
+        focusNode: nodes[destination]!,
+        onTap: () => onDestination(destination),
+      ),
+    );
+    Widget row(Iterable<AppDestination> destinations, [List<int>? flex]) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final destination in destinations)
+          item(destination, flex?[destination.index] ?? 1),
+      ],
+    );
+
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: labels.navigation,
+      child: Material(
+        key: const ValueKey('shell-bar'),
+        color: scheme.surfaceContainer,
+        child: SafeArea(
+          top: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // Labels are never cut. Four equal cells when every label fits
+              // in a quarter; cells as wide as their labels when only the sum
+              // fits; two rows of two otherwise.
+              final cells = _cellWidths(context);
+              final width = constraints.maxWidth;
+              if (cells.every((cell) => cell <= width / cells.length)) {
+                return row(AppDestination.values);
+              }
+              if (cells.fold(0.0, (sum, cell) => sum + cell) <= width) {
+                return row(AppDestination.values, [
+                  for (final cell in cells) cell.round(),
+                ]);
+              }
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  row(AppDestination.values.take(2)),
+                  row(AppDestination.values.skip(2)),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Rail extends StatelessWidget {
+  const _Rail({
+    required this.labels,
+    required this.current,
+    required this.nodes,
+    required this.onDestination,
+    required this.avatar,
+  });
+
+  final ShellLabels labels;
+  final AppDestination? current;
+  final Map<AppDestination, FocusNode> nodes;
+  final ValueChanged<AppDestination> onDestination;
+  final Widget avatar;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: labels.navigation,
+      child: Material(
+        key: const ValueKey('shell-rail'),
+        color: scheme.surfaceContainer,
+        child: SizedBox(
+          width: AdaptiveShell.railWidth,
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: const EdgeInsets.all(TiedSpacing.md),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight - 2 * TiedSpacing.md,
+                ),
+                child: IntrinsicHeight(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(TiedSpacing.sm),
+                        child: _Wordmark(labels: labels),
+                      ),
+                      const SizedBox(height: TiedSpacing.lg),
+                      for (final destination in AppDestination.values) ...[
+                        _NavItem(
+                          id: destination.name,
+                          label: labels.destination(destination),
+                          selected: destination == current,
+                          rail: true,
+                          focusNode: nodes[destination]!,
+                          onTap: () => onDestination(destination),
+                        ),
+                        const SizedBox(height: TiedSpacing.sm),
+                      ],
+                      const Spacer(),
+                      const SizedBox(height: TiedSpacing.lg),
+                      Align(alignment: Alignment.centerLeft, child: avatar),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One destination. The current one is told without colour: a bar under the
+/// label in the bottom bar, a filled row in the rail, and the selected state
+/// for assistive technology.
+class _NavItem extends StatelessWidget {
+  const _NavItem({
+    required this.id,
+    required this.label,
+    required this.selected,
+    required this.rail,
+    required this.focusNode,
+    required this.onTap,
+  });
+
+  final String id;
+  final String label;
+  final bool selected;
+  final bool rail;
+  final FocusNode focusNode;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final Color textColor;
+    final Widget content;
+    if (rail) {
+      textColor = selected ? scheme.onPrimary : scheme.onSurfaceVariant;
+      content = Container(
+        constraints: const BoxConstraints(minHeight: TiedSizes.button),
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(
+          horizontal: TiedSpacing.md,
+          vertical: TiedSpacing.sm,
+        ),
+        child: Text(label.toUpperCase(), style: _navStyle(context, textColor)),
+      );
+    } else {
+      textColor = selected ? scheme.primary : scheme.onSurfaceVariant;
+      content = Container(
+        key: ValueKey('nav-indicator-$id'),
+        constraints: const BoxConstraints(minHeight: TiedSizes.button),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(
+          horizontal: TiedSpacing.xs,
+          vertical: TiedSpacing.sm,
+        ),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              // Same width in both states, so the label does not move.
+              color: selected ? scheme.primary : TiedColors.none,
+              width: TiedSizes.focusRingWidth,
+            ),
+          ),
+        ),
+        child: Text(
+          label.toUpperCase(),
+          textAlign: TextAlign.center,
+          style: _navStyle(context, textColor),
+        ),
+      );
+    }
+
+    return _NavControl(
+      focusNode: focusNode,
+      label: label,
+      selected: selected,
+      radius: rail ? TiedRadii.control : 0,
+      onTap: onTap,
+      child: Material(
+        key: ValueKey('nav-$id'),
+        color: rail && selected ? scheme.primary : TiedColors.none,
+        borderRadius: rail ? BorderRadius.circular(TiedRadii.control) : null,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(focusNode: focusNode, onTap: onTap, child: content),
+      ),
+    );
+  }
+}
+
+/// The avatar opens the profile. On the profile pages it carries a ring, so
+/// the current place is told by a shape as well.
+class _AvatarButton extends StatelessWidget {
+  const _AvatarButton({
+    required this.label,
+    required this.selected,
+    required this.showLabel,
+    required this.focusNode,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final bool showLabel;
+  final FocusNode focusNode;
+  final VoidCallback onTap;
+
+  static const double _disc = 38;
+  static const double _ringGap = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = TiedTheme.of(context).palette;
+    final disc = Container(
+      key: const ValueKey('nav-profile-ring'),
+      padding: const EdgeInsets.all(_ringGap),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          // Same width in both states, so the avatar does not move.
+          color: selected ? theme.colorScheme.outline : TiedColors.none,
+          width: TiedSizes.stateOutline,
+        ),
+      ),
+      child: Container(
+        width: _disc,
+        height: _disc,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: palette.avatarFill,
+        ),
+        child: Icon(Icons.person_outline, size: 22, color: palette.onAvatar),
+      ),
+    );
+
+    return _NavControl(
+      focusNode: focusNode,
+      label: label,
+      selected: selected,
+      radius: TiedSizes.button / 2,
+      onTap: onTap,
+      child: Material(
+        key: const ValueKey('nav-profile'),
+        color: TiedColors.none,
+        borderRadius: BorderRadius.circular(TiedSizes.button / 2),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          focusNode: focusNode,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: TiedSizes.button,
+              minHeight: TiedSizes.button,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                disc,
+                if (showLabel) ...[
+                  const SizedBox(width: TiedSpacing.sm),
+                  Flexible(
+                    child: Text(label, style: theme.textTheme.bodySmall),
+                  ),
+                  const SizedBox(width: TiedSpacing.sm),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One navigation control: a single semantic node (a button with its name,
+/// its selected state and whether it has keyboard focus) and the focus ring.
+///
+/// The ring follows the focus node itself, which outlives the bar and the
+/// rail, so it is still drawn after the layout switches.
+class _NavControl extends StatefulWidget {
+  const _NavControl({
+    required this.focusNode,
+    required this.label,
+    required this.selected,
+    required this.radius,
+    required this.onTap,
+    required this.child,
+  });
+
+  final FocusNode focusNode;
+  final String label;
+  final bool selected;
+  final double radius;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_NavControl> createState() => _NavControlState();
+}
+
+class _NavControlState extends State<_NavControl> {
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addHighlightModeListener(_onHighlightMode);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onHighlightMode);
+    super.dispose();
+  }
+
+  void _onHighlightMode(FocusHighlightMode mode) {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.focusNode,
+      builder: (context, child) {
+        final focused = widget.focusNode.hasFocus;
+        final keyboard =
+            FocusManager.instance.highlightMode ==
+            FocusHighlightMode.traditional;
+        return Semantics(
+          container: true,
+          button: true,
+          selected: widget.selected,
+          focusable: true,
+          focused: focused,
+          label: widget.label,
+          onTap: widget.onTap,
+          child: ExcludeSemantics(
+            child: TiedFocusRingBox(
+              visible: focused && keyboard,
+              radius: widget.radius,
+              child: child!,
+            ),
+          ),
+        );
+      },
+      child: widget.child,
+    );
+  }
+}
