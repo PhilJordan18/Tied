@@ -67,7 +67,7 @@ Each line says who ran what, where. A CI runner, a Mac and a physical device are
 | Web in a browser | Not validated yet | — | — | — |
 | Android emulator or device | Not validated yet | — | — | — |
 | Physical iPhone | Not validated yet | — | — | — |
-| CI runner | No workflow yet | — | — | — |
+| CI runner | Workflow `ci`: runs recorded in [#90](https://github.com/PhilJordan18/Tied/pull/90); the result of a change is its `ci-ok` check | GitHub Actions | `ubuntu-26.04`, `macos-26-arm64` for iOS | see the run |
 
 Remaining baseline validations are tracked in [#78](https://github.com/PhilJordan18/Tied/issues/78).
 
