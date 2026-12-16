@@ -78,16 +78,33 @@ Choose tests by actual risk.
 
 ## CI policy
 
-No workflow exists yet ([#75](https://github.com/PhilJordan18/Tied/issues/75)). Workflows will have to trigger on PRs whose base is `dev`. The intended shape is proportionate to the change:
+Two workflows run on GitHub ([#75](https://github.com/PhilJordan18/Tied/issues/75)). They are proportionate to the change: a job runs only if the files it covers changed.
 
-| Change | Checks |
-|---|---|
-| Documentation only | None that start Flutter |
-| Dart logic or UI | Format, `flutter analyze`, `flutter test`, web build |
-| Migration or RLS | Local Supabase reset and permission tests |
-| Native plugin or platform folder | Android build; iOS build on demand |
+`.github/workflows/ci.yml` runs on every pull request (opened, new commits, reopened, ready for review), whatever its base, and on every push to `dev` and `main`.
 
-Expensive triggers (macOS runners, native builds) must be justified in the workflow file.
+| Change | Job | Checks |
+|---|---|---|
+| Anything | `changes` | Classifies the changed files; checks that the Flutter version of the workflow equals the one in the README |
+| Documentation (`docs/`, `*.md`, `.github/`, agent folders) | `docs` | Relative Markdown links, `tool/check_design_docs.py`. Flutter is not installed |
+| Dart logic or UI (everything not listed elsewhere, including a file nobody classified) | `dart` | CI script tests, format, `flutter analyze`, localisation, `flutter test --exclude-tags golden`, `flutter build web` |
+| Migration or RLS (`supabase/`) | none yet | Local Supabase reset and permission tests: job delivered by the second pull request of #75, after [#71](https://github.com/PhilJordan18/Tied/issues/71). Until then the run only prints a notice |
+| `android/`, or a change in the set of native Android plugins | `android` | `flutter build apk --debug` on Linux |
+| `ios/`, or a change in the set of native iOS plugins | `ios` | `flutter build ios --debug --no-codesign` on macOS |
+| The CI itself (`.github/workflows/`, `.github/actions/`, `tool/ci/`) | `docs`, `dart`, `android` | Every Linux check |
+| Always | `ci-ok` | The single result of the run |
+
+Rules to read a run:
+
+- **`ci-ok` is the result.** It is red if a job failed, was cancelled or timed out, or if `changes` did not succeed. A skipped job is normal: its files did not change.
+- **No run is not a green run.** A pull request in conflict with its base has no merge commit, so GitHub starts nothing and `ci-ok` is absent. Resolve the conflict first.
+- **Native plugins.** When `pubspec.lock` changes, `dart` compares the plugins that have native code, per platform, by name and version, between the base and the change. A pure-Dart package starts no native build; a new or upgraded native plugin starts the build of its platform.
+- **macOS is never a default.** The `ios` job does not run on a CI change, on a new branch or after a forced push. Those cases run every Linux check only.
+- **Native build on demand.** Add the label `ci:ios` or `ci:android` to a pull request: `.github/workflows/native-on-demand.yml` builds that platform at once, and the next pushes to the pull request build it again inside `ci.yml` while the label stays. A red on-demand build does not make `ci-ok` red; read it on its own. Any other label starts a run of that workflow in which every job is skipped.
+- **Infrastructure or project.** A native job has two phases. *Environment* installs Flutter and describes the runner: a failure there, or a job that never starts, is infrastructure. *Build* is the single build command: a failure there is the project.
+- **Missing translation.** `flutter gen-l10n` exits 0 when a key has no translation; `tool/ci/check_l10n.py` reads its report and fails, naming the locale and the key. Before the localisation is set up ([#8](https://github.com/PhilJordan18/Tied/issues/8)) the step says so and passes.
+- **Golden tests.** They carry the tag `golden` and are compared on a Mac only, because fonts render differently on Linux. CI runs `flutter test --exclude-tags golden`; contrast tests are not golden tests and run in CI. On a Mac, plain `flutter test` includes the goldens.
+
+The workflows use `pull_request` only, a read-only token and no secret, and pin every action to a commit: a pull request from a fork runs the same checks without access to anything. Expensive triggers (macOS runners, native builds) are justified in the workflow file.
 
 ## Evidence
 

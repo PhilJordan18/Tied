@@ -1,0 +1,29 @@
+name: Set up Flutter
+description: Installs the pinned Flutter SDK (tag, then commit check) and restores the pub cache.
+inputs:
+  version:
+    description: Flutter version tag
+    required: true
+  commit:
+    description: Commit the tag must point to
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Restore the Flutter SDK
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/flutter-sdk
+        key: flutter-${{ runner.os }}-${{ runner.arch }}-${{ inputs.commit }}
+    - name: Install Flutter ${{ inputs.version }}
+      shell: bash
+      run: bash tool/ci/install_flutter.sh "${{ inputs.version }}" "${{ inputs.commit }}" "$HOME/flutter-sdk"
+    - name: Restore the pub cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.pub-cache
+        key: pub-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}
+        restore-keys: pub-${{ runner.os }}-${{ runner.arch }}-
+    - name: Flutter version
+      shell: bash
+      run: flutter --version
