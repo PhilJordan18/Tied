@@ -71,10 +71,6 @@ jobs:
           echo "Changed files:"; cat "$RUNNER_TEMP/changed.txt"
           echo "Categories:"; cat "$RUNNER_TEMP/categories.txt"
           cat "$RUNNER_TEMP/categories.txt" >> "$GITHUB_OUTPUT"
-      - name: Supabase changes have no job yet
-        if: steps.classify.outputs.supabase == 'true'
-        run: |
-          echo "::notice::supabase: changed, no job yet (#75, second pull request, after #71)."
 
   docs:
     needs: changes
@@ -147,6 +143,25 @@ jobs:
           (cd "$RUNNER_TEMP/base" && flutter pub get)
           python3 tool/ci/plugin_sets.py "$RUNNER_TEMP/base" . | tee -a "$GITHUB_OUTPUT"
 
+  supabase:
+    needs: changes
+    # Migrations: only when supabase/ changed, or the CI itself (the job has to
+    # prove itself). A Linux runner with Docker starts the disposable local
+    # stack `tied-test`: local keys only, no secret, no remote project.
+    if: needs.changes.outputs.supabase == 'true' || needs.changes.outputs.ci == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Migration file names
+        run: python3 tool/ci/check_migrations.py
+      # Two phases, as for the native builds: a failure in Environment is
+      # infrastructure, a failure in the replay is the project.
+      - name: Environment
+        run: tool/ci/supabase_replay.sh --environment
+      - name: Replay the migrations
+        run: tool/ci/supabase_replay.sh
+
   android:
     needs: [changes, dart]
     # Android: only when the Gradle project can have changed. That is the
@@ -188,7 +203,7 @@ jobs:
     # The single result of the run. Red if any job failed or was cancelled, or
     # if `changes` did not succeed. No run at all (for example a pull request
     # in conflict has no merge commit) means no `ci-ok`: absent is not green.
-    needs: [changes, docs, dart, android, ios]
+    needs: [changes, docs, dart, supabase, android, ios]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

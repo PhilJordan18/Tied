@@ -87,10 +87,10 @@ Two workflows run on GitHub ([#75](https://github.com/PhilJordan18/Tied/issues/7
 | Anything | `changes` | Classifies the changed files; checks that the Flutter version of the workflow equals the one in the README |
 | Documentation (`docs/`, `*.md`, `.github/`, agent folders) | `docs` | Relative Markdown links, `tool/check_design_docs.py`. Flutter is not installed |
 | Dart logic or UI (everything not listed elsewhere, including a file nobody classified) | `dart` | CI script tests, format, `flutter analyze`, localisation, `flutter test --exclude-tags golden`, `flutter build web` |
-| Migration or RLS (`supabase/`) | none yet | Local Supabase reset and permission tests: job delivered by the second pull request of #75, after [#71](https://github.com/PhilJordan18/Tied/issues/71). Until then the run only prints a notice |
+| Migration or RLS (`supabase/`) | `supabase` | Migration file names; then, on the disposable local stack `tied-test`, the migrations apply at start and again after `db reset`, and the applied versions equal the files. Permission tests join this job with [#73](https://github.com/PhilJordan18/Tied/issues/73) |
 | `android/`, or a change in the set of native Android plugins | `android` | `flutter build apk --debug` on Linux |
 | `ios/`, or a change in the set of native iOS plugins | `ios` | `flutter build ios --debug --no-codesign` on macOS |
-| The CI itself (`.github/workflows/`, `.github/actions/`, `tool/ci/`) | `docs`, `dart`, `android` | Every Linux check |
+| The CI itself (`.github/workflows/`, `.github/actions/`, `tool/ci/`) | `docs`, `dart`, `supabase`, `android` | Every Linux check |
 | Always | `ci-ok` | The single result of the run |
 
 Rules to read a run:
@@ -103,6 +103,7 @@ Rules to read a run:
 - **Infrastructure or project.** A native job has two phases. *Environment* installs Flutter and describes the runner: a failure there, or a job that never starts, is infrastructure. *Build* is the single build command: a failure there is the project.
 - **Missing translation.** `flutter gen-l10n` exits 0 when a key has no translation; `tool/ci/check_l10n.py` reads its report and fails, naming the locale and the key. Before the localisation is set up ([#8](https://github.com/PhilJordan18/Tied/issues/8)) the step says so and passes.
 - **Golden tests.** They carry the tag `golden` and are compared on a Mac only, because fonts render differently on Linux. CI runs `flutter test --exclude-tags golden`; contrast tests are not golden tests and run in CI. On a Mac, plain `flutter test` includes the goldens.
+- **Migrations.** `tool/ci/supabase_replay.sh` follows the disposable-stack commands of the README, with the Supabase CLI version the README pins, and runs the same way on a Mac with Docker. *Environment* describes the runner. In *Replay the migrations*, a failure that shows an SQL error on a migration is the project; any other failure there (an image that cannot be pulled, a container that does not become healthy) is infrastructure, and the job says which: run it again. The stack is local: no secret, no hosted project. The CLI output is kept out of the log because it prints local keys; on failure it is shown with every value that has the shape of a key or a credential replaced. A green job says the migrations replay from an empty database, not that permissions are right.
 
 The workflows use `pull_request` only, a read-only token and no secret, and pin every action to a commit: a pull request from a fork runs the same checks without access to anything. Expensive triggers (macOS runners, native builds) are justified in the workflow file.
 

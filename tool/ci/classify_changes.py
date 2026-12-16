@@ -46,7 +46,6 @@ def everything():
     """New branch or forced push: every Linux check runs; `ios` keeps its own triggers."""
     found = {name: True for name in CATEGORIES}
     found['ios'] = False
-    found['supabase'] = False
     return found
 
 

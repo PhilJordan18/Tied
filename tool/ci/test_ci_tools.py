@@ -4,7 +4,7 @@ import json, os, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-import check_flutter_version, check_l10n, check_links, ci_ok, classify_changes, plugin_sets  # noqa: E402
+import check_flutter_version, check_l10n, check_links, check_migrations, ci_ok, classify_changes, plugin_sets, redact  # noqa: E402
 
 
 def on(found):
@@ -60,8 +60,8 @@ class ClassifyChanges(unittest.TestCase):
     def test_prefix_is_a_folder_not_a_name(self):
         self.assertEqual(on(classify_changes.classify(['docs_old/file.txt', 'iosx/file'])), ['dart'])
 
-    def test_everything_leaves_ios_and_supabase_to_their_own_triggers(self):
-        self.assertEqual(on(classify_changes.everything()), ['android', 'ci', 'dart', 'docs', 'lock'])
+    def test_everything_is_every_linux_check_and_leaves_ios_to_its_own_triggers(self):
+        self.assertEqual(on(classify_changes.everything()), ['android', 'ci', 'dart', 'docs', 'lock', 'supabase'])
 
 
 class PluginSets(unittest.TestCase):
@@ -169,19 +169,90 @@ class CheckLinks(unittest.TestCase):
 
 
 class CheckFlutterVersion(unittest.TestCase):
-    def repo(self, readme, workflow):
+    COMMIT = 'ae9b586f34a8443573f82ef57c3bf914a908cbf7'
+
+    def repo(self, readme, workflow, on_demand=None, on_demand_commit=None):
         root = tempfile.mkdtemp()
         os.makedirs(os.path.join(root, '.github', 'workflows'))
         with open(os.path.join(root, 'README.md'), 'w', encoding='utf-8') as handle:
             handle.write('Requires Flutter %s (Dart 3.14.0).\n' % readme)
         with open(os.path.join(root, '.github', 'workflows', 'ci.yml'), 'w', encoding='utf-8') as handle:
-            handle.write('env:\n  FLUTTER_VERSION: %s\n' % workflow)
+            handle.write('env:\n  FLUTTER_VERSION: %s\n  FLUTTER_COMMIT: %s\n' % (workflow, self.COMMIT))
+            handle.write('jobs:\n  a:\n    with:\n      flutter-version: ${{ needs.changes.outputs.flutter-version }}\n')
+        if on_demand:
+            with open(os.path.join(root, '.github', 'workflows', 'native-on-demand.yml'), 'w', encoding='utf-8') as handle:
+                handle.write('jobs:\n  a:\n    with:\n      flutter-version: "%s"\n      flutter-commit: %s\n'
+                             % (on_demand, on_demand_commit or self.COMMIT))
         return root
 
     def test_same_and_different(self):
         self.assertEqual(check_flutter_version.versions(self.repo('3.50.1', '3.50.1')), ('3.50.1', '3.50.1'))
         readme, workflow = check_flutter_version.versions(self.repo('3.50.0', '3.50.1'))
         self.assertNotEqual(readme, workflow)
+
+    def test_no_problem_when_every_file_agrees(self):
+        self.assertEqual(check_flutter_version.problems(self.repo('3.50.1', '3.50.1', '3.50.1')), [])
+
+    def test_readme_that_differs_is_named(self):
+        self.assertIn('README.md says 3.50.0', check_flutter_version.problems(self.repo('3.50.0', '3.50.1'))[0])
+
+    def test_literal_version_in_another_workflow_is_checked(self):
+        found = check_flutter_version.problems(self.repo('3.50.1', '3.50.1', '3.49.0'))
+        self.assertEqual(len(found), 1)
+        self.assertIn('native-on-demand.yml writes the Flutter version 3.49.0', found[0])
+
+    def test_literal_commit_in_another_workflow_is_checked(self):
+        found = check_flutter_version.problems(self.repo('3.50.1', '3.50.1', '3.50.1', '0' * 40))
+        self.assertEqual(len(found), 1)
+        self.assertIn('writes the Flutter commit', found[0])
+
+
+class CheckMigrations(unittest.TestCase):
+    def test_valid_names(self):
+        self.assertEqual(check_migrations.problems(['20261201155433_initial.sql', '20261202090000_add_rooms_2.sql']), [])
+
+    def test_name_outside_the_convention(self):
+        for name in ('initial.sql', '202612011554_initial.sql', '20261201155433_Initial.sql',
+                     '20261201155433-initial.sql', '20261201155433_initial.SQL', '20261201155433_.sql'):
+            self.assertEqual(len(check_migrations.problems([name])), 1, name)
+
+    def test_version_that_is_not_a_date(self):
+        self.assertIn('not a date', check_migrations.problems(['20261332250000_initial.sql'])[0])
+
+    def test_two_files_with_the_same_version(self):
+        found = check_migrations.problems(['20261201155433_a.sql', '20261201155433_b.sql'])
+        self.assertEqual(found, ['20261201155433_b.sql: same version as 20261201155433_a.sql'])
+
+
+class Redact(unittest.TestCase):
+    def test_values_are_replaced_by_their_shape(self):
+        # Built here, not written out: nothing in this file has the shape of a key.
+        for secret in ('eyJ' + 'a' * 20 + '.' + 'eyJ' + 'b' * 20 + '.' + 'c' * 20,
+                       'sb_' + 'secret_' + 'x' * 30,
+                       'sb_' + 'publishable_' + 'y' * 30,
+                       'postgresql://' + 'user:word' + '@127.0.0.1:55322/postgres',
+                       '0123456789abcdef' * 4):
+            shown = redact.redact('Value: %s\n' % secret)
+            self.assertEqual(shown, 'Value: [redacted]\n', secret)
+
+    def test_errors_that_only_name_a_key_stay_readable(self):
+        for line in ('ERROR: duplicate key value violates unique constraint "t_pkey" (SQLSTATE 23505)',
+                     'ERROR: insert or update on table "a" violates foreign key constraint "a_b_fkey"',
+                     'Applying migration 20261201155433_initial.sql...',
+                     'API URL: http://127.0.0.1:55321',
+                     'supabase_db_tied-test container is not ready: unhealthy'):
+            self.assertEqual(redact.redact(line), line)
+
+    def test_compact_json_keeps_what_is_not_a_credential(self):
+        line = '{"API_URL":"http://127.0.0.1:55321","DB_URL":"postgresql://' + 'user:word' + '@127.0.0.1:55322/postgres","REGION":"local"}'
+        self.assertEqual(redact.redact(line), '{"API_URL":"http://127.0.0.1:55321","DB_URL":"[redacted]","REGION":"local"}')
+
+    def test_same_literal_twice_is_reported_once(self):
+        root = CheckFlutterVersion().repo('3.50.1', '3.50.1', '3.49.0')
+        path = os.path.join(root, '.github', 'workflows', 'native-on-demand.yml')
+        with open(path, 'a', encoding='utf-8') as handle:
+            handle.write('  b:\n    with:\n      flutter-version: "3.49.0"\n')
+        self.assertEqual(len(check_flutter_version.problems(root)), 1)
 
 
 if __name__ == '__main__':
