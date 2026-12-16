@@ -1,24 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../features/appearance/appearance_labels.dart';
-import '../../features/appearance/appearance_screen.dart';
+import '../../l10n/app_localizations.dart';
 import '../../theme/tied_tokens.dart';
-import '../shell_labels.dart';
 import 'placeholder_screen.dart';
 
-/// Hosts the appearance selector of #5 inside the shell, under a back
-/// control that names the profile.
-class AppearancePage extends StatelessWidget {
-  const AppearancePage({
+/// Hosts a page of the profile (the appearance selector, the language
+/// choice) inside the shell, under a back control that names the profile.
+class ProfileSubPage extends StatelessWidget {
+  const ProfileSubPage({
     super.key,
     required this.labels,
-    required this.language,
     required this.onBack,
+    required this.child,
   });
 
-  final ShellLabels labels;
-  final AppearanceLanguage language;
+  final AppLocalizations labels;
   final VoidCallback onBack;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
@@ -33,12 +31,12 @@ class AppearancePage extends StatelessWidget {
             0,
           ),
           child: BackLink(
-            destination: labels.profile,
-            semanticsLabel: labels.backToProfile,
+            destination: labels.shellProfile,
+            semanticsLabel: labels.shellBackToProfile,
             onTap: onBack,
           ),
         ),
-        Expanded(child: AppearanceScreen(language: language)),
+        Expanded(child: child),
       ],
     );
   }

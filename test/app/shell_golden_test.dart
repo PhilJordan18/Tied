@@ -3,7 +3,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tied/app/app_language.dart';
+import 'package:tied/features/language/app_language.dart';
 import 'package:tied/app/tied_app.dart';
 import 'package:tied/theme/appearance_mode.dart';
 

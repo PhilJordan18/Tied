@@ -1,0 +1,284 @@
+{
+  "@@locale": "en",
+  "appName": "Tied",
+  "@appName": {
+    "description": "Name of the app, never translated."
+  },
+  "shellNavigation": "Main navigation",
+  "@shellNavigation": {
+    "description": "Name of the bottom bar or rail for assistive technology."
+  },
+  "shellHome": "Home",
+  "@shellHome": {
+    "description": "Destination."
+  },
+  "shellRooms": "Rooms",
+  "@shellRooms": {
+    "description": "Destination. A room is a group of members who watch together."
+  },
+  "shellDiscover": "Discover",
+  "@shellDiscover": {
+    "description": "Destination."
+  },
+  "shellMyList": "My list",
+  "@shellMyList": {
+    "description": "Destination."
+  },
+  "shellProfileAndSettings": "Profile and settings",
+  "@shellProfileAndSettings": {
+    "description": "Name of the avatar button."
+  },
+  "shellProfile": "Profile",
+  "@shellProfile": {
+    "description": "Title of the profile page until the display name exists."
+  },
+  "shellAppearance": "Appearance",
+  "@shellAppearance": {
+    "description": "Button on the profile page and browser tab title."
+  },
+  "shellLanguage": "Language",
+  "@shellLanguage": {
+    "description": "Button on the profile page and browser tab title."
+  },
+  "shellPlaceholderBody": "This screen is coming soon.",
+  "@shellPlaceholderBody": {
+    "description": "Body of a page that is not built yet."
+  },
+  "shellBackToProfile": "Back to Profile",
+  "@shellBackToProfile": {
+    "description": "What a screen reader says for the back control of a profile page."
+  },
+  "shellPageTitle": "{page} · {app}",
+  "@shellPageTitle": {
+    "description": "Browser tab title.",
+    "placeholders": {
+      "page": {
+        "type": "String"
+      },
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "shellNotFoundTitle": "Page not found",
+  "@shellNotFoundTitle": {
+    "description": "Title of the page shown for an unknown address."
+  },
+  "shellNotFoundBody": "This address does not lead to any screen in Tied.",
+  "shellNotFoundAction": "Go to Home",
+  "appearanceTitle": "Appearance",
+  "@appearanceTitle": {
+    "description": "Title of the appearance selector."
+  },
+  "appearanceIntro": "The mode changes the colors. Posters and layout stay the same.",
+  "appearancePreviewHeading": "Preview · Les Corbeaux",
+  "@appearancePreviewHeading": {
+    "description": "Heading of the sample block. Les Corbeaux is a sample room name and is not translated."
+  },
+  "appearancePreviewSemantics": "Mode preview",
+  "@appearancePreviewSemantics": {
+    "description": "What a screen reader says for the sample block."
+  },
+  "appearancePreviewPrimaryAction": "Confirm a session",
+  "@appearancePreviewPrimaryAction": {
+    "description": "Sample button. Session is the short form of watch session."
+  },
+  "appearancePreviewSecondaryAction": "Catch up",
+  "@appearancePreviewSecondaryAction": {
+    "description": "Sample button."
+  },
+  "appearanceGroupHeading": "Mode",
+  "@appearanceGroupHeading": {
+    "description": "Heading and accessible name of the list of modes."
+  },
+  "appearanceActive": "Active",
+  "@appearanceActive": {
+    "description": "Tag on the mode in use."
+  },
+  "appearanceFooter": "Applied right away and kept the next time you open the app.",
+  "appearanceModeNoirEtBlanc": "Black and white",
+  "@appearanceModeNoirEtBlanc": {
+    "description": "Mode name."
+  },
+  "appearanceModeMinuit": "Midnight",
+  "@appearanceModeMinuit": {
+    "description": "Mode name."
+  },
+  "appearanceModeAmethyste": "Amethyst",
+  "@appearanceModeAmethyste": {
+    "description": "Mode name."
+  },
+  "appearanceModeForet": "Forest",
+  "@appearanceModeForet": {
+    "description": "Mode name."
+  },
+  "appearanceModeEncre": "Ink",
+  "@appearanceModeEncre": {
+    "description": "Mode name."
+  },
+  "appearanceModeCacao": "Cocoa",
+  "@appearanceModeCacao": {
+    "description": "Mode name."
+  },
+  "appearanceModeOr": "Gold",
+  "@appearanceModeOr": {
+    "description": "Mode name."
+  },
+  "appearanceDescriptionNoirEtBlanc": "Default mode",
+  "appearanceDescriptionMinuit": "Dark blue",
+  "appearanceDescriptionAmethyste": "Dark violet",
+  "appearanceDescriptionForet": "Deep green",
+  "appearanceDescriptionEncre": "Black and coral",
+  "appearanceDescriptionCacao": "Brown and pink",
+  "appearanceDescriptionOr": "Warm black and gold",
+  "languageTitle": "Language",
+  "@languageTitle": {
+    "description": "Title of the language page."
+  },
+  "languageIntro": "The interface language does not change your country or the language of episodes.",
+  "languageGroupHeading": "Interface language",
+  "@languageGroupHeading": {
+    "description": "Heading and accessible name of the list of languages."
+  },
+  "languageFollowDevice": "Follow the device",
+  "@languageFollowDevice": {
+    "description": "Choice: use the language of the device."
+  },
+  "languageFollowDeviceCurrently": "Currently: {language}",
+  "@languageFollowDeviceCurrently": {
+    "description": "Under Follow the device: the language the device gives now, named in its own language.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "languageFrench": "Français",
+  "@languageFrench": {
+    "description": "The French language, always named in French."
+  },
+  "languageEnglish": "English",
+  "@languageEnglish": {
+    "description": "The English language, always named in English."
+  },
+  "languageActive": "Active",
+  "@languageActive": {
+    "description": "Tag on the language choice in use."
+  },
+  "languageFooter": "Applied right away and saved on this device.",
+  "choiceRowLabel": "{name}, {description}",
+  "@choiceRowLabel": {
+    "description": "What a screen reader says for a choice that has a description.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "description": {
+        "type": "String"
+      }
+    }
+  },
+  "countOfTotal": "{count} of {total}",
+  "@countOfTotal": {
+    "description": "A position or a count out of a total: 2 of 3.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "vocabRoom": "room",
+  "@vocabRoom": {
+    "description": "Shared vocabulary: a group of members who watch together."
+  },
+  "vocabPlaylist": "playlist",
+  "@vocabPlaylist": {
+    "description": "Shared vocabulary: the ordered list of titles proposed in a room."
+  },
+  "vocabWatchSession": "watch session",
+  "@vocabWatchSession": {
+    "description": "Shared vocabulary: one confirmed viewing by the room."
+  },
+  "vocabSession": "session",
+  "@vocabSession": {
+    "description": "Short form of watch session, where the room is on screen."
+  },
+  "vocabCatchUp": "Catch up",
+  "@vocabCatchUp": {
+    "description": "Shared vocabulary: episodes the room watched without the member."
+  },
+  "vocabRewatchReminder": "Rewatch reminder",
+  "@vocabRewatchReminder": {
+    "description": "Shared vocabulary: a pin a member sets for themselves."
+  },
+  "episodeCount": "{count, plural, one{{count} episode} other{{count} episodes}}",
+  "@episodeCount": {
+    "description": "A number of episodes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "episodeRange": "{first}–{last}",
+  "@episodeRange": {
+    "description": "A range of episode numbers. English uses an en dash.",
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      }
+    }
+  },
+  "listTwo": "{first} and {second}",
+  "@listTwo": {
+    "description": "A list of two items.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "listLast": "{rest}, and {last}",
+  "@listLast": {
+    "description": "End of a list of three items or more; rest is already joined with commas.",
+    "placeholders": {
+      "rest": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "listSeparator": ", ",
+  "@listSeparator": {
+    "description": "Between the items of a list, before the last one."
+  },
+  "resumeEpisode": "Resume · episode {episode}",
+  "@resumeEpisode": {
+    "description": "Pill on the title a room is watching.",
+    "placeholders": {
+      "episode": {
+        "type": "int"
+      }
+    }
+  },
+  "forYouCatchUp": "For you · {episodes} to catch up",
+  "@forYouCatchUp": {
+    "description": "What the member has to catch up; episodes is a formatted range or list of numbers.",
+    "placeholders": {
+      "episodes": {
+        "type": "String"
+      }
+    }
+  }
+}

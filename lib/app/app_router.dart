@@ -2,13 +2,15 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'adaptive_shell.dart';
-import 'app_language.dart';
 import 'app_routes.dart';
-import 'screens/appearance_page.dart';
+import '../features/appearance/appearance_screen.dart';
+import '../features/language/language_screen.dart';
+import '../l10n/app_localizations.dart';
 import 'screens/not_found_screen.dart';
 import 'screens/placeholder_screen.dart';
 import 'screens/profile_screen.dart';
-import 'shell_labels.dart';
+import 'screens/profile_sub_page.dart';
+import 'shell_strings.dart';
 
 /// Builds the router of the app. It is created once and never rebuilt, or
 /// the navigation state would be lost: the theme, the language and the
@@ -20,13 +22,13 @@ GoRouter createAppRouter({String initialLocation = AppPaths.home}) {
   return GoRouter(
     initialLocation: initialLocation,
     errorBuilder: (context, state) => NotFoundScreen(
-      labels: ShellLabels.of(AppLanguageScope.of(context)),
+      labels: AppLocalizations.of(context),
       onHome: () => context.go(AppPaths.home),
     ),
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          final labels = ShellLabels.of(AppLanguageScope.of(context));
+          final labels = AppLocalizations.of(context);
           final index = navigationShell.currentIndex;
           final current = index < AppDestination.values.length
               ? AppDestination.values[index]
@@ -58,10 +60,10 @@ GoRouter createAppRouter({String initialLocation = AppPaths.home}) {
                 GoRoute(
                   path: destination.path,
                   builder: (context, state) {
-                    final labels = ShellLabels.of(AppLanguageScope.of(context));
+                    final labels = AppLocalizations.of(context);
                     return PlaceholderScreen(
                       title: labels.destination(destination),
-                      body: labels.placeholderBody,
+                      body: labels.shellPlaceholderBody,
                     );
                   },
                 ),
@@ -72,20 +74,26 @@ GoRouter createAppRouter({String initialLocation = AppPaths.home}) {
               GoRoute(
                 path: AppPaths.profile,
                 builder: (context, state) => ProfileScreen(
-                  labels: ShellLabels.of(AppLanguageScope.of(context)),
+                  labels: AppLocalizations.of(context),
                   onAppearance: () => context.go(AppPaths.appearance),
+                  onLanguage: () => context.go(AppPaths.language),
                 ),
                 routes: [
                   GoRoute(
                     path: AppPaths.appearanceSegment,
-                    builder: (context, state) {
-                      final language = AppLanguageScope.of(context);
-                      return AppearancePage(
-                        labels: ShellLabels.of(language),
-                        language: language.appearance,
-                        onBack: () => context.go(AppPaths.profile),
-                      );
-                    },
+                    builder: (context, state) => ProfileSubPage(
+                      labels: AppLocalizations.of(context),
+                      onBack: () => context.go(AppPaths.profile),
+                      child: const AppearanceScreen(),
+                    ),
+                  ),
+                  GoRoute(
+                    path: AppPaths.languageSegment,
+                    builder: (context, state) => ProfileSubPage(
+                      labels: AppLocalizations.of(context),
+                      onBack: () => context.go(AppPaths.profile),
+                      child: const LanguageScreen(),
+                    ),
                   ),
                 ],
               ),
@@ -98,11 +106,12 @@ GoRouter createAppRouter({String initialLocation = AppPaths.home}) {
 }
 
 /// The name of the page at [path], for the browser tab.
-String pageName(ShellLabels labels, String path) {
-  if (path == AppPaths.appearance) return labels.appearance;
-  if (path == AppPaths.profile) return labels.profile;
+String pageName(AppLocalizations labels, String path) {
+  if (path == AppPaths.appearance) return labels.shellAppearance;
+  if (path == AppPaths.language) return labels.shellLanguage;
+  if (path == AppPaths.profile) return labels.shellProfile;
   for (final destination in AppDestination.values) {
     if (destination.path == path) return labels.destination(destination);
   }
-  return labels.notFoundTitle;
+  return labels.shellNotFoundTitle;
 }

@@ -5,8 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tied/features/appearance/appearance_labels.dart';
+import 'package:tied/app/tied_app.dart';
 import 'package:tied/features/appearance/appearance_screen.dart';
+import 'package:tied/features/appearance/appearance_strings.dart';
+import 'package:tied/features/language/app_language.dart';
 import 'package:tied/theme/appearance_mode.dart';
 import 'package:tied/theme/appearance_mode_provider.dart';
 import 'package:tied/theme/appearance_store.dart';
@@ -15,23 +17,27 @@ import 'package:tied/theme/tied_theme.dart';
 import 'package:tied/theme/tied_tokens.dart';
 
 import '../../support/fonts.dart';
+import '../../support/l10n.dart';
 
 /// Hosts the selector the way the shell will: the theme follows the provider.
 class _Host extends ConsumerWidget {
   const _Host({required this.language});
 
-  final AppearanceLanguage language;
+  final AppLanguage language;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp(
+      locale: language.locale,
+      supportedLocales: AppLanguage.supportedLocales,
+      localizationsDelegates: TiedApp.localizationsDelegates,
       theme: tiedTheme(ref.watch(appearanceModeProvider)),
       themeAnimationDuration: Duration.zero,
       home: Scaffold(
         body: Column(
           children: [
             TextButton(onPressed: () {}, child: const Text('before')),
-            Expanded(child: AppearanceScreen(language: language)),
+            const Expanded(child: AppearanceScreen()),
             TextButton(onPressed: () {}, child: const Text('after')),
           ],
         ),
@@ -42,7 +48,7 @@ class _Host extends ConsumerWidget {
 
 Future<MemoryAppearanceStore> _pump(
   WidgetTester tester, {
-  AppearanceLanguage language = AppearanceLanguage.fr,
+  AppLanguage language = AppLanguage.fr,
   AppearanceMode? stored,
   Size size = const Size(390, 1400),
   double textScale = 1,
@@ -83,7 +89,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester);
-    final labels = AppearanceLabels.fr;
+    final labels = l10nOf(AppLanguage.fr);
 
     for (final mode in AppearanceMode.values) {
       expect(find.text(labels.modeName(mode)), findsOneWidget);
@@ -227,7 +233,7 @@ void main() {
 
       await _pump(
         tester,
-        language: AppearanceLanguage.en,
+        language: AppLanguage.en,
         stored: AppearanceMode.cacao,
       );
       data = _semantics(tester, AppearanceMode.cacao).getSemanticsData();
@@ -351,7 +357,7 @@ void main() {
     }
   });
 
-  for (final language in AppearanceLanguage.values) {
+  for (final language in AppLanguage.values) {
     testWidgets(
       'no overflow at 320 wide with text twice as large (${language.name})',
       (tester) async {
@@ -433,10 +439,10 @@ void main() {
     tester,
   ) async {
     await _pump(tester, stored: AppearanceMode.amethyste);
-    final labels = AppearanceLabels.fr;
-    Rect tag() => tester.getRect(find.text(labels.active));
+    final labels = l10nOf(AppLanguage.fr);
+    Rect tag() => tester.getRect(find.text(labels.appearanceActive));
     Rect description() =>
-        tester.getRect(find.text(labels.descriptionAmethyste));
+        tester.getRect(find.text(labels.appearanceDescriptionAmethyste));
     expect(tag().left, greaterThan(description().right));
 
     await _pump(
@@ -446,18 +452,21 @@ void main() {
       textScale: 2,
     );
     await tester.scrollUntilVisible(
-      find.text(labels.active),
+      find.text(labels.appearanceActive),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     expect(tag().top, greaterThanOrEqualTo(description().bottom));
     // The name keeps one line: it is not broken inside the word.
     final name = tester.renderObject<RenderParagraph>(
-      find.text(labels.modeAmethyste),
+      find.text(labels.appearanceModeAmethyste),
     );
     expect(
       name.getBoxesForSelection(
-        TextSelection(baseOffset: 0, extentOffset: labels.modeAmethyste.length),
+        TextSelection(
+          baseOffset: 0,
+          extentOffset: labels.appearanceModeAmethyste.length,
+        ),
       ),
       hasLength(1),
     );

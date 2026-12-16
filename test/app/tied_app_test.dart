@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/adaptive_shell.dart';
-import 'package:tied/app/app_language.dart';
+import 'package:tied/features/language/app_language.dart';
 import 'package:tied/theme/appearance_mode.dart';
 import 'package:tied/theme/tied_tokens.dart';
 
@@ -60,9 +60,7 @@ void main() {
   });
 
   group('language', () {
-    testWidgets('given explicitly, it does not read the device', (
-      tester,
-    ) async {
+    testWidgets('a saved choice wins over the device', (tester) async {
       tester.platformDispatcher.localesTestValue = const [Locale('fr', 'CA')];
       addTearDown(tester.platformDispatcher.clearLocalesTestValue);
       await pumpApp(tester, language: AppLanguage.en);
@@ -75,15 +73,14 @@ void main() {
       (const Locale('en', 'CA'), 'Home'),
       (const Locale('es', 'MX'), 'Home'),
     ]) {
-      testWidgets(
-        'with no language given, a device in $locale shows "$title"',
-        (tester) async {
-          tester.platformDispatcher.localesTestValue = [locale];
-          addTearDown(tester.platformDispatcher.clearLocalesTestValue);
-          await pumpApp(tester, language: null);
-          expect(heading(tester), title);
-        },
-      );
+      testWidgets('with nothing saved, a device in $locale shows "$title"', (
+        tester,
+      ) async {
+        tester.platformDispatcher.localesTestValue = [locale];
+        addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+        await pumpApp(tester, language: null);
+        expect(heading(tester), title);
+      });
     }
 
     test('only the first device language counts', () {
@@ -128,7 +125,10 @@ void main() {
       expect(await press(LogicalKeyboardKey.tab), 'nav-profile');
       final inPage = await press(LogicalKeyboardKey.tab);
       expect(inPage, isNot(startsWith('nav-')), reason: 'the Apparence button');
+      final second = await press(LogicalKeyboardKey.tab);
+      expect(second, isNot(startsWith('nav-')), reason: 'the Langue button');
       expect(await press(LogicalKeyboardKey.tab), 'nav-home');
+      expect(await press(LogicalKeyboardKey.tab, shift: true), second);
       expect(await press(LogicalKeyboardKey.tab, shift: true), inPage);
       expect(await press(LogicalKeyboardKey.tab, shift: true), 'nav-profile');
       expect(
