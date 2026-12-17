@@ -1,6 +1,7 @@
 import 'dart:ui' show CheckedState;
 
-import 'package:flutter/semantics.dart' show SemanticsData;
+import 'package:flutter/semantics.dart'
+    show LocaleStringAttribute, SemanticsData;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -151,6 +152,17 @@ void main() {
     expect(device.value, '1 sur 3');
     final french = _rowSemantics(tester, AppLanguage.fr);
     expect(french.label, 'Français');
+    // Each language name is said with the voice of that language.
+    expect(
+      french.attributedLabel.attributes.single,
+      isA<LocaleStringAttribute>()
+          .having((a) => a.locale, 'locale', const Locale('fr'))
+          .having((a) => a.range, 'range', const TextRange(start: 0, end: 8)),
+    );
+    final spoken =
+        device.attributedLabel.attributes.single as LocaleStringAttribute;
+    expect(spoken.locale, const Locale('en'));
+    expect(spoken.range.textInside(device.label), 'English');
     expect(french.value, '2 sur 3');
     expect(french.flagsCollection.isInMutuallyExclusiveGroup, isTrue);
     expect(find.bySemanticsLabel('Langue de l’interface'), findsOneWidget);

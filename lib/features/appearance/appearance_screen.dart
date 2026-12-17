@@ -130,6 +130,7 @@ class _Preview extends StatelessWidget {
                       ),
                       const SizedBox(width: TiedSpacing.sm),
                       PreviewAvatarStack(
+                        // Sample members of the preview, not interface text.
                         initials: const ['L', 'N', 'P'],
                         viewerIndex: 2,
                         ringColor: theme.colorScheme.surface,

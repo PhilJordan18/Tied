@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -38,6 +39,24 @@ class LanguageScreen extends ConsumerWidget {
       WidgetsBinding.instance.platformDispatcher.locales,
     );
     final deviceLine = labels.languageFollowDeviceCurrently(nameOf(device));
+    final deviceLabel = labels.choiceRowLabel(
+      labels.languageFollowDevice,
+      deviceLine,
+    );
+    // A language name is said with the voice of that language.
+    List<StringAttribute> spoken(AppLanguage language, String label) {
+      final start = label.lastIndexOf(nameOf(language));
+      return [
+        if (start >= 0)
+          LocaleStringAttribute(
+            range: TextRange(
+              start: start,
+              end: start + nameOf(language).length,
+            ),
+            locale: language.locale,
+          ),
+      ];
+    }
 
     return SafeArea(
       child: ListView(
@@ -70,15 +89,14 @@ class LanguageScreen extends ConsumerWidget {
                     key: ValueKey('language-row-${rowId(language)}'),
                     name: labels.languageFollowDevice,
                     description: deviceLine,
-                    semanticsLabel: labels.choiceRowLabel(
-                      labels.languageFollowDevice,
-                      deviceLine,
-                    ),
+                    semanticsLabel: deviceLabel,
+                    semanticsAttributes: spoken(device, deviceLabel),
                   )
                 : TiedChoice(
                     key: ValueKey('language-row-${rowId(language)}'),
                     name: nameOf(language),
                     semanticsLabel: nameOf(language),
+                    semanticsAttributes: spoken(language, nameOf(language)),
                   ),
             onSelected: (language) =>
                 ref.read(interfaceLanguageProvider.notifier).select(language),

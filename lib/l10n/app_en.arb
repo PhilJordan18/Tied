@@ -46,7 +46,7 @@
   },
   "shellBackToProfile": "Back to Profile",
   "@shellBackToProfile": {
-    "description": "What a screen reader says for the back control of a profile page."
+    "description": "Screen-reader label of the back control on a page under the profile. \"Profile\" is the name of the page."
   },
   "shellBackLink": "‹ {destination}",
   "@shellBackLink": {
@@ -74,12 +74,21 @@
     "description": "Title of the page shown for an unknown address."
   },
   "shellNotFoundBody": "This address does not lead to any screen in Tied.",
+  "@shellNotFoundBody": {
+    "description": "Body of the page shown for an address that leads nowhere."
+  },
   "shellNotFoundAction": "Go to Home",
+  "@shellNotFoundAction": {
+    "description": "Button on the not-found page that opens the Home page."
+  },
   "appearanceTitle": "Appearance",
   "@appearanceTitle": {
     "description": "Title of the appearance selector."
   },
   "appearanceIntro": "The mode changes the colors. Posters and layout stay the same.",
+  "@appearanceIntro": {
+    "description": "Sentence under the title of the Appearance page."
+  },
   "appearancePreviewHeading": "Preview · Les Corbeaux",
   "@appearancePreviewHeading": {
     "description": "Heading of the sample block. Les Corbeaux is a sample room name and is not translated."
@@ -94,7 +103,7 @@
   },
   "appearancePreviewSecondaryAction": "Catch up",
   "@appearancePreviewSecondaryAction": {
-    "description": "Sample button."
+    "description": "Button in the preview: the action, a verb (\"Rattraper\" in French), not the label \"À rattraper\"."
   },
   "appearanceGroupHeading": "Mode",
   "@appearanceGroupHeading": {
@@ -102,9 +111,12 @@
   },
   "appearanceActive": "Active",
   "@appearanceActive": {
-    "description": "Tag on the mode in use."
+    "description": "Tag on the mode in use. An adjective that agrees with the mode (masculine in French: \"Actif\")."
   },
   "appearanceFooter": "Applied right away and kept the next time you open the app.",
+  "@appearanceFooter": {
+    "description": "Sentence under the list of modes. In French the participles agree with \"le mode\" (masculine)."
+  },
   "appearanceModeNoirEtBlanc": "Black and white",
   "@appearanceModeNoirEtBlanc": {
     "description": "Mode name."
@@ -134,20 +146,44 @@
     "description": "Mode name."
   },
   "appearanceDescriptionNoirEtBlanc": "Default mode",
+  "@appearanceDescriptionNoirEtBlanc": {
+    "description": "One line that describes this appearance mode, under its name."
+  },
   "appearanceDescriptionMinuit": "Dark blue",
+  "@appearanceDescriptionMinuit": {
+    "description": "One line that describes this appearance mode, under its name."
+  },
   "appearanceDescriptionAmethyste": "Dark violet",
+  "@appearanceDescriptionAmethyste": {
+    "description": "One line that describes this appearance mode, under its name."
+  },
   "appearanceDescriptionForet": "Deep green",
+  "@appearanceDescriptionForet": {
+    "description": "One line that describes this appearance mode, under its name."
+  },
   "appearanceDescriptionEncre": "Black and coral",
+  "@appearanceDescriptionEncre": {
+    "description": "One line that describes this appearance mode, under its name."
+  },
   "appearanceDescriptionCacao": "Brown and pink",
+  "@appearanceDescriptionCacao": {
+    "description": "One line that describes this appearance mode, under its name."
+  },
   "appearanceDescriptionOr": "Warm black and gold",
+  "@appearanceDescriptionOr": {
+    "description": "One line that describes this appearance mode, under its name."
+  },
   "languageTitle": "Language",
   "@languageTitle": {
     "description": "Title of the language page."
   },
   "languageIntro": "The interface language does not change your country or the language of episodes.",
+  "@languageIntro": {
+    "description": "Sentence under the title of the Language page. Informal address in French (tu)."
+  },
   "languageGroupHeading": "Interface language",
   "@languageGroupHeading": {
-    "description": "Heading and accessible name of the list of languages."
+    "description": "Accessible name of the group of language choices. Not drawn: the page title says it for sighted people."
   },
   "languageFollowDevice": "Follow the device",
   "@languageFollowDevice": {
@@ -172,9 +208,12 @@
   },
   "languageActive": "Active",
   "@languageActive": {
-    "description": "Tag on the language choice in use."
+    "description": "Tag on the language in use. An adjective that agrees with the language (feminine in French: \"Active\")."
   },
   "languageFooter": "Applied right away and saved on this device.",
+  "@languageFooter": {
+    "description": "Sentence under the list of languages. In French the participles agree with \"la langue\" (feminine)."
+  },
   "choiceRowLabel": "{name}, {description}",
   "@choiceRowLabel": {
     "description": "What a screen reader says for a choice that has a description.",
@@ -217,7 +256,7 @@
   },
   "vocabCatchUp": "Catch up",
   "@vocabCatchUp": {
-    "description": "Shared vocabulary: episodes the room watched without the member."
+    "description": "Shared vocabulary: the label of episodes a person has yet to watch (\"À rattraper\" in French), not the action."
   },
   "vocabRewatchReminder": "Rewatch reminder",
   "@vocabRewatchReminder": {

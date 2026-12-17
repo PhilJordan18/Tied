@@ -1,5 +1,4 @@
-import 'dart:ui' show SemanticsRole;
-
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,6 +20,7 @@ class TiedChoice {
     this.description,
     this.leading,
     required this.semanticsLabel,
+    this.semanticsAttributes = const [],
   });
 
   /// Key of the row, for tests.
@@ -33,6 +33,10 @@ class TiedChoice {
 
   /// What a screen reader says for the row.
   final String semanticsLabel;
+
+  /// Parts of [semanticsLabel] in another language than the interface, so
+  /// that a screen reader says them with the right voice.
+  final List<StringAttribute> semanticsAttributes;
 }
 
 /// One radio group of rows: a single tab stop. Arrow keys move the selection
@@ -164,7 +168,7 @@ class _ChoiceRow extends StatelessWidget {
     required this.onTap,
   });
 
-  /// Above this text scale the "Actif" tag moves under the description, so
+  /// Above this text scale the active tag moves under the description, so
   /// the name keeps the width of the row.
   static const double _stackTagAbove = 1.3;
 
@@ -206,7 +210,10 @@ class _ChoiceRow extends StatelessWidget {
       checked: selected,
       focusable: selected,
       focused: focused,
-      label: choice.semanticsLabel,
+      attributedLabel: AttributedString(
+        choice.semanticsLabel,
+        attributes: choice.semanticsAttributes,
+      ),
       value: position,
       onTap: onTap,
       child: ExcludeSemantics(
