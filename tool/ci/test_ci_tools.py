@@ -240,8 +240,24 @@ class Redact(unittest.TestCase):
                      'ERROR: insert or update on table "a" violates foreign key constraint "a_b_fkey"',
                      'Applying migration 20261201155433_initial.sql...',
                      'API URL: http://127.0.0.1:55321',
-                     'supabase_db_tied-test container is not ready: unhealthy'):
+                     'supabase_db_tied-test container is not ready: unhealthy',
+                     'Applying migration 20261216120000_create_rooms_and_members.sql...',
+                     'ERROR: relation "room_membership_invitations_pending" does not exist (SQLSTATE 42P01)',
+                     'Key (id)=(1) already exists.',
+                     'create index room_membership_invitations_pending_room_id_idx on t (id);'):
             self.assertEqual(redact.redact(line), line)
+
+    def test_value_announced_by_its_label_is_replaced_whatever_its_shape(self):
+        word = 'not-a-shape' + '-but-announced'
+        for line, shown in (('JWT secret: %s' % word, 'JWT secret: [redacted]'),
+                            ('"JWT_SECRET":"%s","API_URL":"http://127.0.0.1:55321"' % word,
+                             '"JWT_SECRET":"[redacted]","API_URL":"http://127.0.0.1:55321"'),
+                            ('password=%s' % word, 'password=[redacted]'),
+                            ('| Secret key | %s |' % word, '| Secret key | [redacted] |')):
+            self.assertEqual(redact.redact(line), shown)
+
+    def test_long_base64_value_is_replaced(self):
+        self.assertEqual(redact.redact('value %s==' % ('Gh7' * 14)), 'value [redacted]')
 
     def test_compact_json_keeps_what_is_not_a_credential(self):
         line = '{"API_URL":"http://127.0.0.1:55321","DB_URL":"postgresql://' + 'user:word' + '@127.0.0.1:55322/postgres","REGION":"local"}'
