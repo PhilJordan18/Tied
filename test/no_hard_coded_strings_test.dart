@@ -21,7 +21,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// reported because they do not look like words.
 ///
 /// What is reported and is not interface text goes to
-/// `test/no_hard_coded_strings_exceptions.txt`, with its reason.
+/// `test/no_hard_coded_strings_exceptions.txt`, with its reason. An entry
+/// names one literal, or with `*` a whole file or folder; the check then
+/// sees nothing there, so `*` is kept for sources that draw no screen.
 
 const exceptionsPath = 'test/no_hard_coded_strings_exceptions.txt';
 
@@ -82,8 +84,14 @@ List<String> problems(Map<String, String> sources, List<Allowed> exceptions) {
   final used = <Allowed>{};
   for (final source in sources.entries) {
     for (final literal in visibleLiterals(source.value)) {
+      // `*` as the literal covers a whole file, or a folder when the path
+      // ends with a slash: for sources that hold no interface text at all.
       final allowed = exceptions.where(
-        (e) => e.path == source.key && e.literal == literal,
+        (e) => e.literal == '*'
+            ? (e.path.endsWith('/')
+                  ? source.key.startsWith(e.path)
+                  : source.key == e.path)
+            : e.path == source.key && e.literal == literal,
       );
       if (allowed.isEmpty) {
         found.add('${source.key}: hard-coded text "$literal"');
@@ -168,6 +176,26 @@ void main() {
           ),
         ),
         ['exception that matches nothing: lib/b.dart | Probe timed out'],
+      );
+      // A whole file, or a folder.
+      const data = {'lib/data/fixtures/a.dart': "name: 'Les Corbeaux',"};
+      expect(
+        problems(data, readExceptions('lib/data/fixtures/ | * | Sample data.')),
+        isEmpty,
+      );
+      expect(
+        problems(
+          data,
+          readExceptions('lib/data/fixtures/a.dart | * | Sample data.'),
+        ),
+        isEmpty,
+      );
+      expect(problems(data, readExceptions('lib/data/ | *')), [
+        'exception without a reason: "*"',
+      ]);
+      expect(
+        problems(data, readExceptions('lib/other/ | * | Nothing there.')),
+        hasLength(2),
       );
     });
   });
