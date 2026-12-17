@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../tied_theme.dart';
-import '../tied_tokens.dart';
-import 'preview_widgets.dart';
+import 'package:tied/features/appearance/preview_widgets.dart';
+import 'package:tied/theme/tied_theme.dart';
+import 'package:tied/theme/tied_tokens.dart';
+
 import 'reference_labels.dart';
 
 /// The Home screen of the board "Reference screen in the seven modes",

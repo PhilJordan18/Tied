@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/appearance_mode.dart';
 import '../../theme/appearance_mode_provider.dart';
-import '../../theme/preview/preview_widgets.dart';
+import 'preview_widgets.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';

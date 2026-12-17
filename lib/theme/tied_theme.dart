@@ -172,7 +172,6 @@ ThemeData _build(AppearanceMode mode) {
     color: p.onSurfaceMuted,
     width: TiedSizes.stateOutline,
   );
-  final navLabel = _display(16, FontWeight.w700, p.onSurfaceMuted);
 
   OutlineInputBorder fieldBorder(Color color) => OutlineInputBorder(
     borderRadius: const BorderRadius.all(Radius.circular(TiedRadii.control)),
@@ -274,32 +273,6 @@ ThemeData _build(AppearanceMode mode) {
       titleTextStyle: textTheme.titleMedium,
       subtitleTextStyle: textTheme.bodySmall,
       iconColor: p.onSurface,
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: p.surface,
-      elevation: 0,
-      indicatorColor: TiedColors.none,
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? navLabel.copyWith(color: p.accent)
-            : navLabel,
-      ),
-      iconTheme: WidgetStateProperty.resolveWith(
-        (states) => IconThemeData(
-          color: states.contains(WidgetState.selected)
-              ? p.accent
-              : p.onSurfaceMuted,
-        ),
-      ),
-    ),
-    navigationRailTheme: NavigationRailThemeData(
-      backgroundColor: p.surface,
-      elevation: 0,
-      indicatorColor: TiedColors.none,
-      selectedLabelTextStyle: navLabel.copyWith(color: p.accent),
-      unselectedLabelTextStyle: navLabel,
-      selectedIconTheme: IconThemeData(color: p.accent),
-      unselectedIconTheme: IconThemeData(color: p.onSurfaceMuted),
     ),
     radioTheme: RadioThemeData(
       fillColor: WidgetStateProperty.resolveWith(
