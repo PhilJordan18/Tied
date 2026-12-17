@@ -8,8 +8,9 @@ One record per decision. A record states the context, the options, the decision,
 | [0002](0002-localisation.md) | Localisation: `gen_l10n` and ARB files | Proposed | [#8](https://github.com/PhilJordan18/Tied/issues/8) |
 | [0003](0003-state-management.md) | State management: Riverpod 3, hand-written providers | Proposed | [#7](https://github.com/PhilJordan18/Tied/issues/7) |
 | [0004](0004-dependency-injection.md) | Dependency injection and build-time values | Proposed | [#7](https://github.com/PhilJordan18/Tied/issues/7), [#71](https://github.com/PhilJordan18/Tied/issues/71) |
+| [0005](0005-catalog-source.md) | Catalog source: TMDB, Wikidata complement, MyAnimeList fallback | Decided on [#29](https://github.com/PhilJordan18/Tied/issues/29) | [#32](https://github.com/PhilJordan18/Tied/issues/32), [#33](https://github.com/PhilJordan18/Tied/issues/33), [#34](https://github.com/PhilJordan18/Tied/issues/34) |
 
-**Status.** These four records are proposed in the pull request of [#70](https://github.com/PhilJordan18/Tied/issues/70). Philippe's merge of that pull request into `dev` is their acceptance. A later change to a record goes through a pull request labelled `contract`.
+**Status.** Records 0001 to 0004 are proposed in the pull request of [#70](https://github.com/PhilJordan18/Tied/issues/70). Philippe's merge of that pull request into `dev` is their acceptance. A later change to a record goes through a pull request labelled `contract`.
 
 ## Evidence common to the four records
 

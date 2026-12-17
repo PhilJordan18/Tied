@@ -10,6 +10,7 @@ Recorded decisions are in [decisions/](decisions/README.md), one record each. Th
 | Localisation tooling | `flutter_localizations`, `gen_l10n`, ARB files in FR and EN | [0002](decisions/0002-localisation.md) |
 | State management | Riverpod 3, hand-written providers | [0003](decisions/0003-state-management.md) |
 | Dependency injection and build-time values | Riverpod providers; `TIED_DATA_SOURCE` next to the Supabase values, explicit in `release` builds | [0004](decisions/0004-dependency-injection.md) |
+| Catalog source | TMDB only for metadata, Wikidata for cross-ids, official MyAnimeList API as an unproven fallback; AniList and Jikan excluded; internal Tied ids; protected APIs server-side. Retention deadlines 2027-06-03 and 2027-06-16, owned by the Catalogue session | [0005](decisions/0005-catalog-source.md) |
 
 Source layout and ownership of shared files: [decisions/README.md](decisions/README.md#shared-conventions).
 
@@ -22,7 +23,6 @@ Nothing below is decided.
 | Topic | Proposed | Decide before | Issue |
 |---|---|---|---|
 | Sign-in method | Open | Sign-up and invitation acceptance | [#13](https://github.com/PhilJordan18/Tied/issues/13) |
-| Catalog source | TMDB as first candidate; AniList, Jikan and others compared | Catalog access layer, search, title detail | [#29](https://github.com/PhilJordan18/Tied/issues/29) |
 | Regional offers and languages | Depends on what sources can verify | Regional display | [#30](https://github.com/PhilJordan18/Tied/issues/30) |
 | Catalog identifiers and episode model | Open | Initial data contract | [#31](https://github.com/PhilJordan18/Tied/issues/31) |
 | Private catalog calls | Supabase Edge Function in TypeScript | Catalog access layer | [#32](https://github.com/PhilJordan18/Tied/issues/32) |
