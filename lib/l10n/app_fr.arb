@@ -12,6 +12,7 @@
   "shellLanguage": "Langue",
   "shellPlaceholderBody": "Cet écran arrive bientôt.",
   "shellBackToProfile": "Retour au profil",
+  "shellBackLink": "‹ {destination}",
   "shellPageTitle": "{page} · {app}",
   "shellNotFoundTitle": "Page introuvable",
   "shellNotFoundBody": "Cette adresse ne mène à aucun écran de Tied.",

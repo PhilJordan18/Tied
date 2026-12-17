@@ -1,0 +1,11 @@
+# Literals in lib/ that look like text but are not interface text.
+# One per line: path | literal as written between its quotes | reason.
+# An entry without a reason fails the test; so does one that matches nothing.
+lib/services/supabase_probe.dart | Supabase probe skipped (no configuration). | Developer diagnostic of #71, printed in debug builds only, never shown in the interface.
+lib/services/supabase_probe.dart | Supabase probe skipped (both build-time variables are required). | Developer diagnostic of #71, printed in debug builds only, never shown in the interface.
+lib/services/supabase_probe.dart | Supabase probe skipped (invalid project URL or public key). | Developer diagnostic of #71, printed in debug builds only, never shown in the interface.
+lib/services/supabase_probe.dart | Supabase probe $origin: HTTP ${response.statusCode} | Developer diagnostic of #71, printed in debug builds only, never shown in the interface.
+lib/services/supabase_probe.dart | Supabase probe $origin: timed out | Developer diagnostic of #71, printed in debug builds only, never shown in the interface.
+lib/services/supabase_probe.dart | Supabase probe $origin: request failed | Developer diagnostic of #71, printed in debug builds only, never shown in the interface.
+lib/theme/tied_tokens.dart | Barlow Condensed | Font family name, as declared in pubspec.yaml.
+lib/theme/tied_tokens.dart | DM Sans | Font family name, as declared in pubspec.yaml.

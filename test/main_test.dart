@@ -1,4 +1,4 @@
-import 'dart:ui' show Size;
+import 'dart:ui' show Locale, Size;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,5 +23,21 @@ void main() {
     expect(find.byType(AdaptiveShell), findsOneWidget);
     expect(location(tester), '/');
     expect(bar, findsOneWidget);
+  });
+
+  testWidgets('main() opens in the saved language from the first frame', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'tied.interface_language': 'fr'});
+    tester.platformDispatcher.localesTestValue = const [Locale('en', 'US')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    setWindow(tester, const Size(390, 844));
+
+    await tester.runAsync(entry.main);
+    // One frame only: no frame in the device language can come before it.
+    await tester.pump();
+
+    expect(find.text('ACCUEIL'), findsWidgets);
+    expect(find.text('HOME'), findsNothing);
   });
 }

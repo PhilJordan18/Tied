@@ -31,7 +31,7 @@ class ProfileSubPage extends StatelessWidget {
             0,
           ),
           child: BackLink(
-            destination: labels.shellProfile,
+            label: labels.shellBackLink(labels.shellProfile),
             semanticsLabel: labels.shellBackToProfile,
             onTap: onBack,
           ),
