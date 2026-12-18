@@ -73,37 +73,46 @@ class RoomSession {
 
 /// A viewing: one person's pass through a work, with its own coverage and
 /// rating (docs/product.md: a rewatch is a new viewing; the earlier one is
-/// kept). [roomId] is the room whose sessions this viewing follows, or null for
-/// a viewing outside any room (for example Phil's complete 2021 solo viewing).
+/// kept). [cycleId] is the room cycle this viewing follows, or null for a
+/// viewing outside any room (for example Phil's complete 2021 solo viewing).
+/// A new collective viewing of the same work is a new cycle.
 ///
-/// A solo catch-up done for a room (S6) is modelled as episodes added to the
-/// member's viewing for that room. Whether the product stores it that way or as
-/// a separate solo viewing linked to the room is open (#49, #52); either way it
-/// must count for that room and only for it.
+/// A solo catch-up (S6) is its own viewing, with [cycleId] null and
+/// [attachedTo] set to the member's viewing in the cycle (decision on #31,
+/// 2026-12-17).
 class Viewing {
-  Viewing(this.id, this.member, this.workId, this.roomId, Set<String> episodes)
-    : episodes = {...episodes};
+  Viewing(
+    this.id,
+    this.member,
+    this.workId,
+    this.cycleId,
+    Set<String> episodes, {
+    this.attachedTo,
+  }) : episodes = {...episodes};
   final String id;
   final String member;
   final String workId;
-  final String? roomId;
+  final String? cycleId;
+  final String? attachedTo;
   final Set<String> episodes;
 }
 
-/// Coverage a room's catch-up is measured against: the episodes of the
-/// member's viewings attached to that room. Viewings outside the room (an
-/// earlier complete viewing, another room) never close its gap.
+/// Coverage a cycle's catch-up is measured against: the member's viewing in
+/// that cycle plus the solo viewings explicitly attached to it. Nothing else
+/// (an earlier viewing, another room or cycle, an unattached solo) counts.
 Set<String> roomCoverage(
-  String roomId,
+  String cycleId,
   String member,
   String workId,
   List<Viewing> viewings,
-) => viewings
-    .where(
-      (v) => v.member == member && v.workId == workId && v.roomId == roomId,
-    )
-    .expand((v) => v.episodes)
-    .toSet();
+) {
+  final mine = viewings.where((v) => v.member == member && v.workId == workId);
+  final inCycle = mine.where((v) => v.cycleId == cycleId).map((v) => v.id);
+  return mine
+      .where((v) => v.cycleId == cycleId || inCycle.contains(v.attachedTo))
+      .expand((v) => v.episodes)
+      .toSet();
+}
 
 class Catalog {
   final Map<String, Work> works = {};

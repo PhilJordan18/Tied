@@ -46,7 +46,7 @@ The evidence is in [catalog/source-evaluation.md](../catalog/source-evaluation.m
 
 ## Retention deadlines
 
-TMDB values are cited as evidence in §8 of the evaluation. **Owner: the Catalogue session.**
+TMDB values are cited as evidence in §8 of the evaluation. **Owner: Philippe**, since 2026-12-17, tracked in [#117](https://github.com/PhilJordan18/Tied/issues/117). The record first named the Catalogue session.
 
 | Values observed on | Refresh or remove by |
 |---|---|
