@@ -1,16 +1,14 @@
-import 'dart:ui' show SemanticsRole;
-
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/appearance_mode.dart';
 import '../../theme/appearance_mode_provider.dart';
-import 'preview_widgets.dart';
-import '../../theme/tied_focus_ring.dart';
+import '../../l10n/app_localizations.dart';
+import '../../theme/tied_choice_group.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
-import 'appearance_labels.dart';
+import 'appearance_strings.dart';
+import 'preview_widgets.dart';
 
 /// The appearance selector: a preview block, then one radio group of the
 /// seven modes. Choosing a row applies the mode at once and saves it; there
@@ -19,13 +17,11 @@ import 'appearance_labels.dart';
 /// It is the content of a page: the host provides the `Scaffold`, the back
 /// control and the navigation.
 class AppearanceScreen extends ConsumerWidget {
-  const AppearanceScreen({super.key, required this.language});
-
-  final AppearanceLanguage language;
+  const AppearanceScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final labels = AppearanceLabels.of(language);
+    final labels = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final selected = ref.watch(appearanceModeProvider);
 
@@ -36,14 +32,14 @@ class AppearanceScreen extends ConsumerWidget {
           Semantics(
             header: true,
             child: Text(
-              labels.title.toUpperCase(),
-              semanticsLabel: labels.title,
+              labels.appearanceTitle.toUpperCase(),
+              semanticsLabel: labels.appearanceTitle,
               style: theme.textTheme.headlineLarge,
             ),
           ),
           const SizedBox(height: TiedSpacing.xs),
           Text(
-            labels.intro,
+            labels.appearanceIntro,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -54,21 +50,34 @@ class AppearanceScreen extends ConsumerWidget {
           Semantics(
             header: true,
             child: Text(
-              labels.groupHeading.toUpperCase(),
-              semanticsLabel: labels.groupHeading,
+              labels.appearanceGroupHeading.toUpperCase(),
+              semanticsLabel: labels.appearanceGroupHeading,
               style: theme.textTheme.titleLarge,
             ),
           ),
           const SizedBox(height: TiedSpacing.md),
-          _ModeGroup(
-            labels: labels,
+          TiedChoiceGroup<AppearanceMode>(
+            values: AppearanceMode.values,
+            label: labels.appearanceGroupHeading,
+            activeLabel: labels.appearanceActive,
+            positionLabel: labels.countOfTotal,
+            choiceOf: (mode) => TiedChoice(
+              key: ValueKey('appearance-row-${mode.id}'),
+              name: labels.modeName(mode),
+              description: labels.modeDescription(mode),
+              leading: _Swatch(mode: mode),
+              semanticsLabel: labels.choiceRowLabel(
+                labels.modeName(mode),
+                labels.modeDescription(mode),
+              ),
+            ),
             selected: selected,
             onSelected: (mode) =>
                 ref.read(appearanceModeProvider.notifier).select(mode),
           ),
           const SizedBox(height: TiedSpacing.lg),
           Text(
-            labels.footer,
+            labels.appearanceFooter,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -84,7 +93,7 @@ class AppearanceScreen extends ConsumerWidget {
 class _Preview extends StatelessWidget {
   const _Preview({required this.labels});
 
-  final AppearanceLabels labels;
+  final AppLocalizations labels;
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +102,7 @@ class _Preview extends StatelessWidget {
     return Semantics(
       container: true,
       image: true,
-      label: labels.previewSemantics,
+      label: labels.appearancePreviewSemantics,
       child: ExcludeSemantics(
         child: ExcludeFocus(
           child: IgnorePointer(
@@ -113,7 +122,7 @@ class _Preview extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          labels.previewHeading.toUpperCase(),
+                          labels.appearancePreviewHeading.toUpperCase(),
                           style: tied.overline.copyWith(
                             color: theme.colorScheme.onSurface,
                           ),
@@ -121,6 +130,7 @@ class _Preview extends StatelessWidget {
                       ),
                       const SizedBox(width: TiedSpacing.sm),
                       PreviewAvatarStack(
+                        // Sample members of the preview, not interface text.
                         initials: const ['L', 'N', 'P'],
                         viewerIndex: 2,
                         ringColor: theme.colorScheme.surface,
@@ -128,7 +138,7 @@ class _Preview extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: TiedSpacing.md),
-                  PreviewPill(label: labels.previewPill),
+                  PreviewPill(label: labels.resumeEpisode(10)),
                   const SizedBox(height: TiedSpacing.md),
                   Wrap(
                     spacing: TiedSpacing.sm,
@@ -136,231 +146,15 @@ class _Preview extends StatelessWidget {
                     children: [
                       FilledButton(
                         onPressed: () {},
-                        child: Text(labels.previewPrimaryAction),
+                        child: Text(labels.appearancePreviewPrimaryAction),
                       ),
                       OutlinedButton(
                         onPressed: () {},
-                        child: Text(labels.previewSecondaryAction),
+                        child: Text(labels.appearancePreviewSecondaryAction),
                       ),
                     ],
                   ),
                 ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MoveSelectionIntent extends Intent {
-  const _MoveSelectionIntent(this.step);
-
-  final int step;
-}
-
-/// One radio group: a single tab stop. Arrow keys move the selection and
-/// apply it; Tab leaves the group.
-class _ModeGroup extends StatefulWidget {
-  const _ModeGroup({
-    required this.labels,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final AppearanceLabels labels;
-  final AppearanceMode selected;
-  final ValueChanged<AppearanceMode> onSelected;
-
-  @override
-  State<_ModeGroup> createState() => _ModeGroupState();
-}
-
-class _ModeGroupState extends State<_ModeGroup> {
-  static const _modes = AppearanceMode.values;
-
-  final _rowKeys = {for (final mode in _modes) mode: GlobalKey()};
-
-  bool _showFocus = false;
-
-  void _move(int step) {
-    final next = _modes[(widget.selected.index + step) % _modes.length];
-    widget.onSelected(next);
-    // The ring follows the selection: bring its row into view, as moving
-    // focus would.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final row = _rowKeys[next]?.currentContext;
-      if (row == null) return;
-      final box = row.findRenderObject();
-      if (box == null) return;
-      final scrollable = Scrollable.maybeOf(row);
-      if (scrollable == null) return;
-      // Both ends: wrapping round can put the row on either side.
-      for (final policy in const [
-        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-      ]) {
-        scrollable.position.ensureVisible(box, alignmentPolicy: policy);
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FocusableActionDetector(
-      // The rows carry the focus semantics, so a screen reader hears the
-      // focused radio and not an unnamed group.
-      includeFocusSemantics: false,
-      shortcuts: const {
-        SingleActivator(LogicalKeyboardKey.arrowDown): _MoveSelectionIntent(1),
-        SingleActivator(LogicalKeyboardKey.arrowRight): _MoveSelectionIntent(1),
-        SingleActivator(LogicalKeyboardKey.arrowUp): _MoveSelectionIntent(-1),
-        SingleActivator(LogicalKeyboardKey.arrowLeft): _MoveSelectionIntent(-1),
-      },
-      actions: {
-        _MoveSelectionIntent: CallbackAction<_MoveSelectionIntent>(
-          onInvoke: (intent) {
-            _move(intent.step);
-            return null;
-          },
-        ),
-      },
-      onShowFocusHighlight: (show) => setState(() => _showFocus = show),
-      child: Semantics(
-        container: true,
-        explicitChildNodes: true,
-        role: SemanticsRole.radioGroup,
-        label: widget.labels.groupHeading,
-        child: Column(
-          children: [
-            for (final mode in _modes) ...[
-              if (mode != _modes.first) const SizedBox(height: TiedSpacing.sm),
-              TiedFocusRingBox(
-                key: _rowKeys[mode],
-                visible: _showFocus && mode == widget.selected,
-                radius: TiedRadii.card,
-                child: _ModeRow(
-                  mode: mode,
-                  labels: widget.labels,
-                  selected: mode == widget.selected,
-                  focused: _showFocus && mode == widget.selected,
-                  onTap: () => widget.onSelected(mode),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One mode. The active row is told three ways that do not depend on colour:
-/// the radio is checked, the row is outlined, and it carries the "Actif" tag.
-class _ModeRow extends StatelessWidget {
-  const _ModeRow({
-    required this.mode,
-    required this.labels,
-    required this.selected,
-    required this.focused,
-    required this.onTap,
-  });
-
-  /// Above this text scale the "Actif" tag moves under the description, so
-  /// the name keeps the width of the row.
-  static const double _stackTagAbove = 1.3;
-
-  final AppearanceMode mode;
-  final AppearanceLabels labels;
-  final bool selected;
-  final bool focused;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final tied = TiedTheme.of(context);
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(TiedRadii.card),
-      side: BorderSide(
-        // Same width in both states, so the row does not move when chosen.
-        color: selected ? scheme.outline : scheme.surfaceContainer,
-        width: TiedSizes.stateOutline,
-      ),
-    );
-    final tag = Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: TiedSpacing.sm,
-        vertical: TiedSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.primary,
-        borderRadius: BorderRadius.circular(TiedSpacing.sm),
-      ),
-      child: Text(labels.active, style: tied.tag),
-    );
-    final stackTag = MediaQuery.textScalerOf(context).scale(1) > _stackTagAbove;
-    return Semantics(
-      container: true,
-      inMutuallyExclusiveGroup: true,
-      checked: selected,
-      focusable: selected,
-      focused: focused,
-      label: labels.rowLabel(mode),
-      value: labels.position(mode.index + 1, AppearanceMode.values.length),
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: Material(
-          key: ValueKey('appearance-row-${mode.id}'),
-          color: scheme.surfaceContainer,
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            canRequestFocus: false,
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: TiedSizes.selectorRow,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: TiedSpacing.md,
-                  vertical: TiedSpacing.sm,
-                ),
-                child: Row(
-                  children: [
-                    _Swatch(mode: mode),
-                    const SizedBox(width: TiedSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            labels.modeName(mode),
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          Text(
-                            labels.modeDescription(mode),
-                            style: theme.textTheme.bodySmall,
-                          ),
-                          if (selected && stackTag) ...[
-                            const SizedBox(height: TiedSpacing.xs),
-                            tag,
-                          ],
-                        ],
-                      ),
-                    ),
-                    if (selected && !stackTag) ...[
-                      const SizedBox(width: TiedSpacing.sm),
-                      tag,
-                    ],
-                    const SizedBox(width: TiedSpacing.md),
-                    _RadioMark(selected: selected),
-                  ],
-                ),
               ),
             ),
           ),
@@ -412,39 +206,6 @@ class _Swatch extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _RadioMark extends StatelessWidget {
-  const _RadioMark({required this.selected});
-
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: 22,
-      height: 22,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: selected ? scheme.primary : scheme.outline,
-          width: TiedSizes.stateOutline,
-        ),
-      ),
-      child: selected
-          ? Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: scheme.primary,
-              ),
-            )
-          : null,
     );
   }
 }

@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tied/app/app_language.dart';
+import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/language/interface_language_provider.dart';
+import 'package:tied/features/language/interface_language_store.dart';
 import 'package:tied/app/tied_app.dart';
 import 'package:tied/features/appearance/appearance_screen.dart';
 import 'package:tied/theme/appearance_mode.dart';
@@ -18,11 +20,13 @@ Future<void> _launch(WidgetTester tester) async {
   await tester.pumpWidget(
     ProviderScope(
       key: UniqueKey(), // A new process: nothing is kept in memory.
-      overrides: [appearanceStoreProvider.overrideWithValue(store)],
-      child: const TiedApp(
-        language: AppLanguage.fr,
-        initialLocation: '/me/appearance',
-      ),
+      overrides: [
+        appearanceStoreProvider.overrideWithValue(store),
+        interfaceLanguageStoreProvider.overrideWithValue(
+          MemoryInterfaceLanguageStore(AppLanguage.fr),
+        ),
+      ],
+      child: const TiedApp(initialLocation: '/me/appearance'),
     ),
   );
 }

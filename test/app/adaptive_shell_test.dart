@@ -3,14 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/adaptive_shell.dart';
-import 'package:tied/app/app_language.dart';
+import 'package:tied/features/language/app_language.dart';
 import 'package:tied/app/app_routes.dart';
-import 'package:tied/app/shell_labels.dart';
+import 'package:tied/app/shell_strings.dart';
 import 'package:tied/theme/appearance_mode.dart';
 import 'package:tied/theme/tied_focus_ring.dart';
 import 'package:tied/theme/tied_tokens.dart';
 
 import '../support/fonts.dart';
+import '../support/l10n.dart';
 import 'support.dart';
 
 const _ids = ['home', 'rooms', 'discover', 'myList'];
@@ -233,15 +234,18 @@ void main() {
       tester,
     ) async {
       for (final language in AppLanguage.values) {
-        final labels = ShellLabels.of(language);
+        final labels = l10nOf(language);
         await pumpApp(tester, language: language);
         for (final destination in AppDestination.values) {
           final data = semanticsOf(tester, destination.name);
           expect(data.label, labels.destination(destination));
           expect(data.flagsCollection.isButton, isTrue);
         }
-        expect(semanticsOf(tester, 'profile').label, labels.profileAndSettings);
-        expect(find.bySemanticsLabel(labels.navigation), findsOneWidget);
+        expect(
+          semanticsOf(tester, 'profile').label,
+          labels.shellProfileAndSettings,
+        );
+        expect(find.bySemanticsLabel(labels.shellNavigation), findsOneWidget);
       }
     });
   });
@@ -457,7 +461,7 @@ void main() {
               await tester.pumpAndSettle();
               expect(tester.takeException(), isNull, reason: id);
             }
-            final labels = ShellLabels.of(language);
+            final labels = l10nOf(language);
             for (final destination in AppDestination.values) {
               final rect = tester.getRect(nav(destination.name));
               expect(rect.left, greaterThanOrEqualTo(0));

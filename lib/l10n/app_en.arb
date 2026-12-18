@@ -1,0 +1,332 @@
+{
+  "@@locale": "en",
+  "appName": "Tied",
+  "@appName": {
+    "description": "Name of the app, never translated."
+  },
+  "shellNavigation": "Main navigation",
+  "@shellNavigation": {
+    "description": "Name of the bottom bar or rail for assistive technology."
+  },
+  "shellHome": "Home",
+  "@shellHome": {
+    "description": "Destination."
+  },
+  "shellRooms": "Rooms",
+  "@shellRooms": {
+    "description": "Destination. A room is a group of members who watch together."
+  },
+  "shellDiscover": "Discover",
+  "@shellDiscover": {
+    "description": "Destination."
+  },
+  "shellMyList": "My list",
+  "@shellMyList": {
+    "description": "Destination."
+  },
+  "shellProfileAndSettings": "Profile and settings",
+  "@shellProfileAndSettings": {
+    "description": "Name of the avatar button."
+  },
+  "shellProfile": "Profile",
+  "@shellProfile": {
+    "description": "Title of the profile page until the display name exists."
+  },
+  "shellAppearance": "Appearance",
+  "@shellAppearance": {
+    "description": "Button on the profile page and browser tab title."
+  },
+  "shellLanguage": "Language",
+  "@shellLanguage": {
+    "description": "Button on the profile page and browser tab title."
+  },
+  "shellPlaceholderBody": "This screen is coming soon.",
+  "@shellPlaceholderBody": {
+    "description": "Body of a page that is not built yet."
+  },
+  "shellBackToProfile": "Back to Profile",
+  "@shellBackToProfile": {
+    "description": "Screen-reader label of the back control on a page under the profile. \"Profile\" is the name of the page."
+  },
+  "shellBackLink": "‹ {destination}",
+  "@shellBackLink": {
+    "description": "Text of a back control: a chevron, then the name of the page it leads to.",
+    "placeholders": {
+      "destination": {
+        "type": "String"
+      }
+    }
+  },
+  "shellPageTitle": "{page} · {app}",
+  "@shellPageTitle": {
+    "description": "Browser tab title.",
+    "placeholders": {
+      "page": {
+        "type": "String"
+      },
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "shellNotFoundTitle": "Page not found",
+  "@shellNotFoundTitle": {
+    "description": "Title of the page shown for an unknown address."
+  },
+  "shellNotFoundBody": "This address does not lead to any screen in Tied.",
+  "@shellNotFoundBody": {
+    "description": "Body of the page shown for an address that leads nowhere."
+  },
+  "shellNotFoundAction": "Go to Home",
+  "@shellNotFoundAction": {
+    "description": "Button on the not-found page that opens the Home page."
+  },
+  "appearanceTitle": "Appearance",
+  "@appearanceTitle": {
+    "description": "Title of the appearance selector."
+  },
+  "appearanceIntro": "The mode changes the colors. Posters and layout stay the same.",
+  "@appearanceIntro": {
+    "description": "Sentence under the title of the Appearance page."
+  },
+  "appearancePreviewHeading": "Preview · Les Corbeaux",
+  "@appearancePreviewHeading": {
+    "description": "Heading of the sample block. Les Corbeaux is a sample room name and is not translated."
+  },
+  "appearancePreviewSemantics": "Mode preview",
+  "@appearancePreviewSemantics": {
+    "description": "What a screen reader says for the sample block."
+  },
+  "appearancePreviewPrimaryAction": "Confirm a session",
+  "@appearancePreviewPrimaryAction": {
+    "description": "Sample button. Session is the short form of watch session."
+  },
+  "appearancePreviewSecondaryAction": "Catch up",
+  "@appearancePreviewSecondaryAction": {
+    "description": "Button in the preview: the action, a verb (\"Rattraper\" in French), not the label \"À rattraper\"."
+  },
+  "appearanceGroupHeading": "Mode",
+  "@appearanceGroupHeading": {
+    "description": "Heading and accessible name of the list of modes."
+  },
+  "appearanceActive": "Active",
+  "@appearanceActive": {
+    "description": "Tag on the mode in use. An adjective that agrees with the mode (masculine in French: \"Actif\")."
+  },
+  "appearanceFooter": "Applied right away and kept the next time you open the app.",
+  "@appearanceFooter": {
+    "description": "Sentence under the list of modes. In French the participles agree with \"le mode\" (masculine)."
+  },
+  "appearanceModeNoirEtBlanc": "Black and white",
+  "@appearanceModeNoirEtBlanc": {
+    "description": "Mode name."
+  },
+  "appearanceModeMinuit": "Midnight",
+  "@appearanceModeMinuit": {
+    "description": "Mode name."
+  },
+  "appearanceModeAmethyste": "Amethyst",
+  "@appearanceModeAmethyste": {
+    "description": "Mode name."
+  },
+  "appearanceModeForet": "Forest",
+  "@appearanceModeForet": {
+    "description": "Mode name."
+  },
+  "appearanceModeEncre": "Ink",
+  "@appearanceModeEncre": {
+    "description": "Mode name."
+  },
+  "appearanceModeCacao": "Cocoa",
+  "@appearanceModeCacao": {
+    "description": "Mode name."
+  },
+  "appearanceModeOr": "Gold",
+  "@appearanceModeOr": {
+    "description": "Mode name."
+  },
+  "appearanceDescriptionNoirEtBlanc": "Default mode",
+  "@appearanceDescriptionNoirEtBlanc": {
+    "description": "One line that describes this appearance mode, under its name."
+  },
+  "appearanceDescriptionMinuit": "Dark blue",
+  "@appearanceDescriptionMinuit": {
+    "description": "One line that describes this appearance mode, under its name."
+  },
+  "appearanceDescriptionAmethyste": "Dark violet",
+  "@appearanceDescriptionAmethyste": {
+    "description": "One line that describes this appearance mode, under its name."
+  },
+  "appearanceDescriptionForet": "Deep green",
+  "@appearanceDescriptionForet": {
+    "description": "One line that describes this appearance mode, under its name."
+  },
+  "appearanceDescriptionEncre": "Black and coral",
+  "@appearanceDescriptionEncre": {
+    "description": "One line that describes this appearance mode, under its name."
+  },
+  "appearanceDescriptionCacao": "Brown and pink",
+  "@appearanceDescriptionCacao": {
+    "description": "One line that describes this appearance mode, under its name."
+  },
+  "appearanceDescriptionOr": "Warm black and gold",
+  "@appearanceDescriptionOr": {
+    "description": "One line that describes this appearance mode, under its name."
+  },
+  "languageTitle": "Language",
+  "@languageTitle": {
+    "description": "Title of the language page."
+  },
+  "languageIntro": "The interface language does not change your country or the language of episodes.",
+  "@languageIntro": {
+    "description": "Sentence under the title of the Language page. Informal address in French (tu)."
+  },
+  "languageGroupHeading": "Interface language",
+  "@languageGroupHeading": {
+    "description": "Accessible name of the group of language choices. Not drawn: the page title says it for sighted people."
+  },
+  "languageFollowDevice": "Follow the device",
+  "@languageFollowDevice": {
+    "description": "Choice: use the language of the device."
+  },
+  "languageFollowDeviceCurrently": "Currently: {language}",
+  "@languageFollowDeviceCurrently": {
+    "description": "Under Follow the device: the language the device gives now, named in its own language.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "languageFrench": "Français",
+  "@languageFrench": {
+    "description": "The French language, always named in French."
+  },
+  "languageEnglish": "English",
+  "@languageEnglish": {
+    "description": "The English language, always named in English."
+  },
+  "languageActive": "Active",
+  "@languageActive": {
+    "description": "Tag on the language in use. An adjective that agrees with the language (feminine in French: \"Active\")."
+  },
+  "languageFooter": "Applied right away and saved on this device.",
+  "@languageFooter": {
+    "description": "Sentence under the list of languages. In French the participles agree with \"la langue\" (feminine)."
+  },
+  "choiceRowLabel": "{name}, {description}",
+  "@choiceRowLabel": {
+    "description": "What a screen reader says for a choice that has a description.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "description": {
+        "type": "String"
+      }
+    }
+  },
+  "countOfTotal": "{count} of {total}",
+  "@countOfTotal": {
+    "description": "A position or a count out of a total: 2 of 3.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "vocabRoom": "room",
+  "@vocabRoom": {
+    "description": "Shared vocabulary: a group of members who watch together."
+  },
+  "vocabPlaylist": "playlist",
+  "@vocabPlaylist": {
+    "description": "Shared vocabulary: the ordered list of titles proposed in a room."
+  },
+  "vocabWatchSession": "watch session",
+  "@vocabWatchSession": {
+    "description": "Shared vocabulary: one confirmed viewing by the room."
+  },
+  "vocabSession": "session",
+  "@vocabSession": {
+    "description": "Short form of watch session, where the room is on screen."
+  },
+  "vocabCatchUp": "Catch up",
+  "@vocabCatchUp": {
+    "description": "Shared vocabulary: the label of episodes a person has yet to watch (\"À rattraper\" in French), not the action."
+  },
+  "vocabRewatchReminder": "Rewatch reminder",
+  "@vocabRewatchReminder": {
+    "description": "Shared vocabulary: a pin a member sets for themselves."
+  },
+  "episodeCount": "{count, plural, one{{count} episode} other{{count} episodes}}",
+  "@episodeCount": {
+    "description": "A number of episodes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "episodeRange": "{first}–{last}",
+  "@episodeRange": {
+    "description": "A range of episode numbers. English uses an en dash.",
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      }
+    }
+  },
+  "listTwo": "{first} and {second}",
+  "@listTwo": {
+    "description": "A list of two items.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "listLast": "{rest}, and {last}",
+  "@listLast": {
+    "description": "End of a list of three items or more; rest is already joined with commas.",
+    "placeholders": {
+      "rest": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "listSeparator": ", ",
+  "@listSeparator": {
+    "description": "Between the items of a list, before the last one."
+  },
+  "resumeEpisode": "Resume · episode {episode}",
+  "@resumeEpisode": {
+    "description": "Pill on the title a room is watching.",
+    "placeholders": {
+      "episode": {
+        "type": "int"
+      }
+    }
+  },
+  "forYouCatchUp": "For you · {episodes} to catch up",
+  "@forYouCatchUp": {
+    "description": "What the member has to catch up; episodes is a formatted range or list of numbers.",
+    "placeholders": {
+      "episodes": {
+        "type": "String"
+      }
+    }
+  }
+}

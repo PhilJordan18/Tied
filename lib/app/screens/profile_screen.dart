@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/tied_focus_ring.dart';
-import '../shell_labels.dart';
+import '../../theme/tied_tokens.dart';
+import '../../l10n/app_localizations.dart';
 import 'placeholder_screen.dart';
 
 /// The profile, opened from the avatar. It only leads to the appearance
@@ -11,25 +12,36 @@ class ProfileScreen extends StatelessWidget {
     super.key,
     required this.labels,
     required this.onAppearance,
+    required this.onLanguage,
   });
 
-  final ShellLabels labels;
+  final AppLocalizations labels;
   final VoidCallback onAppearance;
+  final VoidCallback onLanguage;
 
   @override
   Widget build(BuildContext context) {
     return PlaceholderScreen(
-      title: labels.profile,
-      body: labels.placeholderBody,
+      title: labels.shellProfile,
+      body: labels.shellPlaceholderBody,
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TiedFocusRing(
-            child: OutlinedButton(
-              onPressed: onAppearance,
-              child: Text(labels.appearance),
+        Wrap(
+          spacing: TiedSpacing.sm,
+          runSpacing: TiedSpacing.sm,
+          children: [
+            TiedFocusRing(
+              child: OutlinedButton(
+                onPressed: onAppearance,
+                child: Text(labels.shellAppearance),
+              ),
             ),
-          ),
+            TiedFocusRing(
+              child: OutlinedButton(
+                onPressed: onLanguage,
+                child: Text(labels.shellLanguage),
+              ),
+            ),
+          ],
         ),
       ],
     );

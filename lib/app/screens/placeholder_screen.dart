@@ -69,12 +69,12 @@ class PageHeading extends StatelessWidget {
 class BackLink extends StatelessWidget {
   const BackLink({
     super.key,
-    required this.destination,
+    required this.label,
     required this.semanticsLabel,
     required this.onTap,
   });
 
-  final String destination;
+  final String label;
   final String semanticsLabel;
   final VoidCallback onTap;
 
@@ -83,7 +83,7 @@ class BackLink extends StatelessWidget {
     return TiedFocusRing(
       child: TextButton(
         onPressed: onTap,
-        child: Text('‹ $destination', semanticsLabel: semanticsLabel),
+        child: Text(label, semanticsLabel: semanticsLabel),
       ),
     );
   }

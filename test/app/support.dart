@@ -4,16 +4,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/adaptive_shell.dart';
-import 'package:tied/app/app_language.dart';
+import 'package:tied/features/language/app_language.dart';
 import 'package:tied/app/screens/placeholder_screen.dart';
 import 'package:tied/app/tied_app.dart';
+import 'package:tied/features/language/interface_language_provider.dart';
+import 'package:tied/features/language/interface_language_store.dart';
 import 'package:tied/theme/appearance_mode.dart';
 import 'package:tied/theme/appearance_mode_provider.dart';
 import 'package:tied/theme/appearance_store.dart';
 
-/// Pumps the root widget the way `main()` will: a `ProviderScope` with the
-/// appearance store. The language is always given by the test, so nothing
-/// depends on the machine that runs it.
+/// Pumps the root widget the way `main()` does: a `ProviderScope` with the
+/// appearance store and the language store. The language is always given by
+/// the test as the saved choice, so nothing depends on the machine that runs
+/// it; null means nothing is saved and the device is followed.
 Future<MemoryAppearanceStore> pumpApp(
   WidgetTester tester, {
   required AppLanguage? language,
@@ -26,8 +29,13 @@ Future<MemoryAppearanceStore> pumpApp(
   final store = MemoryAppearanceStore(stored);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [appearanceStoreProvider.overrideWithValue(store)],
-      child: TiedApp(language: language, initialLocation: location),
+      overrides: [
+        appearanceStoreProvider.overrideWithValue(store),
+        interfaceLanguageStoreProvider.overrideWithValue(
+          MemoryInterfaceLanguageStore(language),
+        ),
+      ],
+      child: TiedApp(initialLocation: location),
     ),
   );
   await tester.pumpAndSettle();

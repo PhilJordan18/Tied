@@ -7,7 +7,8 @@ import '../theme/tied_focus_ring.dart';
 import '../theme/tied_theme.dart';
 import '../theme/tied_tokens.dart';
 import 'app_routes.dart';
-import 'shell_labels.dart';
+import '../l10n/app_localizations.dart';
+import 'shell_strings.dart';
 import 'width_class.dart';
 
 /// The frame around every page: a bottom bar under 840, a labelled rail from
@@ -24,7 +25,7 @@ class AdaptiveShell extends StatefulWidget {
     required this.child,
   });
 
-  final ShellLabels labels;
+  final AppLocalizations labels;
 
   /// The destination being shown, or null on the profile pages.
   final AppDestination? current;
@@ -163,7 +164,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
 
     final scheme = Theme.of(context).colorScheme;
     final avatar = _AvatarButton(
-      label: widget.labels.profileAndSettings,
+      label: widget.labels.shellProfileAndSettings,
       selected: widget.profileCurrent,
       showLabel: widthClass == WidthClass.large,
       focusNode: _profileNode,
@@ -244,7 +245,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
 class _TopBar extends StatelessWidget {
   const _TopBar({required this.labels, required this.avatar});
 
-  final ShellLabels labels;
+  final AppLocalizations labels;
   final Widget avatar;
 
   @override
@@ -269,7 +270,7 @@ class _TopBar extends StatelessWidget {
 class _Wordmark extends StatelessWidget {
   const _Wordmark({required this.labels});
 
-  final ShellLabels labels;
+  final AppLocalizations labels;
 
   @override
   Widget build(BuildContext context) {
@@ -292,7 +293,7 @@ class _BottomBar extends StatelessWidget {
     required this.onDestination,
   });
 
-  final ShellLabels labels;
+  final AppLocalizations labels;
   final AppDestination? current;
   final Map<AppDestination, FocusNode> nodes;
   final ValueChanged<AppDestination> onDestination;
@@ -358,7 +359,7 @@ class _BottomBar extends StatelessWidget {
       container: true,
       explicitChildNodes: true,
       role: SemanticsRole.navigation,
-      label: labels.navigation,
+      label: labels.shellNavigation,
       child: Material(
         key: const ValueKey('shell-bar'),
         color: scheme.surfaceContainer,
@@ -421,7 +422,7 @@ class _Rail extends StatelessWidget {
     required this.avatar,
   });
 
-  final ShellLabels labels;
+  final AppLocalizations labels;
   final AppDestination? current;
   final Map<AppDestination, FocusNode> nodes;
   final ValueChanged<AppDestination> onDestination;
@@ -434,7 +435,7 @@ class _Rail extends StatelessWidget {
       container: true,
       explicitChildNodes: true,
       role: SemanticsRole.navigation,
-      label: labels.navigation,
+      label: labels.shellNavigation,
       child: Material(
         key: const ValueKey('shell-rail'),
         color: scheme.surfaceContainer,

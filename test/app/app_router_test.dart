@@ -1,13 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tied/app/app_language.dart';
+import 'package:tied/features/language/app_language.dart';
 import 'package:tied/app/app_router.dart';
 import 'package:tied/app/app_routes.dart';
 import 'package:tied/app/screens/not_found_screen.dart';
-import 'package:tied/app/shell_labels.dart';
+import 'package:tied/app/shell_strings.dart';
 import 'package:tied/features/appearance/appearance_screen.dart';
 
 import '../support/fonts.dart';
+import '../support/l10n.dart';
 import 'support.dart';
 
 void main() {
@@ -22,20 +23,25 @@ void main() {
     ]);
     expect(AppPaths.profile, '/me');
     expect(AppPaths.appearance, '/me/appearance');
+    expect(AppPaths.language, '/me/language');
     expect(profileBranchIndex, AppDestination.values.length);
   });
 
   test('every page has a name for the browser tab, in both languages', () {
-    expect(pageName(ShellLabels.fr, '/'), 'Accueil');
-    expect(pageName(ShellLabels.fr, '/rooms'), 'Salons');
-    expect(pageName(ShellLabels.fr, '/discover'), 'Découvrir');
-    expect(pageName(ShellLabels.fr, '/my-list'), 'Ma liste');
-    expect(pageName(ShellLabels.fr, '/me'), 'Profil');
-    expect(pageName(ShellLabels.fr, '/me/appearance'), 'Apparence');
-    expect(pageName(ShellLabels.en, '/'), 'Home');
-    expect(pageName(ShellLabels.en, '/my-list'), 'My list');
-    expect(pageName(ShellLabels.en, '/nowhere'), 'Page not found');
-    expect(ShellLabels.fr.pageTitle('Salons'), 'Salons · Tied');
+    final fr = l10nOf(AppLanguage.fr);
+    final en = l10nOf(AppLanguage.en);
+    expect(pageName(fr, '/'), 'Accueil');
+    expect(pageName(fr, '/rooms'), 'Salons');
+    expect(pageName(fr, '/discover'), 'Découvrir');
+    expect(pageName(fr, '/my-list'), 'Ma liste');
+    expect(pageName(fr, '/me'), 'Profil');
+    expect(pageName(fr, '/me/appearance'), 'Apparence');
+    expect(pageName(fr, '/me/language'), 'Langue');
+    expect(pageName(en, '/me/language'), 'Language');
+    expect(pageName(en, '/'), 'Home');
+    expect(pageName(en, '/my-list'), 'My list');
+    expect(pageName(en, '/nowhere'), 'Page not found');
+    expect(fr.pageTitle('Salons'), 'Salons · Tied');
   });
 
   for (final (path, fr, en) in [

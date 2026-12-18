@@ -8,6 +8,8 @@ abstract final class AppPaths {
   static const String profile = '/me';
   static const String appearanceSegment = 'appearance';
   static const String appearance = '$profile/$appearanceSegment';
+  static const String languageSegment = 'language';
+  static const String language = '$profile/$languageSegment';
 }
 
 /// The four destinations of the bar and the rail, in the validated order.

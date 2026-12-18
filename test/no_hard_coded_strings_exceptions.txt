@@ -1,0 +1,15 @@
+# Literals in lib/ that look like text but are not interface text.
+# One per line: path | literal as written between its quotes | reason.
+# `*` as the literal covers a whole file, or a folder when the path ends with `/`.
+# An entry without a reason fails the test; so does one that matches nothing.
+lib/services/supabase_probe.dart | Supabase probe skipped (no configuration). | Developer diagnostic of #71, printed in debug builds only, never shown in the interface.
+lib/services/supabase_probe.dart | Supabase probe skipped (both build-time variables are required). | Developer diagnostic of #71, printed in debug builds only, never shown in the interface.
+lib/services/supabase_probe.dart | Supabase probe skipped (invalid project URL or public key). | Developer diagnostic of #71, printed in debug builds only, never shown in the interface.
+lib/services/supabase_probe.dart | Supabase probe $origin: HTTP ${response.statusCode} | Developer diagnostic of #71, printed in debug builds only, never shown in the interface.
+lib/services/supabase_probe.dart | Supabase probe $origin: timed out | Developer diagnostic of #71, printed in debug builds only, never shown in the interface.
+lib/services/supabase_probe.dart | Supabase probe $origin: request failed | Developer diagnostic of #71, printed in debug builds only, never shown in the interface.
+lib/theme/tied_tokens.dart | Barlow Condensed | Font family name, as declared in pubspec.yaml.
+lib/theme/tied_tokens.dart | DM Sans | Font family name, as declared in pubspec.yaml.
+lib/config/data_source.dart | * | Start-up configuration errors of #7 for the developer (which --dart-define is missing); thrown before any screen exists, never interface text.
+lib/data/data_errors.dart | * | Developer-facing toString() of the data errors of #7; a screen that reports one shows its own translated message.
+lib/data/fixtures/ | * | Sample data of #7 (names of people, rooms and titles), standing in for what the server will return; data is not translated here.
