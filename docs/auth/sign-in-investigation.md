@@ -21,11 +21,11 @@ Sources: [Flutter OTP](https://supabase.com/docs/reference/dart/auth-signinwitho
 
 ## Hosted SMTP decision (2026-12-18)
 
-Philippe selected and configured Resend on tied-dev for M1. The verified sending domain is `nexusvault.dev`, the sender is `Tied <tied@nexusvault.dev>`, and the relay is `smtp.resend.com:465`. The dedicated sending credential stays in Supabase. Philippe visually checked the two French templates, Confirm sign up and Magic link or OTP, using the code variable. External delivery remains unverified. Brevo is out of M1.
+Philippe selected and configured Resend on tied-dev for M1. The verified sending domain is `nexusvault.dev`, the sender is `Tied <tied@nexusvault.dev>`, and the relay is `smtp.resend.com:465`. The dedicated sending credential stays in Supabase. Philippe visually checked the two French templates, Confirm sign up and Magic link or OTP, using the code variable. One manually triggered Auth email reached Yahoo spam in about one minute. The French Magic link or OTP template rendered and substituted an eight-digit code. Inbox delivery, recipient authentication results, sign-up template and application OTP sign-in remain unverified. Brevo is out of M1.
 
-- The current templates send French email to English-interface users too. #14 owns the follow-up to decide and document bilingual email behavior with #8.
+- M1 sends French authentication emails in both interface languages. #14 owns FR/EN email internationalisation with #8, including locale selection and a tested French fallback.
 - [Resend Free](https://resend.com/pricing) lists 100 emails/day and 3,000/month. [Supabase](https://supabase.com/docs/guides/auth/auth-smtp) documents 30 emails/hour after enabling custom SMTP via Dashboard. Check the actual tied-dev rate limit and Resend plan before sends. Record Site URL and the exact redirect allowlist through an authorized read-only check.
-- Hosted smoke test, once authorized: use an agreed external address, confirm receipt and sender, rendering, substituted code and SPF/DKIM. Keep addresses masked and secrets out of evidence. Separately validate code verification when a suitable client is available. Use the local mail catcher for the synthetic prototype. See [QA checklist](https://github.com/PhilJordan18/Tied/issues/13#issuecomment-7827513956).
+- Remaining hosted acceptance belongs to #14 and invitation acceptance to #17. For a separately authorized smoke test: use an agreed external address, confirm receipt and sender, rendering, substituted code and SPF/DKIM. Keep addresses masked and secrets out of evidence. Separately validate code verification when a suitable client is available. Use the local mail catcher for the synthetic prototype. See [QA checklist](https://github.com/PhilJordan18/Tied/issues/13#issuecomment-7827513956).
 
 ## Proposed contract for #14 and #17
 
@@ -40,8 +40,12 @@ Choose explicit Site URL and per-environment redirect allowlists for any email r
 | Web, cold/warm iPhone, Android | Not run. Android toolchain is also unverified. |
 | Templates, mail catcher, resend, expiry and recovery | Not run. Record the exact template used and configured TTL. |
 | Signed-out invite, cancel, expired/reused invite and external redirect rejection | Not run. Server-side eligibility must be confirmed before #17 relies on the design. |
-| Real SMTP delivery | Resend configured by Philippe and previews checked. End-to-end external delivery is pending. |
+| Real SMTP delivery | Resend configured by Philippe and previews checked. A manual send was received in Yahoo spam. End-to-end app authentication and inbox placement are pending. |
 
-The prototype is intended for a fresh temporary app on the Mac, outside the repository, accessible to QA. Test only a positively identified unlinked `tied-test` stack in a temporary workdir, with matching container names and 55321/55322 ports, no parallel operator and synthetic email addressed to the local mail catcher. Stop by project ID. The current disk pause blocks dependency downloads and Docker operations that can grow storage. No prototype result is claimed. Hosted tied-dev is outside the replay.
+The prototype is intended for a fresh temporary app on the Mac, outside the repository, accessible to QA. Test only a positively identified unlinked `tied-test` stack in a temporary workdir, with matching container names and 55321/55322 ports, no parallel operator and synthetic email addressed to the local mail catcher. Stop by project ID. The disk pause is lifted subject to QA verifying local capacity and stack availability on the Mac. No prototype result is claimed. Hosted tied-dev is outside the replay.
 
 **Allowed to store:** versioned settings names, sanitized platform outcomes, commands, dates and synthetic placeholders. Keep OTPs, link tokens, session material, mailbox contents and provider credentials out of committed evidence and logs. Request permissions review before #14/#17 rely on the routing and membership design.
+
+## Deliverability investigation (2026-12-18)
+
+Public DNS returned SPF at `send.nexusvault.dev` and a DKIM public key at `resend._domainkey.nexusvault.dev`. The resolver returned NXDOMAIN for `_dmarc.nexusvault.dev`. These are DNS observations. Yahoo's per-message SPF, DKIM, alignment and DMARC results still need its sanitized Authentication-Results header. Compare the actual Return-Path and DKIM signing domain/selector to the verified Resend entries. Proposed DNS change for Philippe's approval: add one TXT record at `_dmarc.nexusvault.dev` with `v=DMARC1; p=none` if the authoritative zone still has no DMARC record. Leave existing SPF/DKIM in place unless headers or Resend identify a mismatch. Review message placement after propagation. See [Yahoo sender guidance](https://senders.yahooinc.com/best-practices/) and [Resend's Yahoo guide](https://resend.com/guides/email/deliverability/avoid-yahoo-spam-folder).
