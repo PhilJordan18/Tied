@@ -9,6 +9,8 @@ One record per decision. A record states the context, the options, the decision,
 | [0003](0003-state-management.md) | State management: Riverpod 3, hand-written providers | Proposed | [#7](https://github.com/PhilJordan18/Tied/issues/7) |
 | [0004](0004-dependency-injection.md) | Dependency injection and build-time values | Proposed | [#7](https://github.com/PhilJordan18/Tied/issues/7), [#71](https://github.com/PhilJordan18/Tied/issues/71) |
 | [0005](0005-catalog-source.md) | Catalog source: TMDB, Wikidata complement, MyAnimeList fallback | Decided on [#29](https://github.com/PhilJordan18/Tied/issues/29) | [#32](https://github.com/PhilJordan18/Tied/issues/32), [#33](https://github.com/PhilJordan18/Tied/issues/33), [#34](https://github.com/PhilJordan18/Tied/issues/34) |
+| [0006](0006-regional-availability.md) | Regional availability: TMDB watch providers, three states, verified languages only | Decided on [#30](https://github.com/PhilJordan18/Tied/issues/30) | [#35](https://github.com/PhilJordan18/Tied/issues/35), [#72](https://github.com/PhilJordan18/Tied/issues/72) |
+| [0007](0007-catalog-model.md) | Catalog model: Tied ids, works and segments, progress per viewing, room cycles | Decided on [#31](https://github.com/PhilJordan18/Tied/issues/31) | [#72](https://github.com/PhilJordan18/Tied/issues/72), [#49](https://github.com/PhilJordan18/Tied/issues/49), [#52](https://github.com/PhilJordan18/Tied/issues/52) |
 
 **Status.** Records 0001 to 0004 are proposed in the pull request of [#70](https://github.com/PhilJordan18/Tied/issues/70). Philippe's merge of that pull request into `dev` is their acceptance. A later change to a record goes through a pull request labelled `contract`.
 

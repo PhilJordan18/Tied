@@ -2,13 +2,13 @@
 
 Investigation [#31](https://github.com/PhilJordan18/Tied/issues/31), 2026-12-16.
 
-This document is a **recommendation** for the catalog section of the data contract. Philippe records the decision on #31. Infrastructure owns [#72](https://github.com/PhilJordan18/Tied/issues/72) and turns §7 into `docs/contracts/data.md`, which does not exist yet; this card does not create or edit it.
+**Decided.** Philippe accepted this model and its ten invariants on 2026-12-17 ([decision on #31](https://github.com/PhilJordan18/Tied/issues/31), [record 0007](../decisions/0007-catalog-model.md)), with the additions of §4 and §7. Infrastructure owns [#72](https://github.com/PhilJordan18/Tied/issues/72) and turns §7 into `docs/contracts/data.md`, which does not exist yet; this card does not create or edit it.
 
 **Executable specification.** The rules below are checked by [`test/catalog/catalog_progress_rules_test.dart`](../../test/catalog/catalog_progress_rules_test.dart), against a reference model in [`test/catalog/catalog_reference_model.dart`](../../test/catalog/catalog_reference_model.dart). The reference model lives under `test/`: it is a specification, not app code. The implementations of #72, #46, #48, #49 and #52 must pass the same cases.
 
 ## 1. Decisions this model applies
 
-**On the catalog source**, decided by Philippe on [#29](https://github.com/PhilJordan18/Tied/issues/29#issuecomment-7762723850) and recorded as decision 0005 in [#111](https://github.com/PhilJordan18/Tied/pull/111):
+**On the catalog source**, decided by Philippe on [#29](https://github.com/PhilJordan18/Tied/issues/29#issuecomment-7762723850) and recorded in [decision 0005](../decisions/0005-catalog-source.md):
 - TMDB is the only metadata source, with Wikidata as a complement for cross-ids;
 - Tied identifiers are internal and independent of providers.
 
@@ -18,6 +18,8 @@ This document is a **recommendation** for the catalog section of the data contra
 - sequel links are **curated by Tied**, limited to verified relations. An unknown relation stays unknown;
 - **recorded progress survives** any renumbering or the disappearance of an external mapping;
 - the tests are committed.
+
+**On 2026-12-17**, Philippe completed them; see §4 rules 5 to 8 and §7 invariants 7, 11 and 12.
 
 ## 2. Terms
 
@@ -51,8 +53,10 @@ A **film** is shaped like a one-episode work. A session or a viewing therefore r
 2. **A range is a set of episodes of one work.** It never spans two works and never contains a special. It is shown as runs of consecutive ordinals, for example "6 à 9" or "7 et 9". A run may cross a part or season boundary, such as *86* 10–12 or *Haikyu!!* S1E25 → S2E1. Formatting by language belongs to #8.
 3. **Room marker** = the first regular episode whose ordinal is above the highest ordinal confirmed in that room's sessions. It is the first episode if nothing is confirmed, and none when the work is finished. Specials never move it.
 4. **Progress belongs to a viewing, not to a member.** A viewing is one person's pass through a work, with its own coverage (a set of Tied episode ids) and its own rating. A rewatch is a new viewing, and the earlier one is kept (`docs/product.md`). A member can therefore hold several viewings of one work: Phil's complete 2021 solo viewing and his viewing for the room.
-5. **Catch-up in a room** = the episodes confirmed in that room's sessions held while the member belonged to it, minus the coverage of **the member's viewing for that room**. Viewings outside that room never close its gap: an earlier complete viewing does not, and neither does another room's viewing. It is a **set, not a counter**: attending a later session never closes an earlier gap. Episodes confirmed before the member joined are not theirs to catch up (design rule 14, to be confirmed by #52).
-6. **A solo catch-up (S6) differs from an earlier viewing** because it is done for the room. It counts for that room's viewing and only for it. Whether the product stores it as episodes added to the room viewing or as a separate solo viewing linked to the room is **open** (§8.2, #49 and #52). The model fixes only the result: it counts for that room, and an unlinked viewing never does.
+5. **Cycles.** Each collective viewing of a work in a room is a **cycle**. A new collective viewing of the same work starts a new, independent cycle. Earlier cycles, their progress and their ratings are kept. In M1 there is **one active collective cycle per (room, work)**.
+6. **Catch-up in a room** = the episodes confirmed in the sessions of the room's **active cycle**, held since the member joined, minus the coverage of the member's viewing in that cycle and of the solo catch-up viewings attached to it. It is a **set, not a counter**: attending a later session never closes an earlier gap.
+7. **A solo catch-up (S6) is its own viewing.** It is recorded separately and **explicitly attached** to the member's viewing in the room's cycle. Only an attached viewing counts. Earlier viewings and other rooms' viewings **never** reduce a gap automatically.
+8. **No retroactive catch-up.** Episodes confirmed before the member joined are not theirs to catch up.
 
 ### Worked example: scenario #1 on *Haikyu!!*
 
@@ -102,7 +106,7 @@ Rules:
 
 Checked by the `curated relations` tests.
 
-**Who curates.** No source that Tied may store provides these links: TMDB has none, and Wikidata has none for *Haikyu!!* (#29 §2.4). Tied maintains them by hand. Philippe decides who does it and when; it is not part of this card.
+**Who curates.** No source that Tied may store provides these links: TMDB has none, and Wikidata has none for *Haikyu!!* (#29 §2.4). **Philippe owns them** (decision of 2026-12-17). Each one is verified and dated whenever it is added or corrected.
 
 ## 6. Mapping to sources
 
@@ -166,7 +170,7 @@ This list is for Infrastructure. Each item can become a constraint or a database
    - number unique within (work, season) for regular episodes.
 5. A film work holds exactly one episode, of kind `film`, ordinal 1. A series holds no `film` unit.
 6. A range or a session covers episodes of **one** work. Specials are recorded but excluded from ranges, the marker and the catch-up.
-7. The room marker and the catch-up are **derived** (§4), never stored as counters. Progress is stored **per viewing**, not per member. A room's catch-up = that room's confirmed episodes since joining, minus the coverage of the member's viewing for that room. A viewing not attached to that room never reduces it. How a solo catch-up attaches to the room viewing (same viewing or a linked one) is left open for #49 and #52, and the schema must not settle it by accident.
+7. The room marker and the catch-up are **derived** (§4), never stored as counters. Progress is stored **per viewing**, not per member. A room's catch-up = the confirmed episodes of its active cycle since joining, minus the coverage of the member's viewing in that cycle and of the solo viewings explicitly attached to it. No other viewing reduces it. The constraint and its test belong on whatever builds that coverage.
 8. External reference: unique (provider, kind, external id). At most one per (Tied entity, provider, kind). It carries `fetched_at`. TMDB rows are refreshed or deleted before 6 months. AniList and Jikan rows never exist.
 9. Deleting an external reference never deletes or changes a Tied entity or a recorded episode.
 10. Relation:
@@ -174,6 +178,8 @@ This list is for Infrastructure. Each item can become a constraint or a database
     - `sequel` acyclic, `prequel` never stored;
     - a verified date is required;
     - no row means unknown.
+11. Viewing cycle (added 2026-12-17): at most **one active collective cycle per (room, work)**. A new collective viewing of a finished work opens a new cycle, and earlier cycles stay. A solo catch-up viewing carries a foreign key to the cycle viewing it serves.
+12. The catalog structure taken from TMDB (numbers, ordinals, existence of episodes) is refreshed within 6 months, as a precaution. Tied ids and recorded history never depend on it.
 
 ## 8. Confirmed, unknown, allowed to store
 
@@ -187,25 +193,20 @@ This list is for Infrastructure. Each item can become a constraint or a database
 Evidence: #29 §2.1 and §2.4, observed 2026-12-16.
 
 - The progression rules of §4 and the invariants of §7 hold on the reference model: 26 tests pass.
-- Three deliberate breaks are each caught: a counter-style catch-up, counting specials, and counting every viewing of the member instead of the room's viewing (S7).
+- Four deliberate breaks are each caught: a counter-style catch-up, counting specials, counting every viewing of the member instead of the cycle's viewing (S7), and counting a solo viewing that is not attached to the cycle (S6, 2026-12-17).
 
 ### 8.2 Unknown
 
 - **Stability of TMDB episode ids over time.** It cannot be measured within this card. §6 makes progress independent of it.
-- **Whether a catalog structure derived from TMDB counts as "TMDB information"** under the 6-month rule. This covers the numbers, the ordinals and the existence of each episode. If it does:
-  - Tied refreshes it with the mapping;
-  - if the licence ends, Tied keeps its ids and every recorded progress, but must rebuild the structure from another source (the MAL fallback, or Wikidata), keeping the Tied ids.
+- **Whether a catalog structure derived from TMDB counts as "TMDB information"** under the 6-month rule. It stays legally unclear, but Philippe decided on 2026-12-17 to **treat it as if it does**: it is refreshed within 6 months (invariant 12). If the licence ends, Tied keeps its ids and every recorded progress, and rebuilds the structure from another source.
 
-  To be clarified with TMDB if the risk becomes real.
-- **Who curates relations, and how often.** Philippe decides; this is outside this card.
-- **How a solo catch-up attaches to the room viewing** (S6). It is either the same viewing or a separate solo viewing linked to the room. Both satisfy §4 rules 5 and 6. To be decided by #49 and #52.
-- **The joining rule.** Episodes confirmed before a member joined are excluded, as an assumption from the design notes, to be confirmed by #52.
+Decided on 2026-12-17 and no longer unknown: who curates relations (Philippe; invariant 10 requires a verified date), how a solo catch-up attaches (a separate, attached viewing), the joining rule (no retroactive catch-up), and rewatches in a room (a new cycle).
 
 ### 8.3 Allowed to store
 
 | Data | Duration | Condition |
 |---|---|---|
-| Tied ids, segments, numbers, ordinals, kinds | Permanent for the ids. The structure taken from TMDB follows the TMDB rule while it is `unknown` (§8.2). | — |
+| Tied ids, segments, numbers, ordinals, kinds | Permanent for the ids. The structure taken from TMDB is refreshed within 6 months (invariant 12). | — |
 | TMDB external references and TMDB fields | 6 months at most, then refresh or delete | Non-commercial use, attribution shown (decision 0005) |
 | Wikidata references | No limit | CC0 |
 | Curated relations | Permanent | Verified, dated, with their evidence |

@@ -2,7 +2,7 @@
 
 Investigation [#30](https://github.com/PhilJordan18/Tied/issues/30). Observed on 2026-12-16, from Canada.
 
-The question: what Tied can know and show about **where** a title can be watched (Canada and France) and in **which audio and subtitle languages**, and from which source. This document is a **recommendation**; Philippe records the decision on #30.
+The question: what Tied can know and show about **where** a title can be watched (Canada and France) and in **which audio and subtitle languages**, and from which source. **Decided.** Philippe accepted the recommendation on 2026-12-17 ([decision on #30](https://github.com/PhilJordan18/Tied/issues/30), [record 0006](../decisions/0006-regional-availability.md)). §6 states the decision.
 
 ## 1. Scope and states
 
@@ -88,14 +88,14 @@ Raw responses are kept outside the repository. Constraints respected:
 
 ### 4.2 Languages per offer
 
-| Item | Country | Offer | Audio | Subtitles | Granularity |
+Reduced on 2026-12-17, by Philippe's decision, to what is justified to keep. Only the languages Tied shows are recorded here: audio French, English and original; subtitles French and English (#35). The full lists read on the pages are **not** kept.
+
+| Item | Country | Offer | Audio (FR / EN / original) | Subtitles (FR / EN) | Granularity |
 |---|---|---|---|---|---|
-| *Haikyu!!* | CA | Crunchyroll | Japanese, English, Catalan, German, Spanish (Latin America), Spanish (Spain), French, Italian, Portuguese (Brazil) | English, German, Spanish (Latin America), Spanish (Spain), French, Italian, Portuguese (Brazil), Portuguese (Portugal) | **series**: not stated per season |
-| *Haikyu!!* | CA | Netflix | Japanese (original) | English, Japanese | **title**: not stated per season |
-| *86* | CA | Crunchyroll | Japanese, English, German, Spanish (Latin America), French, Portuguese (Brazil), Russian | English, Indonesian, Malay, German, Spanish (Latin America), Spanish (Spain), French, Italian, Portuguese (Brazil), Vietnamese, Russian, Arabic, Chinese (Simplified), Chinese (Traditional), Thai | **series** |
-| every item | CA | all other offers | unknown | unknown | — |
-| every item | FR | every offer | unknown | unknown | — |
-| Film | CA, FR | — | unknown | unknown | — |
+| *Haikyu!!* | CA | Crunchyroll | FR, EN, Japanese listed | FR, EN listed | **series**: not stated per season |
+| *Haikyu!!* | CA | Netflix | Japanese listed; FR and EN unknown | EN listed; FR unknown | **title**: not stated per season |
+| *86* | CA | Crunchyroll | FR, EN, Japanese listed | FR, EN listed | **series** |
+| every other offer, every item, CA and FR | | | unknown | unknown | — |
 
 **What this means.**
 - The French audio listed for *Haikyu!!* on Crunchyroll is stated **for the series**. It does not prove a French dub of season 4.
@@ -114,19 +114,16 @@ These rows were read on the providers' official pages on 2026-12-16. No account 
 
 The detailed attribution terms of Movie of the Night and Watchmode's terms page (`api.watchmode.com/tc`) were **not read**.
 
-## 6. Recommendation
+## 6. Decision (Philippe, 2026-12-17)
 
-1. **M1 (personal, free use).** Use TMDB `watch/providers`, server-side, **per season**, and credit JustWatch.
-   - A season with no entry shows **unknown**. A part inherits its season's state and is labelled "per season".
-   - Never show "not available" on the strength of an API absence.
-   - This fits the design rule: no "available for the room" badge unless every row is known (`docs/design/notes.md`, viewing-country board).
-2. **Languages: unknown by default.** No free source that needs no account gives audio and subtitles per offer and per season.
-   - Tied shows languages only when a source states them, and says at what level (series or title).
-   - Otherwise it shows "unknown", using the existing vocabulary *Non renseigné · Unknown*.
-3. **If languages per offer become a product requirement,** Movie of the Night is the only source read that provides them. It allows commercial use on its free tier.
-   - It needs a **new account**, which this card was not allowed to create, and its attribution terms are still unread.
-   - **Philippe decides.**
-4. **Crunchyroll's updated terms stay pending** (§3). No hand check of Crunchyroll should be made in Philippe's name until he decides otherwise.
+1. **Source.** TMDB `watch/providers`, server-side, with JustWatch credited.
+2. **Granularity.** Availability is per season or per film. A part that inherits its season's state shows that granularity.
+3. **Three distinct states:** available, confirmed unavailable, unknown (*Non renseigné · Unknown*). An API absence is unknown. No "available for the room" badge unless every row is known (`docs/design/notes.md`, viewing-country board).
+4. **Languages.** Audio and subtitles are shown only at the level actually verified (series or title), never assumed per season.
+5. **Movie of the Night is deferred.** No new provider account for M1.
+6. **France** is covered by the API results available. What cannot be verified stays unknown.
+7. **No new contractual consent** without Philippe's agreement. Crunchyroll's updated terms stay pending (§3).
+8. **Manual readings** are reduced to what is justified to keep (§4.2). The method (§2) and the limits (§3, §7.2) stay.
 
 ## 7. Confirmed, unknown, allowed to store
 
@@ -146,15 +143,15 @@ The detailed attribution terms of Movie of the Night and Watchmode's terms page 
 - Offers **per part** for both series.
 - How long each offer lasts: offers change over time, and no end date was given.
 - The JustWatch Terms of Use (page 404), and whether JustWatch data may be used beyond what TMDB allows.
-- Whether Movie of the Night's language data covers France and these titles. This cannot be checked without an account.
+- Whether Movie of the Night's language data covers France and these titles. Deferred with Movie of the Night (§6).
 
 ### 7.3 Allowed to store
 
 | Data | Duration | Condition |
 |---|---|---|
 | TMDB `watch/providers` values in this document | Until **2027-06-16** (6 months), then refresh or remove | TMDB terms §1.C, with JustWatch credited. Tracked in [#117](https://github.com/PhilJordan18/Tied/issues/117), owned by Philippe. |
-| Values read by hand on Crunchyroll and Netflix (§4) | No licence grants storage | Kept here as dated evidence of a check, not as catalog data. Removed with the TMDB values on 2027-06-16 at the latest. |
-| Offers in the app (later) | Per the source chosen in §6 | TMDB: 6 months at most. Watchmode free plan: 30 days. Movie of the Night: no limit stated. |
+| Values read by hand on Crunchyroll and Netflix (§4), reduced to FR, EN and original | No licence grants storage | Kept, by Philippe's decision of 2026-12-17, as dated evidence of a check, not as catalog data. Removed with the TMDB values on 2027-06-16 at the latest (#117). |
+| Offers in the app (later) | 6 months at most | TMDB `watch/providers` (§6), with JustWatch credited |
 
 ## 8. Replay
 

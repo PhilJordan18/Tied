@@ -10,7 +10,9 @@ Recorded decisions are in [decisions/](decisions/README.md), one record each. Th
 | Localisation tooling | `flutter_localizations`, `gen_l10n`, ARB files in FR and EN | [0002](decisions/0002-localisation.md) |
 | State management | Riverpod 3, hand-written providers | [0003](decisions/0003-state-management.md) |
 | Dependency injection and build-time values | Riverpod providers; `TIED_DATA_SOURCE` next to the Supabase values, explicit in `release` builds | [0004](decisions/0004-dependency-injection.md) |
-| Catalog source | TMDB only for metadata, Wikidata for cross-ids, official MyAnimeList API as an unproven fallback; AniList and Jikan excluded; internal Tied ids; protected APIs server-side. Retention deadlines 2027-06-03 and 2027-06-16, owned by the Catalogue session | [0005](decisions/0005-catalog-source.md) |
+| Catalog source | TMDB only for metadata, Wikidata for cross-ids, official MyAnimeList API as an unproven fallback; AniList and Jikan excluded; internal Tied ids; protected APIs server-side. Retention deadlines 2027-06-03 and 2027-06-16, owned by Philippe ([#117](https://github.com/PhilJordan18/Tied/issues/117)) | [0005](decisions/0005-catalog-source.md) |
+| Regional availability | TMDB `watch/providers` with JustWatch credited; per season or film; available, confirmed unavailable, unknown; languages only at the verified level; no new provider account in M1 | [0006](decisions/0006-regional-availability.md) |
+| Catalog model | Ten invariants of `catalog/model.md` plus: separate attached solo catch-up, one active collective cycle per room and work, no retroactive catch-up, relations owned by Philippe, TMDB structure refreshed within 6 months | [0007](decisions/0007-catalog-model.md) |
 
 Source layout and ownership of shared files: [decisions/README.md](decisions/README.md#shared-conventions).
 
@@ -23,8 +25,6 @@ Nothing below is decided.
 | Topic | Proposed | Decide before | Issue |
 |---|---|---|---|
 | Sign-in method | Open | Sign-up and invitation acceptance | [#13](https://github.com/PhilJordan18/Tied/issues/13) |
-| Regional offers and languages | Depends on what sources can verify | Regional display | [#30](https://github.com/PhilJordan18/Tied/issues/30) |
-| Catalog identifiers and episode model | Open | Initial data contract | [#31](https://github.com/PhilJordan18/Tied/issues/31) |
 | Private catalog calls | Supabase Edge Function in TypeScript | Catalog access layer | [#32](https://github.com/PhilJordan18/Tied/issues/32) |
 | Flutter Web hosting | Railway | Distribution preparation | [#77](https://github.com/PhilJordan18/Tied/issues/77) |
 | Database host | Supabase CLI with Docker for local and disposable test. Shared development uses `tied-dev`. Neon is considered only if a concrete Supabase constraint is written down | — | [#71](https://github.com/PhilJordan18/Tied/issues/71) |

@@ -196,8 +196,29 @@ void main() {
         9,
       ]);
 
-      // S6 within this model: the solo catch-up counts for the room viewing.
-      viewings[1].episodes.addAll(hq([6, 7]));
+      // An unattached solo viewing of 6 and 7 does not count.
+      viewings.add(
+        Viewing('phil-solo-free', 'phil', 'haikyu', null, hq([6, 7])),
+      );
+      coverage = roomCoverage('room-1', 'phil', 'haikyu', viewings);
+      expect(numbers(c.catchUp('haikyu', 'phil', sessions, coverage)), [
+        6,
+        7,
+        8,
+        9,
+      ]);
+
+      // S6: a separate solo catch-up, explicitly attached, counts.
+      viewings.add(
+        Viewing(
+          'phil-solo',
+          'phil',
+          'haikyu',
+          null,
+          hq([6, 7]),
+          attachedTo: 'phil-room',
+        ),
+      );
       coverage = roomCoverage('room-1', 'phil', 'haikyu', viewings);
       expect(numbers(c.catchUp('haikyu', 'phil', sessions, coverage)), [8, 9]);
 
