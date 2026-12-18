@@ -88,6 +88,15 @@ Copy `config/supabase.example.json` to the appropriate ignored file and set
 the URL and publishable key (or legacy anon key). Only the public key belongs
 in Flutter. Keep the CLI's key values and database URLs out of shared logs.
 
+The same file carries `TIED_DATA_SOURCE`: `fixtures` (in-memory data, no
+server) or `supabase`. A debug run or a test may leave it out and gets
+`fixtures`. Every other build (`release`, `profile`) must set it, in the file
+or with `--dart-define=TIED_DATA_SOURCE=fixtures`: without it, with an unknown
+value, or with `supabase` and no valid Supabase values, the app stops at
+start-up and shows why. There is no fallback to fixtures. With `supabase` the
+app starts, but no Supabase-backed data exists yet
+([#72](https://github.com/PhilJordan18/Tied/issues/72)): the first read fails.
+
 ```bash
 flutter devices
 flutter run -d <simulator-id> --dart-define-from-file=config/supabase.local.json
