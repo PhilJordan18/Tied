@@ -7,7 +7,9 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'app/tied_app.dart';
+import 'config/data_source.dart';
 import 'config/supabase_config.dart';
+import 'data/repository_providers.dart';
 import 'features/language/interface_language_provider.dart';
 import 'features/language/interface_language_store.dart';
 import 'services/supabase_probe.dart';
@@ -18,6 +20,25 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Web addresses are plain paths (`/rooms`), not hash fragments.
   usePathUrlStrategy();
+  // Decision record 0004: a missing or wrong TIED_DATA_SOURCE stops start-up.
+  // There is no fallback to fixtures, so the app is never shown instead.
+  final DataSource dataSource;
+  try {
+    dataSource = dataSourceFromEnvironment();
+  } on DataSourceConfigurationError catch (error) {
+    runApp(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(error.message),
+          ),
+        ),
+      ),
+    );
+    rethrow;
+  }
   // Read before the first frame, so the saved mode and the saved language
   // are there from the start.
   final appearanceStore = await openAppearanceStore();
@@ -26,6 +47,7 @@ Future<void> main() async {
     ProviderScope(
       overrides: [
         appearanceStoreProvider.overrideWithValue(appearanceStore),
+        dataSourceProvider.overrideWithValue(dataSource),
         interfaceLanguageStoreProvider.overrideWithValue(languageStore),
       ],
       child: const TiedApp(),

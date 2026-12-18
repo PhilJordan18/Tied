@@ -46,9 +46,10 @@ abstract interface class SessionsRepository {
   /// The room's sessions, oldest first.
   Future<List<WatchSession>> sessions(String roomId, {String? titleId});
 
-  /// The first episode the room has not watched in a session, or null when
-  /// it has watched them all. Follows room sessions only, never a member's
-  /// own viewings.
+  /// The episode after the highest one the room watched in a session, or
+  /// null when that is the last one. A skipped episode does not hold the room
+  /// back: after 1–5 then 7 it is 8. Follows room sessions only, never a
+  /// member's own viewings.
   Future<int?> resumeEpisode({required String roomId, required String titleId});
 
   /// What [memberId] has to catch up, one entry per room and title. Empty

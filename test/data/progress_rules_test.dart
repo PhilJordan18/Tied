@@ -42,7 +42,7 @@ void main() {
   });
 
   group('resumeEpisode', () {
-    test('is the first episode the room has not watched', () {
+    test('is the episode after the highest one the room watched', () {
       expect(resumeEpisode(sessions: const [], episodeCount: 12), 1);
       expect(
         resumeEpisode(
@@ -56,7 +56,21 @@ void main() {
       );
     });
 
-    test('is null when every episode is watched', () {
+    test('a skipped episode does not hold the room back: 1–5 then 7 '
+        'gives 8', () {
+      expect(
+        resumeEpisode(
+          sessions: [
+            session({1, 2, 3, 4, 5}, {'a'}),
+            session({7}, {'a'}),
+          ],
+          episodeCount: 12,
+        ),
+        8,
+      );
+    });
+
+    test('is null when the last episode is watched', () {
       expect(
         resumeEpisode(
           sessions: [
