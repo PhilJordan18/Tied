@@ -1,0 +1,56 @@
+import 'dart:async';
+
+import '../auth_client.dart';
+
+/// Sign-in without a server: any address is accepted and [acceptedCode] is
+/// the code of every address. Also the fake of the tests, which set
+/// [failure] to exercise the error states.
+class FixtureAuthClient implements AuthClient {
+  FixtureAuthClient({String? signedInAs}) : _memberId = signedInAs;
+
+  static const String acceptedCode = '12345678';
+
+  /// Thrown by the next calls of [requestCode] and [verifyCode] when not
+  /// null.
+  AuthFailure? failure;
+
+  /// The addresses a code was requested for, in order.
+  final List<String> requests = [];
+
+  /// The language given with the last request.
+  String? lastLanguageCode;
+
+  final StreamController<String?> _changes = StreamController.broadcast();
+  String? _memberId;
+
+  @override
+  String? get currentMemberId => _memberId;
+
+  @override
+  Stream<String?> get memberChanges => _changes.stream;
+
+  @override
+  Future<void> requestCode(String email, {required String languageCode}) async {
+    requests.add(email);
+    lastLanguageCode = languageCode;
+    if (failure case final failure?) throw failure;
+  }
+
+  @override
+  Future<void> verifyCode(String email, String code) async {
+    if (failure case final failure?) throw failure;
+    if (code != acceptedCode) {
+      throw const AuthFailure(AuthFailureKind.wrongOrExpiredCode);
+    }
+    _set('fixture-member:$email');
+  }
+
+  @override
+  Future<void> signOut() async => _set(null);
+
+  void _set(String? memberId) {
+    if (memberId == _memberId) return;
+    _memberId = memberId;
+    _changes.add(memberId);
+  }
+}

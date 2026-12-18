@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/data_source.dart';
 import '../config/session_start.dart';
 import '../session/session_gate.dart';
+import 'auth_client.dart';
 import 'catalog_repository.dart';
 import 'data_errors.dart';
+import 'fixtures/fixture_auth_client.dart';
 import 'fixtures/fixture_data.dart';
 import 'fixtures/fixture_providers.dart';
 import 'fixtures/fixture_repositories.dart';
@@ -27,7 +29,12 @@ final dataSourceProvider = Provider<DataSource>(
   (ref) => dataSourceFromEnvironment(),
 );
 
-T _select<T>(Ref ref, String repository, T Function(FixtureStore) fixtures) {
+T _select<T>(
+  Ref ref,
+  String repository,
+  T Function(FixtureStore) fixtures, {
+  String deliveredBy = '#72',
+}) {
   switch (ref.watch(dataSourceProvider)) {
     case DataSource.fixtures:
       return fixtures(ref.watch(fixtureStoreProvider));
@@ -35,10 +42,15 @@ T _select<T>(Ref ref, String repository, T Function(FixtureStore) fixtures) {
       // No Supabase-backed repository exists before the data contract (#72).
       throw DataSourceNotAvailableError(
         repository: repository,
-        deliveredBy: '#72',
+        deliveredBy: deliveredBy,
       );
   }
 }
+
+/// Sign-in operations (#14). One client per `ProviderScope`.
+final authClientProvider = Provider<AuthClient>(
+  (ref) => _select(ref, 'auth', (_) => FixtureAuthClient(), deliveredBy: '#14'),
+);
 
 final catalogRepositoryProvider = Provider<CatalogRepository>(
   (ref) => _select(ref, 'catalog', FixtureCatalogRepository.new),
