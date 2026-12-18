@@ -74,7 +74,10 @@ void main() {
     );
     expect(location(tester), '/invite/$token');
     expect(heading(tester), 'Invitation');
-    expect(find.textContaining('Zx9-…'), findsOneWidget);
+    expect(find.textContaining('commençant par Zx9-.'), findsOneWidget);
+    await tester.tap(find.text('Aller à l’accueil'));
+    await tester.pumpAndSettle();
+    expect(location(tester), '/sign-in?from=%2F', reason: 'a way out');
     expect(find.textContaining('Zx9-s'), findsNothing);
     expect(shortToken('ab'), 'a');
     expect(shortToken('a'), '');

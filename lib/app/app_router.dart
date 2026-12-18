@@ -52,8 +52,14 @@ GoRouter createAppRouter({
       GoRoute(path: AppPaths.signIn, builder: (_, _) => const SignInPage()),
       GoRoute(
         path: '${AppPaths.invite}/:token',
-        builder: (context, state) =>
-            checked(context, state, (token) => InvitationPage(token: token)),
+        builder: (context, state) => checked(
+          context,
+          state,
+          (token) => InvitationPage(
+            token: token,
+            onHome: () => context.go(AppPaths.home),
+          ),
+        ),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {

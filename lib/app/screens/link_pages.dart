@@ -28,6 +28,8 @@ final _roomForViewerProvider = FutureProvider.autoDispose.family<Room?, String>(
       return null;
     }
   },
+  // No hidden retry: the page shows the error and its own Retry button.
+  retry: (_, _) => null,
 );
 
 class RoomPage extends ConsumerWidget {
@@ -47,6 +49,8 @@ class RoomPage extends ConsumerWidget {
     return ref
         .watch(_roomForViewerProvider(roomId))
         .when(
+          // Retry shows the progress indicator, so the press has an effect.
+          skipLoadingOnRefresh: false,
           loading: () => Center(
             child: CircularProgressIndicator(
               semanticsLabel: labels.loadingLabel,
@@ -108,9 +112,10 @@ String shortToken(String token) =>
     token.substring(0, math.min(4, token.length ~/ 2));
 
 class InvitationPage extends StatelessWidget {
-  const InvitationPage({super.key, required this.token});
+  const InvitationPage({super.key, required this.token, required this.onHome});
 
   final String token;
+  final VoidCallback onHome;
 
   @override
   Widget build(BuildContext context) {
@@ -120,6 +125,10 @@ class InvitationPage extends StatelessWidget {
       child: PlaceholderScreen(
         title: labels.linkInviteHeading,
         body: labels.linkInviteBody(shortToken(token)),
+        // The page is outside the shell: without this it has no way out.
+        children: [
+          _Action(label: labels.shellNotFoundAction, onPressed: onHome),
+        ],
       ),
     );
   }

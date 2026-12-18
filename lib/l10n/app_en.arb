@@ -339,7 +339,7 @@
   },
   "linkRoomBody": "You are in the room “{room}”. Its screen is coming soon.",
   "@linkRoomBody": {
-    "description": "Body of the provisional page of a room opened from a link.",
+    "description": "Body of the provisional page of a room opened from a link. {room} is the name of the room; in French the guillemets take a narrow no-break space (U+202F) inside. Informal address in French (tu).",
     "placeholders": {
       "room": {
         "type": "String"
@@ -363,9 +363,9 @@
   "@linkInviteHeading": {
     "description": "Heading of the provisional page of an invitation to a room."
   },
-  "linkInviteBody": "Invitation {token}… Joining a room is coming soon.",
+  "linkInviteBody": "Invitation starting with {token}. You will soon be able to join a room.",
   "@linkInviteBody": {
-    "description": "Body of the provisional invitation page. {token} is the start of the invitation code, never the whole code.",
+    "description": "Body of the provisional invitation page. {token} is the start of the invitation code, never the whole code. Informal address in French (tu).",
     "placeholders": {
       "token": {
         "type": "String"
@@ -374,9 +374,9 @@
   },
   "noAccessTitle": "You can’t open this room",
   "@noAccessTitle": {
-    "description": "Heading shown for a room that does not exist or that the person is not a member of. Must not say which."
+    "description": "Heading shown for a room that does not exist or that the person is not a member of. Must not say which. Informal address in French (tu)."
   },
-  "noAccessBody": "It doesn’t exist, or you are not one of its members.",
+  "noAccessBody": "It doesn’t exist, or you’re not one of its members.",
   "@noAccessBody": {
     "description": "Body under noAccessTitle. Informal address in French (tu)."
   },
