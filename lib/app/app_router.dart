@@ -1,11 +1,14 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../session/session_gate.dart';
 import 'adaptive_shell.dart';
+import 'app_links.dart';
 import 'app_routes.dart';
 import '../features/appearance/appearance_screen.dart';
 import '../features/language/language_screen.dart';
 import '../l10n/app_localizations.dart';
+import 'screens/link_pages.dart';
 import 'screens/not_found_screen.dart';
 import 'screens/placeholder_screen.dart';
 import 'screens/profile_screen.dart';
@@ -18,14 +21,40 @@ import 'shell_strings.dart';
 ///
 /// One branch per destination, then the profile branch, so each keeps its
 /// own stack while the bar or the rail stays on screen.
-GoRouter createAppRouter({String initialLocation = AppPaths.home}) {
+///
+/// [session] says who is signed in. When it changes the redirect runs again:
+/// a signed-out person is sent to sign-in and comes back afterwards.
+GoRouter createAppRouter({
+  String initialLocation = AppPaths.home,
+  required SessionGate session,
+}) {
+  Widget notFound(BuildContext context) => NotFoundScreen(
+    labels: AppLocalizations.of(context),
+    onHome: () => context.go(AppPaths.home),
+  );
+  // A path that matches a route but carries a malformed identifier.
+  Widget checked(
+    BuildContext context,
+    GoRouterState state,
+    Widget Function(String id) page,
+  ) {
+    final id = parseAppLink(state.uri)?.id;
+    return id == null ? notFound(context) : page(id);
+  }
+
   return GoRouter(
     initialLocation: initialLocation,
-    errorBuilder: (context, state) => NotFoundScreen(
-      labels: AppLocalizations.of(context),
-      onHome: () => context.go(AppPaths.home),
-    ),
+    refreshListenable: session,
+    redirect: (context, state) =>
+        appRedirect(state.uri, signedIn: session.currentMemberId != null),
+    errorBuilder: (context, state) => notFound(context),
     routes: [
+      GoRoute(path: AppPaths.signIn, builder: (_, _) => const SignInPage()),
+      GoRoute(
+        path: '${AppPaths.invite}/:token',
+        builder: (context, state) =>
+            checked(context, state, (token) => InvitationPage(token: token)),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           final labels = AppLocalizations.of(context);
@@ -66,7 +95,34 @@ GoRouter createAppRouter({String initialLocation = AppPaths.home}) {
                       body: labels.shellPlaceholderBody,
                     );
                   },
+                  routes: [
+                    if (destination == AppDestination.rooms)
+                      GoRoute(
+                        path: ':roomId',
+                        builder: (context, state) => checked(
+                          context,
+                          state,
+                          (roomId) => RoomPage(
+                            roomId: roomId,
+                            onRooms: () => context.go(AppPaths.rooms),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
+                // A title page shows in the Discover tab.
+                if (destination == AppDestination.discover)
+                  GoRoute(
+                    path: '${AppPaths.titles}/:titleId',
+                    builder: (context, state) => checked(
+                      context,
+                      state,
+                      (titleId) => TitlePage(
+                        titleId: titleId,
+                        onDiscover: () => context.go(AppPaths.discover),
+                      ),
+                    ),
+                  ),
               ],
             ),
           StatefulShellBranch(
@@ -106,12 +162,16 @@ GoRouter createAppRouter({String initialLocation = AppPaths.home}) {
 }
 
 /// The name of the page at [path], for the browser tab.
-String pageName(AppLocalizations labels, String path) {
-  if (path == AppPaths.appearance) return labels.shellAppearance;
-  if (path == AppPaths.language) return labels.shellLanguage;
-  if (path == AppPaths.profile) return labels.shellProfile;
-  for (final destination in AppDestination.values) {
-    if (destination.path == path) return labels.destination(destination);
-  }
-  return labels.shellNotFoundTitle;
-}
+String pageName(AppLocalizations labels, String path) =>
+    switch (parseAppLink(Uri(path: path))?.kind) {
+      AppLinkKind.home => labels.shellHome,
+      AppLinkKind.rooms || AppLinkKind.room => labels.shellRooms,
+      AppLinkKind.discover || AppLinkKind.title => labels.shellDiscover,
+      AppLinkKind.myList => labels.shellMyList,
+      AppLinkKind.profile => labels.shellProfile,
+      AppLinkKind.appearance => labels.shellAppearance,
+      AppLinkKind.language => labels.shellLanguage,
+      AppLinkKind.invitation => labels.linkInviteHeading,
+      AppLinkKind.signIn => labels.signInTitle,
+      null => labels.shellNotFoundTitle,
+    };

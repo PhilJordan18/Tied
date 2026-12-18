@@ -1,0 +1,178 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tied/app/app_links.dart';
+import 'package:tied/app/app_routes.dart';
+
+AppLink? parse(String location) => parseAppLink(Uri.parse(location));
+
+void main() {
+  group('route parsing', () {
+    test('every page of the app', () {
+      expect(parse('/'), (kind: AppLinkKind.home, id: null));
+      expect(parse('/rooms'), (kind: AppLinkKind.rooms, id: null));
+      expect(parse('/discover'), (kind: AppLinkKind.discover, id: null));
+      expect(parse('/my-list'), (kind: AppLinkKind.myList, id: null));
+      expect(parse('/me'), (kind: AppLinkKind.profile, id: null));
+      expect(parse('/me/appearance')?.kind, AppLinkKind.appearance);
+      expect(parse('/me/language')?.kind, AppLinkKind.language);
+      expect(parse('/sign-in')?.kind, AppLinkKind.signIn);
+    });
+
+    test('room, title and invitation carry their identifier', () {
+      expect(parse('/rooms/fx-room-nous-deux'), (
+        kind: AppLinkKind.room,
+        id: 'fx-room-nous-deux',
+      ));
+      expect(parse('/titles/fx-title-86'), (
+        kind: AppLinkKind.title,
+        id: 'fx-title-86',
+      ));
+      expect(parse('/invite/Ab3_x-9'), (
+        kind: AppLinkKind.invitation,
+        id: 'Ab3_x-9',
+      ));
+    });
+
+    test('the helpers write what the parser reads', () {
+      expect(parse(AppPaths.room('r1')), (kind: AppLinkKind.room, id: 'r1'));
+      expect(parse(AppPaths.title('t1')), (kind: AppLinkKind.title, id: 't1'));
+      expect(parse(AppPaths.invitation('k1'))?.id, 'k1');
+      expect(AppPaths.signInFrom('/rooms/r1'), '/sign-in?from=%2Frooms%2Fr1');
+    });
+
+    test('one trailing slash and a query are accepted', () {
+      expect(parse('/rooms/')?.kind, AppLinkKind.rooms);
+      expect(parse('/rooms/r1/')?.id, 'r1');
+      expect(parse('/rooms/r1?tab=2')?.id, 'r1');
+    });
+
+    test('unknown addresses and malformed identifiers are not pages', () {
+      for (final location in [
+        '/nowhere',
+        '/rooms/r1/extra',
+        '/titles',
+        '/invite',
+        '/Rooms',
+        '/rooms//',
+        '/rooms/a%20b',
+        '/rooms/a.b',
+        '/rooms/é',
+        '/rooms/${'a' * 129}',
+        '/titles/a%2Fb',
+        '/me/appearance/x',
+      ]) {
+        expect(parse(location), isNull, reason: location);
+      }
+    });
+  });
+
+  group('the return path after sign-in', () {
+    test('a page of the app is kept', () {
+      expect(safeFrom('/'), '/');
+      expect(safeFrom('/rooms/r1'), '/rooms/r1');
+      expect(safeFrom('/invite/k1'), '/invite/k1');
+      expect(safeFrom('/me/language'), '/me/language');
+      expect(safeFrom('/rooms/r1?x=1'), '/rooms/r1', reason: 'path only');
+    });
+
+    test('dot segments are resolved, and stay inside the app', () {
+      expect(safeFrom('/rooms/../me'), '/me');
+      expect(safeFrom('/rooms/%2e%2e'), '/');
+      expect(safeFrom('/rooms/../../../etc'), isNull);
+    });
+
+    test('anything else is refused', () {
+      for (final from in [
+        null,
+        '',
+        'rooms/r1',
+        'https://evil.example',
+        'https://evil.example/rooms/r1',
+        '//evil.example',
+        '//evil.example/rooms/r1',
+        '/\\evil.example',
+        '\\\\evil.example',
+        '/%2F%2Fevil.example',
+        '/%5Cevil.example',
+        'javascript:alert(1)',
+        'tied:///rooms/r1',
+        '/nowhere',
+        '/sign-in',
+        '/sign-in?from=/sign-in',
+        ' /rooms/r1',
+        '/rooms/r1#//evil.example',
+      ]) {
+        final kept = safeFrom(from);
+        // The last one keeps its path and drops the fragment.
+        expect(
+          kept,
+          from == '/rooms/r1#//evil.example' ? '/rooms/r1' : isNull,
+          reason: '$from',
+        );
+      }
+    });
+  });
+
+  group('a link received from the platform', () {
+    test('both ways of writing a tied:// link give the same page', () {
+      expect(inAppLocation(Uri.parse('tied:///rooms/r1')), '/rooms/r1');
+      expect(inAppLocation(Uri.parse('tied://rooms/r1')), '/rooms/r1');
+      expect(inAppLocation(Uri.parse('tied://invite/k1')), '/invite/k1');
+      expect(inAppLocation(Uri.parse('tied:///')), '/');
+      expect(inAppLocation(Uri.parse('tied://')), '/');
+      expect(
+        inAppLocation(Uri.parse('tied:///sign-in?from=%2Frooms')),
+        '/sign-in?from=%2Frooms',
+      );
+    });
+  });
+
+  group('the redirect', () {
+    String? go(String location, {required bool signedIn}) =>
+        appRedirect(Uri.parse(location), signedIn: signedIn);
+
+    test('signed in: every page opens', () {
+      for (final location in ['/', '/rooms/r1', '/titles/t1', '/invite/k1']) {
+        expect(go(location, signedIn: true), isNull, reason: location);
+      }
+    });
+
+    test(
+      'signed out: a protected page leads to sign-in, with the way back',
+      () {
+        expect(go('/', signedIn: false), '/sign-in?from=%2F');
+        expect(go('/rooms/r1', signedIn: false), '/sign-in?from=%2Frooms%2Fr1');
+        expect(go('/me', signedIn: false), '/sign-in?from=%2Fme');
+      },
+    );
+
+    test('signed out: the invitation, sign-in and unknown pages stay', () {
+      expect(go('/invite/k1', signedIn: false), isNull);
+      expect(go('/sign-in', signedIn: false), isNull);
+      expect(go('/sign-in?from=%2Frooms%2Fr1', signedIn: false), isNull);
+      expect(go('/nowhere', signedIn: false), isNull);
+    });
+
+    test('once signed in, sign-in leads to the page asked for', () {
+      expect(go('/sign-in?from=%2Frooms%2Fr1', signedIn: true), '/rooms/r1');
+      expect(go('/sign-in?from=%2Finvite%2Fk1', signedIn: true), '/invite/k1');
+      expect(go('/sign-in', signedIn: true), '/');
+    });
+
+    test('a hostile way back leads home', () {
+      for (final from in [
+        'https%3A%2F%2Fevil.example',
+        '%2F%2Fevil.example',
+        '%2F%5Cevil.example',
+        '%2Fnowhere',
+        '%2Fsign-in',
+      ]) {
+        expect(go('/sign-in?from=$from', signedIn: true), '/', reason: from);
+      }
+    });
+
+    test('a platform link is turned into its page first', () {
+      expect(go('tied://rooms/r1', signedIn: true), '/rooms/r1');
+      expect(go('tied:///rooms/r1', signedIn: false), '/rooms/r1');
+    });
+  });
+}

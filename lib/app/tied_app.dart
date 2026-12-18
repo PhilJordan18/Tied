@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/repository_providers.dart';
 import '../features/language/app_language.dart';
 import '../features/language/interface_language_provider.dart';
 import '../l10n/app_localizations.dart';
@@ -41,6 +42,7 @@ class TiedApp extends ConsumerStatefulWidget {
 class _TiedAppState extends ConsumerState<TiedApp> {
   late final GoRouter _router = createAppRouter(
     initialLocation: widget.initialLocation,
+    session: ref.read(sessionGateProvider),
   );
 
   @override

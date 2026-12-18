@@ -10,6 +10,17 @@ abstract final class AppPaths {
   static const String appearance = '$profile/$appearanceSegment';
   static const String languageSegment = 'language';
   static const String language = '$profile/$languageSegment';
+  static const String titles = '/titles';
+  static const String invite = '/invite';
+  static const String signIn = '/sign-in';
+
+  static String room(String roomId) => '$rooms/$roomId';
+  static String title(String titleId) => '$titles/$titleId';
+  static String invitation(String token) => '$invite/$token';
+
+  /// The sign-in page, which returns to [from] once someone is signed in.
+  static String signInFrom(String from) =>
+      Uri(path: signIn, queryParameters: {'from': from}).toString();
 }
 
 /// The four destinations of the bar and the rail, in the validated order.
