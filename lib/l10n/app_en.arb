@@ -404,18 +404,6 @@
   "@signInTitle": {
     "description": "Heading of the sign-in page and its name in the browser tab."
   },
-  "signInSampleBody": "Sign-in is coming soon. Until then, this build uses sample data.",
-  "@signInSampleBody": {
-    "description": "Body of the provisional sign-in page when sample data is in use."
-  },
-  "signInSampleAction": "Continue with sample data",
-  "@signInSampleAction": {
-    "description": "Button of the provisional sign-in page: continues as the sample member."
-  },
-  "signInUnavailableBody": "Sign-in is not available in this build yet.",
-  "@signInUnavailableBody": {
-    "description": "Body of the provisional sign-in page when real data is selected and sign-in is not built yet."
-  },
   "authTitle": "Sign in or create your account",
   "@authTitle": {
     "description": "Title of the sign-in page. One page serves both: a new address creates the account."
@@ -510,5 +498,9 @@
   "authErrorUnexpected": "Something went wrong and you are not signed in. Try again.",
   "@authErrorUnexpected": {
     "description": "Error for anything else during sign-in."
+  },
+  "authSignOut": "Sign out",
+  "@authSignOut": {
+    "description": "Button on the profile page that ends the sign-in on this device."
   }
 }

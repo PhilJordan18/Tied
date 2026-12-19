@@ -198,28 +198,24 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       ];
     }
 
-    return Scaffold(
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: SignInScreen.maxWidth),
-            child: AutofillGroup(
-              // Not a lazy list: every control must exist for Tab to
-              // reach it, even below the fold at a large text size.
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(TiedSpacing.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final child in children)
-                      // Buttons take the width of the column.
-                      child is TiedFocusRing
-                          ? SizedBox(width: double.infinity, child: child)
-                          : child,
-                  ],
-                ),
-              ),
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: SignInScreen.maxWidth),
+        child: AutofillGroup(
+          // Not a lazy list: every control must exist for Tab to
+          // reach it, even below the fold at a large text size.
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(TiedSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final child in children)
+                  // Buttons take the width of the column.
+                  child is TiedFocusRing
+                      ? SizedBox(width: double.infinity, child: child)
+                      : child,
+              ],
             ),
           ),
         ),

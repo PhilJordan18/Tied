@@ -6,7 +6,13 @@ import '../auth_client.dart';
 /// the code of every address. Also the fake of the tests, which set
 /// [failure] to exercise the error states.
 class FixtureAuthClient implements AuthClient {
-  FixtureAuthClient({String? signedInAs}) : _memberId = signedInAs;
+  FixtureAuthClient({String? signedInAs, this.memberIdOf = _perAddress})
+    : _memberId = signedInAs;
+
+  /// The member an address signs in as.
+  final String Function(String email) memberIdOf;
+
+  static String _perAddress(String email) => 'fixture-member:$email';
 
   static const String acceptedCode = '12345678';
 
@@ -42,11 +48,15 @@ class FixtureAuthClient implements AuthClient {
     if (code != acceptedCode) {
       throw const AuthFailure(AuthFailureKind.wrongOrExpiredCode);
     }
-    _set('fixture-member:$email');
+    _set(memberIdOf(email));
   }
 
   @override
   Future<void> signOut() async => _set(null);
+
+  /// What the server does when it ends a session: nobody is signed in any
+  /// more, without the person asking.
+  void expire() => _set(null);
 
   void _set(String? memberId) {
     if (memberId == _memberId) return;

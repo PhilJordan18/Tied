@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/app/screens/placeholder_screen.dart';
 import 'package:tied/app/tied_app.dart';
+import 'package:tied/data/auth_client.dart';
+import 'package:tied/data/fixtures/fixture_auth_client.dart';
 import 'package:tied/config/data_source.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/session/session_gate.dart';
@@ -28,6 +30,7 @@ Future<MemoryAppearanceStore> pumpApp(
   AppearanceMode? stored,
   SessionGate? session,
   DataSource? dataSource,
+  AuthClient? auth,
 }) async {
   setWindow(tester, size, textScale: textScale);
   final store = MemoryAppearanceStore(stored);
@@ -39,6 +42,7 @@ Future<MemoryAppearanceStore> pumpApp(
           MemoryInterfaceLanguageStore(language),
         ),
         if (session != null) sessionGateProvider.overrideWithValue(session),
+        if (auth != null) authClientProvider.overrideWithValue(auth),
         if (dataSource != null)
           dataSourceProvider.overrideWithValue(dataSource),
       ],
@@ -83,3 +87,21 @@ bool isSelected(WidgetTester tester, String id) =>
     semanticsOf(tester, id).flagsCollection.isSelected.toBoolOrNull() ?? false;
 
 String? focusedLabel() => FocusManager.instance.primaryFocus?.debugLabel;
+
+/// Goes through the sign-in page as a person does: an address, then the
+/// code the in-memory client accepts.
+Future<void> signInOnScreen(
+  WidgetTester tester, {
+  String email = 'noah@example.com',
+}) async {
+  await tester.enterText(find.byKey(const ValueKey('auth-email')), email);
+  await tester.tap(find.byKey(const ValueKey('auth-request')));
+  await tester.pump();
+  await tester.enterText(
+    find.byKey(const ValueKey('auth-code')),
+    FixtureAuthClient.acceptedCode,
+  );
+  await tester.pump();
+  await tester.tap(find.byKey(const ValueKey('auth-verify')));
+  await tester.pumpAndSettle();
+}

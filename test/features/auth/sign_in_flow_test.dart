@@ -2,10 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/config/data_source.dart';
 import 'package:tied/data/auth_client.dart';
-import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_auth_client.dart';
+import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/features/auth/sign_in_flow.dart';
+import 'package:tied/session/auth_session_gate.dart';
 
 import '../../data/support.dart';
 
@@ -180,27 +181,41 @@ void main() {
     expect(changes, [null]);
   });
 
-  test('the single switch: fixtures give the in-memory client, supabase '
-      'throws the typed error, never a fixture', () {
-    expect(
-      containerOn(DataSource.fixtures).read(authClientProvider),
-      isA<FixtureAuthClient>(),
+  test('the single switch: fixtures give the in-memory client, with the '
+      'sample viewer signed in and every address signing in as them', () async {
+    final client = containerOn(DataSource.fixtures).read(authClientProvider);
+    expect(client, isA<FixtureAuthClient>());
+    expect(client.currentMemberId, Fx.phil);
+    await client.signOut();
+    await client.verifyCode(
+      'anyone@example.com',
+      FixtureAuthClient.acceptedCode,
     );
-    expect(
-      () => containerOn(DataSource.supabase).read(authClientProvider),
-      throwsA(
-        predicate(
-          (error) =>
-              '$error'.contains('DataSourceNotAvailableError') &&
-              '$error'.contains('the auth repository') &&
-              '$error'.contains('#14'),
-        ),
-      ),
-    );
-    expect(
-      const DataSourceNotAvailableError(repository: 'auth', deliveredBy: '#14'),
-      isA<Exception>(),
-    );
+    expect(client.currentMemberId, Fx.phil);
+  });
+
+  test('the gate follows the client: sign-in, expiry, and no notice for the '
+      'same member twice', () async {
+    final client = FixtureAuthClient(signedInAs: 'a');
+    final gate = AuthSessionGate(client);
+    var notices = 0;
+    gate.addListener(() => notices++);
+    expect(gate.currentMemberId, 'a');
+
+    client.expire();
+    await pumpEventQueue();
+    expect(gate.currentMemberId, isNull);
+    expect(notices, 1);
+
+    await client.verifyCode('b@example.com', FixtureAuthClient.acceptedCode);
+    await pumpEventQueue();
+    expect(gate.currentMemberId, 'fixture-member:b@example.com');
+    expect(notices, 2);
+
+    gate.dispose();
+    client.expire();
+    await pumpEventQueue();
+    expect(notices, 2);
   });
 }
 

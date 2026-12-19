@@ -79,9 +79,6 @@
   "loadErrorBody": "Réessaie dans un instant.",
   "loadErrorRetry": "Réessayer",
   "signInTitle": "Connexion",
-  "signInSampleBody": "La connexion arrive bientôt. En attendant, cette version utilise des données d’exemple.",
-  "signInSampleAction": "Continuer avec les données d’exemple",
-  "signInUnavailableBody": "La connexion n’est pas encore disponible dans cette version.",
   "authTitle": "Connecte-toi ou crée ton compte",
   "authIntro": "Entre ton adresse e-mail et nous t’envoyons un code. Pas de mot de passe.",
   "authEmailLabel": "Adresse e-mail",
@@ -101,5 +98,6 @@
   "authErrorWrongCode": "Ce code est incorrect ou a expiré. Vérifie-le ou demandes-en un nouveau.",
   "authErrorTooManyRequests": "Trop de tentatives. Attends un moment avant de réessayer.",
   "authErrorUnreachable": "Impossible de joindre Tied pour le moment. Vérifie ta connexion et réessaie.",
-  "authErrorUnexpected": "Un problème est survenu et tu n’es pas connecté. Réessaie."
+  "authErrorUnexpected": "Un problème est survenu et tu n’es pas connecté. Réessaie.",
+  "authSignOut": "Se déconnecter"
 }
