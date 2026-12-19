@@ -70,7 +70,8 @@ class SupabaseAuthClient implements AuthClient {
       // The SDK drops the session on the device before it tells the server,
       // so the person is signed out here even when the server was not told.
     }
-    // If the device storage failed, the SDK announced nothing.
+    // The SDK announces its sign-outs itself, unless clearing the device
+    // failed part-way; saying it again is harmless, the gate ignores repeats.
     if (_auth.currentSession == null) _signedOut.add(null);
   }
 

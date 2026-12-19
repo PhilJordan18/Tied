@@ -110,6 +110,28 @@ void main() {
     expect(await _kept(), isNull);
   });
 
+  test('sign-out with no network leaves nothing on the device', () async {
+    final gate = await _start(
+      stored: sessionJson('member-a'),
+      server: _offline,
+    );
+    // Let the SDK finish re-reading the stored session: a sign-out in that
+    // first instant races with it (see Limits in the PR).
+    await pumpEventQueue();
+    expect(await _kept(), isNotNull);
+    await SupabaseAuthClient(Supabase.instance.client.auth).signOut();
+    await pumpEventQueue();
+    expect(gate.currentMemberId, isNull);
+    expect(await _kept(), isNull);
+  });
+
+  test('a configuration that is not ready never starts the SDK', () {
+    expect(
+      startSupabase(const SupabaseConfig(url: '', publishableKey: '')),
+      throwsArgumentError,
+    );
+  });
+
   test('a renewed session keeps the member, with no notice', () async {
     final gate = await _start(
       stored: sessionJson('member-a', expiresIn: const Duration(hours: -1)),

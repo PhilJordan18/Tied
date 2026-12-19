@@ -30,7 +30,9 @@ Future<void> startSupabase(
   FlutterAuthClientOptions authOptions = tiedAuthOptions,
   http.Client? httpClient,
 }) async {
-  assert(config.state == SupabaseConfigState.ready);
+  if (config.state != SupabaseConfigState.ready) {
+    throw ArgumentError.value(config.state, 'config');
+  }
   try {
     await Supabase.initialize(
       url: config.url,

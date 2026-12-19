@@ -20,8 +20,14 @@ class FixtureAuthClient implements AuthClient {
   /// null.
   AuthFailure? failure;
 
+  /// When set, every request waits for it before it answers.
+  Future<void>? wait;
+
   /// The addresses a code was requested for, in order.
   final List<String> requests = [];
+
+  /// How many codes were sent for checking.
+  int verifications = 0;
 
   /// The language given with the last request.
   String? lastLanguageCode;
@@ -39,11 +45,14 @@ class FixtureAuthClient implements AuthClient {
   Future<void> requestCode(String email, {required String languageCode}) async {
     requests.add(email);
     lastLanguageCode = languageCode;
+    if (wait case final wait?) await wait;
     if (failure case final failure?) throw failure;
   }
 
   @override
   Future<void> verifyCode(String email, String code) async {
+    verifications++;
+    if (wait case final wait?) await wait;
     if (failure case final failure?) throw failure;
     if (code != acceptedCode) {
       throw const AuthFailure(AuthFailureKind.wrongOrExpiredCode);

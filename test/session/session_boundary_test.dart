@@ -145,6 +145,19 @@ void main() {
     expect(find.textContaining('NOUS DEUX'), findsNothing);
   });
 
+  testWidgets('after a member ends, the address the app was launched with '
+      'is forgotten', (tester) async {
+    // The address the platform launched the app with, as from a link.
+    tester.platformDispatcher.defaultRouteNameTestValue = _room;
+    addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+    final client = await _pump(tester, signedInAs: Fx.phil);
+    expect(location(tester), _room);
+
+    client.expire();
+    await tester.pumpAndSettle();
+    expect(location(tester), '/sign-in?from=%2F');
+  });
+
   testWidgets('with a session at start-up the app opens on the page asked '
       'for, with no sign-in page in between', (tester) async {
     setWindow(tester, const Size(390, 844));
@@ -175,9 +188,10 @@ void main() {
     'tied:///rooms/${Fx.nousDeux}?access_token=forged&refresh_token=forged',
     '/sign-in?code=forged',
   ]) {
-    testWidgets('a token in the address signs nobody in: $address', (
-      tester,
-    ) async {
+    // On the sample client: this is about the router. That the SDK takes
+    // no session from an address is proved in supabase_start_test.dart.
+    testWidgets('the router gives a token in the address no meaning: '
+        '$address', (tester) async {
       final client = await _pump(tester, location: address);
       expect(client.currentMemberId, isNull);
       expect(_signInPage, findsOneWidget);

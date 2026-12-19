@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/config/data_source.dart';
@@ -160,14 +162,57 @@ void main() {
     container.dispose();
   });
 
-  testWidgets('"use another address" returns to the first step and stops the '
-      'countdown', (tester) async {
+  test(
+    'while a request waits for its answer, a second call sends nothing',
+    () async {
+      final answer = Completer<void>();
+      client.wait = answer.future;
+      final first = flow().requestCode('noah@example.com', languageCode: 'en');
+      await flow().requestCode('noah@example.com', languageCode: 'en');
+      await flow().requestCode('lea@example.com', languageCode: 'en');
+      expect(client.requests, ['noah@example.com']);
+      answer.complete();
+      await first;
+
+      final check = Completer<void>();
+      client.wait = check.future;
+      final verifying = flow().verify(FixtureAuthClient.acceptedCode);
+      await flow().verify(FixtureAuthClient.acceptedCode);
+      await flow().resend(languageCode: 'en');
+      flow().changeAddress();
+      expect(client.verifications, 1);
+      expect(client.requests, hasLength(1));
+      expect(state().email, 'noah@example.com');
+      check.complete();
+      await verifying;
+      container.dispose();
+    },
+  );
+
+  testWidgets('"use another address" returns to the first step, but does '
+      'not buy a second e-mail to the same address', (tester) async {
     await flow().requestCode('noah@example.com', languageCode: 'en');
     flow().changeAddress();
     expect(state().email, isNull);
-    expect(state().resendIn, 0);
+
+    // The same address again, inside the delay: back to the code step with
+    // the delay still running, and no new e-mail.
     await tester.pump(const Duration(seconds: 3));
-    expect(state().resendIn, 0);
+    await flow().requestCode(' noah@example.com ', languageCode: 'en');
+    expect(state().email, 'noah@example.com');
+    expect(state().resendIn, resendDelay.inSeconds - 3);
+    expect(client.requests, ['noah@example.com']);
+
+    // Another address is a first request: it is sent.
+    flow().changeAddress();
+    await flow().requestCode('lea@example.com', languageCode: 'en');
+    expect(client.requests, ['noah@example.com', 'lea@example.com']);
+
+    // Once the delay has passed, the same address may ask again.
+    flow().changeAddress();
+    await tester.pump(resendDelay);
+    await flow().requestCode('lea@example.com', languageCode: 'en');
+    expect(client.requests, hasLength(3));
     container.dispose();
   });
 

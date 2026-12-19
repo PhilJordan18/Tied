@@ -50,6 +50,9 @@ final signInProvider =
 class SignInNotifier extends Notifier<SignInState> {
   Timer? _timer;
 
+  /// The address of the last code sent; its delay is `state.resendIn`.
+  String? _sentTo;
+
   @override
   SignInState build() {
     ref.onDispose(() => _timer?.cancel());
@@ -60,12 +63,20 @@ class SignInNotifier extends Notifier<SignInState> {
 
   /// Sends a code to [email] and moves to the code step.
   Future<void> requestCode(String email, {required String languageCode}) async {
-    // Each request sends an e-mail: none while one is in flight or while
-    // the delay of the last one runs.
-    if (state.busy || state.resendIn > 0) return;
+    // Each request sends an e-mail: none while one is in flight.
+    if (state.busy) return;
     final address = email.trim();
     if (!_email.hasMatch(address)) {
-      state = const SignInState(failure: AuthFailureKind.invalidEmail);
+      state = SignInState(
+        failure: AuthFailureKind.invalidEmail,
+        resendIn: state.resendIn,
+      );
+      return;
+    }
+    // Nor while the delay of the last code to this address runs, even after
+    // "use another address": that code is still the one to type.
+    if (state.resendIn > 0 && address == _sentTo) {
+      state = SignInState(email: address, resendIn: state.resendIn);
       return;
     }
     final before = state;
@@ -80,6 +91,7 @@ class SignInNotifier extends Notifier<SignInState> {
       );
       return;
     }
+    _sentTo = address;
     state = SignInState(email: address, resendIn: resendDelay.inSeconds);
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -127,11 +139,10 @@ class SignInNotifier extends Notifier<SignInState> {
     }
   }
 
-  /// Back to the address step.
+  /// Back to the address step. The delay of the last code keeps running.
   void changeAddress() {
     if (state.busy) return;
-    _timer?.cancel();
-    state = const SignInState();
+    state = SignInState(resendIn: state.resendIn);
   }
 
   AuthFailureKind _kind(Object error) =>

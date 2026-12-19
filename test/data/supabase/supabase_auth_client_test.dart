@@ -189,7 +189,8 @@ void main() {
       expect(kind, AuthFailureKind.unreachable);
     });
 
-    test('the failure keeps the cause for the logs, never for the screen', () {
+    test('anything else that is thrown is unexpected; a timeout is '
+        'unreachable', () {
       expect(
         authFailureKind(StateError('x'), verifying: false),
         AuthFailureKind.unexpected,

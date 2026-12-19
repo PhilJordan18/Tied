@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -239,10 +241,11 @@ void main() {
     expect(_codeField, findsNothing);
     expect(find.text('noah@example.com'), findsOneWidget);
 
-    // The next code step starts empty.
+    // The next code step starts empty; the same address inside the delay
+    // gets no second e-mail.
     await tester.tap(_request);
     await tester.pump();
-    expect(client.requests, hasLength(2));
+    expect(client.requests, hasLength(1));
     expect(tester.widget<TextField>(_codeField).controller!.text, isEmpty);
   });
 
@@ -335,13 +338,37 @@ void main() {
     expect(client.currentMemberId, isNotNull);
   });
 
-  testWidgets('one tap sends one request, even tapped twice', (tester) async {
+  testWidgets('while a request waits for its answer, more taps and Enter '
+      'send nothing more', (tester) async {
     final client = await _pump(tester);
+    final answer = Completer<void>();
+    client.wait = answer.future;
+
     await tester.enterText(_emailField, 'noah@example.com');
     await tester.tap(_request);
+    await tester.pump();
     await tester.tap(_request, warnIfMissed: false);
+    await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pump();
     expect(client.requests, hasLength(1));
+
+    answer.complete();
+    await tester.pump();
+    expect(_codeField, findsOneWidget);
+
+    final check = Completer<void>();
+    client.wait = check.future;
+    await tester.enterText(_codeField, FixtureAuthClient.acceptedCode);
+    await tester.pump();
+    await tester.tap(_verify);
+    await tester.pump();
+    await tester.tap(_verify, warnIfMissed: false);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(client.verifications, 1);
+    expect(client.requests, hasLength(1), reason: 'and no resend');
+    check.complete();
+    await tester.pump();
     expect(resendDelay.inSeconds, 60);
   });
 }
