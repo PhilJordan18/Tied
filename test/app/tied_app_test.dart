@@ -127,7 +127,10 @@ void main() {
       expect(inPage, isNot(startsWith('nav-')), reason: 'the Apparence button');
       final second = await press(LogicalKeyboardKey.tab);
       expect(second, isNot(startsWith('nav-')), reason: 'the Langue button');
+      final third = await press(LogicalKeyboardKey.tab);
+      expect(third, isNot(startsWith('nav-')), reason: 'Se déconnecter (#14)');
       expect(await press(LogicalKeyboardKey.tab), 'nav-home');
+      expect(await press(LogicalKeyboardKey.tab, shift: true), third);
       expect(await press(LogicalKeyboardKey.tab, shift: true), second);
       expect(await press(LogicalKeyboardKey.tab, shift: true), inPage);
       expect(await press(LogicalKeyboardKey.tab, shift: true), 'nav-profile');

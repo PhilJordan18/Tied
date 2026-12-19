@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
 import '../../data/rooms_repository.dart';
+import '../../features/auth/sign_in_screen.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
@@ -134,29 +135,16 @@ class InvitationPage extends StatelessWidget {
   }
 }
 
-/// Stands in for the sign-in screens of #14. With sample data it signs the
-/// sample member in; otherwise it says that sign-in is not available.
-class SignInPage extends ConsumerWidget {
+/// The sign-in page (#14), outside the shell. It does not navigate: signing
+/// in changes the session gate and the redirect leaves the page.
+class SignInPage extends StatelessWidget {
   const SignInPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final labels = AppLocalizations.of(context);
-    final sampleSignIn = ref.watch(sampleSignInProvider);
-    return _StandalonePage(
-      name: labels.signInTitle,
-      child: PlaceholderScreen(
-        title: labels.signInTitle,
-        body: sampleSignIn == null
-            ? labels.signInUnavailableBody
-            : labels.signInSampleBody,
-        children: [
-          if (sampleSignIn != null)
-            _Action(label: labels.signInSampleAction, onPressed: sampleSignIn),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _StandalonePage(
+    name: AppLocalizations.of(context).signInTitle,
+    child: const SignInScreen(),
+  );
 }
 
 /// A page outside the shell, with its name in the browser tab.
