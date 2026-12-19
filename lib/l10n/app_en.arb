@@ -328,5 +328,92 @@
         "type": "String"
       }
     }
+  },
+  "shellBackToRooms": "Back to Rooms",
+  "@shellBackToRooms": {
+    "description": "Screen-reader label of the back control on a room page. \"Rooms\" is the name of the page."
+  },
+  "shellBackToDiscover": "Back to Discover",
+  "@shellBackToDiscover": {
+    "description": "Screen-reader label of the back control on a title page. \"Discover\" is the name of the page."
+  },
+  "linkRoomBody": "You are in the room “{room}”. Its screen is coming soon.",
+  "@linkRoomBody": {
+    "description": "Body of the provisional page of a room opened from a link. {room} is the name of the room; in French the guillemets take a narrow no-break space (U+202F) inside. Informal address in French (tu).",
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "linkTitleHeading": "Title",
+  "@linkTitleHeading": {
+    "description": "Heading of the provisional page of a title (a film or a series), opened from a link."
+  },
+  "linkTitleBody": "This link opens the title {id}. Its page is coming soon.",
+  "@linkTitleBody": {
+    "description": "Body of the provisional title page. {id} is an identifier.",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "linkInviteHeading": "Invitation",
+  "@linkInviteHeading": {
+    "description": "Heading of the provisional page of an invitation to a room."
+  },
+  "linkInviteBody": "Invitation starting with {token}. You will soon be able to join a room.",
+  "@linkInviteBody": {
+    "description": "Body of the provisional invitation page. {token} is the start of the invitation code, never the whole code. Informal address in French (tu).",
+    "placeholders": {
+      "token": {
+        "type": "String"
+      }
+    }
+  },
+  "noAccessTitle": "You can’t open this room",
+  "@noAccessTitle": {
+    "description": "Heading shown for a room that does not exist or that the person is not a member of. Must not say which. Informal address in French (tu)."
+  },
+  "noAccessBody": "It doesn’t exist, or you’re not one of its members.",
+  "@noAccessBody": {
+    "description": "Body under noAccessTitle. Informal address in French (tu)."
+  },
+  "noAccessAction": "Go to Rooms",
+  "@noAccessAction": {
+    "description": "Button under noAccessBody that opens the Rooms page."
+  },
+  "loadingLabel": "Loading",
+  "@loadingLabel": {
+    "description": "Screen-reader label of a progress indicator."
+  },
+  "loadErrorTitle": "This page could not be loaded",
+  "@loadErrorTitle": {
+    "description": "Heading shown when the content of a page failed to load."
+  },
+  "loadErrorBody": "Try again in a moment.",
+  "@loadErrorBody": {
+    "description": "Body under loadErrorTitle. Informal address in French (tu)."
+  },
+  "loadErrorRetry": "Try again",
+  "@loadErrorRetry": {
+    "description": "Button that loads the page again."
+  },
+  "signInTitle": "Sign in",
+  "@signInTitle": {
+    "description": "Heading of the sign-in page and its name in the browser tab."
+  },
+  "signInSampleBody": "Sign-in is coming soon. Until then, this build uses sample data.",
+  "@signInSampleBody": {
+    "description": "Body of the provisional sign-in page when sample data is in use."
+  },
+  "signInSampleAction": "Continue with sample data",
+  "@signInSampleAction": {
+    "description": "Button of the provisional sign-in page: continues as the sample member."
+  },
+  "signInUnavailableBody": "Sign-in is not available in this build yet.",
+  "@signInUnavailableBody": {
+    "description": "Body of the provisional sign-in page when real data is selected and sign-in is not built yet."
   }
 }

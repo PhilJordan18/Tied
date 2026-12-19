@@ -1,8 +1,13 @@
+import 'dart:ui' show VoidCallback;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/data_source.dart';
+import '../config/session_start.dart';
+import '../session/session_gate.dart';
 import 'catalog_repository.dart';
 import 'data_errors.dart';
+import 'fixtures/fixture_data.dart';
 import 'fixtures/fixture_providers.dart';
 import 'fixtures/fixture_repositories.dart';
 import 'fixtures/fixture_store.dart';
@@ -54,3 +59,28 @@ final playlistRepositoryProvider = Provider<PlaylistRepository>(
 final sessionsRepositoryProvider = Provider<SessionsRepository>(
   (ref) => _select(ref, 'sessions', FixtureSessionsRepository.new),
 );
+
+/// Who is signed in (#9). On fixtures, the sample viewer, kept in memory. On
+/// Supabase nobody is signed in until #14 delivers the real gate: start-up
+/// passes and the sign-in page says that sign-in is not available.
+final sessionGateProvider = Provider<SessionGate>((ref) {
+  final gate = switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures => MemorySessionGate(
+      startSignedOutFromEnvironment() ? null : Fx.phil,
+    ),
+    DataSource.supabase => MemorySessionGate(),
+  };
+  ref.onDispose(gate.dispose);
+  return gate;
+});
+
+/// Signs the sample viewer in, or null when this build has no sample
+/// sign-in. Replaced by the sign-in of #14.
+final sampleSignInProvider = Provider<VoidCallback?>((ref) {
+  final gate = ref.watch(sessionGateProvider);
+  if (ref.watch(dataSourceProvider) != DataSource.fixtures ||
+      gate is! MemorySessionGate) {
+    return null;
+  }
+  return () => gate.signIn(Fx.phil);
+});

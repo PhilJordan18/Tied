@@ -1,0 +1,272 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tied/app/screens/link_pages.dart';
+import 'package:tied/app/screens/not_found_screen.dart';
+import 'package:tied/config/data_source.dart';
+import 'package:tied/data/fixtures/fixture_data.dart';
+import 'package:tied/features/language/app_language.dart';
+import 'package:tied/session/session_gate.dart';
+
+import '../support/fonts.dart';
+import 'support.dart';
+
+const _room = '/rooms/${Fx.nousDeux}';
+const _roomFrom = '/sign-in?from=%2Frooms%2F${Fx.nousDeux}';
+
+void main() {
+  setUpAll(loadTiedFonts);
+
+  testWidgets('signed out, a room link leads to sign-in, then to the room', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: _room,
+      session: MemorySessionGate(),
+    );
+    expect(location(tester), _roomFrom);
+    expect(heading(tester), 'Connexion');
+    expect(find.text('Nous deux'.toUpperCase()), findsNothing);
+
+    await tester.tap(find.text('Continuer avec les données d’exemple'));
+    await tester.pumpAndSettle();
+    expect(location(tester), _room);
+    expect(heading(tester), 'Nous deux');
+    expect(isSelected(tester, 'rooms'), isTrue);
+  });
+
+  testWidgets('signed in, the link opens at once; signing out on it leads to '
+      'sign-in and keeps the way back', (tester) async {
+    final session = MemorySessionGate(Fx.phil);
+    await pumpApp(
+      tester,
+      language: AppLanguage.en,
+      location: _room,
+      session: session,
+    );
+    expect(location(tester), _room);
+    expect(heading(tester), 'Nous deux');
+    expect(
+      find.text('You are in the room “Nous deux”. Its screen is coming soon.'),
+      findsOneWidget,
+    );
+
+    session.signOut();
+    await tester.pumpAndSettle();
+    expect(location(tester), _roomFrom);
+    expect(heading(tester), 'Sign in');
+
+    session.signIn(Fx.phil);
+    await tester.pumpAndSettle();
+    expect(location(tester), _room);
+  });
+
+  testWidgets('an invitation is public, and its token is never drawn whole', (
+    tester,
+  ) async {
+    const token = 'Zx9-secret_token-42';
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: '/invite/$token',
+      session: MemorySessionGate(),
+    );
+    expect(location(tester), '/invite/$token');
+    expect(heading(tester), 'Invitation');
+    expect(find.textContaining('commençant par Zx9-.'), findsOneWidget);
+    await tester.tap(find.text('Aller à l’accueil'));
+    await tester.pumpAndSettle();
+    expect(location(tester), '/sign-in?from=%2F', reason: 'a way out');
+    expect(find.textContaining('Zx9-s'), findsNothing);
+    expect(shortToken('ab'), 'a');
+    expect(shortToken('a'), '');
+  });
+
+  testWidgets('the way back also works for an invitation', (tester) async {
+    final session = MemorySessionGate();
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: '/sign-in?from=%2Finvite%2Fk1',
+      session: session,
+    );
+    session.signIn(Fx.noah);
+    await tester.pumpAndSettle();
+    expect(location(tester), '/invite/k1');
+  });
+
+  testWidgets('a hostile way back leads home', (tester) async {
+    final session = MemorySessionGate();
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: '/sign-in?from=https%3A%2F%2Fevil.example%2Frooms',
+      session: session,
+    );
+    session.signIn(Fx.phil);
+    await tester.pumpAndSettle();
+    expect(location(tester), '/');
+    expect(heading(tester), 'Accueil');
+  });
+
+  testWidgets('a room of other people and a room that does not exist give '
+      'the same clear page', (tester) async {
+    Future<List<String>> textsAt(String path) async {
+      await pumpApp(
+        tester,
+        language: AppLanguage.fr,
+        location: path,
+        // Noah is not a member of « Nous deux ».
+        session: MemorySessionGate(Fx.noah),
+      );
+      expect(location(tester), path);
+      final texts = [
+        for (final text in tester.widgetList<Text>(
+          find.descendant(
+            of: find.byType(RoomPage),
+            matching: find.byType(Text),
+          ),
+        ))
+          text.data!,
+      ];
+      await tester.pumpWidget(const SizedBox());
+      return texts;
+    }
+
+    final foreign = await textsAt(_room);
+    final missing = await textsAt('/rooms/no-such-room');
+    expect(foreign, [
+      'TU NE PEUX PAS OUVRIR CE SALON',
+      'Il n’existe pas, ou tu n’en fais pas partie.',
+      'Aller aux salons',
+    ]);
+    expect(missing, foreign);
+  });
+
+  testWidgets('the clear page leads back to Rooms', (tester) async {
+    await pumpApp(
+      tester,
+      language: AppLanguage.en,
+      location: '/rooms/no-such-room',
+      session: MemorySessionGate(Fx.phil),
+    );
+    expect(heading(tester), 'You can’t open this room');
+    await tester.tap(find.text('Go to Rooms'));
+    await tester.pumpAndSettle();
+    expect(location(tester), '/rooms');
+  });
+
+  testWidgets('a title link opens in the Discover tab, with a way back', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: '/titles/${Fx.eightySix}',
+    );
+    expect(heading(tester), 'Fiche');
+    expect(isSelected(tester, 'discover'), isTrue);
+    expect(find.textContaining(Fx.eightySix), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Retour à Découvrir'));
+    await tester.pumpAndSettle();
+    expect(location(tester), '/discover');
+  });
+
+  testWidgets('an unknown address or a malformed identifier shows the '
+      'not-found page, signed in or not', (tester) async {
+    for (final session in [MemorySessionGate(Fx.phil), MemorySessionGate()]) {
+      for (final path in ['/nowhere', '/rooms/a.b', '/invite/a%20b']) {
+        await pumpApp(
+          tester,
+          language: AppLanguage.fr,
+          location: path,
+          session: session,
+        );
+        expect(find.byType(NotFoundScreen), findsOneWidget, reason: path);
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
+  });
+
+  testWidgets('a link from the platform opens its page', (tester) async {
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: 'tied://rooms/${Fx.nousDeux}',
+    );
+    expect(location(tester), _room);
+    expect(heading(tester), 'Nous deux');
+  });
+
+  group('with TIED_DATA_SOURCE=supabase, before #14 and #72', () {
+    testWidgets('the app starts, nobody is signed in, and sign-in says it is '
+        'not available', (tester) async {
+      await pumpApp(
+        tester,
+        language: AppLanguage.fr,
+        location: _room,
+        dataSource: DataSource.supabase,
+      );
+      expect(tester.takeException(), isNull);
+      expect(location(tester), _roomFrom);
+      expect(
+        find.text(
+          'La connexion n’est pas encore disponible dans cette version.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(FilledButton), findsNothing);
+    });
+
+    testWidgets('a room that cannot be read shows a translated error, never '
+        'the text of the error', (tester) async {
+      await pumpApp(
+        tester,
+        language: AppLanguage.en,
+        location: _room,
+        dataSource: DataSource.supabase,
+        session: MemorySessionGate('someone'),
+      );
+      expect(heading(tester), 'This page could not be loaded');
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.textContaining('Error'), findsNothing);
+      expect(find.textContaining('TIED_DATA_SOURCE'), findsNothing);
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(heading(tester), 'This page could not be loaded');
+    });
+  });
+
+  testWidgets('by default the sample viewer is signed in', (tester) async {
+    await pumpApp(tester, language: AppLanguage.fr, location: _room);
+    expect(location(tester), _room);
+    expect(heading(tester), 'Nous deux');
+  });
+
+  for (final language in AppLanguage.values) {
+    testWidgets('no overflow at 320 wide with text twice as large '
+        '(${language.name})', (tester) async {
+      for (final path in [_room, '/rooms/none', '/invite/k1', '/titles/t1']) {
+        await pumpApp(
+          tester,
+          language: language,
+          location: path,
+          size: const Size(320, 640),
+          textScale: 2,
+        );
+        expect(tester.takeException(), isNull, reason: path);
+        await tester.pumpWidget(const SizedBox());
+      }
+      await pumpApp(
+        tester,
+        language: language,
+        location: _room,
+        size: const Size(320, 640),
+        textScale: 2,
+        session: MemorySessionGate(),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+}

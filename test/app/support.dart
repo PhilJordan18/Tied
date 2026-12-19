@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tied/app/adaptive_shell.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/app/screens/placeholder_screen.dart';
 import 'package:tied/app/tied_app.dart';
+import 'package:tied/config/data_source.dart';
+import 'package:tied/data/repository_providers.dart';
+import 'package:tied/session/session_gate.dart';
 import 'package:tied/features/language/interface_language_provider.dart';
 import 'package:tied/features/language/interface_language_store.dart';
 import 'package:tied/theme/appearance_mode.dart';
@@ -24,6 +26,8 @@ Future<MemoryAppearanceStore> pumpApp(
   double textScale = 1,
   String location = '/',
   AppearanceMode? stored,
+  SessionGate? session,
+  DataSource? dataSource,
 }) async {
   setWindow(tester, size, textScale: textScale);
   final store = MemoryAppearanceStore(stored);
@@ -34,6 +38,9 @@ Future<MemoryAppearanceStore> pumpApp(
         interfaceLanguageStoreProvider.overrideWithValue(
           MemoryInterfaceLanguageStore(language),
         ),
+        if (session != null) sessionGateProvider.overrideWithValue(session),
+        if (dataSource != null)
+          dataSourceProvider.overrideWithValue(dataSource),
       ],
       child: TiedApp(initialLocation: location),
     ),
@@ -56,7 +63,7 @@ final Finder rail = find.byKey(const ValueKey('shell-rail'));
 
 /// The location the router is at, as the browser would show it.
 String location(WidgetTester tester) =>
-    GoRouter.of(tester.element(find.byType(AdaptiveShell)))
+    GoRouter.of(tester.element(find.byType(Navigator).first))
         .routerDelegate
         .currentConfiguration
         .uri
