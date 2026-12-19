@@ -2,12 +2,12 @@ import 'package:flutter/widgets.dart';
 
 import 'session_gate.dart';
 
-/// Rebuilds [child] from nothing when the signed-in member ends or is
+/// Rebuilds what [builder] gives from nothing when the signed-in member ends or is
 /// replaced, so that no page, navigation stack or provider of the previous
 /// person survives (#14). Place it above the `ProviderScope`; the gate lives
 /// above it.
 ///
-/// | Change | [child] |
+/// | Change | What [builder] gave |
 /// |---|---|
 /// | nobody → A | kept: the router returns to the page asked for |
 /// | A → nobody, A → B | discarded |
@@ -15,11 +15,14 @@ class SessionBoundary extends StatefulWidget {
   const SessionBoundary({
     super.key,
     required this.session,
-    required this.child,
+    required this.builder,
   });
 
   final SessionGate session;
-  final Widget child;
+
+  /// `restarted` is true once a member's pages were discarded: the app must
+  /// then open on its home, not on the address the previous member came by.
+  final Widget Function({required bool restarted}) builder;
 
   @override
   State<SessionBoundary> createState() => _SessionBoundaryState();
@@ -49,6 +52,8 @@ class _SessionBoundaryState extends State<SessionBoundary> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      KeyedSubtree(key: ValueKey(_generation), child: widget.child);
+  Widget build(BuildContext context) => KeyedSubtree(
+    key: ValueKey(_generation),
+    child: widget.builder(restarted: _generation > 0),
+  );
 }

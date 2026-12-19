@@ -22,9 +22,17 @@ import 'app_routes.dart';
 /// `interfaceLanguageStoreProvider` overridden by the stores opened before
 /// `runApp`.
 class TiedApp extends ConsumerStatefulWidget {
-  const TiedApp({super.key, this.initialLocation = AppPaths.home});
+  const TiedApp({
+    super.key,
+    this.initialLocation = AppPaths.home,
+    this.restarted = false,
+  });
 
   final String initialLocation;
+
+  /// The pages of a previous member were just discarded (#14): open on the
+  /// home, never on the address that member launched the app with.
+  final bool restarted;
 
   /// Listed by hand: the list generated with `AppLocalizations` refers to
   /// deprecated delegates (decision 0002).
@@ -41,7 +49,8 @@ class TiedApp extends ConsumerStatefulWidget {
 
 class _TiedAppState extends ConsumerState<TiedApp> {
   late final GoRouter _router = createAppRouter(
-    initialLocation: widget.initialLocation,
+    initialLocation: widget.restarted ? AppPaths.home : widget.initialLocation,
+    ignoreLaunchAddress: widget.restarted,
     session: ref.read(sessionGateProvider),
   );
 

@@ -57,7 +57,7 @@ Future<void> main() async {
     // ends or changes; the session itself lives above.
     SessionBoundary(
       session: session,
-      child: ProviderScope(
+      builder: ({required restarted}) => ProviderScope(
         overrides: [
           appearanceStoreProvider.overrideWithValue(appearanceStore),
           dataSourceProvider.overrideWithValue(dataSource),
@@ -65,7 +65,7 @@ Future<void> main() async {
           authClientProvider.overrideWithValue(auth),
           sessionGateProvider.overrideWithValue(session),
         ],
-        child: const TiedApp(),
+        child: TiedApp(restarted: restarted),
       ),
     ),
   );

@@ -38,7 +38,7 @@ Future<FixtureAuthClient> _pump(
   await tester.pumpWidget(
     SessionBoundary(
       session: session,
-      child: ProviderScope(
+      builder: ({required restarted}) => ProviderScope(
         overrides: [
           appearanceStoreProvider.overrideWithValue(MemoryAppearanceStore()),
           interfaceLanguageStoreProvider.overrideWithValue(
@@ -47,7 +47,7 @@ Future<FixtureAuthClient> _pump(
           authClientProvider.overrideWithValue(client),
           sessionGateProvider.overrideWithValue(session),
         ],
-        child: TiedApp(initialLocation: location),
+        child: TiedApp(initialLocation: location, restarted: restarted),
       ),
     ),
   );
@@ -104,12 +104,11 @@ void main() {
     );
 
     // Someone else signs in on the same device.
-    // Someone else signs in on the same device. The rebuilt app starts
-    // again from the address it was launched with, and that page gives
-    // Noah, who is not a member, the same answer as for a missing room.
+    // Someone else signs in on the same device: they start from the home,
+    // not from the address the previous member came by.
+    expect(location(tester), '/sign-in?from=%2F');
     await signInOnScreen(tester, email: _noah);
-    expect(location(tester), _room);
-    expect(heading(tester), 'You can’t open this room');
+    expect(location(tester), '/');
     expect(find.textContaining('Nous deux'), findsNothing);
     expect(find.textContaining('NOUS DEUX'), findsNothing);
   });
@@ -155,7 +154,7 @@ void main() {
     await tester.pumpWidget(
       SessionBoundary(
         session: session,
-        child: ProviderScope(
+        builder: ({required restarted}) => ProviderScope(
           overrides: [
             authClientProvider.overrideWithValue(client),
             sessionGateProvider.overrideWithValue(session),

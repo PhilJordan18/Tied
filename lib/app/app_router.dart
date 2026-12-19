@@ -26,6 +26,7 @@ import 'shell_strings.dart';
 /// a signed-out person is sent to sign-in and comes back afterwards.
 GoRouter createAppRouter({
   String initialLocation = AppPaths.home,
+  bool ignoreLaunchAddress = false,
   required SessionGate session,
 }) {
   Widget notFound(BuildContext context) => NotFoundScreen(
@@ -44,6 +45,7 @@ GoRouter createAppRouter({
 
   return GoRouter(
     initialLocation: initialLocation,
+    overridePlatformDefaultLocation: ignoreLaunchAddress,
     refreshListenable: session,
     redirect: (context, state) =>
         appRedirect(state.uri, signedIn: session.currentMemberId != null),

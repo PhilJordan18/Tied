@@ -105,7 +105,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           child: TextField(
             key: const ValueKey('auth-email'),
             controller: _email,
-            enabled: !state.busy,
+            // Not `enabled`: a disabled field drops the focus and the keyboard.
+            readOnly: state.busy,
             autofocus: true,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.send,
@@ -135,7 +136,12 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       children = [
         heading(labels.authCodeTitle),
         const SizedBox(height: TiedSpacing.xs),
-        Text(labels.authCodeIntro(email), style: muted),
+        // Focus goes to the field: without this a screen reader never says
+        // that a code was sent, or where.
+        Semantics(
+          liveRegion: true,
+          child: Text(labels.authCodeIntro(email), style: muted),
+        ),
         const SizedBox(height: TiedSpacing.xl),
         fieldLabel(labels.authCodeLabel),
         Semantics(
@@ -143,7 +149,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           child: TextField(
             key: const ValueKey('auth-code'),
             controller: _code,
-            enabled: !state.busy,
+            // Not `enabled`: a disabled field drops the focus and the keyboard.
+            readOnly: state.busy,
             autofocus: true,
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.done,
@@ -168,7 +175,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   ? null
                   : _verify,
               child: Text(
-                state.busy ? labels.authVerifying : labels.authVerify,
+                state.verifying ? labels.authVerifying : labels.authVerify,
               ),
             ),
           ),

@@ -23,6 +23,7 @@ class SignInState {
   const SignInState({
     this.email,
     this.busy = false,
+    this.verifying = false,
     this.failure,
     this.resendIn = 0,
   });
@@ -32,6 +33,9 @@ class SignInState {
 
   /// A request is in flight, or sign-in succeeded and the page is leaving.
   final bool busy;
+
+  /// The request in flight is the check of a code, not a new code.
+  final bool verifying;
   final AuthFailureKind? failure;
 
   /// Seconds before a new code may be requested.
@@ -84,6 +88,7 @@ class SignInNotifier extends Notifier<SignInState> {
       state = SignInState(
         email: state.email,
         busy: state.busy,
+        verifying: state.verifying,
         failure: state.failure,
         resendIn: left < 0 ? 0 : left,
       );
@@ -104,7 +109,12 @@ class SignInNotifier extends Notifier<SignInState> {
     final code = normalizedCode(input);
     if (state.busy || email == null || code == null) return;
     final resendIn = state.resendIn;
-    state = SignInState(email: email, busy: true, resendIn: resendIn);
+    state = SignInState(
+      email: email,
+      busy: true,
+      verifying: true,
+      resendIn: resendIn,
+    );
     try {
       await _client.verifyCode(email, code);
     } on Object catch (error) {

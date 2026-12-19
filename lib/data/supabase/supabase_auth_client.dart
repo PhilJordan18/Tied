@@ -11,6 +11,9 @@ class SupabaseAuthClient implements AuthClient {
 
   final GoTrueClient _auth;
 
+  /// Sign-outs the SDK could not announce itself.
+  final _signedOut = StreamController<String?>.broadcast();
+
   /// A request that has not answered by then is reported as unreachable.
   static const Duration timeout = Duration(seconds: 8);
 
@@ -18,10 +21,23 @@ class SupabaseAuthClient implements AuthClient {
   String? get currentMemberId => _auth.currentSession?.user.id;
 
   @override
-  Stream<String?> get memberChanges => _auth.onAuthStateChange
-      .map((state) => state.session?.user.id)
-      // A failed refresh arrives as a stream error; the session is unchanged.
-      .handleError((Object _) {});
+  Stream<String?> get memberChanges {
+    late final StreamController<String?> changes;
+    late final List<StreamSubscription<String?>> sources;
+    changes = StreamController<String?>(
+      onListen: () => sources = [
+        _auth.onAuthStateChange
+            .map((state) => state.session?.user.id)
+            // A failed refresh arrives as a stream error; the session is
+            // unchanged.
+            .handleError((Object _) {})
+            .listen(changes.add),
+        _signedOut.stream.listen(changes.add),
+      ],
+      onCancel: () => Future.wait([for (final s in sources) s.cancel()]),
+    );
+    return changes.stream;
+  }
 
   @override
   Future<void> requestCode(String email, {required String languageCode}) =>
@@ -54,6 +70,8 @@ class SupabaseAuthClient implements AuthClient {
       // The SDK drops the session on the device before it tells the server,
       // so the person is signed out here even when the server was not told.
     }
+    // If the device storage failed, the SDK announced nothing.
+    if (_auth.currentSession == null) _signedOut.add(null);
   }
 
   Future<void> _guarded(
