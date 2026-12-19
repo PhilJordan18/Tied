@@ -314,6 +314,27 @@ void main() {
     expect(client.currentMemberId, isNotNull);
   });
 
+  testWidgets('after a refused code the field still has the focus: the '
+      'person corrects it without leaving the keyboard', (tester) async {
+    final client = await _pump(tester);
+    tester.testTextInput.enterText('noah@example.com');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump();
+
+    client.failure = const AuthFailure(AuthFailureKind.wrongOrExpiredCode);
+    tester.testTextInput.enterText('00000000');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(client.currentMemberId, isNull);
+    expect(tester.testTextInput.isVisible, isTrue, reason: 'keyboard open');
+
+    client.failure = null;
+    tester.testTextInput.enterText(FixtureAuthClient.acceptedCode);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(client.currentMemberId, isNotNull);
+  });
+
   testWidgets('one tap sends one request, even tapped twice', (tester) async {
     final client = await _pump(tester);
     await tester.enterText(_emailField, 'noah@example.com');

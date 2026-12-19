@@ -117,6 +117,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               hintText: labels.authEmailHint,
               error: errorLine,
             ),
+            // Keeps the focus: the default drops it, and after a refusal the
+            // person would have to find the field again.
+            onEditingComplete: () {},
             onSubmitted: (_) => _request(),
           ),
         ),
@@ -162,6 +165,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               FilteringTextInputFormatter.allow(RegExp(r'[\d\s]')),
             ],
             decoration: InputDecoration(error: errorLine),
+            // Keeps the focus: the default drops it, and after a refusal the
+            // person would have to find the field again.
+            onEditingComplete: () {},
             onSubmitted: (_) => _verify(),
           ),
         ),
