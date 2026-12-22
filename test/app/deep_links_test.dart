@@ -1,8 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/screens/link_pages.dart';
 import 'package:tied/app/screens/not_found_screen.dart';
 import 'package:tied/config/data_source.dart';
+import 'package:tied/data/fixtures/fixture_auth_client.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/session/session_gate.dart';
@@ -19,21 +21,37 @@ void main() {
   testWidgets('signed out, a room link leads to sign-in, then to the room', (
     tester,
   ) async {
+    // The real sign-in page of #14, on the in-memory client.
     await pumpApp(
       tester,
       language: AppLanguage.fr,
       location: _room,
-      session: MemorySessionGate(),
+      auth: FixtureAuthClient(memberIdOf: (_) => Fx.phil),
     );
     expect(location(tester), _roomFrom);
-    expect(heading(tester), 'Connexion');
+    expect(find.text('CONNEXION'), findsOneWidget);
     expect(find.text('Nous deux'.toUpperCase()), findsNothing);
 
-    await tester.tap(find.text('Continuer avec les données d’exemple'));
-    await tester.pumpAndSettle();
+    await signInOnScreen(tester);
     expect(location(tester), _room);
     expect(heading(tester), 'Nous deux');
     expect(isSelected(tester, 'rooms'), isTrue);
+  });
+
+  testWidgets('the status bar icons are dark on the sign-in page only', (
+    tester,
+  ) async {
+    tester.view.padding = const FakeViewPadding(top: 59);
+    addTearDown(tester.view.resetPadding);
+    await pumpApp(
+      tester,
+      size: const Size(390, 844),
+      language: AppLanguage.fr,
+      auth: FixtureAuthClient(memberIdOf: (_) => Fx.phil),
+    );
+    expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
+    await signInOnScreen(tester);
+    expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.light);
   });
 
   testWidgets('signed in, the link opens at once; signing out on it leads to '
@@ -55,7 +73,7 @@ void main() {
     session.signOut();
     await tester.pumpAndSettle();
     expect(location(tester), _roomFrom);
-    expect(heading(tester), 'Sign in');
+    expect(find.text('SIGN IN'), findsOneWidget);
 
     session.signIn(Fx.phil);
     await tester.pumpAndSettle();
@@ -199,24 +217,20 @@ void main() {
     expect(heading(tester), 'Nous deux');
   });
 
-  group('with TIED_DATA_SOURCE=supabase, before #14 and #72', () {
-    testWidgets('the app starts, nobody is signed in, and sign-in says it is '
-        'not available', (tester) async {
+  group('with TIED_DATA_SOURCE=supabase, before #72', () {
+    testWidgets('the app starts, nobody is signed in, and the sign-in page '
+        'is the real one', (tester) async {
       await pumpApp(
         tester,
         language: AppLanguage.fr,
         location: _room,
         dataSource: DataSource.supabase,
+        auth: FixtureAuthClient(),
       );
       expect(tester.takeException(), isNull);
       expect(location(tester), _roomFrom);
-      expect(
-        find.text(
-          'La connexion n’est pas encore disponible dans cette version.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.byType(FilledButton), findsNothing);
+      expect(find.byKey(const ValueKey('auth-email')), findsOneWidget);
+      expect(find.byType(FilledButton), findsOneWidget);
     });
 
     testWidgets('a room that cannot be read shows a translated error, never '

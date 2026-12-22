@@ -20,8 +20,8 @@ The repository contains the Flutter skeleton only. No product feature is impleme
 
 | | What | State |
 |---|---|---|
-| **Present in the repository** | Flutter for iOS, Android and web (Dart `^3.14.0`); Material 3 theme and preview; Riverpod 3; local Supabase CLI configuration, baseline migration and connectivity probe | Theme selector persists the appearance locally. Offline Flutter tests and local Supabase configuration are available. |
-| **Planned** | Supabase Flutter SDK, Auth flows, product schema, row-level security and transactional writes | Tracked in their own issues |
+| **Present in the repository** | Flutter for iOS, Android and web (Dart `^3.14.0`); Material 3 theme and preview; Riverpod 3; Supabase Flutter SDK with sign-in by e-mail code and a persistent session; local Supabase CLI configuration, baseline migration and connectivity probe | Theme selector persists the appearance locally. Offline Flutter tests and local Supabase configuration are available. |
+| **Planned** | Product schema, row-level security and transactional writes | Tracked in their own issues |
 | **Decided, not in the repository yet** | `go_router`; `flutter_localizations` / `gen_l10n` / ARB files | See [docs/decisions/](docs/decisions/README.md) |
 | **Proposed, to confirm** | TMDB as first catalog candidate; TypeScript Edge Functions for private calls; Railway for Flutter Web (Neon only if a concrete Supabase constraint justifies it) | See [docs/decisions.md](docs/decisions.md) |
 
@@ -94,8 +94,14 @@ server) or `supabase`. A debug run or a test may leave it out and gets
 or with `--dart-define=TIED_DATA_SOURCE=fixtures`: without it, with an unknown
 value, or with `supabase` and no valid Supabase values, the app stops at
 start-up and shows why. There is no fallback to fixtures. With `supabase` the
-app starts, but no Supabase-backed data exists yet
+app starts and sign-in is real, but no Supabase-backed data exists yet
 ([#72](https://github.com/PhilJordan18/Tied/issues/72)): the first read fails.
+
+Sign-in is a code sent by e-mail and typed in the app. On the local stack no
+e-mail leaves the machine: read the code in the mail catcher at
+`http://127.0.0.1:54324`. With `fixtures` the sample member is signed in from
+the start; add `--dart-define=TIED_START_SIGNED_OUT=true` to a debug run to
+see the sign-in page, where any address and the code `12345678` are accepted.
 
 ```bash
 flutter devices

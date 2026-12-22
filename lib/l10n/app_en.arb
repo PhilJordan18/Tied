@@ -440,18 +440,6 @@
   "@signInTitle": {
     "description": "Heading of the sign-in page and its name in the browser tab."
   },
-  "signInSampleBody": "Sign-in is coming soon. Until then, this build uses sample data.",
-  "@signInSampleBody": {
-    "description": "Body of the provisional sign-in page when sample data is in use."
-  },
-  "signInSampleAction": "Continue with sample data",
-  "@signInSampleAction": {
-    "description": "Button of the provisional sign-in page: continues as the sample member."
-  },
-  "signInUnavailableBody": "Sign-in is not available in this build yet.",
-  "@signInUnavailableBody": {
-    "description": "Body of the provisional sign-in page when real data is selected and sign-in is not built yet."
-  },
   "episodeRangeSpoken": "{first} to {last}",
   "@episodeRangeSpoken": {
     "description": "A range of episode numbers as a screen reader says it.",
@@ -548,5 +536,101 @@
   "availabilityUnknownSpoken": "Availability unknown",
   "@availabilityUnknownSpoken": {
     "description": "Said by a screen reader for availabilityUnknown, which has no subject when heard after a title."
+  },
+  "authTitle": "Sign in",
+  "@authTitle": {
+    "description": "Title of the sign-in page. One page serves both: a new address creates the account."
+  },
+  "authEmailLabel": "E-mail address",
+  "@authEmailLabel": {
+    "description": "Label of the address field."
+  },
+  "authRequestCode": "Get a code",
+  "@authRequestCode": {
+    "description": "Button that sends the one-time code by e-mail."
+  },
+  "authRequestingCode": "Sending…",
+  "@authRequestingCode": {
+    "description": "Text of the same button while the request is in flight."
+  },
+  "authCodeTitle": "Your code",
+  "@authCodeTitle": {
+    "description": "Title of the second step, after the code was sent."
+  },
+  "authCodeLabel": "Sent to {email}",
+  "@authCodeLabel": {
+    "description": "Label of the code field: where the code was sent.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "authCodeSpoken": "Code sent to {email}",
+  "@authCodeSpoken": {
+    "description": "Name of the code field for a screen reader; contains the visible label.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "authVerify": "Sign in",
+  "@authVerify": {
+    "description": "Button that checks the code. Also creates the account of a new address."
+  },
+  "authVerifying": "Checking…",
+  "@authVerifying": {
+    "description": "Text of the same button while the code is checked."
+  },
+  "authResend": "Resend",
+  "@authResend": {
+    "description": "Button that sends a new code to the same address."
+  },
+  "authResendIn": "Resend in {seconds} s",
+  "@authResendIn": {
+    "description": "Text of the resend button while it is off; counts down each second.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "authResendInSpoken": "{seconds, plural, one{Resend the code in 1 second} other{Resend the code in {seconds} seconds}}",
+  "@authResendInSpoken": {
+    "description": "Screen-reader label of the resend button while it is off.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "authChangeAddress": "Change address",
+  "@authChangeAddress": {
+    "description": "Button that returns to the address step."
+  },
+  "authErrorInvalidEmail": "This doesn’t look like an e-mail address. Check it and try again.",
+  "@authErrorInvalidEmail": {
+    "description": "Error under the address field."
+  },
+  "authErrorWrongCode": "This code is wrong or has expired. Check it, or ask for a new one.",
+  "@authErrorWrongCode": {
+    "description": "Error under the code field. One message for a wrong and an expired code."
+  },
+  "authErrorTooManyRequests": "Too many attempts. Wait a moment before trying again.",
+  "@authErrorTooManyRequests": {
+    "description": "Error when the server limits requests."
+  },
+  "authErrorUnreachable": "Tied can’t be reached right now. Check your connection and try again.",
+  "@authErrorUnreachable": {
+    "description": "Error when the request did not reach the server or timed out."
+  },
+  "authErrorUnexpected": "Something went wrong and you are not signed in. Try again.",
+  "@authErrorUnexpected": {
+    "description": "Error for anything else during sign-in."
+  },
+  "authSignOut": "Sign out",
+  "@authSignOut": {
+    "description": "Button on the profile page that ends the sign-in on this device."
   }
 }

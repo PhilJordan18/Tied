@@ -11,9 +11,12 @@ import 'config/data_source.dart';
 import 'config/supabase_config.dart';
 import 'data/repository_providers.dart';
 import 'data/retry.dart';
+import 'data/supabase/supabase_start.dart';
 import 'features/language/interface_language_provider.dart';
 import 'features/language/interface_language_store.dart';
 import 'services/supabase_probe.dart';
+import 'session/auth_session_gate.dart';
+import 'session/session_boundary.dart';
 import 'theme/appearance_mode_provider.dart';
 import 'theme/appearance_store.dart';
 
@@ -44,18 +47,30 @@ Future<void> main() async {
   // are there from the start.
   final appearanceStore = await openAppearanceStore();
   final languageStore = await openInterfaceLanguageStore();
+  const config = SupabaseConfig.fromEnvironment;
+  // #14: the session kept on the device is read before the first frame, so
+  // the router never takes a signed-in person for a signed-out one.
+  if (dataSource == DataSource.supabase) await startSupabase(config);
+  final auth = createAuthClient(dataSource);
+  final session = AuthSessionGate(auth);
   runApp(
-    ProviderScope(
-      retry: noProviderRetry,
-      overrides: [
-        appearanceStoreProvider.overrideWithValue(appearanceStore),
-        dataSourceProvider.overrideWithValue(dataSource),
-        interfaceLanguageStoreProvider.overrideWithValue(languageStore),
-      ],
-      child: const TiedApp(),
+    // Everything below is rebuilt from nothing when the signed-in member
+    // ends or changes; the session itself lives above.
+    SessionBoundary(
+      session: session,
+      builder: ({required restarted}) => ProviderScope(
+        retry: noProviderRetry,
+        overrides: [
+          appearanceStoreProvider.overrideWithValue(appearanceStore),
+          dataSourceProvider.overrideWithValue(dataSource),
+          interfaceLanguageStoreProvider.overrideWithValue(languageStore),
+          authClientProvider.overrideWithValue(auth),
+          sessionGateProvider.overrideWithValue(session),
+        ],
+        child: TiedApp(restarted: restarted),
+      ),
     ),
   );
-  const config = SupabaseConfig.fromEnvironment;
   if (kDebugMode && config.state != SupabaseConfigState.absent) {
     unawaited(_reportSupabaseConnectivity(config));
   }

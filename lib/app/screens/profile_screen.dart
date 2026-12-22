@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/auth/sign_out_button.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
 import '../../l10n/app_localizations.dart';
@@ -41,6 +42,7 @@ class ProfileScreen extends StatelessWidget {
                 child: Text(labels.shellLanguage),
               ),
             ),
+            const SignOutButton(),
           ],
         ),
       ],
