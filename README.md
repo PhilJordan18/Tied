@@ -52,7 +52,7 @@ flutter build web
 
 `flutter analyze` and `flutter test` are the validation commands for every change today; they run without Supabase. CI runs the same commands on each pull request, without the golden tests; see the CI policy in [docs/workflow.md](docs/workflow.md).
 
-Changes under `supabase/**` start the `supabase` CI job: it replays the migrations on the disposable stack with `tool/ci/supabase_replay.sh`, which also runs on a Mac with Docker. The job reads the Supabase CLI version from this file, so the commands below must keep pinning a single version. Permission checks are not in CI yet ([#73](https://github.com/PhilJordan18/Tied/issues/73)).
+Changes under `supabase/` start the `supabase` CI job, except `supabase/functions/`, which has its own (`functions`, Deno only): it replays the migrations on the disposable stack with `tool/ci/supabase_replay.sh`, which also runs on a Mac with Docker. The job reads the Supabase CLI version from this file, so the commands below must keep pinning a single version. Permission checks are not in CI yet ([#73](https://github.com/PhilJordan18/Tied/issues/73)).
 
 ### Supabase environments
 
