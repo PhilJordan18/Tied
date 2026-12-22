@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,7 @@ import 'package:tied/app/tied_app.dart';
 import 'package:tied/data/auth_client.dart';
 import 'package:tied/data/fixtures/fixture_auth_client.dart';
 import 'package:tied/config/data_source.dart';
+import 'package:tied/config/public_address.dart';
 import 'package:tied/data/fixtures/fixture_controls.dart';
 import 'package:tied/data/fixtures/fixture_providers.dart';
 import 'package:tied/data/profile_repository.dart';
@@ -38,6 +40,8 @@ Future<MemoryAppearanceStore> pumpApp(
   AuthClient? auth,
   FixtureControls? controls,
   ProfileRepository? profiles,
+  String publicAddress = 'https://tied.example',
+  List<Override> overrides = const [],
   bool settle = true,
 }) async {
   setWindow(tester, size, textScale: textScale);
@@ -60,6 +64,10 @@ Future<MemoryAppearanceStore> pumpApp(
           ),
         if (controls != null)
           fixtureControlsProvider.overrideWithValue(controls),
+        publicAddressProvider.overrideWithValue(
+          parsePublicAddress(publicAddress),
+        ),
+        ...overrides,
       ],
       child: TiedApp(initialLocation: location),
     ),

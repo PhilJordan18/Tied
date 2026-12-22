@@ -132,3 +132,13 @@ class InvalidDataRequestError extends DataFailure {
   @override
   String toString() => 'InvalidDataRequestError: $message';
 }
+
+/// The build does not say where a link would lead.
+class PublicAddressMissingError extends DataFailure {
+  const PublicAddressMissingError() : super(FailureKind.unexpected);
+
+  @override
+  String toString() =>
+      'PublicAddressMissingError: TIED_PUBLIC_ADDRESS is missing or is not '
+      'an https origin. No invitation link was created.';
+}

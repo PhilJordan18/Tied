@@ -1,5 +1,6 @@
 import '../catalog_repository.dart';
 import '../data_errors.dart';
+import '../invitations_repository.dart';
 import '../library_repository.dart';
 import '../rooms_repository.dart';
 import '../sessions_repository.dart';
@@ -25,6 +26,9 @@ class FixtureStore {
   /// The display name of the sample viewer; null until they choose one.
   String? viewerName;
 
+  final List<FixtureRoom> rooms = [...Fx.rooms];
+  final Map<String, Room> _roomsByKey = {};
+  final List<({String roomId, Invitation invitation})> _invitations = [];
   final List<WatchSession> sessions = [...Fx.sessions];
   final List<Viewing> viewings = [...Fx.viewings];
   final Map<String, WatchSession> _sessionsByKey = {};
@@ -45,11 +49,19 @@ class FixtureStore {
     }
   }
 
-  Member member(String id) {
-    final name = id == Fx.phil ? viewerName : null;
-    return name == null
-        ? Fx.members.firstWhere((member) => member.id == id)
-        : Member(id: id, displayName: name);
+  List<Member> members(String roomId) {
+    final room = _entry(roomId);
+    return [
+      for (final id in room.memberIds)
+        Member(
+          id: id,
+          displayName: (id == Fx.phil ? viewerName : null) ?? Fx.names[id]!,
+          role: id == room.memberIds.first
+              ? MemberRole.creator
+              : MemberRole.member,
+          since: room.since,
+        ),
+    ];
   }
 
   CatalogTitle title(String id) => Fx.titles.firstWhere(
@@ -57,10 +69,67 @@ class FixtureStore {
     orElse: () => throw DataNotFoundError('title', id),
   );
 
-  Room room(String id) => Fx.rooms.firstWhere(
-    (room) => room.id == id,
+  FixtureRoom _entry(String id) => rooms.firstWhere(
+    (entry) => entry.room.id == id,
     orElse: () => throw DataNotFoundError('room', id),
   );
+
+  Room room(String id) => _entry(id).room;
+
+  List<String> memberIds(String roomId) => _entry(roomId).memberIds;
+
+  /// The sample viewer creates the room, whoever a test signed in.
+  Room createRoom({required String name, required String requestKey}) {
+    final created = _roomsByKey[requestKey];
+    if (created != null) {
+      return created.name == name
+          ? created
+          : throw const RoomRefused(RoomRefusal.alreadyCreated);
+    }
+    if (viewerName == null) {
+      throw const RoomRefused(RoomRefusal.displayNameRequired);
+    }
+    final room = Room(id: 'fx-room-${rooms.length + 1}', name: name);
+    rooms.add((room: room, memberIds: [Fx.phil], since: _clock()));
+    return _roomsByKey[requestKey] = room;
+  }
+
+  NewInvitation createInvitation(String roomId) {
+    room(roomId);
+    final last = newestInvitation(roomId);
+    if (last != null) revokeInvitation(last.id);
+    final number = _invitations.length + 1;
+    final invitation = Invitation(
+      id: 'fx-invitation-$number',
+      expiresAt: _clock().add(const Duration(days: 7)),
+      state: InvitationState.live,
+    );
+    _invitations.add((roomId: roomId, invitation: invitation));
+    return NewInvitation(
+      id: invitation.id,
+      token: 'fx-token-$number',
+      expiresAt: invitation.expiresAt,
+    );
+  }
+
+  Invitation? newestInvitation(String roomId) => _invitations
+      .where((entry) => entry.roomId == roomId)
+      .lastOrNull
+      ?.invitation;
+
+  Invitation revokeInvitation(String id) {
+    final at = _invitations.indexWhere((entry) => entry.invitation.id == id);
+    if (at < 0) throw DataNotFoundError('invitation', id);
+    final (:roomId, :invitation) = _invitations[at];
+    if (!invitation.live) return invitation;
+    final ended = Invitation(
+      id: id,
+      expiresAt: invitation.expiresAt,
+      state: InvitationState.revoked,
+    );
+    _invitations[at] = (roomId: roomId, invitation: ended);
+    return ended;
+  }
 
   Iterable<WatchSession> sessionsOf(String roomId, String titleId) =>
       sessions.where(
@@ -90,7 +159,7 @@ class FixtureStore {
   }) {
     final recorded = _sessionsByKey[idempotencyKey];
     if (recorded != null) return recorded;
-    final members = room(roomId).memberIds;
+    final members = memberIds(roomId);
     _checkEpisodes(titleId, episodes);
     if (attendeeIds.isEmpty) {
       throw const InvalidDataRequestError('A session needs an attendee.');
@@ -128,7 +197,7 @@ class FixtureStore {
     if (recorded != null) {
       return viewings.firstWhere((viewing) => viewing.id == recorded);
     }
-    if (!room(roomId).memberIds.contains(memberId)) {
+    if (!memberIds(roomId).contains(memberId)) {
       throw InvalidDataRequestError('$memberId is not a member of the room.');
     }
     _checkEpisodes(titleId, episodes);

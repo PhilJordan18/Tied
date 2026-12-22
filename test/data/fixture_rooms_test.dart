@@ -3,6 +3,7 @@ import 'package:tied/config/data_source.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/repository_providers.dart';
+import 'package:tied/data/rooms_repository.dart';
 
 import 'support.dart';
 
@@ -23,10 +24,13 @@ void main() {
       (await rooms.members(Fx.lesCorbeaux)).map((member) => member.displayName),
       ['Lina', 'Noah', 'Phil'],
     );
-    expect((await rooms.room(Fx.nousDeux)).memberIds, [Fx.phil, Fx.lina]);
-    for (final room in await rooms.rooms(Fx.phil)) {
-      expect(room.memberIds, contains(room.creatorId));
-    }
+    expect(
+      [
+        for (final member in await rooms.members(Fx.nousDeux))
+          (member.id, member.role),
+      ],
+      [(Fx.phil, MemberRole.creator), (Fx.lina, MemberRole.member)],
+    );
 
     final playlist = await playlists.playlist(Fx.lesCorbeaux);
     expect(playlist.map((entry) => entry.titleId), [Fx.haikyu, Fx.pancreas]);

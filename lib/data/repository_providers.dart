@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../config/data_source.dart';
+import '../config/public_address.dart';
 import '../config/session_start.dart';
 import '../session/auth_session_gate.dart';
 import '../session/session_gate.dart';
@@ -13,13 +14,16 @@ import 'fixtures/fixture_data.dart';
 import 'fixtures/fixture_providers.dart';
 import 'fixtures/fixture_repositories.dart';
 import 'fixtures/fixture_store.dart';
+import 'invitations_repository.dart';
 import 'library_repository.dart';
 import 'playlist_repository.dart';
 import 'profile_repository.dart';
 import 'rooms_repository.dart';
 import 'sessions_repository.dart';
 import 'supabase/supabase_auth_client.dart';
+import 'supabase/supabase_invitations_repository.dart';
 import 'supabase/supabase_profile_repository.dart';
+import 'supabase/supabase_rooms_repository.dart';
 
 /// The single switch between fixtures and real sources (decision record
 /// 0004). This is the only file outside `lib/data/fixtures/` allowed to
@@ -37,7 +41,7 @@ T _select<T>(Ref ref, String repository, T Function(FixtureStore) fixtures) {
     case DataSource.fixtures:
       return fixtures(ref.watch(fixtureStoreProvider));
     case DataSource.supabase:
-      // Only the profile (#15) has a Supabase-backed repository so far.
+      // The profile (#15), the rooms and their links (#16) have one.
       throw DataSourceNotAvailableError(
         repository: repository,
         deliveredBy: '#72',
@@ -82,7 +86,35 @@ final profileRepositoryProvider = Provider<ProfileRepository>(
 );
 
 final roomsRepositoryProvider = Provider<RoomsRepository>(
-  (ref) => _select(ref, 'rooms', FixtureRoomsRepository.new),
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures => FixtureRoomsRepository(
+      ref.watch(fixtureStoreProvider),
+    ),
+    DataSource.supabase => SupabaseRoomsRepository(Supabase.instance.client),
+  },
+);
+
+final invitationsRepositoryProvider = Provider<InvitationsRepository>(
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures => FixtureInvitationsRepository(
+      ref.watch(fixtureStoreProvider),
+    ),
+    DataSource.supabase => SupabaseInvitationsRepository(
+      Supabase.instance.client,
+    ),
+  },
+);
+
+/// Whether what a room watches can be read. Until playlists, sessions and
+/// titles have a Supabase-backed repository, a room shows no title, and never
+/// says that nothing is playing (#16).
+final roomTitlesAvailableProvider = Provider<bool>(
+  (ref) => ref.watch(dataSourceProvider) == DataSource.fixtures,
+);
+
+/// The start of an invitation link, or null when the build does not say.
+final publicAddressProvider = Provider<Uri?>(
+  (ref) => publicAddressFromEnvironment(),
 );
 
 final playlistRepositoryProvider = Provider<PlaylistRepository>(

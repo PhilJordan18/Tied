@@ -12,7 +12,6 @@ void main() {
   final providers = <String, ProviderListenable<Object>>{
     'catalog': catalogRepositoryProvider,
     'library': libraryRepositoryProvider,
-    'rooms': roomsRepositoryProvider,
     'playlist': playlistRepositoryProvider,
     'sessions': sessionsRepositoryProvider,
   };

@@ -5,7 +5,9 @@ import 'app_routes.dart';
 enum AppLinkKind {
   home,
   rooms,
+  newRoom,
   room,
+  members,
   discover,
   title,
   myList,
@@ -35,7 +37,9 @@ AppLink? parseAppLink(Uri uri) {
   return switch (segments) {
     [] => page(AppLinkKind.home),
     ['rooms'] => page(AppLinkKind.rooms),
+    ['rooms', AppPaths.newRoomSegment] => page(AppLinkKind.newRoom),
     ['rooms', _] => withId(AppLinkKind.room),
+    ['rooms', _, AppPaths.membersSegment] => withId(AppLinkKind.members),
     ['discover'] => page(AppLinkKind.discover),
     ['titles', _] => withId(AppLinkKind.title),
     ['my-list'] => page(AppLinkKind.myList),

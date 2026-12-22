@@ -4,6 +4,9 @@ import '../playlist_repository.dart';
 import '../rooms_repository.dart';
 import '../sessions_repository.dart';
 
+/// A room with its members; the first one created it.
+typedef FixtureRoom = ({Room room, List<String> memberIds, DateTime since});
+
 /// Invented data, taken from the design hand-off (`docs/design/`). People,
 /// rooms, dates and ratings are made up; titles and episode counts are
 /// illustrative, not catalog data. Identifiers are opaque fixture strings
@@ -22,24 +25,18 @@ abstract final class Fx {
   static const haikyuFilm = 'fx-title-haikyu-film';
   static const eightySix = 'fx-title-86';
 
-  static const members = [
-    Member(id: phil, displayName: 'Phil'),
-    Member(id: lina, displayName: 'Lina'),
-    Member(id: noah, displayName: 'Noah'),
-  ];
+  static const names = {phil: 'Phil', lina: 'Lina', noah: 'Noah'};
 
-  static const rooms = [
-    Room(
-      id: lesCorbeaux,
-      name: 'Les Corbeaux',
-      creatorId: lina,
+  static final rooms = <FixtureRoom>[
+    (
+      room: const Room(id: lesCorbeaux, name: 'Les Corbeaux'),
       memberIds: [lina, noah, phil],
+      since: DateTime.utc(2026, 11, 20),
     ),
-    Room(
-      id: nousDeux,
-      name: 'Nous deux',
-      creatorId: phil,
+    (
+      room: const Room(id: nousDeux, name: 'Nous deux'),
       memberIds: [phil, lina],
+      since: DateTime.utc(2026, 11, 27),
     ),
   ];
 

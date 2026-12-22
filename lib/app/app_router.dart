@@ -9,6 +9,9 @@ import 'app_routes.dart';
 import '../features/appearance/appearance_screen.dart';
 import '../features/language/language_screen.dart';
 import '../features/name/rename_screen.dart';
+import '../features/rooms/new_room_screen.dart' show leaveNewRoom;
+import '../features/rooms/room_members_screen.dart';
+import '../features/rooms/room_screen.dart';
 import '../features/rooms/rooms_list_screen.dart';
 import '../l10n/app_localizations.dart';
 import 'screens/link_pages.dart';
@@ -39,6 +42,8 @@ GoRouter createAppRouter({
   required NameGate name,
   required SystemBack back,
 }) {
+  // For a page of a tab that takes the whole window.
+  final root = GlobalKey<NavigatorState>();
   Widget scoped(Widget page) => SystemBackScope(back: back, child: page);
   Widget notFound(BuildContext context) => NotFoundScreen(
     labels: AppLocalizations.of(context),
@@ -55,6 +60,7 @@ GoRouter createAppRouter({
   }
 
   return GoRouter(
+    navigatorKey: root,
     initialLocation: initialLocation,
     overridePlatformDefaultLocation: ignoreLaunchAddress,
     refreshListenable: Listenable.merge([session, name]),
@@ -116,6 +122,8 @@ GoRouter createAppRouter({
                       return scoped(
                         RoomsListScreen(
                           onHome: () => context.go(AppPaths.home),
+                          onRoom: (id) => context.go(AppPaths.room(id)),
+                          onCreate: () => context.go(AppPaths.newRoom),
                         ),
                       );
                     }
@@ -128,18 +136,52 @@ GoRouter createAppRouter({
                     );
                   },
                   routes: [
-                    if (destination == AppDestination.rooms)
+                    if (destination == AppDestination.rooms) ...[
+                      // Before `:roomId`, which would take it.
+                      GoRoute(
+                        path: AppPaths.newRoomSegment,
+                        parentNavigatorKey: root,
+                        builder: (context, state) => scoped(
+                          NewRoomPage(
+                            onRooms: () => context.go(AppPaths.rooms),
+                            onRoom: (id) => context.go(AppPaths.room(id)),
+                            onNameNeeded: () =>
+                                context.go(AppPaths.nameFrom(AppPaths.newRoom)),
+                          ),
+                        ),
+                        onExit: (context, state) {
+                          leaveNewRoom(context);
+                          return true;
+                        },
+                      ),
                       GoRoute(
                         path: ':roomId',
                         builder: (context, state) => checked(
                           context,
                           state,
-                          (roomId) => RoomPage(
+                          (roomId) => RoomScreen(
                             roomId: roomId,
                             onRooms: () => context.go(AppPaths.rooms),
+                            onMembers: () =>
+                                context.go(AppPaths.members(roomId)),
                           ),
                         ),
+                        routes: [
+                          GoRoute(
+                            path: AppPaths.membersSegment,
+                            builder: (context, state) => checked(
+                              context,
+                              state,
+                              (roomId) => RoomMembersScreen(
+                                roomId: roomId,
+                                onRooms: () => context.go(AppPaths.rooms),
+                                onRoom: () => context.go(AppPaths.room(roomId)),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
+                    ],
                   ],
                 ),
                 // A title page shows in the Discover tab.
@@ -217,6 +259,8 @@ String pageName(AppLocalizations labels, String path) =>
     switch (parseAppLink(Uri(path: path))?.kind) {
       AppLinkKind.home => labels.shellHome,
       AppLinkKind.rooms || AppLinkKind.room => labels.shellRooms,
+      AppLinkKind.newRoom => labels.roomNewTitle,
+      AppLinkKind.members => labels.membersTitle,
       AppLinkKind.discover || AppLinkKind.title => labels.shellDiscover,
       AppLinkKind.myList => labels.shellMyList,
       AppLinkKind.profile => labels.shellProfile,

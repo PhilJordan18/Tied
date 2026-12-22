@@ -1,0 +1,238 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tied/data/data_errors.dart';
+import 'package:tied/data/invitations_repository.dart';
+import 'package:tied/data/rooms_repository.dart';
+import 'package:tied/data/supabase/supabase_invitations_repository.dart';
+import 'package:tied/data/supabase/supabase_rooms_repository.dart';
+
+import 'support.dart';
+
+const _id = '3f0d2c1e-8f1a-4f0e-9c55-0a1b2c3d4e5f';
+const _token = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO-_';
+
+/// The repositories on a server that gives [answer], and what it was sent.
+(SupabaseRoomsRepository, SupabaseInvitationsRepository, List<http.Request>)
+_on(http.Response Function() answer) {
+  final sent = <http.Request>[];
+  final client = SupabaseClient(
+    origin,
+    'sb_publishable_test',
+    authOptions: const AuthClientOptions(autoRefreshToken: false),
+    httpClient: MockClient((request) async {
+      sent.add(request);
+      final response = answer();
+      return http.Response.bytes(
+        response.bodyBytes,
+        response.statusCode,
+        headers: response.headers,
+        request: request,
+      );
+    }),
+  );
+  addTearDown(client.dispose);
+  return (
+    SupabaseRoomsRepository(client),
+    SupabaseInvitationsRepository(client),
+    sent,
+  );
+}
+
+http.Response _rows(List<Object?> rows) => http.Response(
+  jsonEncode(rows),
+  200,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
+
+Matcher _fails(FailureKind kind) =>
+    throwsA(isA<DataFailure>().having((failure) => failure.kind, 'kind', kind));
+
+Matcher _refuses(RoomRefusal refusal) =>
+    throwsA(isA<RoomRefused>().having((e) => e.refusal, 'refusal', refusal));
+
+void main() {
+  test('reads the rooms and sends no person', () async {
+    final (rooms, _, sent) = _on(
+      () => _rows([
+        {'id': _id, 'name': 'Les Corbeaux'},
+      ]),
+    );
+    expect((await rooms.rooms('someone')).single.name, 'Les Corbeaux');
+    expect(sent.single.url.path, '/rest/v1/rooms');
+    expect(sent.single.url.queryParameters['select'], 'id,name');
+    expect('${sent.single.url}', isNot(contains('someone')));
+  });
+
+  test('a room that no row describes is not found', () async {
+    final (rooms, _, _) = _on(() => _rows([]));
+    await expectLater(rooms.room(_id), _fails(FailureKind.notFound));
+  });
+
+  test('an identifier that is not a UUID is not found, and nothing is '
+      'sent', () async {
+    final (rooms, invitations, sent) = _on(() => _rows([]));
+    for (final call in [
+      () => rooms.room('new-room'),
+      () => rooms.members('new-room'),
+      () => invitations.create('new-room'),
+      () => invitations.newest('new-room'),
+      () => invitations.revoke('new-room'),
+    ]) {
+      await expectLater(call(), _fails(FailureKind.notFound));
+    }
+    expect(sent, isEmpty);
+  });
+
+  test('the role of each member comes from the server', () async {
+    final (rooms, _, sent) = _on(
+      () => _rows([
+        for (final (id, role) in [('m1', 'creator'), ('m2', 'member')])
+          {
+            'membership_id': 'x',
+            'member_id': id,
+            'display_name': 'Zoé',
+            'role': role,
+            'started_at': '2026-12-22T08:00:00+00:00',
+          },
+      ]),
+    );
+    final members = await rooms.members(_id);
+    expect(members.map((member) => member.role), [
+      MemberRole.creator,
+      MemberRole.member,
+    ]);
+    expect(members.first.since, DateTime.utc(2026, 12, 22, 8));
+    expect(sent.single.url.path, '/rest/v1/rpc/list_room_members');
+    expect(jsonDecode(sent.single.body), {'p_room_id': _id});
+  });
+
+  test('a role nobody agreed on is a failure, not a guess', () async {
+    final (rooms, _, _) = _on(
+      () => _rows([
+        {
+          'member_id': 'm1',
+          'display_name': 'Zoé',
+          'role': 'owner',
+          'started_at': '2026-12-22T08:00:00+00:00',
+        },
+      ]),
+    );
+    await expectLater(rooms.members(_id), _fails(FailureKind.unexpected));
+  });
+
+  test('creates a room with the key, and tries again with the same '
+      'one', () async {
+    var calls = 0;
+    final (rooms, _, sent) = _on(
+      () => ++calls == 1
+          ? json(503, {'message': 'down'})
+          : _rows([
+              {'id': _id, 'name': 'Ciné', 'created_at': 'x'},
+            ]),
+    );
+    final room = await rooms.createRoom(name: 'Ciné', requestKey: 'k1');
+    expect(room.id, _id);
+    expect(sent, hasLength(2));
+    for (final request in sent) {
+      expect(request.url.path, '/rest/v1/rpc/create_room');
+      expect(jsonDecode(request.body), {
+        'p_request_key': 'k1',
+        'p_name': 'Ciné',
+      });
+    }
+  });
+
+  for (final (code, message, refusal) in [
+    ('22023', 'display_name_required', RoomRefusal.displayNameRequired),
+    ('23505', 'request_key_conflict', RoomRefusal.alreadyCreated),
+    ('22023', 'room_name_invalid', RoomRefusal.nameInvalid),
+  ]) {
+    test('$message has its own meaning and is tried once', () async {
+      final (rooms, _, sent) = _on(
+        () => json(400, {'code': code, 'message': message}),
+      );
+      await expectLater(
+        rooms.createRoom(name: 'Ciné', requestKey: 'k1'),
+        _refuses(refusal),
+      );
+      expect(sent, hasLength(1));
+    });
+  }
+
+  for (final (status, code, message, kind) in [
+    (403, '42501', 'room_unavailable', FailureKind.notFound),
+    (400, '23514', 'room_archived', FailureKind.refused),
+    (401, '42501', 'not_authenticated', FailureKind.authExpired),
+    (400, '22023', 'request_key_required', FailureKind.refused),
+    (400, '22023', 'request_key_too_long', FailureKind.refused),
+  ]) {
+    test('$message reads as ${kind.name}', () async {
+      final (rooms, invitations, _) = _on(
+        () => json(status, {'code': code, 'message': message}),
+      );
+      await expectLater(
+        rooms.createRoom(name: 'Ciné', requestKey: 'k1'),
+        _fails(kind),
+      );
+      await expectLater(invitations.create(_id), _fails(kind));
+      await expectLater(invitations.revoke(_id), _fails(kind));
+    });
+  }
+
+  test('creating a link is never tried again', () async {
+    final (_, invitations, sent) = _on(() => json(503, {'message': 'down'}));
+    await expectLater(invitations.create(_id), _fails(FailureKind.server));
+    expect(sent, hasLength(1));
+  });
+
+  test('a new link gives its token; the error of a strange answer does not '
+      'hold it', () async {
+    Map<String, Object?> row(Object? expiresAt) => {
+      'id': _id,
+      'token': _token,
+      'created_at': '2026-12-22T08:00:00+00:00',
+      'expires_at': expiresAt,
+    };
+    final (_, invitations, sent) = _on(
+      () => _rows([row('2026-12-29T08:00:00+00:00')]),
+    );
+    final link = await invitations.create(_id);
+    expect(link.token, _token);
+    expect(link.expiresAt, DateTime.utc(2026, 12, 29, 8));
+    expect('$link', isNot(contains(_token)));
+    expect(sent.single.url.path, '/rest/v1/rpc/create_invitation');
+
+    final (_, broken, _) = _on(() => _rows([row(null)]));
+    Object? thrown;
+    try {
+      await broken.create(_id);
+    } on Object catch (error) {
+      thrown = error;
+    }
+    expect(thrown, isA<DataFailure>());
+    expect('$thrown', isNot(contains(_token)));
+  });
+
+  test('the newest link is the first of the list, or none', () async {
+    Map<String, Object?> row(String id, String state) => {
+      'id': id,
+      'created_at': '2026-12-22T08:00:00+00:00',
+      'expires_at': '2026-12-29T08:00:00+00:00',
+      'state': state,
+    };
+    final (_, invitations, _) = _on(
+      () => _rows([row('b', 'live'), row('a', 'revoked')]),
+    );
+    final newest = (await invitations.newest(_id))!;
+    expect((newest.id, newest.state), ('b', InvitationState.live));
+    final (_, none, _) = _on(() => _rows([]));
+    expect(await none.newest(_id), isNull);
+    final (_, ended, sent) = _on(() => _rows([row(_id, 'revoked')]));
+    expect((await ended.revoke(_id)).live, isFalse);
+    expect(jsonDecode(sent.single.body), {'p_invitation_id': _id});
+  });
+}

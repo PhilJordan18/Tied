@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/appearance_mode.dart';
 import '../theme/tied_theme.dart';
+import '../theme/tied_tokens.dart';
 
 /// One frame of the knot. The default is the logo at rest.
 ///
@@ -20,6 +21,11 @@ class KnotPose {
     this.glint = 0,
     this.glintStrength = 0,
     this.tip,
+    this.word,
+    this.written = 0,
+    this.people = 1,
+    this.slots = 1,
+    this.open = 0,
   });
 
   /// How much of each ribbon is drawn, from 0 to 1.
@@ -40,6 +46,20 @@ class KnotPose {
   /// The letter in the disc at the end of the vertical ribbon, or null for a
   /// ribbon without a disc. The rings are then around the disc.
   final String? tip;
+
+  /// Words on the bottom of the horizontal ribbon, which reaches as far as
+  /// [written] characters of them, then as far as [horizontal] says. Null for
+  /// a ribbon with nothing on it. Decoration: the page says the same words.
+  final String? word;
+  final double written;
+
+  /// The vertical ribbon splits into strands (#16): [people] of them are tied,
+  /// each as wide as one of [slots] places, and the next one lies open, faint,
+  /// as far as [open]. The defaults draw the logo; with nobody, only the open
+  /// place is there.
+  final int people;
+  final double slots;
+  final double open;
 }
 
 /// Tied's logo: two ribbons, one from the left and one from the top, tied
@@ -138,21 +158,49 @@ class _KnotPainter extends CustomPainter {
               ..lineTo(left, 400))
             .computeMetrics()
             .single;
-    // Down, around the bend, up the right arm.
-    final vertical =
-        (Path()
-              ..moveTo(250, top)
-              ..lineTo(250, 680)
-              ..arcToPoint(
-                const Offset(470, 680),
-                radius: turn,
-                clockwise: false,
-              )
-              ..lineTo(470, top))
-            .computeMetrics()
-            .single;
-    final across = horizontal.length * now.horizontal;
-    final down = vertical.length * now.vertical;
+    // Down, around the bend, up the right arm. One of the strands that share
+    // the width of the ribbon, or the whole of it.
+    final place = _ribbon / now.slots;
+    final width =
+        place - math.min(8, place * 0.28) * (now.slots - 1).clamp(0, 1);
+    PathMetric strand(int index) {
+      final aside = place * (index + 0.5) - _ribbon / 2;
+      return (Path()
+            ..moveTo(250 - aside, top)
+            ..lineTo(250 - aside, 680)
+            ..arcToPoint(
+              Offset(470 + aside, 680),
+              radius: Radius.circular(110 + aside),
+              clockwise: false,
+            )
+            ..lineTo(470 + aside, top))
+          .computeMetrics()
+          .single;
+    }
+
+    final vertical = strand(0);
+    // Several strands follow one another; the first one leads.
+    final late = now.people > 1 ? 0.5 : 0.0;
+    final lead = now.vertical * (1 + late);
+    final down = vertical.length * math.min(1, lead);
+
+    final word = _word(now.word ?? '', from: _inset(size, scale));
+    var across = horizontal.length * now.horizontal;
+    if (now.word != null) {
+      final reach = math.max(
+        horizontal.length * 0.2,
+        word == null
+            ? 0
+            : word.at.dx -
+                  left +
+                  40 +
+                  word.painter.width *
+                      now.written /
+                      now.word!.characters.length,
+      );
+      final short = math.min(reach, 530 - left);
+      across = short + (horizontal.length - short) * now.horizontal;
+    }
 
     canvas
       ..translate(size.width * 440 / 720, topInset + height * 590 / 900)
@@ -192,7 +240,13 @@ class _KnotPainter extends CustomPainter {
         (l) => Rect.fromLTWH(250 - _halfGap, 620 - _halfGap, gap, l),
       ),
     ]);
-    _drawRibbon(canvas, vertical, down, second, now, 0.5, [
+    if (word != null) {
+      // Past the end of the ribbon the words have the colour of the ground.
+      word.painter
+        ..paint(canvas, word.at)
+        ..dispose();
+    }
+    final under = [
       // The top arm of the horizontal one, going left.
       cut(
         across - (530 - left + _bend + 280 - _halfGap),
@@ -203,8 +257,68 @@ class _KnotPainter extends CustomPainter {
         across - (470 - left - _halfGap),
         (l) => Rect.fromLTWH(470 - _halfGap, 620 - _halfGap, l, gap),
       ),
-    ]);
+    ];
+    if (now.open > 0) {
+      final free = strand(now.people);
+      _drawRibbon(
+        canvas,
+        free,
+        free.length * now.open,
+        first.withValues(alpha: 0.16),
+        now,
+        0.5,
+        under,
+        width: width,
+      );
+    }
+    for (var i = 0; i < now.people; i++) {
+      final path = i == 0 ? vertical : strand(i);
+      final behind = i == 0 ? 0.0 : late * i / (now.people - 1);
+      _drawRibbon(
+        canvas,
+        path,
+        path.length * (lead - behind).clamp(0, 1),
+        second,
+        now,
+        0.5,
+        under,
+        width: width,
+      );
+    }
     if (tip != null) _drawTip(canvas, tip, now.tip!);
+  }
+
+  /// Where words start on the ribbon: 24 px from the edge of the panel.
+  static double _inset(Size size, double scale) =>
+      440 - (size.width * 440 / 720 - 24) / scale;
+
+  /// [text] as large as the straight part of the ribbon allows.
+  ({TextPainter painter, Offset at})? _word(
+    String text, {
+    required double from,
+  }) {
+    if (text.isEmpty) return null;
+    TextPainter layout(double size) => TextPainter(
+      text: TextSpan(
+        text: text,
+        style: letter.copyWith(
+          color: ground,
+          fontSize: size,
+          letterSpacing: size * TiedFonts.displayTracking,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    const largest = 72.0;
+    var painter = layout(largest);
+    final room = 500 - from;
+    if (painter.width > room) {
+      final size = largest * room / painter.width;
+      painter.dispose();
+      painter = layout(size);
+    }
+    return (painter: painter, at: Offset(from, 620 - painter.height / 2));
   }
 
   void _drawTip(Canvas canvas, Offset at, String text) {
@@ -229,12 +343,13 @@ class _KnotPainter extends CustomPainter {
     Color color,
     KnotPose now,
     double glintOffset,
-    List<Rect?> cuts,
-  ) {
+    List<Rect?> cuts, {
+    double width = _ribbon,
+  }) {
     if (drawn <= 0) return;
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = _ribbon
+      ..strokeWidth = width
       ..color = color;
     canvas.save();
     for (final cut in cuts.nonNulls) {
