@@ -10,6 +10,10 @@
 #    cleanly: never confirms a session on a closed cycle.
 # 3. confirm_watch_session() racing member removal serializes cleanly via row
 #    locks: never records an attendee whose admission was already closed.
+# 4. The same solo catch-up sent twice at once, by someone who never attended:
+#    both calls return the same viewing, and one room viewing exists.
+# A refusal counts only with the message it should have, and a concurrent call
+# only if it really waited for the other one.
 set -euo pipefail
 
 container="${1:-supabase_db_tied-test}"
@@ -41,10 +45,6 @@ DELETE FROM public.memberships WHERE room_id = '94000000-0000-4000-8000-00000000
 DELETE FROM public.rooms WHERE id = '94000000-0000-4000-8000-000000000001';
 DELETE FROM public.episodes WHERE work_id = '91000000-0000-4000-8000-000000000001';
 DELETE FROM public.works WHERE id = '91000000-0000-4000-8000-000000000001';
-DELETE FROM public.profile_preferences WHERE profile_id IN (
-  '90000000-0000-4000-8000-000000000001',
-  '90000000-0000-4000-8000-000000000002'
-);
 DELETE FROM public.profiles WHERE id IN (
   '90000000-0000-4000-8000-000000000001',
   '90000000-0000-4000-8000-000000000002'
@@ -55,10 +55,28 @@ DELETE FROM auth.users WHERE id IN (
 );
 SQL
 }
+
+# Runs a call that must wait for the other connection, then be refused.
+#   expect_refused <expected message> <sql>
+expect_refused() {
+  local out started=$SECONDS
+  if out=$(psql_exec -c "$2" 2>&1); then
+    echo "FAIL: the call succeeded, expected: $1"
+    return 1
+  fi
+  case "$out" in
+    *"$1"*) ;;
+    *) echo "FAIL: expected '$1', got: $out"; return 1 ;;
+  esac
+  if [ $((SECONDS - started)) -lt 1 ]; then
+    echo "FAIL: the call did not wait for the other connection"
+    return 1
+  fi
+}
 trap cleanup EXIT
 cleanup
 
-echo "[1/4] Seeding synthetic records on $container..."
+echo "[1/5] Seeding synthetic records on $container..."
 psql_exec <<'SQL' >/dev/null
 INSERT INTO auth.users (id, email, raw_user_meta_data)
 VALUES
@@ -80,20 +98,21 @@ VALUES
   ('95000000-0000-4000-8000-000000000002', '94000000-0000-4000-8000-000000000001', '90000000-0000-4000-8000-000000000002', 'member', 'Member');
 SQL
 
-echo "[2/4] Test: concurrent start_next_cycle() calls serialize cleanly..."
+echo "[2/5] Test: concurrent start_next_cycle() calls serialize cleanly..."
 psql_exec <<'SQL' >/dev/null &
 BEGIN;
 SELECT public.start_next_cycle('94000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', '90000000-0000-4000-8000-000000000001');
-SELECT pg_sleep(0.5);
+SELECT pg_sleep(2.5);
 COMMIT;
 SQL
 p1=$!
 psql_exec <<'SQL' >/dev/null &
-SELECT pg_sleep(0.1);
+SELECT pg_sleep(1);
 SELECT public.start_next_cycle('94000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', '90000000-0000-4000-8000-000000000001');
 SQL
 p2=$!
-wait "$p1" "$p2"
+wait "$p1"
+wait "$p2"
 
 active_cycles=$(psql_exec -c "SELECT count(*) FROM public.collective_cycles WHERE room_id = '94000000-0000-4000-8000-000000000001' AND closed_at IS NULL;")
 total_cycles=$(psql_exec -c "SELECT count(*) FROM public.collective_cycles WHERE room_id = '94000000-0000-4000-8000-000000000001';")
@@ -103,40 +122,53 @@ if [ "$active_cycles" != "1" ] || [ "$total_cycles" != "2" ]; then
 fi
 echo "PASS: concurrent cycle starts serialized (1 active, 2 total)."
 
-echo "[3/4] Test: confirmation racing cycle closure..."
+echo "[3/5] Test: confirmation racing cycle closure..."
 cycle_id=$(psql_exec -c "SELECT id FROM public.collective_cycles WHERE room_id = '94000000-0000-4000-8000-000000000001' AND closed_at IS NULL;")
 psql_exec <<SQL >/dev/null &
 BEGIN;
 SELECT public.start_next_cycle('94000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', '90000000-0000-4000-8000-000000000001');
-SELECT pg_sleep(0.5);
+SELECT pg_sleep(2.5);
 COMMIT;
 SQL
 p1=$!
-sleep 0.1
-if psql_exec -c "SELECT public.confirm_watch_session('94000000-0000-4000-8000-000000000001', '$cycle_id', '90000000-0000-4000-8000-000000000001', 'race-close-$run_id', ARRAY['92000000-0000-4000-8000-000000000001'::uuid], ARRAY['95000000-0000-4000-8000-000000000001'::uuid]);" >/dev/null 2>&1; then
-  echo "FAIL: confirm_watch_session succeeded on a cycle being closed"
-  wait "$p1" || true
-  exit 1
-fi
+sleep 1
+expect_refused "cycle_closed: cycle $cycle_id is closed" \
+  "SELECT public.confirm_watch_session('94000000-0000-4000-8000-000000000001', '$cycle_id', '90000000-0000-4000-8000-000000000001', 'race-close-$run_id', ARRAY['92000000-0000-4000-8000-000000000001'::uuid], ARRAY['95000000-0000-4000-8000-000000000001'::uuid]);"
 wait "$p1"
 echo "PASS: confirm_watch_session blocked behind closure and rejected closed cycle."
 
-echo "[4/4] Test: confirmation racing member removal..."
+echo "[4/5] Test: confirmation racing member removal..."
 cycle_id_2=$(psql_exec -c "SELECT id FROM public.collective_cycles WHERE room_id = '94000000-0000-4000-8000-000000000001' AND closed_at IS NULL;")
 psql_exec <<'SQL' >/dev/null &
 BEGIN;
 UPDATE public.memberships SET ended_at = clock_timestamp(), end_reason = 'removed' WHERE id = '95000000-0000-4000-8000-000000000002';
-SELECT pg_sleep(0.5);
+SELECT pg_sleep(2.5);
 COMMIT;
 SQL
 p1=$!
-sleep 0.1
-if psql_exec -c "SELECT public.confirm_watch_session('94000000-0000-4000-8000-000000000001', '$cycle_id_2', '90000000-0000-4000-8000-000000000001', 'race-remove-$run_id', ARRAY['92000000-0000-4000-8000-000000000001'::uuid], ARRAY['95000000-0000-4000-8000-000000000002'::uuid]);" >/dev/null 2>&1; then
-  echo "FAIL: confirm_watch_session succeeded for a member being removed"
-  wait "$p1" || true
-  exit 1
-fi
+sleep 1
+expect_refused "invalid_attendee_admission: every attendee must have an open admission" \
+  "SELECT public.confirm_watch_session('94000000-0000-4000-8000-000000000001', '$cycle_id_2', '90000000-0000-4000-8000-000000000001', 'race-remove-$run_id', ARRAY['92000000-0000-4000-8000-000000000001'::uuid], ARRAY['95000000-0000-4000-8000-000000000002'::uuid]);"
 wait "$p1"
 echo "PASS: confirm_watch_session blocked behind member removal and rejected closed admission."
+
+echo "[5/5] Test: the same solo catch-up sent twice at once..."
+solo="SELECT public.record_solo_viewing('90000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', ARRAY['92000000-0000-4000-8000-000000000001'::uuid], 'race-solo-$run_id', '$cycle_id_2');"
+psql_exec <<SQL >/dev/null &
+BEGIN;
+$solo
+SELECT pg_sleep(2.5);
+COMMIT;
+SQL
+p1=$!
+sleep 1
+second=$(psql_exec -c "$solo")
+wait "$p1"
+found=$(psql_exec -c "SELECT string_agg(kind || ':' || CASE WHEN kind = 'solo' THEN id::text ELSE '' END, ' ' ORDER BY kind) FROM public.viewings WHERE member_id = '90000000-0000-4000-8000-000000000001';")
+if [ "$found" != "room: solo:$second" ]; then
+  echo "FAIL: expected one room viewing and the solo viewing $second, got: $found"
+  exit 1
+fi
+echo "PASS: both calls returned the same viewing, with one room viewing."
 
 echo "ALL TWO-CONNECTION TESTS PASSED."

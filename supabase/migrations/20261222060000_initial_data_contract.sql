@@ -21,7 +21,12 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
   REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated;
 
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+  REVOKE EXECUTE ON FUNCTIONS FROM anon, authenticated;
+
+-- PostgreSQL grants EXECUTE to PUBLIC globally: a per-schema revoke cannot take
+-- it back, so this one has no IN SCHEMA.
+ALTER DEFAULT PRIVILEGES
+  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
 -- ---------------------------------------------------------------------------
 -- 2. Shared helpers
@@ -36,6 +41,26 @@ BEGIN
   NEW.updated_at := clock_timestamp();
   RETURN NEW;
 END;
+$$;
+
+-- A name as it is stored: blanks and line breaks collapsed to one space, no blank
+-- or invisible character at either end, NULL when nothing visible is left.
+-- Joiners inside a name are kept: emoji and some scripts need them.
+CREATE OR REPLACE FUNCTION public.clean_name(p_name text)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $$
+  SELECT NULLIF(
+    pg_catalog.regexp_replace(
+      pg_catalog.regexp_replace(p_name, '[\s\u0001-\u001F\u007F-\u00A0\u2028\u2029]+', ' ', 'g'),
+      '^[ \u00AD\u034F\u061C\u115F\u1160\u1680\u180E\u2000-\u200F\u202A-\u202F\u205F-\u206F\u2800\u3000\u3164\uFEFF\uFFA0]+'
+      '|[ \u00AD\u034F\u061C\u115F\u1160\u1680\u180E\u2000-\u200F\u202A-\u202F\u205F-\u206F\u2800\u3000\u3164\uFEFF\uFFA0]+$',
+      '', 'g'
+    ),
+    ''
+  );
 $$;
 
 CREATE OR REPLACE FUNCTION public.canonical_uuid_array_hash(
@@ -83,14 +108,14 @@ AS $$
 $$;
 
 -- ---------------------------------------------------------------------------
--- 3. Profiles (public display surface vs private preferences)
+-- 3. Profiles
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE public.profiles (
   id uuid PRIMARY KEY REFERENCES auth.users (id) ON DELETE RESTRICT,
   display_name text CHECK (
-    display_name IS NULL
-    OR pg_catalog.char_length(pg_catalog.btrim(display_name)) BETWEEN 1 AND 80
+    display_name IS NOT DISTINCT FROM public.clean_name(display_name)
+    AND pg_catalog.char_length(display_name) <= 80
   ),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
@@ -101,26 +126,12 @@ CREATE TRIGGER profiles_set_updated_at
   FOR EACH ROW
   EXECUTE FUNCTION public.set_updated_at();
 
-CREATE TABLE public.profile_preferences (
-  profile_id uuid PRIMARY KEY REFERENCES public.profiles (id) ON DELETE RESTRICT,
-  locale text NOT NULL DEFAULT 'fr' CHECK (locale IN ('fr', 'en')),
-  theme_mode text NOT NULL DEFAULT 'system' CHECK (theme_mode IN ('system', 'light', 'dark')),
-  updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
-);
-
-CREATE TRIGGER profile_preferences_set_updated_at
-  BEFORE UPDATE ON public.profile_preferences
-  FOR EACH ROW
-  EXECUTE FUNCTION public.set_updated_at();
-
 CREATE OR REPLACE FUNCTION public.extract_safe_display_name(p_meta jsonb)
 RETURNS text
 LANGUAGE plpgsql
 IMMUTABLE
 SET search_path = ''
 AS $$
-DECLARE
-  v_raw text;
 BEGIN
   IF p_meta IS NULL OR pg_catalog.jsonb_typeof(p_meta) <> 'object' THEN
     RETURN NULL;
@@ -134,12 +145,10 @@ BEGIN
     RETURN NULL;
   END IF;
 
-  v_raw := pg_catalog.btrim(p_meta ->> 'display_name');
-  IF v_raw IS NULL OR pg_catalog.char_length(v_raw) = 0 THEN
-    RETURN NULL;
-  END IF;
-
-  RETURN pg_catalog.left(v_raw, 80);
+  -- Cleaned again after the cut, which can leave a blank at the end.
+  RETURN public.clean_name(
+    pg_catalog.left(public.clean_name(p_meta ->> 'display_name'), 80)
+  );
 END;
 $$;
 
@@ -161,10 +170,6 @@ BEGIN
   INSERT INTO public.profiles (id, display_name)
   VALUES (p_user_id, v_display_name)
   ON CONFLICT (id) DO NOTHING;
-
-  INSERT INTO public.profile_preferences (profile_id)
-  VALUES (p_user_id)
-  ON CONFLICT (profile_id) DO NOTHING;
 END;
 $$;
 
@@ -202,11 +207,6 @@ BEGIN
     RETURNING id
   )
   SELECT pg_catalog.count(*)::integer INTO v_inserted FROM inserted_profiles;
-
-  INSERT INTO public.profile_preferences (profile_id)
-  SELECT p.id
-  FROM public.profiles p
-  ON CONFLICT (profile_id) DO NOTHING;
 
   RETURN v_inserted;
 END;
@@ -355,53 +355,70 @@ CREATE TRIGGER episodes_work_rules_trg
   FOR EACH ROW
   EXECUTE FUNCTION public.check_episode_work_rules();
 
-CREATE OR REPLACE FUNCTION public.check_film_has_single_unit()
+-- A film has exactly one film unit and no regular episode; a series has no film
+-- unit. Checked at commit, whichever of the two tables changed.
+CREATE OR REPLACE FUNCTION public.check_work_units()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = ''
 AS $$
 DECLARE
+  v_work_ids uuid[];
   v_work_id uuid;
   v_work_kind text;
   v_film_count integer;
+  v_regular_count integer;
 BEGIN
   IF TG_TABLE_NAME = 'works' THEN
-    v_work_id := NEW.id;
+    v_work_ids := ARRAY[NEW.id];
+  ELSIF TG_OP = 'INSERT' THEN
+    v_work_ids := ARRAY[NEW.work_id];
+  ELSIF TG_OP = 'DELETE' THEN
+    v_work_ids := ARRAY[OLD.work_id];
   ELSE
-    v_work_id := COALESCE(NEW.work_id, OLD.work_id);
+    v_work_ids := ARRAY[OLD.work_id, NEW.work_id];
   END IF;
 
-  SELECT kind INTO v_work_kind
-  FROM public.works
-  WHERE id = v_work_id;
+  FOREACH v_work_id IN ARRAY v_work_ids LOOP
+    SELECT kind INTO v_work_kind
+    FROM public.works
+    WHERE id = v_work_id;
 
-  IF v_work_kind = 'film' THEN
-    SELECT pg_catalog.count(*)::integer INTO v_film_count
+    SELECT
+      pg_catalog.count(*) FILTER (WHERE kind = 'film'),
+      pg_catalog.count(*) FILTER (WHERE kind = 'regular')
+    INTO v_film_count, v_regular_count
     FROM public.episodes
-    WHERE work_id = v_work_id AND kind = 'film';
+    WHERE work_id = v_work_id;
 
-    IF v_film_count <> 1 THEN
-      RAISE EXCEPTION 'film_must_have_exactly_one_unit: work % has % film unit(s)',
+    IF v_work_kind = 'film' AND (v_film_count <> 1 OR v_regular_count <> 0) THEN
+      RAISE EXCEPTION 'film_must_have_exactly_one_unit: work % has % film unit(s) and % regular episode(s)',
+        v_work_id, v_film_count, v_regular_count
+        USING ERRCODE = 'check_violation';
+    END IF;
+
+    IF v_work_kind = 'series' AND v_film_count <> 0 THEN
+      RAISE EXCEPTION 'series_cannot_have_film_unit: work % has % film unit(s)',
         v_work_id, v_film_count
         USING ERRCODE = 'check_violation';
     END IF;
-  END IF;
+  END LOOP;
 
-  RETURN COALESCE(NEW, OLD);
+  RETURN NULL;
 END;
 $$;
 
-CREATE CONSTRAINT TRIGGER works_film_single_unit_trg
+CREATE CONSTRAINT TRIGGER works_units_trg
   AFTER INSERT OR UPDATE ON public.works
   DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW
-  EXECUTE FUNCTION public.check_film_has_single_unit();
+  EXECUTE FUNCTION public.check_work_units();
 
-CREATE CONSTRAINT TRIGGER episodes_film_single_unit_trg
+CREATE CONSTRAINT TRIGGER episodes_units_trg
   AFTER INSERT OR UPDATE OR DELETE ON public.episodes
   DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW
-  EXECUTE FUNCTION public.check_film_has_single_unit();
+  EXECUTE FUNCTION public.check_work_units();
 
 CREATE TABLE public.external_mappings (
   id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
@@ -501,7 +518,10 @@ CREATE TRIGGER editorial_relations_sequel_acyclic_trg
 
 CREATE TABLE public.rooms (
   id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
-  name text NOT NULL CHECK (pg_catalog.char_length(pg_catalog.btrim(name)) BETWEEN 1 AND 120),
+  name text NOT NULL CHECK (
+    name IS NOT DISTINCT FROM public.clean_name(name)
+    AND pg_catalog.char_length(name) <= 120
+  ),
   creator_id uuid NOT NULL REFERENCES public.profiles (id) ON DELETE RESTRICT,
   archived_at timestamptz,
   create_request_key text CHECK (
@@ -517,19 +537,46 @@ CREATE TRIGGER rooms_set_updated_at
   FOR EACH ROW
   EXECUTE FUNCTION public.set_updated_at();
 
+-- A room's link. Several people can use it until it expires or is revoked, so it
+-- records no acceptance: its state is derived from the dates, and a membership
+-- records the link it came from.
+CREATE TABLE public.invitations (
+  id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
+  room_id uuid NOT NULL REFERENCES public.rooms (id) ON DELETE RESTRICT,
+  issuer_id uuid NOT NULL REFERENCES public.profiles (id) ON DELETE RESTRICT,
+  token_hash text NOT NULL UNIQUE CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  expires_at timestamptz NOT NULL,
+  revoked_at timestamptz,
+  UNIQUE (id, room_id),
+  CONSTRAINT invitations_expires_after_created_chk CHECK (expires_at > created_at)
+);
+
+-- An expired link still counts here: the operation that replaces it revokes it.
+CREATE UNIQUE INDEX invitations_one_unrevoked_per_room_uidx
+  ON public.invitations (room_id)
+  WHERE revoked_at IS NULL;
+
 CREATE TABLE public.memberships (
   id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   room_id uuid NOT NULL REFERENCES public.rooms (id) ON DELETE RESTRICT,
   member_id uuid NOT NULL REFERENCES public.profiles (id) ON DELETE RESTRICT,
   role text NOT NULL DEFAULT 'member' CHECK (role IN ('creator', 'member')),
+  -- The link this admission came from; NULL for the person who created the room.
+  invitation_id uuid,
   display_name_snapshot text NOT NULL CHECK (
-    pg_catalog.char_length(pg_catalog.btrim(display_name_snapshot)) BETWEEN 1 AND 80
+    display_name_snapshot IS NOT DISTINCT FROM public.clean_name(display_name_snapshot)
+    AND pg_catalog.char_length(display_name_snapshot) <= 80
   ),
   started_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   ended_at timestamptz,
   end_reason text CHECK (end_reason IS NULL OR end_reason IN ('left', 'removed', 'succession')),
   UNIQUE (id, room_id),
   UNIQUE (id, room_id, member_id),
+  CONSTRAINT memberships_invitation_same_room_fk
+    FOREIGN KEY (invitation_id, room_id)
+    REFERENCES public.invitations (id, room_id)
+    ON DELETE RESTRICT,
   CONSTRAINT memberships_end_after_start_chk CHECK (ended_at IS NULL OR ended_at > started_at),
   CONSTRAINT memberships_end_reason_matches_chk CHECK ((ended_at IS NULL) = (end_reason IS NULL))
 );
@@ -542,34 +589,14 @@ CREATE UNIQUE INDEX memberships_one_open_creator_per_room_uidx
   ON public.memberships (room_id)
   WHERE role = 'creator' AND ended_at IS NULL;
 
-CREATE TABLE public.invitations (
-  id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
-  room_id uuid NOT NULL REFERENCES public.rooms (id) ON DELETE RESTRICT,
-  issuer_id uuid NOT NULL REFERENCES public.profiles (id) ON DELETE RESTRICT,
-  token_hash text NOT NULL UNIQUE CHECK (token_hash ~ '^[0-9a-f]{64}$'),
-  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  expires_at timestamptz NOT NULL,
-  revoked_at timestamptz,
-  accepted_at timestamptz,
-  accepted_by_membership_id uuid,
-  CONSTRAINT invitations_accepted_membership_fk
-    FOREIGN KEY (accepted_by_membership_id, room_id)
-    REFERENCES public.memberships (id, room_id)
-    ON DELETE RESTRICT,
-  CONSTRAINT invitations_expires_after_created_chk CHECK (expires_at > created_at),
-  CONSTRAINT invitations_accepted_fields_chk CHECK ((accepted_at IS NULL) = (accepted_by_membership_id IS NULL)),
-  CONSTRAINT invitations_not_both_revoked_and_accepted_chk CHECK (
-    NOT (revoked_at IS NOT NULL AND accepted_at IS NOT NULL)
-  )
-);
-
 CREATE TABLE public.playlist_entries (
   id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   room_id uuid NOT NULL REFERENCES public.rooms (id) ON DELETE RESTRICT,
   work_id uuid NOT NULL REFERENCES public.works (id) ON DELETE RESTRICT,
   proposer_id uuid NOT NULL REFERENCES public.profiles (id) ON DELETE RESTRICT,
   proposer_display_name_snapshot text NOT NULL CHECK (
-    pg_catalog.char_length(pg_catalog.btrim(proposer_display_name_snapshot)) BETWEEN 1 AND 80
+    proposer_display_name_snapshot IS NOT DISTINCT FROM public.clean_name(proposer_display_name_snapshot)
+    AND pg_catalog.char_length(proposer_display_name_snapshot) <= 80
   ),
   position integer NOT NULL CHECK (position >= 1),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -665,7 +692,8 @@ CREATE TABLE public.watch_session_attendees (
   room_id uuid NOT NULL,
   membership_id uuid NOT NULL,
   display_name_snapshot text NOT NULL CHECK (
-    pg_catalog.char_length(pg_catalog.btrim(display_name_snapshot)) BETWEEN 1 AND 80
+    display_name_snapshot IS NOT DISTINCT FROM public.clean_name(display_name_snapshot)
+    AND pg_catalog.char_length(display_name_snapshot) <= 80
   ),
   PRIMARY KEY (session_id, membership_id),
   CONSTRAINT watch_session_attendees_session_fk
@@ -849,6 +877,14 @@ CREATE TABLE public.viewing_episode_coverage (
 
 -- ---------------------------------------------------------------------------
 -- 8. Controlled transactional operations (server-side only until #73)
+--
+-- They take the caller's ID as a parameter, so they are never granted to a
+-- client role: #73 grants wrappers that read the caller from Auth.
+-- The caller is checked before anything else is answered, and an unknown room, an
+-- unknown cycle and a room the caller may not act on give one answer:
+-- `room_unavailable`.
+-- Lock order: request key, room/work (advisory, covers the cycle), room,
+-- membership. #16, #17 and #58 insert link then request before membership.
 -- ---------------------------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION public.start_next_cycle(
@@ -874,16 +910,6 @@ BEGIN
   WHERE r.id = p_room_id
   FOR SHARE;
 
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'room_not_found: room % does not exist', p_room_id
-      USING ERRCODE = 'invalid_parameter_value';
-  END IF;
-
-  IF v_room_archived_at IS NOT NULL THEN
-    RAISE EXCEPTION 'room_archived: room % is archived', p_room_id
-      USING ERRCODE = 'check_violation';
-  END IF;
-
   SELECT m.role INTO v_actor_role
   FROM public.memberships m
   WHERE m.room_id = p_room_id
@@ -892,8 +918,12 @@ BEGIN
   FOR SHARE;
 
   IF v_actor_role IS DISTINCT FROM 'creator' THEN
-    RAISE EXCEPTION 'not_room_creator: actor is not the active creator of room %', p_room_id
-      USING ERRCODE = 'insufficient_privilege';
+    RAISE EXCEPTION 'room_unavailable' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  IF v_room_archived_at IS NOT NULL THEN
+    RAISE EXCEPTION 'room_archived: room % is archived', p_room_id
+      USING ERRCODE = 'check_violation';
   END IF;
 
   UPDATE public.collective_cycles
@@ -956,12 +986,28 @@ BEGIN
     AND cc.room_id = p_room_id;
 
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'cycle_not_found: cycle % not in room %', p_cycle_id, p_room_id
-      USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'room_unavailable' USING ERRCODE = 'insufficient_privilege';
   END IF;
 
   -- Serialize confirmation with cycle closure / rewatch start.
   PERFORM pg_catalog.pg_advisory_xact_lock(public.cycle_lock_key(p_room_id, v_work_id));
+
+  SELECT r.archived_at INTO v_room_archived_at
+  FROM public.rooms r
+  WHERE r.id = p_room_id
+  FOR SHARE;
+
+  -- Before the key lookup: a replay must not answer someone who is not a member.
+  SELECT m.id INTO v_actor_membership_id
+  FROM public.memberships m
+  WHERE m.room_id = p_room_id
+    AND m.member_id = p_actor_id
+    AND m.ended_at IS NULL
+  FOR SHARE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'room_unavailable' USING ERRCODE = 'insufficient_privilege';
+  END IF;
 
   v_payload_hash := public.canonical_uuid_array_hash(
     p_cycle_id::text,
@@ -984,11 +1030,6 @@ BEGIN
       USING ERRCODE = 'unique_violation';
   END IF;
 
-  SELECT r.archived_at INTO v_room_archived_at
-  FROM public.rooms r
-  WHERE r.id = p_room_id
-  FOR SHARE;
-
   IF v_room_archived_at IS NOT NULL THEN
     RAISE EXCEPTION 'room_archived: room % is archived', p_room_id
       USING ERRCODE = 'check_violation';
@@ -1002,18 +1043,6 @@ BEGIN
   IF v_closed_at IS NOT NULL THEN
     RAISE EXCEPTION 'cycle_closed: cycle % is closed', p_cycle_id
       USING ERRCODE = 'check_violation';
-  END IF;
-
-  SELECT m.id INTO v_actor_membership_id
-  FROM public.memberships m
-  WHERE m.room_id = p_room_id
-    AND m.member_id = p_actor_id
-    AND m.ended_at IS NULL
-  FOR SHARE;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'actor_not_active_member: actor is not an active member of room %', p_room_id
-      USING ERRCODE = 'insufficient_privilege';
   END IF;
 
   SELECT pg_catalog.count(DISTINCT ep_id)::integer INTO v_episode_count
@@ -1132,12 +1161,15 @@ BEGIN
 END;
 $$;
 
+-- With a cycle, the solo viewing is a catch-up: it is linked to the caller's own
+-- room viewing for that cycle and their open admission, created here when absent
+-- because someone who never attended can catch up too.
 CREATE OR REPLACE FUNCTION public.record_solo_viewing(
   p_actor_id uuid,
   p_work_id uuid,
   p_episode_ids uuid[],
   p_request_key text,
-  p_catch_up_target_viewing_id uuid DEFAULT NULL
+  p_catch_up_cycle_id uuid DEFAULT NULL
 )
 RETURNS uuid
 LANGUAGE plpgsql
@@ -1151,14 +1183,24 @@ DECLARE
   v_viewing_id uuid;
   v_episode_count integer;
   v_valid_episode_count integer;
+  v_room_id uuid;
+  v_room_archived_at timestamptz;
+  v_cycle_closed_at timestamptz;
+  v_membership_id uuid;
+  v_target_viewing_id uuid;
 BEGIN
   IF p_request_key IS NULL OR pg_catalog.char_length(pg_catalog.btrim(p_request_key)) = 0 THEN
     RAISE EXCEPTION 'request_key_required' USING ERRCODE = 'invalid_parameter_value';
   END IF;
 
   v_payload_hash := public.canonical_uuid_array_hash(
-    p_work_id::text || ':' || COALESCE(p_catch_up_target_viewing_id::text, ''),
+    p_work_id::text || ':' || COALESCE(p_catch_up_cycle_id::text, ''),
     p_episode_ids
+  );
+
+  -- Two identical requests at once: the second waits, then returns the first's.
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('solo:' || p_actor_id::text || ':' || p_request_key, 0)
   );
 
   SELECT v.id, v.request_payload_hash
@@ -1192,6 +1234,61 @@ BEGIN
     END IF;
   END IF;
 
+  IF p_catch_up_cycle_id IS NOT NULL THEN
+    SELECT cc.room_id INTO v_room_id
+    FROM public.collective_cycles cc
+    WHERE cc.id = p_catch_up_cycle_id
+      AND cc.work_id = p_work_id;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'room_unavailable' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+
+    PERFORM pg_catalog.pg_advisory_xact_lock(public.cycle_lock_key(v_room_id, p_work_id));
+
+    SELECT r.archived_at INTO v_room_archived_at
+    FROM public.rooms r
+    WHERE r.id = v_room_id
+    FOR SHARE;
+
+    SELECT cc.closed_at INTO v_cycle_closed_at
+    FROM public.collective_cycles cc
+    WHERE cc.id = p_catch_up_cycle_id
+    FOR SHARE;
+
+    SELECT m.id INTO v_membership_id
+    FROM public.memberships m
+    WHERE m.room_id = v_room_id
+      AND m.member_id = p_actor_id
+      AND m.ended_at IS NULL
+    FOR SHARE;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'room_unavailable' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+
+    IF v_room_archived_at IS NOT NULL THEN
+      RAISE EXCEPTION 'room_archived: room % is archived', v_room_id
+        USING ERRCODE = 'check_violation';
+    END IF;
+
+    IF v_cycle_closed_at IS NOT NULL THEN
+      RAISE EXCEPTION 'cycle_closed: cycle % is closed', p_catch_up_cycle_id
+        USING ERRCODE = 'check_violation';
+    END IF;
+
+    INSERT INTO public.viewings (kind, member_id, work_id, room_id, cycle_id, membership_id)
+    VALUES ('room', p_actor_id, p_work_id, v_room_id, p_catch_up_cycle_id, v_membership_id)
+    ON CONFLICT (membership_id, cycle_id) WHERE kind = 'room'
+    DO NOTHING;
+
+    SELECT v.id INTO v_target_viewing_id
+    FROM public.viewings v
+    WHERE v.kind = 'room'
+      AND v.membership_id = v_membership_id
+      AND v.cycle_id = p_catch_up_cycle_id;
+  END IF;
+
   INSERT INTO public.viewings (
     kind,
     member_id,
@@ -1204,7 +1301,7 @@ BEGIN
     'solo',
     p_actor_id,
     p_work_id,
-    p_catch_up_target_viewing_id,
+    v_target_viewing_id,
     p_request_key,
     v_payload_hash
   )
@@ -1329,7 +1426,6 @@ $$;
 -- ---------------------------------------------------------------------------
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.profile_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.works ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.segments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.episodes ENABLE ROW LEVEL SECURITY;

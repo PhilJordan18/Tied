@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(59);
+SELECT plan(88);
 
 -- ---------------------------------------------------------------------------
 -- 1. Schema security inventory (closed by default)
@@ -65,6 +65,24 @@ SELECT is(
   'no function in public is executable by PUBLIC, anon or authenticated'
 );
 
+-- What a later migration creates is closed too, without a line of its own.
+CREATE TABLE public.created_later (id integer);
+CREATE SEQUENCE public.created_later_seq;
+CREATE FUNCTION public.created_later() RETURNS integer LANGUAGE sql AS 'SELECT 1';
+SELECT ok(
+  NOT pg_catalog.has_function_privilege('public', 'public.created_later()', 'EXECUTE')
+  AND NOT pg_catalog.has_function_privilege('anon', 'public.created_later()', 'EXECUTE')
+  AND NOT pg_catalog.has_function_privilege('authenticated', 'public.created_later()', 'EXECUTE'),
+  'a function created after this migration is closed to PUBLIC, anon and authenticated'
+);
+SELECT ok(
+  NOT pg_catalog.has_table_privilege('anon', 'public.created_later', 'SELECT,INSERT,UPDATE,DELETE')
+  AND NOT pg_catalog.has_table_privilege('authenticated', 'public.created_later', 'SELECT,INSERT,UPDATE,DELETE')
+  AND NOT pg_catalog.has_sequence_privilege('anon', 'public.created_later_seq', 'USAGE,SELECT,UPDATE')
+  AND NOT pg_catalog.has_sequence_privilege('authenticated', 'public.created_later_seq', 'USAGE,SELECT,UPDATE'),
+  'a table or sequence created after this migration is closed to anon and authenticated'
+);
+
 -- Direct client read and function calls fail under anon and authenticated.
 SELECT throws_ok(
   $$ SET LOCAL ROLE anon; SELECT count(*) FROM public.rooms $$,
@@ -104,7 +122,12 @@ VALUES
   ('00000000-0000-4000-8000-000000000005', 'nullmeta@example.test', NULL),
   ('00000000-0000-4000-8000-000000000006', 'arraymeta@example.test', '[1,2,3]'::jsonb),
   ('00000000-0000-4000-8000-000000000007', 'numname@example.test', '{"display_name":42}'::jsonb),
-  ('00000000-0000-4000-8000-000000000008', 'nometa@example.test', '{}'::jsonb);
+  ('00000000-0000-4000-8000-000000000008', 'nometa@example.test', '{}'::jsonb),
+  ('00000000-0000-4000-8000-000000000009', 'mia@example.test', '{"display_name":"\n Mia \u200b\n"}'::jsonb),
+  ('00000000-0000-4000-8000-000000000010', 'breaks@example.test', '{"display_name":"\n\r\n\t"}'::jsonb),
+  ('00000000-0000-4000-8000-000000000011', 'invisible@example.test', '{"display_name":"\u200b\u00a0\u3000\u2060\ufeff"}'::jsonb),
+  ('00000000-0000-4000-8000-000000000012', 'long@example.test',
+    jsonb_build_object('display_name', repeat('a', 79) || ' ' || repeat('b', 20)));
 
 SELECT is(
   (SELECT display_name FROM public.profiles WHERE id = '00000000-0000-4000-8000-000000000001'),
@@ -120,20 +143,38 @@ SELECT is(
      '00000000-0000-4000-8000-000000000005',
      '00000000-0000-4000-8000-000000000006',
      '00000000-0000-4000-8000-000000000007',
-     '00000000-0000-4000-8000-000000000008'
+     '00000000-0000-4000-8000-000000000008',
+     '00000000-0000-4000-8000-000000000010',
+     '00000000-0000-4000-8000-000000000011'
    )
    AND display_name IS NULL),
-  5,
-  'missing, blank, null or odd metadata stores NULL display_name (never email prefix)'
+  7,
+  'missing, blank, line-break, invisible, null or odd metadata stores NULL display_name (never email prefix)'
 );
 
 SELECT is(
-  (SELECT count(*)::integer FROM public.profile_preferences WHERE profile_id = '00000000-0000-4000-8000-000000000001'),
-  1,
-  'profile_preferences row is provisioned alongside profile'
+  (SELECT display_name FROM public.profiles WHERE id = '00000000-0000-4000-8000-000000000009'),
+  'Mia',
+  'line breaks and invisible blanks around a name are removed'
+);
+SELECT is(
+  (SELECT display_name FROM public.profiles WHERE id = '00000000-0000-4000-8000-000000000012'),
+  repeat('a', 79),
+  'an over-long metadata name is cut at 80 characters without a trailing blank'
+);
+SELECT is(
+  public.clean_name(U&'  Zo\00E9 \000A  \+01F468\200D\+01F469 '),
+  U&'Zo\00E9 \+01F468\200D\+01F469',
+  'clean_name collapses inner blanks and keeps the joiner inside an emoji'
+);
+SELECT throws_ok(
+  $$ UPDATE public.profiles SET display_name = E'\n\n' WHERE id = '00000000-0000-4000-8000-000000000001' $$,
+  '23514',
+  NULL,
+  'a name made only of line breaks is rejected by the table itself'
 );
 
--- Delete Phil's profile directly? No, test idempotent backfill preserves existing profile values.
+-- The backfill is idempotent and preserves existing profile values.
 UPDATE public.profiles SET display_name = 'Lina Custom' WHERE id = '00000000-0000-4000-8000-000000000001';
 SELECT is(public.backfill_profiles(), 0, 'first backfill_profiles() call is idempotent');
 SELECT is(public.backfill_profiles(), 0, 'second backfill_profiles() call is idempotent');
@@ -162,6 +203,33 @@ VALUES
 
 INSERT INTO public.episodes (id, work_id, kind, ordinal, title)
 VALUES ('20000000-0000-4000-8000-000000000901', '10000000-0000-4000-8000-000000000003', 'film', 1, 'Dumpster Battle');
+
+-- The rules checked at commit: exactly one unit for a film, none for a series.
+SELECT lives_ok(
+  $$ SET CONSTRAINTS public.works_units_trg, public.episodes_units_trg IMMEDIATE;
+     SET CONSTRAINTS public.works_units_trg, public.episodes_units_trg DEFERRED $$,
+  'a film with its unit and series without one satisfy the commit checks'
+);
+SELECT throws_ok(
+  $$ UPDATE public.works SET kind = 'series' WHERE id = '10000000-0000-4000-8000-000000000003'; SET CONSTRAINTS ALL IMMEDIATE $$,
+  '23514',
+  'series_cannot_have_film_unit: work 10000000-0000-4000-8000-000000000003 has 1 film unit(s)',
+  'a film with its unit cannot become a series'
+);
+SELECT throws_ok(
+  $$ INSERT INTO public.works (id, kind, title) VALUES ('10000000-0000-4000-8000-000000000004', 'film', 'No unit'); SET CONSTRAINTS ALL IMMEDIATE $$,
+  '23514',
+  'film_must_have_exactly_one_unit: work 10000000-0000-4000-8000-000000000004 has 0 film unit(s) and 0 regular episode(s)',
+  'a film without its unit is rejected'
+);
+SELECT throws_ok(
+  $$ INSERT INTO public.works (id, kind, title) VALUES ('10000000-0000-4000-8000-000000000004', 'film', 'Other film');
+     UPDATE public.episodes SET work_id = '10000000-0000-4000-8000-000000000004' WHERE id = '20000000-0000-4000-8000-000000000901';
+     SET CONSTRAINTS ALL IMMEDIATE $$,
+  '23514',
+  'film_must_have_exactly_one_unit: work 10000000-0000-4000-8000-000000000003 has 0 film unit(s) and 0 regular episode(s)',
+  'moving the unit of a film to another film is rejected'
+);
 
 -- Segments: Haikyu S1 unpartitioned, S2 parted.
 INSERT INTO public.segments (id, work_id, season_number, part_number, title)
@@ -211,6 +279,13 @@ VALUES (
 -- Other series episode 1
 INSERT INTO public.episodes (id, work_id, kind, season_number, episode_number, ordinal)
 VALUES ('20000000-0000-4000-8000-000000000201', '10000000-0000-4000-8000-000000000002', 'regular', 1, 1, 1);
+
+SELECT throws_ok(
+  $$ UPDATE public.works SET kind = 'film' WHERE id = '10000000-0000-4000-8000-000000000002'; SET CONSTRAINTS ALL IMMEDIATE $$,
+  '23514',
+  'film_must_have_exactly_one_unit: work 10000000-0000-4000-8000-000000000002 has 0 film unit(s) and 1 regular episode(s)',
+  'a series with episodes cannot become a film'
+);
 
 SELECT throws_ok(
   $$ INSERT INTO public.episodes (work_id, kind, ordinal) VALUES ('10000000-0000-4000-8000-000000000001', 'film', 1) $$,
@@ -334,6 +409,45 @@ SELECT throws_ok(
   '23514',
   NULL,
   'membership ended_at must be strictly after started_at'
+);
+
+-- One link for several people: several admissions carry it, one live link per room.
+INSERT INTO public.invitations (id, room_id, issuer_id, token_hash, expires_at)
+VALUES
+  ('60000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', repeat('a', 64), clock_timestamp() + interval '7 days'),
+  ('60000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', repeat('b', 64), clock_timestamp() + interval '7 days');
+
+SELECT lives_ok(
+  $$ UPDATE public.memberships SET invitation_id = '60000000-0000-4000-8000-000000000001'
+     WHERE id IN ('50000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000003') $$,
+  'several admissions of a room can come from the same link'
+);
+SELECT throws_ok(
+  $$ UPDATE public.memberships SET invitation_id = '60000000-0000-4000-8000-000000000002'
+     WHERE id = '50000000-0000-4000-8000-000000000002' $$,
+  '23503',
+  NULL,
+  'an admission cannot point to the link of another room'
+);
+SELECT throws_ok(
+  $$ INSERT INTO public.invitations (room_id, issuer_id, token_hash, expires_at)
+     VALUES ('40000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', repeat('c', 64), clock_timestamp() + interval '7 days') $$,
+  '23505',
+  NULL,
+  'a room has one live link at most'
+);
+SELECT lives_ok(
+  $$ UPDATE public.invitations SET revoked_at = clock_timestamp() WHERE id = '60000000-0000-4000-8000-000000000001';
+     INSERT INTO public.invitations (room_id, issuer_id, token_hash, expires_at)
+     VALUES ('40000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', repeat('c', 64), clock_timestamp() + interval '7 days') $$,
+  'a new link can follow a revoked one, and the admissions keep the link they came from'
+);
+SELECT throws_ok(
+  $$ INSERT INTO public.invitations (room_id, issuer_id, token_hash, expires_at)
+     VALUES ('40000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', 'usable-token', clock_timestamp() + interval '7 days') $$,
+  '23514',
+  NULL,
+  'only a SHA-256 digest can be stored for a link'
 );
 
 INSERT INTO public.playlist_entries (room_id, work_id, proposer_id, proposer_display_name_snapshot, position)
@@ -489,7 +603,7 @@ SELECT public.record_solo_viewing(
     '20000000-0000-4000-8000-000000000007'::uuid
   ],
   'phil-catchup-6-7',
-  :'phil_rv_r1_c1'
+  :'cycle_r1_c1'
 ) AS phil_catchup_solo \gset
 
 SELECT is(
@@ -509,7 +623,7 @@ SELECT is(
     '10000000-0000-4000-8000-000000000001',
     ARRAY['20000000-0000-4000-8000-000000000007'::uuid, '20000000-0000-4000-8000-000000000006'::uuid],
     'phil-catchup-6-7',
-    :'phil_rv_r1_c1'
+    :'cycle_r1_c1'
   ),
   :'phil_catchup_solo'::uuid,
   'solo viewing idempotency replays same viewing ID regardless of array order'
@@ -524,23 +638,92 @@ SELECT throws_ok(
          'phil-catchup-6-7',
          %L::uuid
        ) $$,
-    :'phil_rv_r1_c1'
+    :'cycle_r1_c1'
   ),
   '23505',
   NULL,
   'solo viewing idempotency rejects conflicting payload'
 );
 
--- Forbidden catch-up attachments: cross-member, cross-work, chaining to solo, retargeting.
+-- Someone who never attended can catch up: the room viewing is created with the link.
+INSERT INTO public.memberships (id, room_id, member_id, role, display_name_snapshot, started_at)
+VALUES ('50000000-0000-4000-8000-000000000005', '40000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000009', 'member', 'Mia', '2026-12-20T18:00:00Z');
+SELECT is(
+  (SELECT count(*)::integer FROM public.viewings WHERE member_id = '00000000-0000-4000-8000-000000000009'),
+  0,
+  'Mia never attended: no viewing exists before the catch-up'
+);
+SELECT public.record_solo_viewing(
+  '00000000-0000-4000-8000-000000000009',
+  '10000000-0000-4000-8000-000000000001',
+  (SELECT array_agg(id) FROM public.episodes WHERE work_id = '10000000-0000-4000-8000-000000000001' AND ordinal IN (6, 7)),
+  'mia-catchup-6-7',
+  :'cycle_r1_c1'
+) AS mia_catchup \gset
+SELECT is(
+  public.get_membership_catch_up_episode_ids(:'cycle_r1_c1', '50000000-0000-4000-8000-000000000005'),
+  (SELECT array_agg(id ORDER BY ordinal) FROM public.episodes
+   WHERE work_id = '10000000-0000-4000-8000-000000000001' AND ordinal IN (1, 2, 3, 4, 5, 8, 9, 10)),
+  'a linked catch-up reduces the gap of a member who never attended'
+);
+SELECT results_eq(
+  $$ SELECT kind, membership_id FROM public.viewings WHERE member_id = '00000000-0000-4000-8000-000000000009' ORDER BY kind $$,
+  $$ VALUES ('room', '50000000-0000-4000-8000-000000000005'::uuid), ('solo', NULL::uuid) $$,
+  'one room viewing is created for the open admission, next to the solo viewing'
+);
+SELECT public.record_solo_viewing(
+  '00000000-0000-4000-8000-000000000009',
+  '10000000-0000-4000-8000-000000000001',
+  (SELECT array_agg(id) FROM public.episodes WHERE work_id = '10000000-0000-4000-8000-000000000001' AND ordinal = 8),
+  'mia-catchup-8',
+  :'cycle_r1_c1'
+) AS mia_catchup_2 \gset
+SELECT is(
+  (SELECT count(*)::integer FROM public.viewings WHERE member_id = '00000000-0000-4000-8000-000000000009' AND kind = 'room'),
+  1,
+  'a second catch-up reuses the same room viewing'
+);
+
+-- A catch-up needs an open admission to the room of the cycle.
 SELECT throws_ok(
   format(
     $$ SELECT public.record_solo_viewing(
-         '00000000-0000-4000-8000-000000000002',
-         '10000000-0000-4000-8000-000000000001',
-         ARRAY['20000000-0000-4000-8000-000000000006'::uuid],
-         'noah-steal-phil',
-         %L::uuid
+         '00000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001',
+         ARRAY['20000000-0000-4000-8000-000000000006'::uuid], 'outsider-catch-up', %L::uuid
        ) $$,
+    :'cycle_r1_c1'
+  ),
+  '42501',
+  'room_unavailable',
+  'a non-member cannot attach a catch-up to a room cycle'
+);
+SELECT throws_ok(
+  $$ SELECT public.record_solo_viewing(
+       '00000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001',
+       ARRAY['20000000-0000-4000-8000-000000000006'::uuid], 'unknown-cycle', gen_random_uuid()
+     ) $$,
+  '42501',
+  'room_unavailable',
+  'an unknown cycle gets the same answer as a forbidden one'
+);
+SELECT throws_ok(
+  format(
+    $$ SELECT public.record_solo_viewing(
+         '00000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000002',
+         ARRAY['20000000-0000-4000-8000-000000000201'::uuid], 'phil-wrong-work', %L::uuid
+       ) $$,
+    :'cycle_r1_c1'
+  ),
+  '42501',
+  'room_unavailable',
+  'a catch-up cannot be attached to the cycle of another work'
+);
+
+-- The table refuses forbidden links by itself: cross-member, cross-work, chain, retarget.
+SELECT throws_ok(
+  format(
+    $$ INSERT INTO public.viewings (kind, member_id, work_id, catch_up_target_viewing_id)
+       VALUES ('solo', '00000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', %L::uuid) $$,
     :'phil_rv_r1_c1'
   ),
   '23503',
@@ -550,13 +733,8 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   format(
-    $$ SELECT public.record_solo_viewing(
-         '00000000-0000-4000-8000-000000000003',
-         '10000000-0000-4000-8000-000000000002',
-         ARRAY['20000000-0000-4000-8000-000000000201'::uuid],
-         'phil-wrong-work',
-         %L::uuid
-       ) $$,
+    $$ INSERT INTO public.viewings (kind, member_id, work_id, catch_up_target_viewing_id)
+       VALUES ('solo', '00000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000002', %L::uuid) $$,
     :'phil_rv_r1_c1'
   ),
   '23503',
@@ -566,13 +744,8 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   format(
-    $$ SELECT public.record_solo_viewing(
-         '00000000-0000-4000-8000-000000000003',
-         '10000000-0000-4000-8000-000000000001',
-         ARRAY['20000000-0000-4000-8000-000000000008'::uuid],
-         'phil-chain-solo',
-         %L::uuid
-       ) $$,
+    $$ INSERT INTO public.viewings (kind, member_id, work_id, catch_up_target_viewing_id)
+       VALUES ('solo', '00000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', %L::uuid) $$,
     :'phil_catchup_solo'
   ),
   '23503',
@@ -676,6 +849,48 @@ SELECT throws_ok(
   'non-member caller cannot confirm a watch session'
 );
 
+SELECT throws_ok(
+  format(
+    $$ SELECT public.confirm_watch_session(
+         '40000000-0000-4000-8000-000000000001', %L::uuid,
+         '00000000-0000-4000-8000-000000000004', 's5',
+         ARRAY['20000000-0000-4000-8000-000000000010'::uuid],
+         ARRAY[
+           '50000000-0000-4000-8000-000000000001'::uuid,
+           '50000000-0000-4000-8000-000000000002'::uuid,
+           '50000000-0000-4000-8000-000000000003'::uuid
+         ]
+       ) $$,
+    :'cycle_r1_c1'
+  ),
+  '42501',
+  'room_unavailable',
+  'a non-member cannot replay a confirmation and learn its session'
+);
+
+SELECT throws_ok(
+  $$ SELECT public.confirm_watch_session(
+       gen_random_uuid(), gen_random_uuid(), '00000000-0000-4000-8000-000000000004', 'unknown-room',
+       ARRAY['20000000-0000-4000-8000-000000000010'::uuid],
+       ARRAY['50000000-0000-4000-8000-000000000001'::uuid]
+     ) $$,
+  '42501',
+  'room_unavailable',
+  'an unknown room gets the same answer as a forbidden one'
+);
+SELECT throws_ok(
+  $$ SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002') $$,
+  '42501',
+  'room_unavailable',
+  'a member who is not the creator cannot start a cycle'
+);
+SELECT throws_ok(
+  $$ SELECT public.start_next_cycle(gen_random_uuid(), '10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002') $$,
+  '42501',
+  'room_unavailable',
+  'starting a cycle in an unknown room gets the same answer'
+);
+
 -- Historical privacy: renaming Lina does not alter snapshots.
 UPDATE public.profiles SET display_name = 'Lina Renamed' WHERE id = '00000000-0000-4000-8000-000000000001';
 SELECT is(
@@ -753,6 +968,38 @@ SELECT throws_ok(
   'closed attendee admission in watch session is rejected'
 );
 
+SELECT throws_ok(
+  format(
+    $$ SELECT public.confirm_watch_session(
+         '40000000-0000-4000-8000-000000000001', %L::uuid,
+         '00000000-0000-4000-8000-000000000003', 's5',
+         ARRAY['20000000-0000-4000-8000-000000000010'::uuid],
+         ARRAY[
+           '50000000-0000-4000-8000-000000000001'::uuid,
+           '50000000-0000-4000-8000-000000000002'::uuid,
+           '50000000-0000-4000-8000-000000000003'::uuid
+         ]
+       ) $$,
+    :'cycle_r1_c1'
+  ),
+  '42501',
+  'room_unavailable',
+  'a removed member cannot replay a confirmation they attended'
+);
+
+SELECT throws_ok(
+  format(
+    $$ SELECT public.record_solo_viewing(
+         '00000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001',
+         ARRAY['20000000-0000-4000-8000-000000000008'::uuid], 'phil-removed-catch-up', %L::uuid
+       ) $$,
+    :'cycle_r1_c1'
+  ),
+  '42501',
+  'room_unavailable',
+  'a removed member cannot attach a new catch-up'
+);
+
 -- Rejoin Phil with a new admission; previous sessions produce zero gap.
 INSERT INTO public.memberships (id, room_id, member_id, role, display_name_snapshot, started_at)
 VALUES ('50000000-0000-4000-8000-000000000013', '40000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000003', 'member', 'Phil Rejoined', clock_timestamp() + interval '1 second');
@@ -782,11 +1029,20 @@ SELECT throws_ok(
          'phil-link-closed-cycle',
          %L::uuid
        ) $$,
-    :'phil_rv_r1_c1'
+    :'cycle_r1_c1'
   ),
   '23514',
   NULL,
   'new catch-up link to a closed cycle is rejected'
+);
+SELECT throws_like(
+  format(
+    $$ INSERT INTO public.viewings (kind, member_id, work_id, catch_up_target_viewing_id)
+       VALUES ('solo', '00000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', %L::uuid) $$,
+    :'phil_rv_r1_c1'
+  ),
+  'catch_up_target_cycle_closed:%',
+  'the table itself rejects a link to a closed cycle'
 );
 
 -- ---------------------------------------------------------------------------
