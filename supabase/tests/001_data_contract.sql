@@ -861,8 +861,8 @@ SELECT is(
 SELECT is(
   (SELECT display_name_snapshot FROM public.watch_session_attendees
    WHERE session_id = :'session_s1' AND membership_id = '50000000-0000-4000-8000-000000000001'),
-  'Lina',
-  'rename leaves watch_session_attendees snapshot unchanged'
+  'Lina Custom',
+  'a later rename leaves the name stored at confirmation unchanged'
 );
 SELECT is(
   (SELECT proposer_display_name_snapshot FROM public.playlist_entries

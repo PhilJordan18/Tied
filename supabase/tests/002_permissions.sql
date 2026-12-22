@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(67);
+SELECT plan(72);
 
 -- ---------------------------------------------------------------------------
 -- 1. Inventory: the exact list of what client roles hold
@@ -17,7 +17,8 @@ CREATE FUNCTION pg_temp.inventory() RETURNS SETOF text LANGUAGE sql AS $$
     FROM pg_catalog.pg_class c
     WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
   ), fn AS (
-    SELECT p.oid, p.oid::regprocedure::text AS name, p.prosecdef, p.proconfig
+    SELECT p.oid, p.oid::regprocedure::text AS name,
+      pg_catalog.pg_get_function_result(p.oid) AS result, p.prosecdef, p.proconfig
     FROM pg_catalog.pg_proc p
     WHERE p.pronamespace = 'public'::regnamespace
       AND NOT EXISTS (
@@ -53,7 +54,7 @@ CREATE FUNCTION pg_temp.inventory() RETURNS SETOF text LANGUAGE sql AS $$
     AND (has_sequence_privilege('authenticated', c.oid, 'USAGE,SELECT,UPDATE')
       OR has_sequence_privilege('anon', c.oid, 'USAGE,SELECT,UPDATE'))
   UNION ALL
-  SELECT 'call ' || fn.name FROM fn WHERE has_function_privilege('authenticated', fn.oid, 'EXECUTE')
+  SELECT 'call ' || fn.name || ' -> ' || fn.result FROM fn WHERE has_function_privilege('authenticated', fn.oid, 'EXECUTE')
   UNION ALL
   SELECT 'OPEN FUNCTION ' || fn.name FROM fn
   WHERE has_function_privilege('anon', fn.oid, 'EXECUTE') OR has_function_privilege('public', fn.oid, 'EXECUTE')
@@ -93,17 +94,17 @@ SELECT set_eq(
     'read watch_session_attendees: display_name_snapshot room_id session_id',
     'read viewings: catch_up_target_viewing_id created_at cycle_id id kind member_id membership_id room_id work_id',
     'read viewing_episode_coverage: episode_id recorded_at source viewing_id work_id',
-    'call current_actor_id()',
-    'call my_active_room_ids()',
-    'call list_room_members(uuid)',
-    'call get_cycle_progress(uuid)',
-    'call get_cycle_resume(uuid)',
-    'call set_my_display_name(text)',
-    'call start_next_cycle(uuid,uuid)',
-    'call confirm_watch_session(uuid,uuid,text,uuid[],uuid[])',
-    'call record_solo_viewing(uuid,uuid[],text,uuid)'
+    'call current_actor_id() -> uuid',
+    'call my_active_room_ids() -> SETOF uuid',
+    'call list_room_members(uuid) -> TABLE(membership_id uuid, member_id uuid, display_name text, role text, started_at timestamp with time zone)',
+    'call get_cycle_progress(uuid) -> TABLE(membership_id uuid, member_id uuid, display_name text, covered_episode_ids uuid[], outstanding_episode_ids uuid[])',
+    'call get_cycle_resume(uuid) -> integer',
+    'call set_my_display_name(text) -> TABLE(id uuid, display_name text)',
+    'call start_next_cycle(uuid,uuid) -> uuid',
+    'call confirm_watch_session(uuid,uuid,text,uuid[],uuid[]) -> uuid',
+    'call record_solo_viewing(uuid,uuid[],text,uuid) -> uuid'
   ],
-  'client roles hold exactly the reviewed columns and functions'
+  'client roles hold exactly the reviewed columns and functions, with what they return'
 );
 
 SELECT is(
@@ -118,12 +119,12 @@ SELECT is(
 );
 SELECT is(
   pg_temp.reported_after($q$ GRANT EXECUTE ON FUNCTION public.backfill_profiles() TO PUBLIC $q$),
-  'OPEN FUNCTION backfill_profiles(), call backfill_profiles()',
+  'OPEN FUNCTION backfill_profiles(), call backfill_profiles() -> integer',
   'the inventory reports a function open to everyone'
 );
 SELECT is(
   pg_temp.reported_after($q$ GRANT EXECUTE ON FUNCTION public.start_next_cycle(uuid, uuid, uuid) TO authenticated $q$),
-  'call start_next_cycle(uuid,uuid,uuid)',
+  'call start_next_cycle(uuid,uuid,uuid) -> uuid',
   'the inventory reports a version that takes a caller ID'
 );
 SELECT is(
@@ -140,6 +141,11 @@ SELECT is(
   pg_temp.reported_after($q$ GRANT SELECT (id) ON public.rooms TO anon $q$),
   'ANON rooms',
   'the inventory reports a column open without a session'
+);
+SELECT is(
+  pg_temp.reported_after($q$ DROP FUNCTION public.get_cycle_resume(uuid); CREATE FUNCTION public.get_cycle_resume(uuid, OUT n integer, OUT confirmed_by uuid) LANGUAGE sql AS 'SELECT 1, NULL::uuid'; GRANT EXECUTE ON FUNCTION public.get_cycle_resume(uuid) TO authenticated $q$),
+  'call get_cycle_resume(uuid) -> record',
+  'the inventory reports a function that returns something more'
 );
 SELECT is(
   pg_temp.reported_after($q$ CREATE VIEW public.v_open AS SELECT * FROM public.rooms $q$),
@@ -405,6 +411,11 @@ SELECT is(
   'permission denied for function start_next_cycle',
   'nobody can call the version that takes a caller ID'
 );
+SELECT is(
+  pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000031', '99999999-0000-4000-8000-000000000000') $q$),
+  '{"code": "22023", "message": "work_unavailable", "detail": "", "hint": ""}'::jsonb,
+  'an unknown work gets a stable refusal, without a table name'
+);
 -- A closed admission of room A, for the comparison.
 INSERT INTO public.memberships (id, room_id, member_id, display_name_snapshot, started_at, ended_at, end_reason)
 VALUES ('50000000-0000-4000-8000-000000000034', '40000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000034', 'Zoe', '2026-12-20T18:00:00Z', '2026-12-20T19:00:00Z', 'left');
@@ -541,6 +552,12 @@ SELECT is(
   'Noah B.',
   'a refused name changes nothing'
 );
+SELECT is(jsonb_typeof(pg_temp.run_as('00000000-0000-4000-8000-000000000032', $q$ SELECT public.confirm_watch_session('40000000-0000-4000-8000-000000000031', '70000000-0000-4000-8000-000000000031', 'a3', ARRAY['20000000-0000-4000-8000-000000000305']::uuid[], ARRAY['50000000-0000-4000-8000-000000000032']::uuid[]) AS id $q$)), 'array', 'the renamed member confirms another session');
+SELECT is(
+  (SELECT a.display_name_snapshot FROM public.watch_session_attendees a JOIN public.watch_sessions s ON s.id = a.session_id WHERE s.confirmation_key = 'a3'),
+  'Noah B.',
+  'a session stores the name at confirmation, not the one at admission'
+);
 SELECT is(
   (SELECT r - 'member_id' - 'display_name' FROM jsonb_array_elements(pg_temp.run_as('00000000-0000-4000-8000-000000000032', $q$ SELECT * FROM public.get_cycle_progress('70000000-0000-4000-8000-000000000031') $q$)) r WHERE r ->> 'member_id' = '00000000-0000-4000-8000-000000000033'),
   '{"membership_id": "50000000-0000-4000-8000-000000000033", "covered_episode_ids": ["20000000-0000-4000-8000-000000000301", "20000000-0000-4000-8000-000000000302", "20000000-0000-4000-8000-000000000303", "20000000-0000-4000-8000-000000000304"], "outstanding_episode_ids": ["20000000-0000-4000-8000-000000000305"]}'::jsonb,
@@ -575,6 +592,11 @@ SELECT is(
   'removed member: every room operation is refused, a replay of a known key included'
 );
 SELECT is(
+  pg_temp.run_as('00000000-0000-4000-8000-000000000033', $q$ SELECT public.record_solo_viewing('10000000-0000-4000-8000-000000000031', ARRAY['20000000-0000-4000-8000-000000000304','20000000-0000-4000-8000-000000000390']::uuid[], 'p1', '70000000-0000-4000-8000-000000000031') AS id $q$),
+  (SELECT jsonb_build_array(jsonb_build_object('id', id)) FROM public.viewings WHERE request_key = 'p1'),
+  'resending his own catch-up returns his own viewing, which he can read anyway'
+);
+SELECT is(
   pg_temp.run_as('00000000-0000-4000-8000-000000000033', $q$ SELECT display_name_snapshot AS n, end_reason FROM public.memberships $q$),
   '[{"n": "Phil", "end_reason": "removed"}]'::jsonb,
   'what he still reads names nobody else'
@@ -597,7 +619,7 @@ SELECT is(
 UPDATE public.rooms SET archived_at = now() WHERE id = '40000000-0000-4000-8000-000000000031';
 SELECT is(
   pg_temp.seen_by('00000000-0000-4000-8000-000000000031'),
-  '{"profiles": 1, "rooms": 1, "memberships": 1, "playlist": 1, "cycles": 1, "sessions": 2, "session episodes": 5, "attendees": 5, "viewings": 1, "coverage": 5, "works": 1, "segments": 1, "episodes": 9, "relations": 1, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": 3, "progress()": 3, "resume()": 1}'::jsonb,
+  '{"profiles": 1, "rooms": 1, "memberships": 1, "playlist": 1, "cycles": 1, "sessions": 3, "session episodes": 6, "attendees": 6, "viewings": 1, "coverage": 5, "works": 1, "segments": 1, "episodes": 9, "relations": 1, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": 3, "progress()": 3, "resume()": 1}'::jsonb,
   'every read still answers'
 );
 SELECT is(
