@@ -450,6 +450,10 @@
   "@authVerifying": {
     "description": "Text of the same button while the code is checked."
   },
+  "authSignedIn": "Signed in",
+  "@authSignedIn": {
+    "description": "Text of the same button once the code is accepted, for the moment before the page is left."
+  },
   "authResend": "Resend",
   "@authResend": {
     "description": "Button that sends a new code to the same address."

@@ -11,6 +11,7 @@ import 'config/data_source.dart';
 import 'config/supabase_config.dart';
 import 'data/repository_providers.dart';
 import 'data/supabase/supabase_start.dart';
+import 'features/auth/sign_in_motion.dart';
 import 'features/language/interface_language_provider.dart';
 import 'features/language/interface_language_store.dart';
 import 'services/supabase_probe.dart';
@@ -51,7 +52,7 @@ Future<void> main() async {
   // the router never takes a signed-in person for a signed-out one.
   if (dataSource == DataSource.supabase) await startSupabase(config);
   final auth = createAuthClient(dataSource);
-  final session = AuthSessionGate(auth);
+  final session = AuthSessionGate(auth, arrivalPause: signedInPause);
   runApp(
     // Everything below is rebuilt from nothing when the signed-in member
     // ends or changes; the session itself lives above.
