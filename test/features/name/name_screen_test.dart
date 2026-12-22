@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tied/components/tied_knot.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_auth_client.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
+import 'package:tied/features/auth/sign_in_layout.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/session/session_gate.dart';
 
@@ -194,6 +196,54 @@ void main() {
     expect(find.text('Réessayer'), findsNothing);
   });
 
+  testWidgets('while the name is on its way, nothing else can be pressed', (
+    tester,
+  ) async {
+    final profiles = FakeProfiles();
+    await _open(tester, profiles);
+    profiles.hold = Completer();
+    await tester.enterText(_field, 'Noah');
+    await tester.tap(_save);
+    await tester.pump();
+    expect(find.text('Enregistrement…'), findsOneWidget);
+    final signOut = find.byKey(const ValueKey('name-sign-out'));
+    expect(tester.widget<TextButton>(signOut).enabled, isFalse);
+    expect(tester.widget<FilledButton>(_save).enabled, isFalse);
+    profiles.failure = const DataFailure(FailureKind.server);
+    profiles.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextButton>(signOut).enabled, isTrue);
+  });
+
+  testWidgets('on a computer, the keyboard alone is enough', (tester) async {
+    await _open(tester, FakeProfiles());
+    expect(tester.widget<TextField>(_field).focusNode!.hasFocus, isTrue);
+    await tester.enterText(_field, 'Noah');
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(location(tester), _room);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('with less motion, the ribbon is there at once and the page is '
+      'left at once', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await _open(tester, FakeProfiles());
+    KnotPose pose() =>
+        tester.widget<SignInLayout>(find.byType(SignInLayout)).knot.value;
+    expect(pose().vertical, closeTo(0.2, 0.001));
+    await tester.enterText(_field, 'Philippe');
+    expect(pose().tip, 'P');
+    expect(pose().vertical, closeTo(0.3, 0.001));
+    await tester.tap(_save);
+    await tester.pump();
+    expect(pose().rings, isEmpty);
+    await tester.pumpAndSettle();
+    expect(location(tester), _room);
+  });
+
   testWidgets('signing out leads to sign-in and keeps the page asked for', (
     tester,
   ) async {
@@ -310,17 +360,19 @@ void main() {
       expect(_typed(tester), 'Ph');
     });
 
-    testWidgets('a long name fits at 320 px and 2x', (tester) async {
-      await pumpApp(
-        tester,
-        language: AppLanguage.fr,
-        location: '/me',
-        size: const Size(320, 640),
-        textScale: 2,
-        session: MemorySessionGate(Fx.phil),
-        profiles: FakeProfiles('Bartholomé-Maximilien ' * 3),
-      );
-      expect(tester.takeException(), isNull);
-    });
+    for (final path in ['/me', '/me/name']) {
+      testWidgets('$path: a long name fits at 320 px and 2x', (tester) async {
+        await pumpApp(
+          tester,
+          language: AppLanguage.fr,
+          location: path,
+          size: const Size(320, 640),
+          textScale: 2,
+          session: MemorySessionGate(Fx.phil),
+          profiles: FakeProfiles('Bartholomé-Maximilien ' * 3),
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

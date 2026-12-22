@@ -21,6 +21,7 @@ class NameForm extends ConsumerStatefulWidget {
     required this.autofocus,
     this.onTyped,
     this.onRefused,
+    this.onBusy,
     required this.onSaved,
   });
 
@@ -30,16 +31,19 @@ class NameForm extends ConsumerStatefulWidget {
   final ValueChanged<String>? onTyped;
   final VoidCallback? onRefused;
 
+  /// Whether the name is on its way.
+  final ValueChanged<bool>? onBusy;
+
   /// Runs once the server has the name, before the router knows.
   final Future<void> Function() onSaved;
 
   @override
-  ConsumerState<NameForm> createState() => NameFormState();
+  ConsumerState<NameForm> createState() => _NameFormState();
 }
 
 enum _Problem { empty, tooLong }
 
-class NameFormState extends ConsumerState<NameForm> {
+class _NameFormState extends ConsumerState<NameForm> {
   late final NameGate _gate = ref.read(nameGateProvider);
   final _text = TextEditingController();
   final _focus = FocusNode();
@@ -47,8 +51,6 @@ class NameFormState extends ConsumerState<NameForm> {
   Object? _failure;
   bool _busy = false;
   bool _done = false;
-
-  bool get busy => _busy;
 
   @override
   void initState() {
@@ -93,6 +95,7 @@ class NameFormState extends ConsumerState<NameForm> {
       _focus.requestFocus();
       return;
     }
+    widget.onBusy?.call(true);
     try {
       await _gate.save(name!, onSaved: _saved);
     } on Object catch (error) {
@@ -101,6 +104,7 @@ class NameFormState extends ConsumerState<NameForm> {
         _busy = false;
         _failure = error;
       });
+      widget.onBusy?.call(false);
       widget.onRefused?.call();
     }
   }
@@ -135,6 +139,9 @@ class NameFormState extends ConsumerState<NameForm> {
         BigFieldLabel(labels.nameFieldLabel),
         Semantics(
           label: labels.nameFieldLabel,
+          validationResult: problem == null
+              ? SemanticsValidationResult.none
+              : SemanticsValidationResult.invalid,
           child: TextField(
             key: const ValueKey('name-field'),
             controller: _text,

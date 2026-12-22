@@ -71,7 +71,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 Expanded(
                   child: PageHeading(title: name ?? labels.shellProfile),
                 ),
-                if (name != null) ...[
+                // Decorative: a large text needs the width for the name.
+                if (name != null &&
+                    MediaQuery.textScalerOf(context).scale(1) < 1.5) ...[
                   const SizedBox(width: TiedSpacing.lg),
                   ExcludeSemantics(
                     child: MemberAvatar(
@@ -83,7 +85,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ],
               ],
             ),
-            section(labels.shellProfile),
+            // Without a name, the title already says it.
+            if (name != null) section(labels.shellProfile),
             _Setting(
               key: const ValueKey('profile-name'),
               label: labels.nameLabel,

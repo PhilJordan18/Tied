@@ -256,7 +256,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
 
     return SignInLayout(
       knot: _motion,
-      form: AutofillGroup(
+      // Not an `AutofillGroup`: when it goes away, the web engine removes the
+      // field of the page that follows, and typing goes nowhere (#15).
+      form: KeyedSubtree(
         key: _form,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

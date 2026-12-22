@@ -22,8 +22,9 @@ class NameScreen extends ConsumerStatefulWidget {
 class _NameScreenState extends ConsumerState<NameScreen>
     with TickerProviderStateMixin {
   // Keeps the text when the window goes from one pane to two.
-  final _form = GlobalKey<NameFormState>();
+  final _form = GlobalKey();
   late final _motion = NameMotion(this);
+  bool _busy = false;
 
   @override
   void didChangeDependencies() {
@@ -38,12 +39,6 @@ class _NameScreenState extends ConsumerState<NameScreen>
   void dispose() {
     _motion.dispose();
     super.dispose();
-  }
-
-  void _signOut() {
-    // Not while the name is on its way.
-    if (_form.currentState?.busy ?? false) return;
-    ref.read(authClientProvider).signOut();
   }
 
   @override
@@ -67,6 +62,7 @@ class _NameScreenState extends ConsumerState<NameScreen>
             },
             onTyped: _motion.typed,
             onRefused: _motion.refused,
+            onBusy: (busy) => setState(() => _busy = busy),
             onSaved: _motion.saved,
           ),
           const SizedBox(height: TiedSpacing.sm),
@@ -75,7 +71,9 @@ class _NameScreenState extends ConsumerState<NameScreen>
             child: TiedFocusRing(
               child: TextButton(
                 key: const ValueKey('name-sign-out'),
-                onPressed: _signOut,
+                onPressed: _busy
+                    ? null
+                    : () => ref.read(authClientProvider).signOut(),
                 child: Text(labels.authSignOut),
               ),
             ),
