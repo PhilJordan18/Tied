@@ -8,6 +8,7 @@ import '../../components/state_views.dart';
 import '../../data/invitations_repository.dart';
 import '../../data/rooms_repository.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
@@ -98,10 +99,10 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
 
   Widget _linkCard(BuildContext context, AppLocalizations labels) {
     final state = ref.watch(newestInvitationProvider(widget.roomId));
-    if (!state.hasValue) {
+    if (!state.hasValue && !state.hasError) {
       return AsyncStateView<Invitation?>(
         value: state,
-        onRetry: () => ref.invalidate(newestInvitationProvider(widget.roomId)),
+        onRetry: retryLink,
         onSignIn: signInAgain,
         leaveLabel: labels.noAccessAction,
         onLeave: widget.onRooms,
@@ -111,8 +112,20 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
       );
     }
     final theme = Theme.of(context);
-    final newest = state.value;
+    // After a failed read the last answer says nothing of now.
+    final failure = state.error;
+    final newest = failure == null ? state.value : null;
     final live = works(newest);
+    final title = failure != null
+        ? labels.linkUnknownTitle
+        : live
+        ? labels.linkActive
+        : labels.linkNone;
+    final detail = live
+        ? labels.linkUntil(shortDay(context, newest!.expiresAt))
+        : failure != null && linkProblem == null
+        ? failureText(labels, failure)
+        : null;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(TiedSpacing.md),
@@ -144,37 +157,52 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              live ? labels.linkActive : labels.linkNone,
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            if (live)
-                              Text(
-                                labels.linkUntil(
-                                  shortDay(context, newest!.expiresAt),
-                                ),
-                                style: theme.textTheme.bodySmall,
-                              ),
+                            Text(title, style: theme.textTheme.titleMedium),
+                            if (detail != null)
+                              Text(detail, style: theme.textTheme.bodySmall),
                           ],
                         ),
                       ),
                     ),
                   ],
                 ),
-                if (live)
+                // One button for both, so that it keeps the focus. Not beside
+                // a creation to try again, which reads the link too.
+                if (live || failure != null && !(linkProblem?.retry ?? false))
                   TiedFocusRing(
                     child: OutlinedButton(
-                      key: const ValueKey('link-end'),
                       focusNode: endLinkFocus,
-                      onPressed: endingLink || creatingLink
+                      onPressed: endingLink || creatingLink || checkingLink
                           ? null
-                          : () => endLink(newest!),
+                          : switch (failure == null
+                                ? null
+                                : failureAction(failure)) {
+                              null => endLink,
+                              FailureAction.retry => retryLink,
+                              FailureAction.signIn => signInAgain,
+                              FailureAction.leave => widget.onRooms,
+                            },
                       child: endingLink
                           ? ButtonStatus(labels.linkEnding)
-                          : Text(
-                              labels.linkEnd,
-                              semanticsLabel: labels.linkEndLong,
-                            ),
+                          : checkingLink || failure != null && state.isLoading
+                          ? ButtonStatus(labels.loadingLabel)
+                          : switch (failure == null
+                                ? null
+                                : failureAction(failure)) {
+                              null => Text(
+                                labels.linkEnd,
+                                semanticsLabel: labels.linkEndLong,
+                              ),
+                              FailureAction.retry => Text(
+                                labels.loadErrorRetry,
+                              ),
+                              FailureAction.signIn => Text(
+                                labels.errorSignInAgain,
+                              ),
+                              FailureAction.leave => Text(
+                                labels.noAccessAction,
+                              ),
+                            },
                     ),
                   ),
               ],
@@ -183,8 +211,8 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
           const SizedBox(height: TiedSpacing.md),
           buildLinkProblem(),
           buildCreateLink(
-            live ? labels.linkCreateNew : labels.linkCreate,
-            secondary: live,
+            live || failure != null ? labels.linkCreateNew : labels.linkCreate,
+            secondary: live || failure != null,
           ),
         ],
       ),

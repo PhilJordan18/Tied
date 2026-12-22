@@ -55,6 +55,9 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   bool creatingLink = false;
   bool endingLink = false;
 
+  /// Reading the link again before asking whether to end it.
+  bool checkingLink = false;
+
   /// What to say of the last action, or null.
   ({String title, String message, bool signIn, bool retry})? linkProblem;
 
@@ -83,10 +86,7 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
   AppLocalizations get _labels => AppLocalizations.of(context);
 
-  bool works(Invitation? invitation) =>
-      invitation != null &&
-      invitation.live &&
-      !ref.read(endedLinksProvider).contains(invitation.id);
+  bool works(Invitation? invitation) => invitation != null && invitation.live;
 
   /// To call from `build`. The other page of the room may be open under this
   /// one, and replace or end the link shown here.
@@ -180,12 +180,17 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     }
   }
 
-  void _fail(String title, Object error, {bool creating = false}) {
+  void _fail(
+    String title,
+    Object error, {
+    bool creating = false,
+    String? before,
+  }) {
     final action = failureAction(error);
     setState(
       () => linkProblem = (
         title: title,
-        message: failureText(_labels, error),
+        message: [?before, failureText(_labels, error)].join(' '),
         signIn: action == FailureAction.signIn,
         retry: creating && action == FailureAction.retry,
       ),
@@ -222,35 +227,71 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     _focus(createLinkFocus);
   }
 
-  Future<void> endLink(Invitation shown) async {
+  Future<void> endLink() async {
     if (_busy) return;
     _busy = true;
     _turn++;
+    setState(() {
+      checkingLink = true;
+      linkProblem = null;
+    });
     try {
-      if (!await askToEndLink(context, replace: false) || !mounted) return;
-      setState(() {
-        endingLink = true;
-        linkProblem = null;
-      });
-      final ended = ref.read(endedLinksProvider);
-      await ref.read(invitationsRepositoryProvider).revoke(shown.id);
-      ended.add(shown.id);
+      // Another device may have replaced the link of the page.
+      final newest = await _readNewest();
+      if (!mounted) return;
+      setState(() => checkingLink = false);
+      if (!works(newest)) return _focus(createLinkFocus);
+      final sure = await askToEndLink(context, replace: false);
+      if (!mounted) return;
+      if (!sure) return _focus(endLinkFocus);
+      setState(() => endingLink = true);
+      await ref.read(invitationsRepositoryProvider).revoke(newest!.id);
       if (!mounted) return;
       try {
-        await _readNewest();
+        final other = await _readNewest();
+        if (mounted && works(other)) {
+          setState(
+            () => linkProblem = (
+              title: _labels.linkOtherTitle,
+              message: _labels.linkOtherBody,
+              signIn: false,
+              retry: false,
+            ),
+          );
+          return _focus(endLinkFocus);
+        }
       } on Object {
-        // Ended all the same: see [endedLinksProvider].
+        // The page then says that it does not know.
       }
       if (mounted) _focus(createLinkFocus);
     } on Object catch (error) {
       if (!mounted) return;
-      _fail(_labels.errorNotSavedTitle, error);
-      ref.invalidate(newestInvitationProvider(roomId));
+      _fail(_labels.linkNotEndedTitle, error, before: _labels.linkNotEndedBody);
       _focus(endLinkFocus);
+      _lookIfEnded(_turn).ignore();
     } finally {
       _busy = false;
-      if (mounted) setState(() => endingLink = false);
+      if (mounted) setState(() => checkingLink = endingLink = false);
     }
+  }
+
+  /// After a failure the server may have ended the link all the same.
+  Future<void> _lookIfEnded(int turn) async {
+    final Invitation? newest;
+    try {
+      newest = await _readNewest();
+    } on Object {
+      return;
+    }
+    if (!mounted || turn != _turn || works(newest)) return;
+    setState(() => linkProblem = null);
+    _focus(createLinkFocus);
+  }
+
+  /// Reads the link again after a read that failed.
+  void retryLink() {
+    setState(() => linkProblem = null);
+    ref.invalidate(newestInvitationProvider(roomId));
   }
 
   void _focus(FocusNode node) =>
@@ -281,7 +322,9 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     final child = creatingLink
         ? ButtonStatus(_labels.linkCreating)
         : Text(linkProblem?.retry ?? false ? _labels.loadErrorRetry : label);
-    final onPressed = creatingLink || endingLink ? null : createLink;
+    final onPressed = creatingLink || endingLink || checkingLink
+        ? null
+        : createLink;
     const key = ValueKey('link-create');
     return SizedBox(
       width: double.infinity,

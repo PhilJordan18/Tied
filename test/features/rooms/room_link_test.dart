@@ -23,7 +23,7 @@ final fr = l10nOf(AppLanguage.fr);
 final _create = find.byKey(const ValueKey('link-create'));
 final _copy = find.byKey(const ValueKey('link-copy'));
 final _share = find.byKey(const ValueKey('link-share'));
-final _end = find.byKey(const ValueKey('link-end'));
+final _end = find.widgetWithText(OutlinedButton, fr.linkEnd);
 final _keep = find.byKey(const ValueKey('link-keep'));
 final _confirm = find.byKey(const ValueKey('link-confirm'));
 
@@ -220,7 +220,10 @@ void main() {
     server.failures['revoke'] = const DataFailure(FailureKind.offline);
     await _press(tester, _end);
     await _press(tester, _confirm);
-    expect(find.text(fr.errorNotSavedTitle), findsOneWidget);
+    expect(find.text(fr.linkNotEndedTitle), findsOneWidget);
+    expect(find.textContaining(fr.linkNotEndedBody), findsOneWidget);
+    expect(find.text(fr.errorNotSavedTitle), findsNothing);
+    expect(Focus.of(tester.element(find.text(fr.linkEnd))).hasFocus, isTrue);
     expect(find.text(fr.linkActive), findsOneWidget);
     expect(find.text(fr.loadErrorRetry), findsNothing);
   });
@@ -291,16 +294,99 @@ void main() {
     expect(_copy, findsNothing);
   });
 
-  testWidgets('ended, then the network drops: the link is not said to be '
-      'active, on either page', (tester) async {
+  /// What the page says when the link could not be read.
+  void unknown() {
+    expect(find.text(fr.linkUnknownTitle), findsOneWidget);
+    expect(find.text(fr.linkNone), findsNothing);
+    expect(find.text(fr.linkActive), findsNothing);
+  }
+
+  testWidgets('a link replaced elsewhere is the one that is ended', (
+    tester,
+  ) async {
     final server = _server()..createLink('r1');
     await _open(tester, server, location: '/rooms/r1/members');
-    server.failures['newest'] = const DataFailure(FailureKind.offline);
+    server.createLink('r1');
     await _press(tester, _end);
     await _press(tester, _confirm);
+    expect(server.links['r1']!.any((link) => link.live), isFalse);
     expect(find.text(fr.linkNone), findsOneWidget);
+  });
+
+  testWidgets('a link replaced while the question is open: the page says that '
+      'another one is active', (tester) async {
+    final server = _server()..createLink('r1');
+    await _open(tester, server, location: '/rooms/r1/members');
+    await _press(tester, _end);
+    server.createLink('r1');
+    await _press(tester, _confirm);
+    expect(find.text(fr.linkOtherTitle), findsOneWidget);
+    expect(find.text(fr.linkActive), findsOneWidget);
+    await _press(tester, _end);
+    await _press(tester, _confirm);
+    expect(find.text(fr.linkOtherTitle), findsNothing);
+    expect(find.text(fr.linkNone), findsOneWidget);
+  });
+
+  testWidgets('created, then the network drops: the members page does not say '
+      'that there is no link', (tester) async {
+    final server = _server();
+    await _open(tester, server, location: '/rooms/r1/members');
+    final hold = server.holds['create'] = Completer();
+    await tester.tap(_create);
+    await tester.pump();
+    await tester.pump();
+    server.failures['newest'] = const DataFailure(FailureKind.offline);
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(heading(tester), fr.linkReadyTitle);
+    await _press(tester, find.bySemanticsLabel(fr.membersBack));
+    unknown();
+
+    server.failures.clear();
+    await _press(tester, find.text(fr.loadErrorRetry));
+    expect(find.text(fr.linkActive), findsOneWidget);
+  });
+
+  testWidgets('nothing to end any more: no question, and the page says so', (
+    tester,
+  ) async {
+    final server = _server()..createLink('r1');
+    await _open(tester, server, location: '/rooms/r1/members');
+    await server.revoke('link1');
+    await _press(tester, _end);
+    expect(_confirm, findsNothing);
+    expect(find.text(fr.linkNone), findsOneWidget);
+  });
+
+  testWidgets('an ending whose answer was lost: the page says that it is '
+      'done', (tester) async {
+    final server = _server()..createLink('r1');
+    await _open(tester, server, location: '/rooms/r1/members');
+    final hold = server.holds['revoke'] = Completer();
+    await _press(tester, _end);
+    await tester.tap(_confirm);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    hold.completeError(const DataFailure(FailureKind.timeout));
+    await tester.pumpAndSettle();
+    expect(find.text(fr.linkNone), findsOneWidget);
+    expect(find.text(fr.linkNotEndedTitle), findsNothing);
+  });
+
+  testWidgets('ended, then the network drops: the page does not claim to know, '
+      'on either page', (tester) async {
+    final server = _server()..createLink('r1');
+    await _open(tester, server, location: '/rooms/r1/members');
+    await _press(tester, _end);
+    server
+      ..createLink('r1')
+      ..failures['newest'] = const DataFailure(FailureKind.offline);
+    await _press(tester, _confirm);
+    unknown();
     await _press(tester, find.bySemanticsLabel(fr.roomBack('Les Corbeaux')));
     expect(find.textContaining('Lien ouvert'), findsNothing);
+    expect(find.text(fr.linkUnknownTitle), findsOneWidget);
   });
 
   testWidgets('keeping the link leaves the focus on the button', (
@@ -430,6 +516,11 @@ void main() {
 
   testWidgets('the members, from the room and back', (tester) async {
     await _open(tester, _server(others: 1));
+    expect(find.text(fr.membersTitle), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byKey(const ValueKey('room-members'))),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
     await _press(tester, find.byKey(const ValueKey('room-members')));
     expect(location(tester), '/rooms/r1/members');
     expect(find.text('Phil (toi)'), findsOneWidget);

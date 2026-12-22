@@ -877,5 +877,21 @@
   "linkEnd": "End",
   "@linkEnd": {
     "description": "Short button next to linkActive that ends the invitation link."
+  },
+  "linkNotEndedTitle": "The link could not be ended",
+  "@linkNotEndedTitle": {
+    "description": "Heading shown when ending the invitation link failed. linkNotEndedBody and the cause follow."
+  },
+  "linkNotEndedBody": "It may still be open.",
+  "@linkNotEndedBody": {
+    "description": "First sentence under linkNotEndedTitle; the cause follows on the same line."
+  },
+  "linkOtherTitle": "Another link is still active",
+  "@linkOtherTitle": {
+    "description": "Heading shown when a link was ended but another one, created meanwhile, works."
+  },
+  "linkOtherBody": "It was created in the meantime. End it too if nobody else should join.",
+  "@linkOtherBody": {
+    "description": "Body under linkOtherTitle. Informal address in French (tu)."
   }
 }

@@ -126,6 +126,7 @@ void main() {
       expect(find.text(fr.errorNotSavedTitle), findsOneWidget);
       expect(find.text(failureText(fr, DataFailure(kind))), findsOneWidget);
       expect(_typed(tester), 'Ciné');
+      expect(tester.widget<FilledButton>(_create).focusNode!.hasFocus, isTrue);
       expect(
         find.text(fr.errorSignInAgain),
         kind == FailureKind.authExpired ? findsOneWidget : findsNothing,

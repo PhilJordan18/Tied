@@ -45,11 +45,8 @@ final roomProvider = FutureProvider.autoDispose.family<RoomView?, String>(
   retry: (_, _) => null,
 );
 
-/// The links ended from this app. When the list cannot be read again after
-/// that, its last answer still says that they work.
-final endedLinksProvider = Provider<Set<String>>((ref) => {});
-
-/// The newest link of a room, for its creator.
+/// The newest link of a room, for its creator. After a failed read it keeps its
+/// last answer, which may be wrong by then: check `hasError` before `value`.
 final newestInvitationProvider = FutureProvider.autoDispose
     .family<Invitation?, String>(
       (ref, roomId) => ref.watch(invitationsRepositoryProvider).newest(roomId),

@@ -58,6 +58,7 @@ class _NewRoomScreenState extends ConsumerState<NewRoomScreen>
   late final _motion = NewRoomMotion(this);
   late final _text = TextEditingController(text: _draft.name);
   final _focus = FocusNode();
+  final _buttonFocus = FocusNode();
   _Problem? _problem;
   Object? _failure;
   bool _busy = false;
@@ -96,6 +97,7 @@ class _NewRoomScreenState extends ConsumerState<NewRoomScreen>
     _motion.dispose();
     _text.dispose();
     _focus.dispose();
+    _buttonFocus.dispose();
     super.dispose();
   }
 
@@ -147,6 +149,10 @@ class _NewRoomScreenState extends ConsumerState<NewRoomScreen>
       setState(() {
         _busy = false;
         _failure = error;
+      });
+      // Working, the button could not keep the focus.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) (_exists ? _focus : _buttonFocus).requestFocus();
       });
       _motion.refused();
     }
@@ -256,6 +262,7 @@ class _NewRoomScreenState extends ConsumerState<NewRoomScreen>
             child: TiedFocusRing(
               child: FilledButton(
                 key: const ValueKey('room-create'),
+                focusNode: _buttonFocus,
                 style: bigButtonStyle(theme, working: _busy),
                 onPressed: _busy ? null : _create,
                 child: _done

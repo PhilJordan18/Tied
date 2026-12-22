@@ -177,5 +177,9 @@
   "linkKeep": "Garder le lien",
   "membersBack": "Retour aux membres",
   "linkUnknownTitle": "Le lien n’a pas pu être vérifié",
-  "linkEnd": "Mettre fin"
+  "linkEnd": "Mettre fin",
+  "linkNotEndedTitle": "Le lien n’a pas pu être arrêté",
+  "linkNotEndedBody": "Il est peut-être encore ouvert.",
+  "linkOtherTitle": "Un autre lien est encore actif",
+  "linkOtherBody": "Il a été créé entre-temps. Mets-y fin aussi si plus personne ne doit entrer."
 }

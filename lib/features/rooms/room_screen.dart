@@ -71,9 +71,12 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
   Widget _build(BuildContext context, RoomView view) {
     final labels = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final newest = view.creator
-        ? ref.watch(newestInvitationProvider(widget.roomId)).value
+    final state = view.creator
+        ? ref.watch(newestInvitationProvider(widget.roomId))
         : null;
+    // After a failed read the last answer says nothing of now.
+    final unknown = state?.hasError ?? false;
+    final newest = unknown ? null : state?.value;
     final live = works(newest);
     final link = this.link;
     final alone = view.members.length == 1;
@@ -87,6 +90,8 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
     );
     final line = live
         ? labels.linkOpenUntil(shortDay(context, newest!.expiresAt))
+        : unknown && linkProblem == null
+        ? labels.linkUnknownTitle
         : alone
         ? labels.roomAlone
         : null;
@@ -137,17 +142,27 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
                                 child: TextButton(
                                   key: const ValueKey('room-members'),
                                   onPressed: widget.onMembers,
-                                  child: MemberAvatarStack(
-                                    size: 34,
-                                    ringColor: theme.colorScheme.surface,
-                                    members: [
-                                      for (final member in view.members)
-                                        (
-                                          name: member.displayName,
-                                          kind: member.id == view.viewer
-                                              ? AvatarKind.viewer
-                                              : AvatarKind.member,
-                                        ),
+                                  child: Wrap(
+                                    spacing: TiedSpacing.sm,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      MemberAvatarStack(
+                                        size: 34,
+                                        ringColor: theme.colorScheme.surface,
+                                        members: [
+                                          for (final member in view.members)
+                                            (
+                                              name: member.displayName,
+                                              kind: member.id == view.viewer
+                                                  ? AvatarKind.viewer
+                                                  : AvatarKind.member,
+                                            ),
+                                        ],
+                                      ),
+                                      ExcludeSemantics(
+                                        child: Text(labels.membersTitle),
+                                      ),
                                     ],
                                   ),
                                 ),
