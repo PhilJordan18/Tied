@@ -17,7 +17,9 @@ The convention of [#76](https://github.com/PhilJordan18/Tied/issues/76). Code: `
 | `offline`, `timeout`, `server`, `tooManyRequests`, `unexpected` | Try again (`loadErrorRetry`) |
 | `authExpired` | Sign in again |
 | `notFound` | A way out, for example back to the rooms |
-| `refused` | Back to what was entered, kept as it was |
+| `refused` | A write: back to what was entered, kept as it was. A read: a way out |
+
+After a failed read, `AsyncStateView` and `failureAction` (`lib/components/state_views.dart`) apply this table; the screen gives the way out. Philippe accepted it on 2026-12-21 as a deviation from the mock-ups, which show "Try again" everywhere.
 
 ## Retry rule
 

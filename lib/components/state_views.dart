@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/data_errors.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/failure_text.dart';
 import '../theme/tied_focus_ring.dart';
@@ -163,7 +164,22 @@ class LoadingSkeleton extends StatelessWidget {
   }
 }
 
-/// Shows loading, an error with Retry, an empty state or the content of an
+/// What a screen offers after a failed read (`lib/data/README.md`).
+enum FailureAction { retry, signIn, leave }
+
+/// Trying again is offered only where it can help.
+FailureAction failureAction(Object error) =>
+    switch (error is DataFailure ? error.kind : FailureKind.unexpected) {
+      FailureKind.authExpired => FailureAction.signIn,
+      FailureKind.notFound || FailureKind.refused => FailureAction.leave,
+      FailureKind.offline ||
+      FailureKind.timeout ||
+      FailureKind.tooManyRequests ||
+      FailureKind.server ||
+      FailureKind.unexpected => FailureAction.retry,
+    };
+
+/// Shows loading, an error with the action that helps, an empty state or the content of an
 /// asynchronous value, so that a screen does not rebuild that choice by
 /// hand. Under [errorTitle] the person reads the cause in the words of #76
 /// (`failureText`), never the error itself.
@@ -172,6 +188,9 @@ class AsyncStateView<T> extends StatelessWidget {
     super.key,
     required this.value,
     required this.onRetry,
+    required this.onSignIn,
+    required this.leaveLabel,
+    required this.onLeave,
     required this.errorTitle,
     this.isEmpty,
     this.empty,
@@ -181,6 +200,13 @@ class AsyncStateView<T> extends StatelessWidget {
 
   final AsyncValue<T> value;
   final VoidCallback onRetry;
+
+  /// For a session that has expired.
+  final VoidCallback onSignIn;
+
+  /// The way out of a page that trying again cannot open.
+  final String leaveLabel;
+  final VoidCallback onLeave;
   final String errorTitle;
 
   /// When it answers true for the loaded value, [empty] is shown instead.
@@ -194,12 +220,20 @@ class AsyncStateView<T> extends StatelessWidget {
     // Retry shows the loading state, so the press has an effect.
     skipLoadingOnRefresh: false,
     loading: () => loading,
-    error: (error, _) => StateCard(
-      title: errorTitle,
-      message: failureText(AppLocalizations.of(context), error),
-      actionLabel: AppLocalizations.of(context).loadErrorRetry,
-      onAction: onRetry,
-    ),
+    error: (error, _) {
+      final labels = AppLocalizations.of(context);
+      final (label, onAction) = switch (failureAction(error)) {
+        FailureAction.retry => (labels.loadErrorRetry, onRetry),
+        FailureAction.signIn => (labels.errorSignInAgain, onSignIn),
+        FailureAction.leave => (leaveLabel, onLeave),
+      };
+      return StateCard(
+        title: errorTitle,
+        message: failureText(labels, error),
+        actionLabel: label,
+        onAction: onAction,
+      );
+    },
     data: (data) => isEmpty?.call(data) ?? false ? empty! : builder(data),
   );
 }
