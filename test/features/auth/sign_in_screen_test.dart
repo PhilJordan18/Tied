@@ -371,4 +371,53 @@ void main() {
     await tester.pump();
     expect(resendDelay.inSeconds, 60);
   });
+
+  for (final language in AppLanguage.values) {
+    final labels = l10nOf(language);
+
+    testWidgets('two panes on a wide window, form first on a phone '
+        '(${language.name})', (tester) async {
+      final promise = find.text(labels.authPromise.toUpperCase());
+      final example = find.text(labels.authExampleRoom(10));
+
+      await _pump(tester, language: language, size: const Size(1280, 720));
+      expect(tester.getRect(promise).right, lessThan(640));
+      expect(tester.getRect(example).right, lessThan(640));
+      expect(tester.getRect(_emailField).left, greaterThan(640));
+
+      await _pump(tester, language: language);
+      expect(promise, findsNothing);
+      expect(
+        tester.getRect(example).top,
+        greaterThan(tester.getRect(_request).bottom),
+      );
+    });
+
+    // Landscape phone, small window, and the width where two panes begin.
+    for (final size in const [Size(844, 390), Size(840, 320), Size(600, 320)]) {
+      testWidgets('every control is reachable at $size (${language.name})', (
+        tester,
+      ) async {
+        await _pump(tester, language: language, size: size);
+        await _toCodeStep(tester);
+        await tester.ensureVisible(_change);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(_change.hitTestable(), findsOneWidget);
+      });
+    }
+  }
+
+  testWidgets('the example is drawn at once when animations are off', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await _pump(tester);
+    await tester.pump();
+    final opacities = tester.widgetList<Opacity>(find.byType(Opacity));
+    expect(opacities, isNotEmpty);
+    expect(opacities.every((widget) => widget.opacity == 1), isTrue);
+  });
 }

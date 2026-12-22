@@ -7,14 +7,12 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
 import 'sign_in_flow.dart';
+import 'sign_in_layout.dart';
 
 /// Sign-up and sign-in on one page (#14): an e-mail address, then the code
 /// received at it. No password and no return link.
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
-
-  /// Wider than this, the form stays a column in the middle of the window.
-  static const double maxWidth = 480;
 
   @override
   ConsumerState<SignInScreen> createState() => _SignInScreenState();
@@ -96,7 +94,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     if (email == null) {
       children = [
         heading(labels.authTitle),
-        const SizedBox(height: TiedSpacing.xs),
+        const SizedBox(height: TiedSpacing.md),
         Text(labels.authIntro, style: muted),
         const SizedBox(height: TiedSpacing.xl),
         fieldLabel(labels.authEmailLabel),
@@ -138,7 +136,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       final waiting = state.resendIn > 0;
       children = [
         heading(labels.authCodeTitle),
-        const SizedBox(height: TiedSpacing.xs),
+        const SizedBox(height: TiedSpacing.md),
         // Focus goes to the field: without this a screen reader never says
         // that a code was sent, or where.
         Semantics(
@@ -211,26 +209,18 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       ];
     }
 
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: SignInScreen.maxWidth),
-        child: AutofillGroup(
-          // Not a lazy list: every control must exist for Tab to
-          // reach it, even below the fold at a large text size.
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(TiedSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final child in children)
-                  // Buttons take the width of the column.
-                  child is TiedFocusRing
-                      ? SizedBox(width: double.infinity, child: child)
-                      : child,
-              ],
-            ),
-          ),
+    return SignInLayout(
+      form: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final child in children)
+              // Buttons take the width of the column.
+              child is TiedFocusRing
+                  ? SizedBox(width: double.infinity, child: child)
+                  : child,
+          ],
         ),
       ),
     );

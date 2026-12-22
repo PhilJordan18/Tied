@@ -408,7 +408,7 @@
   "@authTitle": {
     "description": "Title of the sign-in page. One page serves both: a new address creates the account."
   },
-  "authIntro": "Enter your e-mail address and we’ll send you a code. No password needed.",
+  "authIntro": "We’ll e-mail you a code. No password.",
   "@authIntro": {
     "description": "Under the title of the sign-in page."
   },
@@ -432,7 +432,7 @@
   "@authCodeTitle": {
     "description": "Title of the second step, after the code was sent."
   },
-  "authCodeIntro": "We sent a code to {email}. It can take a minute. If you don’t see it, check your spam folder.",
+  "authCodeIntro": "Sent to {email}. It usually takes less than a minute; check your spam folder too.",
   "@authCodeIntro": {
     "description": "Under the title of the second step.",
     "placeholders": {
@@ -502,5 +502,34 @@
   "authSignOut": "Sign out",
   "@authSignOut": {
     "description": "Button on the profile page that ends the sign-in on this device."
+  },
+  "authPromise": "What are we watching together?",
+  "@authPromise": {
+    "description": "Large question next to the sign-in form: the promise of the product."
+  },
+  "authExampleFirstFriend": "Lina",
+  "@authExampleFirstFriend": {
+    "description": "Made-up first name in the example room on the sign-in page."
+  },
+  "authExampleSecondFriend": "Noah",
+  "@authExampleSecondFriend": {
+    "description": "Made-up first name in the example room on the sign-in page."
+  },
+  "authExampleYou": "You",
+  "@authExampleYou": {
+    "description": "The reader, as a row of the example room on the sign-in page."
+  },
+  "authExampleRoom": "Your group picks up at episode {episode}.",
+  "@authExampleRoom": {
+    "description": "Under the example room on the sign-in page: where the group resumes.",
+    "placeholders": {
+      "episode": {
+        "type": "int"
+      }
+    }
+  },
+  "authExampleGap": "Missed 6 to 9? Tied keeps them aside for you.",
+  "@authExampleGap": {
+    "description": "Under the example room on the sign-in page: the episodes the reader missed."
   }
 }
