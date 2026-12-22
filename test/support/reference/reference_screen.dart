@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tied/components/member_avatars.dart';
 import 'package:tied/features/appearance/preview_widgets.dart';
 import 'package:tied/theme/tied_theme.dart';
 import 'package:tied/theme/tied_tokens.dart';
@@ -30,7 +31,11 @@ class ReferenceScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text('TIED', style: theme.textTheme.headlineMedium),
-                      const PreviewAvatar(initial: 'P', viewer: true, size: 34),
+                      const MemberAvatar(
+                        initial: 'P',
+                        kind: AvatarKind.viewer,
+                        size: 34,
+                      ),
                     ],
                   ),
                   const SizedBox(height: TiedSpacing.lg),
@@ -155,9 +160,8 @@ class _Hero extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: TiedSpacing.sm),
-                    PreviewAvatarStack(
-                      initials: const ['L', 'N', 'P'],
-                      viewerIndex: 2,
+                    MemberAvatarStack(
+                      members: _members(const ['L', 'N', 'P'], viewer: 2),
                       ringColor: scheme.surface,
                     ),
                   ],
@@ -335,9 +339,8 @@ class _RoomRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: TiedSpacing.sm),
-          PreviewAvatarStack(
-            initials: initials,
-            viewerIndex: viewerIndex,
+          MemberAvatarStack(
+            members: _members(initials, viewer: viewerIndex),
             ringColor: scheme.surfaceContainer,
           ),
         ],
@@ -399,3 +402,8 @@ class _Destinations extends StatelessWidget {
     );
   }
 }
+
+List<AvatarMember> _members(List<String> initials, {required int viewer}) => [
+  for (final (i, initial) in initials.indexed)
+    (name: initial, kind: i == viewer ? AvatarKind.viewer : AvatarKind.member),
+];

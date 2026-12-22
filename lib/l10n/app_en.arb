@@ -415,5 +415,102 @@
   "signInUnavailableBody": "Sign-in is not available in this build yet.",
   "@signInUnavailableBody": {
     "description": "Body of the provisional sign-in page when real data is selected and sign-in is not built yet."
+  },
+  "episodeRangeSpoken": "{first} to {last}",
+  "@episodeRangeSpoken": {
+    "description": "A range of episode numbers as a screen reader says it.",
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      }
+    }
+  },
+  "stateOfflineTitle": "You’re offline",
+  "@stateOfflineTitle": {
+    "description": "Heading of the state shown when the device has no connection. Informal address in French (tu)."
+  },
+  "stateOfflineBody": "Check your connection, then try again.",
+  "@stateOfflineBody": {
+    "description": "Body under stateOfflineTitle. Informal address in French (tu)."
+  },
+  "availabilityKnown": "Known offer",
+  "@availabilityKnown": {
+    "description": "Tag on a title: a service offers it in the person's viewing country."
+  },
+  "availabilityUnknown": "Unknown",
+  "@availabilityUnknown": {
+    "description": "Tag on a title: nobody knows whether a service offers it. Never used for \"there is none\"."
+  },
+  "availabilityNone": "No offer",
+  "@availabilityNone": {
+    "description": "Tag on a title: it is confirmed that no service offers it in the country. Never used for \"we do not know\"."
+  },
+  "roomsLoadError": "The rooms could not be loaded",
+  "@roomsLoadError": {
+    "description": "Heading shown when the list of rooms failed to load."
+  },
+  "roomsEmptyTitle": "No rooms yet",
+  "@roomsEmptyTitle": {
+    "description": "Heading shown when the person belongs to no room."
+  },
+  "roomsEmptyBody": "Rooms you create or join will appear here.",
+  "@roomsEmptyBody": {
+    "description": "Body under roomsEmptyTitle. Informal address in French (tu)."
+  },
+  "roomNothingPlaying": "No title in progress",
+  "@roomNothingPlaying": {
+    "description": "Shown on a room that has no title in its playlist."
+  },
+  "membersLabel": "Members: {names}",
+  "@membersLabel": {
+    "description": "Screen-reader label of a row of member avatars. {names} is a list of names.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "memberYou": "{name} (you)",
+  "@memberYou": {
+    "description": "A member's name when that member is the person using the app. Informal address in French (toi).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "membersMore": "+{count}",
+  "@membersMore": {
+    "description": "Drawn after the avatars when {count} members do not fit.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "membersMoreSpoken": "{count} more",
+  "@membersMoreSpoken": {
+    "description": "Said by a screen reader for membersMore, at the end of the list of names.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "memberAbsent": "{name} (absent)",
+  "@memberAbsent": {
+    "description": "Said by a screen reader for a member drawn with a dashed avatar: they were not there.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "availabilityUnknownSpoken": "Availability unknown",
+  "@availabilityUnknownSpoken": {
+    "description": "Said by a screen reader for availabilityUnknown, which has no subject when heard after a title."
   }
 }

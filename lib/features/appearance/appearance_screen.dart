@@ -8,6 +8,7 @@ import '../../theme/tied_choice_group.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 import 'appearance_strings.dart';
+import '../../components/member_avatars.dart';
 import 'preview_widgets.dart';
 
 /// The appearance selector: a preview block, then one radio group of the
@@ -129,10 +130,13 @@ class _Preview extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: TiedSpacing.sm),
-                      PreviewAvatarStack(
+                      MemberAvatarStack(
                         // Sample members of the preview, not interface text.
-                        initials: const ['L', 'N', 'P'],
-                        viewerIndex: 2,
+                        members: const [
+                          (name: 'L', kind: AvatarKind.member),
+                          (name: 'N', kind: AvatarKind.member),
+                          (name: 'P', kind: AvatarKind.viewer),
+                        ],
                         ringColor: theme.colorScheme.surface,
                       ),
                     ],
