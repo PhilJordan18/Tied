@@ -10,6 +10,7 @@ import 'app/tied_app.dart';
 import 'config/data_source.dart';
 import 'config/supabase_config.dart';
 import 'data/repository_providers.dart';
+import 'data/retry.dart';
 import 'data/supabase/supabase_start.dart';
 import 'features/language/interface_language_provider.dart';
 import 'features/language/interface_language_store.dart';
@@ -58,6 +59,7 @@ Future<void> main() async {
     SessionBoundary(
       session: session,
       builder: ({required restarted}) => ProviderScope(
+        retry: noProviderRetry,
         overrides: [
           appearanceStoreProvider.overrideWithValue(appearanceStore),
           dataSourceProvider.overrideWithValue(dataSource),

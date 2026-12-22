@@ -1,11 +1,73 @@
+import 'dart:async' show TimeoutException;
+
+import 'package:http/http.dart' show ClientException;
+
+/// What went wrong, as far as a person is concerned. Each kind has its text
+/// in `lib/l10n/failure_text.dart`.
+enum FailureKind {
+  /// Tied could not be reached. On the web a browser does not say why, so
+  /// this is never proof that the device has no network.
+  offline,
+  timeout,
+  authExpired,
+
+  /// Too many attempts (HTTP 429). Never retried automatically.
+  tooManyRequests,
+  server,
+
+  /// Missing, or not for this person (HTTP 404 and 403). One kind for both, so
+  /// nobody learns that something they may not see exists.
+  notFound,
+
+  /// The server or a rule said no: sending the same thing again is useless.
+  refused,
+  unexpected,
+}
+
+/// The only error a repository lets out, and the only one a screen handles
+/// (`lib/data/README.md`). [cause] and [toString] are for developers.
+class DataFailure implements Exception {
+  const DataFailure(this.kind, [this.cause]);
+
+  final FailureKind kind;
+  final Object? cause;
+
+  @override
+  String toString() => 'DataFailure: ${kind.name} ($cause)';
+}
+
+/// Turns whatever a repository caught into a [DataFailure]. Called by
+/// repositories, never by a screen.
+///
+/// `package:http` reports a socket failure as a [ClientException] on every
+/// platform, so nothing here needs `dart:io`, which the web does not have.
+/// The exceptions of another transport are added here by the card that brings
+/// it.
+DataFailure failureFrom(Object error) => switch (error) {
+  DataFailure() => error,
+  TimeoutException() => DataFailure(FailureKind.timeout, error),
+  ClientException() => DataFailure(FailureKind.offline, error),
+  _ => DataFailure(FailureKind.unexpected, error),
+};
+
+/// The failure an HTTP error status stands for.
+DataFailure failureFromStatus(int status) => DataFailure(switch (status) {
+  401 => FailureKind.authExpired,
+  403 || 404 => FailureKind.notFound,
+  429 => FailureKind.tooManyRequests,
+  >= 400 && < 500 => FailureKind.refused,
+  >= 500 && < 600 => FailureKind.server,
+  _ => FailureKind.unexpected,
+}, 'HTTP $status');
+
 /// The data source is `supabase`, but no Supabase-backed class exists yet for
 /// this repository. Never replaced by fixtures: that would be a silent
 /// fallback (decision record 0004).
-class DataSourceNotAvailableError implements Exception {
+class DataSourceNotAvailableError extends DataFailure {
   const DataSourceNotAvailableError({
     required this.repository,
     required this.deliveredBy,
-  });
+  }) : super(FailureKind.unexpected);
 
   /// The repository that was asked for, for example `sessions`.
   final String repository;
@@ -21,8 +83,8 @@ class DataSourceNotAvailableError implements Exception {
 }
 
 /// Something asked for by identifier does not exist.
-class DataNotFoundError implements Exception {
-  const DataNotFoundError(this.what, this.id);
+class DataNotFoundError extends DataFailure {
+  const DataNotFoundError(this.what, this.id) : super(FailureKind.notFound);
 
   final String what;
   final String id;
@@ -33,8 +95,8 @@ class DataNotFoundError implements Exception {
 
 /// A write that the rules refuse, for example an attendee who is not a member
 /// of the room.
-class InvalidDataRequestError implements Exception {
-  const InvalidDataRequestError(this.message);
+class InvalidDataRequestError extends DataFailure {
+  const InvalidDataRequestError(this.message) : super(FailureKind.refused);
 
   final String message;
 

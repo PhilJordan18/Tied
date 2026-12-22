@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/config/data_source.dart';
+import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_controls.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/fixtures/fixture_providers.dart';
@@ -47,6 +48,9 @@ void main() {
   test('an injected failure is thrown by reads and writes, and a failed '
       'write records nothing', () async {
     final failure = StateError('injected');
+    final fails = throwsA(
+      isA<DataFailure>().having((error) => error.cause, 'cause', same(failure)),
+    );
     final container = containerOn(
       DataSource.fixtures,
       overrides: [
@@ -57,7 +61,7 @@ void main() {
     );
     await expectLater(
       container.read(catalogRepositoryProvider).titles(),
-      throwsA(same(failure)),
+      fails,
     );
     await expectLater(
       container
@@ -69,7 +73,7 @@ void main() {
             attendeeIds: {Fx.lina},
             idempotencyKey: 'k',
           ),
-      throwsA(same(failure)),
+      fails,
     );
     expect(container.read(fixtureStoreProvider).sessions, hasLength(1));
   });
