@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +26,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   // Keeps the focus when the window goes from one pane to two.
   final _form = GlobalKey();
 
+  // Back from the code step: the field that had the focus is gone.
+  bool _addressAgain = false;
+
   @override
   void dispose() {
     _email.dispose();
@@ -37,6 +41,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   void _request() => ref
       .read(signInProvider.notifier)
       .requestCode(_email.text, languageCode: _language);
+
+  void _changeAddress() {
+    _addressAgain = true;
+    ref.read(signInProvider.notifier).changeAddress();
+  }
 
   void _verify() => ref.read(signInProvider.notifier).verify(_code.text);
 
@@ -58,9 +67,16 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       AuthFailureKind.unreachable => labels.authErrorUnreachable,
       AuthFailureKind.unexpected => labels.authErrorUnexpected,
     };
-    final muted = theme.textTheme.bodyMedium?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
+    final large = theme.textTheme.titleMedium?.copyWith(fontSize: 18);
+    final fieldText = theme.textTheme.bodyLarge?.copyWith(fontSize: 18);
+    final primary = FilledButton.styleFrom(
+      minimumSize: const Size.fromHeight(64),
+      textStyle: large,
     );
+    // Lined up with the edges of the field.
+    final link = TextButton.styleFrom(padding: EdgeInsets.zero);
+    InputDecoration field(Widget? error) =>
+        InputDecoration(error: error, contentPadding: const EdgeInsets.all(20));
     // Announced when it appears: the field's own error text is not.
     final errorLine = error == null
         ? null
@@ -77,10 +93,15 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
     Widget heading(String title) => Semantics(
       header: true,
-      child: Text(
-        title.toUpperCase(),
-        semanticsLabel: title,
-        style: theme.textTheme.headlineLarge,
+      // One line at any text size: a word is never cut in two.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          title.toUpperCase(),
+          semanticsLabel: title,
+          softWrap: false,
+          style: theme.textTheme.displayLarge,
+        ),
       ),
     );
 
@@ -97,8 +118,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     if (email == null) {
       children = [
         heading(labels.authTitle),
-        const SizedBox(height: TiedSpacing.md),
-        Text(labels.authIntro, style: muted),
         const SizedBox(height: TiedSpacing.xl),
         fieldLabel(labels.authEmailLabel),
         Semantics(
@@ -108,16 +127,18 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             controller: _email,
             // Not `enabled`: a disabled field drops the focus and the keyboard.
             readOnly: state.busy,
-            autofocus: true,
+            // On a phone the keyboard would cover the page before it is seen.
+            autofocus: switch (defaultTargetPlatform) {
+              TargetPlatform.android || TargetPlatform.iOS => _addressAgain,
+              _ => true,
+            },
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.send,
             autocorrect: false,
             enableSuggestions: false,
             autofillHints: const [AutofillHints.email],
-            decoration: InputDecoration(
-              hintText: labels.authEmailHint,
-              error: errorLine,
-            ),
+            style: fieldText,
+            decoration: field(errorLine),
             // Keeps the focus: the default drops it, and after a refusal the
             // person would have to find the field again.
             onEditingComplete: () {},
@@ -128,6 +149,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         TiedFocusRing(
           child: FilledButton(
             key: const ValueKey('auth-request'),
+            style: primary,
             onPressed: state.busy ? null : _request,
             child: Text(
               state.busy ? labels.authRequestingCode : labels.authRequestCode,
@@ -139,17 +161,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       final waiting = state.resendIn > 0;
       children = [
         heading(labels.authCodeTitle),
-        const SizedBox(height: TiedSpacing.md),
-        // Focus goes to the field: without this a screen reader never says
-        // that a code was sent, or where.
-        Semantics(
-          liveRegion: true,
-          child: Text(labels.authCodeIntro(email), style: muted),
-        ),
         const SizedBox(height: TiedSpacing.xl),
-        fieldLabel(labels.authCodeLabel),
+        // Says where the code went, so a mistyped address shows.
+        fieldLabel(labels.authCodeLabel(email)),
         Semantics(
-          label: labels.authCodeLabel,
+          label: labels.authCodeSpoken(email),
           child: TextField(
             key: const ValueKey('auth-code'),
             controller: _code,
@@ -165,7 +181,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             inputFormatters: [
               FilteringTextInputFormatter.allow(RegExp(r'[\d\s]')),
             ],
-            decoration: InputDecoration(error: errorLine),
+            style: fieldText,
+            decoration: field(errorLine),
             // Keeps the focus: the default drops it, and after a refusal the
             // person would have to find the field again.
             onEditingComplete: () {},
@@ -178,6 +195,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             listenable: _code,
             builder: (context, _) => FilledButton(
               key: const ValueKey('auth-verify'),
+              style: primary,
               onPressed: state.busy || normalizedCode(_code.text) == null
                   ? null
                   : _verify,
@@ -188,25 +206,38 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           ),
         ),
         const SizedBox(height: TiedSpacing.sm),
-        TiedFocusRing(
-          child: TextButton(
-            key: const ValueKey('auth-resend'),
-            onPressed: state.busy || waiting
-                ? null
-                : () => flow.resend(languageCode: _language),
-            child: waiting
-                ? Text(
-                    labels.authResendIn(state.resendIn),
-                    semanticsLabel: labels.authResendInSpoken(state.resendIn),
-                  )
-                : Text(labels.authResend),
-          ),
-        ),
-        TiedFocusRing(
-          child: TextButton(
-            key: const ValueKey('auth-change-address'),
-            onPressed: state.busy ? null : flow.changeAddress,
-            child: Text(labels.authChangeAddress),
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: TiedSpacing.lg,
+            children: [
+              TiedFocusRing(
+                child: TextButton(
+                  key: const ValueKey('auth-resend'),
+                  style: link,
+                  onPressed: state.busy || waiting
+                      ? null
+                      : () => flow.resend(languageCode: _language),
+                  child: waiting
+                      ? Text(
+                          labels.authResendIn(state.resendIn),
+                          semanticsLabel: labels.authResendInSpoken(
+                            state.resendIn,
+                          ),
+                        )
+                      : Text(labels.authResend),
+                ),
+              ),
+              TiedFocusRing(
+                child: TextButton(
+                  key: const ValueKey('auth-change-address'),
+                  style: link,
+                  onPressed: state.busy ? null : _changeAddress,
+                  child: Text(labels.authChangeAddress),
+                ),
+              ),
+            ],
           ),
         ),
       ];

@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,6 +79,12 @@ class _TiedAppState extends ConsumerState<TiedApp> {
       theme: tiedTheme(ref.watch(appearanceModeProvider)),
       // Modes do not blend: a mode is applied at once.
       themeAnimationDuration: Duration.zero,
+      // Every mode is dark: light status bar icons, unless what is under the
+      // bar says otherwise (the sign-in page).
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: child!,
+      ),
     );
   }
 }

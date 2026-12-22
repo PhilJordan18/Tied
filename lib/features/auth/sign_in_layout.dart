@@ -1,96 +1,97 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/width_class.dart';
+import '../../components/tied_knot.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 
-/// Places the sign-in [form] next to what Tied does (#14).
+/// Places the sign-in [form] next to Tied's knot (#14): on its right with
+/// room for two panes, under it otherwise.
 ///
-/// With room for two panes, Tied is on the left and the form on the right.
-/// Otherwise the form comes first and the example sits at the bottom of the
-/// page, where the keyboard may cover it.
+/// Fills the window, status bar included: the page must not add a SafeArea.
 class SignInLayout extends StatelessWidget {
   const SignInLayout({super.key, required this.form});
 
   final Widget form;
 
-  static const double formWidth = 480;
+  static const double formWidth = 420;
 
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final safe = MediaQuery.paddingOf(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = WidthClass.of(constraints.maxWidth, textScale: textScale);
-        if (!width.usesRail) {
-          return _FillScroll(
-            height: constraints.maxHeight,
-            padding: const EdgeInsets.all(TiedSpacing.lg),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: formWidth),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const _Wordmark(),
-                    const SizedBox(height: TiedSpacing.xl * 2),
-                    // A tall tablet: the form sits in the middle.
-                    if (width == WidthClass.medium) const Spacer(),
-                    form,
-                    const Spacer(),
-                    const SizedBox(height: TiedSpacing.xl * 2),
-                    const _RoomExample(),
-                  ],
+        final wide = WidthClass.of(
+          constraints.maxWidth,
+          textScale: textScale,
+        ).usesRail;
+        if (wide) {
+          // The status bar spans both panes: it stays on the background.
+          return Padding(
+            padding: EdgeInsets.only(top: safe.top),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _Brand(
+                    left: math.max(TiedSpacing.xl * 2, safe.left),
+                    top: TiedSpacing.xl * 2,
+                  ),
                 ),
-              ),
+                Expanded(
+                  child: _FillScroll(
+                    height: constraints.maxHeight - safe.top,
+                    padding:
+                        const EdgeInsets.all(TiedSpacing.xl) +
+                        EdgeInsets.only(right: safe.right, bottom: safe.bottom),
+                    child: Center(
+                      child: SizedBox(width: formWidth, child: form),
+                    ),
+                  ),
+                ),
+              ],
             ),
           );
         }
-        final pane = constraints.maxWidth / 2;
-        final gutter = math.max(TiedSpacing.xl * 2, pane * 0.1);
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: ColoredBox(
-                color: TiedTheme.of(context).palette.surface,
-                child: _FillScroll(
-                  height: constraints.maxHeight,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: gutter,
-                    vertical: TiedSpacing.xl * 2,
+        return _FillScroll(
+          height: constraints.maxHeight,
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              // Takes what the form leaves: it shrinks for the keyboard.
+              Expanded(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: 160 + safe.top,
+                    minWidth: double.infinity,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const _Wordmark(),
-                      const Spacer(),
-                      const SizedBox(height: TiedSpacing.xl * 2),
-                      _Promise(size: (pane * 0.145).clamp(56, 112)),
-                      const SizedBox(height: TiedSpacing.xl * 2),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 560),
-                        child: const _RoomExample(),
-                      ),
-                      const Spacer(),
-                    ],
+                  // Under the status bar, and light in every mode.
+                  child: AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: SystemUiOverlayStyle.dark,
+                    child: _Brand(
+                      left: math.max(TiedSpacing.xl, safe.left),
+                      top: TiedSpacing.xl,
+                      statusBar: safe.top,
+                    ),
                   ),
                 ),
               ),
-            ),
-            Expanded(
-              child: _FillScroll(
-                height: constraints.maxHeight,
-                padding: const EdgeInsets.all(TiedSpacing.xl * 2),
-                child: Center(
-                  child: SizedBox(width: formWidth, child: form),
-                ),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(
+                      horizontal: TiedSpacing.xl,
+                      vertical: TiedSpacing.xl + TiedSpacing.sm,
+                    ) +
+                    EdgeInsets.fromLTRB(safe.left, 0, safe.right, safe.bottom),
+                child: SizedBox(width: formWidth, child: form),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );
@@ -122,191 +123,34 @@ class _FillScroll extends StatelessWidget {
   );
 }
 
-class _Wordmark extends StatelessWidget {
-  const _Wordmark();
+/// The knot, with the name in its corner.
+class _Brand extends StatelessWidget {
+  const _Brand({required this.left, required this.top, this.statusBar = 0});
+
+  final double left;
+  final double top;
+
+  /// Height of the status bar drawn over it.
+  final double statusBar;
 
   @override
   Widget build(BuildContext context) {
     final name = AppLocalizations.of(context).appName;
-    return Text(
-      name.toUpperCase(),
-      semanticsLabel: name,
-      style: Theme.of(context).textTheme.headlineMedium,
-    );
-  }
-}
-
-class _Promise extends StatelessWidget {
-  const _Promise({required this.size});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final promise = AppLocalizations.of(context).authPromise;
-    return Text(
-      promise.toUpperCase(),
-      semanticsLabel: promise,
-      // Sized from the pane and never under 56: scaled again, a word would
-      // be cut in two.
-      textScaler: TextScaler.noScaling,
-      style: TiedTheme.of(context).poster
-          .copyWith(fontSize: size, letterSpacing: 0),
-    );
-  }
-}
-
-/// What a room looks like in Tied: three people, the episodes each has seen,
-/// and the one they are all tied to next. The viewer missed 6 to 9.
-class _RoomExample extends StatelessWidget {
-  const _RoomExample();
-
-  static const int _episodes = 9;
-  static const double _gap = 6;
-
-  @override
-  Widget build(BuildContext context) {
-    final labels = AppLocalizations.of(context);
-    final text = Theme.of(context).textTheme;
-    final tied = TiedTheme.of(context);
-    // Tall enough for a name at the reader's text size.
-    final row = math.max(
-      TiedSpacing.xl + TiedSpacing.sm,
-      MediaQuery.textScalerOf(context).scale(TiedTypeScale.body) * 1.4,
-    );
-    final people = [
-      (labels.authExampleFirstFriend, _episodes),
-      (labels.authExampleSecondFriend, _episodes),
-      (labels.authExampleYou, 5),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Stack(
       children: [
-        // A drawing: the two lines below say the same in words.
-        ExcludeSemantics(
-          // Episodes appear in order, once, when the page opens.
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: _episodes + 1),
-            // iOS reports its setting as reduceMotion only.
-            duration:
-                MediaQuery.disableAnimationsOf(context) ||
-                    MediaQuery.reduceMotionOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 1100),
-            builder: (context, shown, _) => IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final (index, (name, _)) in people.indexed) ...[
-                        if (index > 0) const SizedBox(height: _gap),
-                        SizedBox(
-                          height: row,
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            widthFactor: 1,
-                            child: Text(name, style: text.bodyMedium),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(width: TiedSpacing.md),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        for (final (index, (_, seen)) in people.indexed) ...[
-                          if (index > 0) const SizedBox(height: _gap),
-                          Row(
-                            children: [
-                              for (var i = 1; i <= _episodes; i++)
-                                Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(right: _gap),
-                                    child: Opacity(
-                                      opacity: (shown - i + 1).clamp(0, 1),
-                                      child: _Episode(
-                                        number: i,
-                                        height: row,
-                                        seen: i <= seen,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  Opacity(
-                    opacity: (shown - _episodes).clamp(0, 1),
-                    child: Container(
-                      width: TiedSizes.button,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: tied.palette.accent,
-                        borderRadius: BorderRadius.circular(TiedRadii.control),
-                      ),
-                      child: Text(
-                        '${_episodes + 1}',
-                        textScaler: TextScaler.noScaling,
-                        style: tied.pill,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+        Positioned.fill(child: TiedKnot(topInset: statusBar)),
+        Padding(
+          padding: EdgeInsets.only(left: left, top: top + statusBar),
+          child: Text(
+            name.toUpperCase(),
+            semanticsLabel: name,
+            // Part of the logo: it keeps its size, clear of the ribbons.
+            textScaler: TextScaler.noScaling,
+            style: Theme.of(context).textTheme.headlineMedium
+                ?.copyWith(color: TiedTheme.of(context).palette.onAccent),
           ),
         ),
-        const SizedBox(height: TiedSpacing.lg),
-        Text(labels.authExampleRoom(_episodes + 1), style: text.titleMedium),
-        const SizedBox(height: TiedSpacing.xs),
-        Text(
-          labels.authExampleGap,
-          style: text.bodyMedium?.copyWith(color: tied.palette.onSurfaceMuted),
-        ),
       ],
-    );
-  }
-}
-
-class _Episode extends StatelessWidget {
-  const _Episode({
-    required this.number,
-    required this.seen,
-    required this.height,
-  });
-
-  final int number;
-  final bool seen;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = TiedTheme.of(context).palette;
-    return Container(
-      height: height,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: seen ? palette.onSurfaceMuted : null,
-        border: seen
-            ? null
-            : Border.all(
-                color: palette.onSurfaceMuted,
-                width: TiedSizes.stateOutline,
-              ),
-        borderRadius: BorderRadius.circular(TiedSpacing.sm),
-      ),
-      child: Text(
-        '$number',
-        textScaler: TextScaler.noScaling,
-        style: Theme.of(context).textTheme.titleSmall
-            ?.copyWith(color: seen ? palette.background : palette.onSurface),
-      ),
     );
   }
 }

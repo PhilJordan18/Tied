@@ -143,15 +143,22 @@ class SignInPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _StandalonePage(
     name: AppLocalizations.of(context).signInTitle,
+    // The page colours the status bar and keeps its content clear of it.
+    safeArea: false,
     child: const SignInScreen(),
   );
 }
 
 /// A page outside the shell, with its name in the browser tab.
 class _StandalonePage extends StatelessWidget {
-  const _StandalonePage({required this.name, required this.child});
+  const _StandalonePage({
+    required this.name,
+    required this.child,
+    this.safeArea = true,
+  });
 
   final String name;
+  final bool safeArea;
   final Widget child;
 
   @override
@@ -159,7 +166,7 @@ class _StandalonePage extends StatelessWidget {
     return Title(
       title: AppLocalizations.of(context).pageTitle(name),
       color: Theme.of(context).colorScheme.surface,
-      child: Scaffold(body: SafeArea(child: child)),
+      child: Scaffold(body: safeArea ? SafeArea(child: child) : child),
     );
   }
 }

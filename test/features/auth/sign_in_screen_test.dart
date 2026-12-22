@@ -1,5 +1,3 @@
-import 'package:flutter/rendering.dart';
-
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -7,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/tied_app.dart';
+import 'package:tied/components/tied_knot.dart';
 import 'package:tied/data/auth_client.dart';
 import 'package:tied/data/fixtures/fixture_auth_client.dart';
 import 'package:tied/data/repository_providers.dart';
@@ -43,7 +42,7 @@ Future<FixtureAuthClient> _pump(
         supportedLocales: AppLanguage.supportedLocales,
         localizationsDelegates: TiedApp.localizationsDelegates,
         theme: tiedTheme(AppearanceMode.noirEtBlanc),
-        home: const Scaffold(body: SafeArea(child: SignInScreen())),
+        home: const Scaffold(body: SignInScreen()),
       ),
     ),
   );
@@ -74,7 +73,7 @@ void main() {
       expect(find.text(labels.authTitle.toUpperCase()), findsOneWidget);
       expect(find.bySemanticsLabel(labels.authTitle), findsOneWidget);
       expect(find.text(labels.authEmailLabel), findsOneWidget);
-      // The field itself carries the name, once, followed by its example.
+      // The field itself carries the name, once.
       final named = find.bySemanticsLabel(
         RegExp('^${RegExp.escape(labels.authEmailLabel)}'),
       );
@@ -92,14 +91,14 @@ void main() {
       expect(client.requests, ['noah@example.com']);
       expect(client.lastLanguageCode, language.code);
       expect(find.text(labels.authCodeTitle.toUpperCase()), findsOneWidget);
-      expect(
-        find.text(labels.authCodeIntro('noah@example.com')),
-        findsOneWidget,
-      );
+      final sentTo = labels.authCodeLabel('noah@example.com');
+      expect(find.text(sentTo), findsOneWidget);
       expect(_enabled(tester, _verify), isFalse, reason: 'no code yet');
       expect(
         tester
-            .getSemantics(find.bySemanticsLabel(labels.authCodeLabel))
+            .getSemantics(
+              find.bySemanticsLabel(labels.authCodeSpoken('noah@example.com')),
+            )
             .getSemanticsData()
             .flagsCollection
             .isTextField,
@@ -317,7 +316,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(client.currentMemberId, isNotNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('after a refused code the field still has the focus: the '
       'person corrects it without leaving the keyboard', (tester) async {
@@ -338,7 +337,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(client.currentMemberId, isNotNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('while a request waits for its answer, more taps and Enter '
       'send nothing more', (tester) async {
@@ -377,22 +376,33 @@ void main() {
   for (final language in AppLanguage.values) {
     final labels = l10nOf(language);
 
-    testWidgets('two panes on a wide window, form first on a phone '
-        '(${language.name})', (tester) async {
-      final promise = find.text(labels.authPromise.toUpperCase());
-      final example = find.text(labels.authExampleRoom(10));
+    testWidgets('the knot is beside the form on a wide window, above it on a '
+        'phone (${language.name})', (tester) async {
+      final knot = find.byType(TiedKnot);
 
       await _pump(tester, language: language, size: const Size(1280, 720));
-      expect(tester.getRect(promise).right, lessThan(640));
-      expect(tester.getRect(example).right, lessThan(640));
+      expect(tester.getRect(knot), const Rect.fromLTWH(0, 0, 640, 720));
       expect(tester.getRect(_emailField).left, greaterThan(640));
 
       await _pump(tester, language: language);
-      expect(promise, findsNothing);
+      expect(tester.getRect(knot).width, 390);
       expect(
-        tester.getRect(example).top,
-        greaterThan(tester.getRect(_request).bottom),
+        tester.getRect(knot).bottom,
+        lessThan(tester.getRect(_emailField).top),
       );
+    });
+
+    testWidgets('a title stays on one line, however large the text '
+        '(${language.name})', (tester) async {
+      await _pump(
+        tester,
+        language: language,
+        size: const Size(320, 640),
+        textScale: 2,
+      );
+      final title = tester.getRect(find.text(labels.authTitle.toUpperCase()));
+      expect(title.left, greaterThanOrEqualTo(0));
+      expect(title.right, lessThanOrEqualTo(320));
     });
 
     // Landscape phone, small window, and the width where two panes begin.
@@ -410,51 +420,39 @@ void main() {
     }
   }
 
-  for (final (name, features) in const [
-    ('animations off', FakeAccessibilityFeatures(disableAnimations: true)),
-    ('reduced motion (iOS)', FakeAccessibilityFeatures(reduceMotion: true)),
-  ]) {
-    testWidgets('the example is drawn at once: $name', (tester) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue = features;
-      addTearDown(
-        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
-      );
-      await _pump(tester);
-      await tester.pump();
-      final opacities = tester.widgetList<Opacity>(find.byType(Opacity));
-      expect(opacities, isNotEmpty);
-      expect(opacities.every((widget) => widget.opacity == 1), isTrue);
-    });
-  }
+  testWidgets('with the keyboard open on a phone, the field and its button '
+      'stay in view', (tester) async {
+    tester.view.padding = const FakeViewPadding(top: 59, bottom: 34);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+    addTearDown(tester.view.reset);
+    await _pump(tester);
+    await _toCodeStep(tester);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(_codeField).top, greaterThan(59));
+    expect(tester.getRect(_verify).bottom, lessThan(844 - 336));
+  });
 
-  for (final language in AppLanguage.values) {
-    for (final (size, scale) in const [
-      (Size(840, 700), 1.0),
-      (Size(1260, 800), 1.5),
-      (Size(1680, 1000), 2.0),
-    ]) {
-      testWidgets('no word of the promise is cut at $size, text ×$scale '
-          '(${language.name})', (tester) async {
-        await _pump(tester, language: language, size: size, textScale: scale);
-        final promise = l10nOf(language).authPromise.toUpperCase();
-        final paragraph = tester.renderObject<RenderParagraph>(
-          find.descendant(
-            of: find.text(promise),
-            matching: find.byType(RichText),
-          ),
-        );
-        for (final word in RegExp(r'\S+').allMatches(promise)) {
-          final lines = paragraph
-              .getBoxesForSelection(
-                TextSelection(baseOffset: word.start, extentOffset: word.end),
-              )
-              .map((box) => box.top)
-              .toSet();
-          expect(lines, hasLength(1), reason: word[0]);
-        }
-      });
-    }
-  }
+  testWidgets(
+    'on a phone the keyboard waits for a tap, then opens for the '
+    'code',
+    (tester) async {
+      await _pump(tester);
+      expect(tester.testTextInput.isVisible, isFalse);
+      await _toCodeStep(tester);
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      await tester.tap(_change);
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isTrue, reason: 'back to correct');
+      final address = tester.widget<TextField>(_emailField);
+      expect(address.controller!.text, 'noah@example.com');
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
 
   testWidgets('the focus survives going from two panes to one', (tester) async {
     await _pump(tester, size: const Size(1280, 720));

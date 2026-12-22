@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/screens/link_pages.dart';
@@ -28,13 +29,29 @@ void main() {
       auth: FixtureAuthClient(memberIdOf: (_) => Fx.phil),
     );
     expect(location(tester), _roomFrom);
-    expect(find.text('CONNECTE-TOI OU CRÉE TON COMPTE'), findsOneWidget);
+    expect(find.text('CONNEXION'), findsOneWidget);
     expect(find.text('Nous deux'.toUpperCase()), findsNothing);
 
     await signInOnScreen(tester);
     expect(location(tester), _room);
     expect(heading(tester), 'Nous deux');
     expect(isSelected(tester, 'rooms'), isTrue);
+  });
+
+  testWidgets('the status bar icons are dark on the sign-in page only', (
+    tester,
+  ) async {
+    tester.view.padding = const FakeViewPadding(top: 59);
+    addTearDown(tester.view.resetPadding);
+    await pumpApp(
+      tester,
+      size: const Size(390, 844),
+      language: AppLanguage.fr,
+      auth: FixtureAuthClient(memberIdOf: (_) => Fx.phil),
+    );
+    expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
+    await signInOnScreen(tester);
+    expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.light);
   });
 
   testWidgets('signed in, the link opens at once; signing out on it leads to '
@@ -56,7 +73,7 @@ void main() {
     session.signOut();
     await tester.pumpAndSettle();
     expect(location(tester), _roomFrom);
-    expect(find.text('SIGN IN OR CREATE YOUR ACCOUNT'), findsOneWidget);
+    expect(find.text('SIGN IN'), findsOneWidget);
 
     session.signIn(Fx.phil);
     await tester.pumpAndSettle();
