@@ -5,12 +5,14 @@ export type Deps = {
   fetch: typeof fetch;
   token: string | undefined;
   log?: (line: string) => void;
+  /** Tests only; the default is the budget agreed on #76. */
+  timeoutMs?: number;
 };
 
 const TMDB = "https://api.themoviedb.org/3";
 const IMAGES = "https://image.tmdb.org/t/p/w342";
 // Agreed with #76: one attempt, the client owns retries within its 8 s budget.
-const UPSTREAM_TIMEOUT_MS = 2500;
+export const UPSTREAM_TIMEOUT_MS = 2500;
 // Title languages, not countries: TMDB has no fr-CA titles and falls back to
 // the original (observed 2026-12-22). Country belongs to availability (#35).
 const LANGUAGES = new Set(["en-US", "fr-FR"]);
@@ -146,39 +148,40 @@ function upstreamPath(o: Op): string {
 }
 
 async function upstream(deps: Deps, path: string) {
-  let res: Response;
+  // One deadline for the headers and the body (#76 budget).
+  const signal = AbortSignal.timeout(deps.timeoutMs ?? UPSTREAM_TIMEOUT_MS);
   try {
-    res = await deps.fetch(TMDB + path, {
+    const res = await deps.fetch(TMDB + path, {
       headers: {
         Authorization: `Bearer ${deps.token}`,
         Accept: "application/json",
       },
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      signal,
       // Never let the bearer token follow a redirect.
       redirect: "error",
     });
+    if (res.status === 404) throw new Failure("not_found");
+    if (res.status === 429) {
+      const after = res.headers.get("retry-after") ?? "";
+      throw new Failure(
+        "quota_exceeded",
+        /^\d{1,6}$/.test(after) ? after : undefined,
+      );
+    }
+    if (!res.ok) throw new Failure("upstream_unavailable");
+    const maxAge = Number(
+      /max-age=(\d+)/.exec(res.headers.get("cache-control") ?? "")?.[1] ?? 0,
+    );
+    return { body: await res.json(), maxAge };
   } catch (e) {
+    if (e instanceof Failure) throw e;
     const name = (e as Error)?.name;
     throw new Failure(
-      name === "TimeoutError" || name === "AbortError"
+      name === "TimeoutError" || name === "AbortError" || signal.aborted
         ? "upstream_timeout"
         : "upstream_unavailable",
     );
   }
-  if (res.status === 404) throw new Failure("not_found");
-  if (res.status === 429) {
-    throw new Failure(
-      "quota_exceeded",
-      /^\d{1,6}$/.test(res.headers.get("retry-after") ?? "")
-        ? res.headers.get("retry-after")!
-        : undefined,
-    );
-  }
-  if (!res.ok) throw new Failure("upstream_unavailable");
-  const maxAge = Number(
-    /max-age=(\d+)/.exec(res.headers.get("cache-control") ?? "")?.[1] ?? 0,
-  );
-  return { body: await res.json(), maxAge };
 }
 
 // TMDB ids are opaque and provisional (QA condition 5): never a Tied id.

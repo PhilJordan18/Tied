@@ -1,6 +1,6 @@
 // Mocked upstream: no network, no real token. No imports, so the tests also
 // run in a container without network access.
-import { ATTRIBUTION, createHandler } from "./handler.ts";
+import { ATTRIBUTION, createHandler, UPSTREAM_TIMEOUT_MS } from "./handler.ts";
 
 const TOKEN = "test-token-6f1d2c9a";
 
@@ -368,4 +368,70 @@ Deno.test("only TMDB is called", async () => {
     t.calls.every((c) => c.url.startsWith("https://api.themoviedb.org/3/")),
     true,
   );
+});
+
+// The deadline must cut both a fetch that never answers and a body that
+// stalls after the headers (#76 budget, QA condition 4).
+function abortable(init?: RequestInit) {
+  const signal = init?.signal;
+  if (!signal) throw new Error("no deadline signal passed to fetch");
+  return signal;
+}
+
+async function withGuard<T>(p: Promise<T>): Promise<T> {
+  let id = 0;
+  const guard = new Promise<never>((_, reject) => {
+    id = setTimeout(() => reject(new Error("deadline not applied")), 2000);
+  });
+  try {
+    return await Promise.race([p, guard]);
+  } finally {
+    clearTimeout(id);
+  }
+}
+
+for (
+  const [name, fetchImpl] of [
+    [
+      "a fetch that never answers",
+      (_u: string, init?: RequestInit) => {
+        const signal = abortable(init);
+        return new Promise<Response>((_, reject) =>
+          signal.addEventListener("abort", () => reject(signal.reason))
+        );
+      },
+    ],
+    [
+      "a body that stalls after the headers",
+      (_u: string, init?: RequestInit) => {
+        const signal = abortable(init);
+        const body = new ReadableStream({
+          start(c) {
+            c.enqueue(new TextEncoder().encode('{"results":['));
+            signal.addEventListener("abort", () => c.error(signal.reason));
+          },
+        });
+        return Promise.resolve(new Response(body, { status: 200 }));
+      },
+    ],
+  ] as const
+) {
+  Deno.test(`timeout: ${name} answers 504 upstream_timeout`, async () => {
+    const h = createHandler({
+      token: TOKEN,
+      log: () => {},
+      timeoutMs: 30,
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+    const res = await withGuard(h(
+      new Request("http://local/catalog?op=search&query=x", {
+        headers: { authorization: USER },
+      }),
+    ));
+    eq([res.status, (await body(res)).error.code], [504, "upstream_timeout"]);
+  });
+}
+
+Deno.test("the default deadline is the 2.5 s agreed on #76", () => {
+  eq(UPSTREAM_TIMEOUT_MS, 2500);
 });

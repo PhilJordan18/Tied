@@ -55,17 +55,17 @@ Every field is in `source-evaluation.md` §4.3 (*allowed to store*, 6 months at 
 
 ## Errors
 
-`{ "error": { "code": "…" } }`. No upstream body, header or token is ever echoed. Upstream calls refuse redirects, so the token never goes to another host.
+`{ "error": { "code": "…" } }`. **The client relies on the HTTP status, not on the body, for 401:** an expired or forged token is refused by the Supabase gateway before the function runs, with the gateway's own body (`{"code":"UNAUTHORIZED_…"}`). No upstream body, header or token is ever echoed. Upstream calls refuse redirects, so the token never goes to another host.
 
 | Code | HTTP | Cause | Client kind (#76) |
 |---|---|---|---|
 | `invalid_request` | 400 | Bad or missing parameter, wrong method | `refused` |
-| `unauthenticated` | 401 | No user session: missing token, or the anonymous key | `authExpired` |
+| `unauthenticated` | 401 | No user session: missing token, the anonymous key, an anonymous sign-in or an expired token | `authExpired` |
 | `not_found` | 404 | TMDB has no such id | `notFound` |
 | `quota_exceeded` | 429 | TMDB rate limit. `Retry-After` is passed on when it is a number of seconds. | `tooManyRequests`, never retried automatically |
 | `misconfigured` | 500 | The function has no TMDB token | `server` |
 | `upstream_unavailable` | 503 | TMDB 5xx, network failure, a redirect, or TMDB refusing the server's token (401 or 403), which must not read as "sign in again" | `server` |
-| `upstream_timeout` | 504 | TMDB did not answer within 2.5 s | `server` |
+| `upstream_timeout` | 504 | TMDB did not send its full answer within 2.5 s: headers and body share one deadline | `server` |
 
 **Time and retries**, agreed on [#76](https://github.com/PhilJordan18/Tied/issues/76#issuecomment-7938599618): one upstream attempt and no server-side retry; the client's `withRetry` owns retries within its 8 s budget. With a 2.5 s timeout per attempt and waits of 0.5 s and 2 s, three full attempts would take 10 s: so the 8 s budget allows one complete retry, and the second retry is cut after about 0.5 s. This is accepted (QA & Integration, 2026-12-22); lowering the timeout to 1.8 s would be needed for three complete attempts.
 
