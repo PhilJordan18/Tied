@@ -4,7 +4,7 @@ import json, os, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-import check_flutter_version, check_l10n, check_links, check_migrations, ci_ok, classify_changes, plugin_sets, redact  # noqa: E402
+import check_flutter_version, check_l10n, check_links, check_migrations, ci_ok, classify_changes, plugin_sets, redact, replay_failure  # noqa: E402
 
 
 def on(found):
@@ -222,6 +222,32 @@ class CheckMigrations(unittest.TestCase):
     def test_two_files_with_the_same_version(self):
         found = check_migrations.problems(['20261201155433_a.sql', '20261201155433_b.sql'])
         self.assertEqual(found, ['20261201155433_b.sql: same version as 20261201155433_a.sql'])
+
+
+    def test_a_table_needs_a_test_file(self):
+        table = {'a.sql': 'begin;\nCREATE TABLE public.rooms (id uuid);'}
+        self.assertEqual(len(check_migrations.untested(table, [])), 1)
+        self.assertEqual(len(check_migrations.untested(table, ['two_connections.sh'])), 1)
+        self.assertEqual(check_migrations.untested(table, ['001_rooms.sql']), [])
+
+    def test_no_table_needs_no_test(self):
+        for sql in ('-- create table later\nselect 1;', 'alter table a add b int;', ''):
+            self.assertEqual(check_migrations.untested({'a.sql': sql}, []), [], sql)
+
+
+class ReplayFailure(unittest.TestCase):
+    def test_sql_errors_and_test_results_are_the_project(self):
+        for output in ('ERROR: relation "a" does not exist (SQLSTATE 42P01)',
+                       '# Looks like you failed 1 test of 2\nFiles=1, Tests=2\nResult: FAIL\n',
+                       'not ok 2 - a member reads the room',
+                       'psql:/tests/001.sql:4: ERROR:  syntax error at or near "selec"'):
+            self.assertEqual(replay_failure.kind(output), 'project', output)
+
+    def test_anything_else_is_infrastructure(self):
+        for output in ('failed to pull docker image: toomanyrequests',
+                       'supabase_db_tied-test container is not ready: unhealthy',
+                       'failed to connect to postgres: connection refused', ''):
+            self.assertEqual(replay_failure.kind(output), 'infrastructure', output)
 
 
 class Redact(unittest.TestCase):

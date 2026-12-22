@@ -153,13 +153,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Migration file names
+      - name: Migration files
         run: python3 tool/ci/check_migrations.py
       # Two phases, as for the native builds: a failure in Environment is
       # infrastructure, a failure in the replay is the project.
       - name: Environment
         run: tool/ci/supabase_replay.sh --environment
-      - name: Replay the migrations
+      - name: Replay the migrations, then the database tests
         run: tool/ci/supabase_replay.sh
 
   android:

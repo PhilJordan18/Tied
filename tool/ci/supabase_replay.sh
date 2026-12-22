@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Replays the migrations on the disposable Supabase stack `tied-test`, with the
-# commands of README.md, "Disposable database reset" (owner: #71). Used by the
+# commands of README.md, "Disposable database reset" (owner: #71), then runs the
+# database tests of supabase/tests/ (owners: #72, #73). Used by the
 # `supabase` job of ci.yml; runs the same way on a Mac with Docker.
 #
 #   tool/ci/supabase_replay.sh --environment   prints the tool versions
-#   tool/ci/supabase_replay.sh                 start, check, reset, check, stop
+#   tool/ci/supabase_replay.sh                 start, check, reset, check, test, stop
 #
 # Local only: a temporary work directory with no linked project, no secret.
 # The CLI prints local keys and database URLs: its output goes to a file, and
@@ -50,13 +51,10 @@ run() {
   echo "+ supabase $*"
   if ! npx --yes "$cli" --workdir "$work" "$@" > "$log" 2>&1; then
     python3 tool/ci/redact.py < "$log"
-    # The CLI applies the migrations inside `start` and `db reset`. An SQL
-    # error is the project; anything else (an image that cannot be pulled, a
-    # container that does not become healthy) is infrastructure: run again.
-    if grep -q 'SQLSTATE' "$log"; then
-      echo "::error::supabase $1 failed on a migration: project."
+    if [ "$(python3 tool/ci/replay_failure.py < "$log")" = project ]; then
+      echo "::error::supabase $1 failed on a migration or a database test: project."
     else
-      echo "::error::supabase $1 failed outside the migrations: infrastructure, run the job again."
+      echo "::error::supabase $1 failed before reaching the migrations or the tests: infrastructure, run the job again."
     fi
     return 1
   fi
@@ -82,11 +80,33 @@ check() {
 mkdir "$work/supabase"
 cp -R supabase/migrations "$work/supabase/"
 cp supabase/config.test.jsonc "$work/supabase/config.jsonc"
+if [ -d supabase/tests ]; then cp -R supabase/tests "$work/supabase/"; fi
 
 run start
 docker ps --filter "name=$project" --format '{{.Names}} {{.Status}}'
 check "After start"
 run db reset
 check "After reset"
+
+# After the second replay, on a database that holds nothing but the migrations.
+if ls supabase/tests/*.sql > /dev/null 2>&1; then
+  run test db
+  python3 tool/ci/redact.py < "$log"
+  # An exit code of 0 is not enough: the output has to say that tests ran.
+  grep -q 'Result: PASS' "$log" || { echo "::error::supabase test db reported no passing test."; exit 1; }
+else
+  echo "No database test yet."
+fi
+# pgTAP runs on one connection; what needs two is a script of its own.
+if [ -f supabase/tests/two_connections.sh ]; then
+  echo "+ two_connections.sh"
+  if ! bash supabase/tests/two_connections.sh "supabase_db_$project" > "$log" 2>&1; then
+    python3 tool/ci/redact.py < "$log"
+    echo "::error::two_connections.sh failed: project."
+    exit 1
+  fi
+  python3 tool/ci/redact.py < "$log"
+fi
+
 run stop --project-id "$project" --no-backup
 echo "Stack $project stopped and removed."
