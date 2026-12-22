@@ -124,12 +124,15 @@ void main() {
 
       expect(await press(LogicalKeyboardKey.tab), 'nav-profile');
       final inPage = await press(LogicalKeyboardKey.tab);
-      expect(inPage, isNot(startsWith('nav-')), reason: 'the Apparence button');
+      expect(inPage, isNot(startsWith('nav-')), reason: 'the name (#15)');
       final second = await press(LogicalKeyboardKey.tab);
-      expect(second, isNot(startsWith('nav-')), reason: 'the Langue button');
+      expect(second, isNot(startsWith('nav-')), reason: 'the language');
       final third = await press(LogicalKeyboardKey.tab);
-      expect(third, isNot(startsWith('nav-')), reason: 'Se déconnecter (#14)');
+      expect(third, isNot(startsWith('nav-')), reason: 'the appearance');
+      final fourth = await press(LogicalKeyboardKey.tab);
+      expect(fourth, isNot(startsWith('nav-')), reason: 'Se déconnecter (#14)');
       expect(await press(LogicalKeyboardKey.tab), 'nav-home');
+      expect(await press(LogicalKeyboardKey.tab, shift: true), fourth);
       expect(await press(LogicalKeyboardKey.tab, shift: true), third);
       expect(await press(LogicalKeyboardKey.tab, shift: true), second);
       expect(await press(LogicalKeyboardKey.tab, shift: true), inPage);
@@ -145,7 +148,7 @@ void main() {
       await press(LogicalKeyboardKey.tab);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
-      expect(location(tester), '/me/appearance');
+      expect(location(tester), '/me/name');
     });
 
     testWidgets(

@@ -19,6 +19,7 @@ class KnotPose {
     this.rings = const [],
     this.glint = 0,
     this.glintStrength = 0,
+    this.tip,
   });
 
   /// How much of each ribbon is drawn, from 0 to 1.
@@ -35,6 +36,10 @@ class KnotPose {
   /// Where the light is along the ribbons, from 0 to 1, and how visible.
   final double glint;
   final double glintStrength;
+
+  /// The letter in the disc at the end of the vertical ribbon, or null for a
+  /// ribbon without a disc. The rings are then around the disc.
+  final String? tip;
 }
 
 /// Tied's logo: two ribbons, one from the left and one from the top, tied
@@ -66,6 +71,8 @@ class TiedKnot extends StatelessWidget {
           second: tied.mode == AppearanceMode.noirEtBlanc
               ? palette.onSurfaceMuted
               : palette.onSurface,
+          letter: Theme.of(context).textTheme.displayLarge!
+              .copyWith(color: palette.onAccent, fontSize: 144, height: 1),
           topInset: topInset,
           pose: pose,
         ),
@@ -79,6 +86,7 @@ class _KnotPainter extends CustomPainter {
     required this.ground,
     required this.first,
     required this.second,
+    required this.letter,
     required this.topInset,
     required this.pose,
   }) : super(repaint: pose);
@@ -86,6 +94,7 @@ class _KnotPainter extends CustomPainter {
   final Color ground;
   final Color first;
   final Color second;
+  final TextStyle letter;
   final double topInset;
   final ValueListenable<KnotPose> pose;
 
@@ -152,9 +161,12 @@ class _KnotPainter extends CustomPainter {
       ..scale(now.scale)
       ..translate(-_middle.dx, -_middle.dy);
 
+    final tip = now.tip == null || vertical.length == 0
+        ? null
+        : vertical.getTangentForOffset(down)?.position;
     for (final ring in now.rings) {
       canvas.drawCircle(
-        _middle,
+        tip ?? _middle,
         ring.radius,
         Paint()
           ..style = PaintingStyle.stroke
@@ -192,6 +204,22 @@ class _KnotPainter extends CustomPainter {
         (l) => Rect.fromLTWH(470 - _halfGap, 620 - _halfGap, l, gap),
       ),
     ]);
+    if (tip != null) _drawTip(canvas, tip, now.tip!);
+  }
+
+  void _drawTip(Canvas canvas, Offset at, String text) {
+    const radius = 120.0, line = 24.0;
+    canvas
+      ..drawCircle(at, radius + line / 2, Paint()..color = second)
+      ..drawCircle(at, radius - line / 2, Paint()..color = ground);
+    if (text.isEmpty) return;
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: letter),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    painter
+      ..paint(canvas, at - painter.size.center(Offset.zero))
+      ..dispose();
   }
 
   void _drawRibbon(
@@ -232,6 +260,7 @@ class _KnotPainter extends CustomPainter {
       old.ground != ground ||
       old.first != first ||
       old.second != second ||
+      old.letter != letter ||
       old.topInset != topInset ||
       old.pose != pose;
 }

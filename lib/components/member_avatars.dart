@@ -5,6 +5,10 @@ import '../l10n/episode_format.dart';
 import '../theme/tied_theme.dart';
 import 'dashed_border.dart';
 
+/// The first letter of [name], for an avatar; empty without a name.
+String initialOf(String? name) =>
+    (name ?? '').characters.take(1).toString().toUpperCase();
+
 /// Who an avatar stands for. Each kind has its own shape, so the difference
 /// does not rest on hue: the viewer is ringed, an absent member is a dashed
 /// outline with no fill.
@@ -149,10 +153,7 @@ class MemberAvatarStack extends StatelessWidget {
                           color: ringColor,
                         ),
                         child: MemberAvatar(
-                          initial: member.name.characters
-                              .take(1)
-                              .toString()
-                              .toUpperCase(),
+                          initial: initialOf(member.name),
                           kind: member.kind,
                           size: this.size,
                         ),

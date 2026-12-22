@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +13,7 @@ import 'package:tied/data/fixtures/fixture_auth_client.dart';
 import 'package:tied/config/data_source.dart';
 import 'package:tied/data/fixtures/fixture_controls.dart';
 import 'package:tied/data/fixtures/fixture_providers.dart';
+import 'package:tied/data/profile_repository.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/session/session_gate.dart';
 import 'package:tied/features/language/interface_language_provider.dart';
@@ -34,6 +37,7 @@ Future<MemoryAppearanceStore> pumpApp(
   DataSource? dataSource,
   AuthClient? auth,
   FixtureControls? controls,
+  ProfileRepository? profiles,
   bool settle = true,
 }) async {
   setWindow(tester, size, textScale: textScale);
@@ -49,6 +53,11 @@ Future<MemoryAppearanceStore> pumpApp(
         if (auth != null) authClientProvider.overrideWithValue(auth),
         if (dataSource != null)
           dataSourceProvider.overrideWithValue(dataSource),
+        // The real one needs the SDK started, which no widget test does.
+        if (profiles != null || dataSource == DataSource.supabase)
+          profileRepositoryProvider.overrideWithValue(
+            profiles ?? FakeProfiles('Phil'),
+          ),
         if (controls != null)
           fixtureControlsProvider.overrideWithValue(controls),
       ],
@@ -70,6 +79,35 @@ void setWindow(WidgetTester tester, Size size, {double textScale = 1}) {
 Finder nav(String id) => find.byKey(ValueKey('nav-$id'));
 final Finder bar = find.byKey(const ValueKey('shell-bar'));
 final Finder rail = find.byKey(const ValueKey('shell-rail'));
+
+/// The profile of a person on a server the test controls.
+class FakeProfiles implements ProfileRepository {
+  FakeProfiles([this.name]);
+
+  String? name;
+
+  /// Thrown instead of the next answers.
+  Object? failure;
+
+  /// Holds every answer until it completes.
+  Completer<void>? hold;
+  final List<String> written = [];
+
+  Future<T> _answer<T>(T Function() compute) async {
+    await hold?.future;
+    if (failure != null) throw failure!;
+    return compute();
+  }
+
+  @override
+  Future<String?> displayName() => _answer(() => name);
+
+  @override
+  Future<String> setDisplayName(String value) {
+    written.add(value);
+    return _answer(() => name = value);
+  }
+}
 
 /// The location the router is at, as the browser would show it.
 String location(WidgetTester tester) =>

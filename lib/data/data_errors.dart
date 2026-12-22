@@ -1,6 +1,8 @@
 import 'dart:async' show TimeoutException;
 
 import 'package:http/http.dart' show ClientException;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthException, AuthRetryableFetchException, PostgrestException;
 
 /// What went wrong, as far as a person is concerned. Each kind has its text
 /// in `lib/l10n/failure_text.dart`.
@@ -47,8 +49,35 @@ DataFailure failureFrom(Object error) => switch (error) {
   DataFailure() => error,
   TimeoutException() => DataFailure(FailureKind.timeout, error),
   ClientException() => DataFailure(FailureKind.offline, error),
+  PostgrestException() => DataFailure(_postgrestKind(error), error),
+  // The SDK refreshes an expired session before it sends a request.
+  AuthRetryableFetchException() => DataFailure(FailureKind.offline, error),
+  AuthException() => DataFailure(FailureKind.authExpired, error),
   _ => DataFailure(FailureKind.unexpected, error),
 };
+
+/// PostgREST gives its own code, the SQLSTATE of the database, or the HTTP
+/// status when the answer had no body it could read.
+FailureKind _postgrestKind(PostgrestException error) {
+  final code = error.code ?? '';
+  if (code.length == 3) {
+    return failureFromStatus(int.tryParse(code) ?? 0).kind;
+  }
+  return switch (code) {
+    'PGRST301' || 'PGRST302' || 'PGRST303' => FailureKind.authExpired,
+    'PGRST000' || 'PGRST001' || 'PGRST002' || 'PGRST003' => FailureKind.server,
+    // The functions of #73 raise it for a missing session too.
+    '42501' when error.message == 'not_authenticated' =>
+      FailureKind.authExpired,
+    '42501' => FailureKind.notFound,
+    'P0001' => FailureKind.refused,
+    _ => switch (code.length == 5 ? code.substring(0, 2) : '') {
+      '22' || '23' => FailureKind.refused,
+      '08' || '40' || '53' || '57' || '58' => FailureKind.server,
+      _ => FailureKind.unexpected,
+    },
+  };
+}
 
 /// The failure an HTTP error status stands for.
 DataFailure failureFromStatus(int status) => DataFailure(switch (status) {

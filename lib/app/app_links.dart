@@ -1,3 +1,4 @@
+import '../session/name_gate.dart';
 import 'app_routes.dart';
 
 /// What a location of the app points to.
@@ -11,8 +12,10 @@ enum AppLinkKind {
   profile,
   appearance,
   language,
+  rename,
   invitation,
   signIn,
+  name,
 }
 
 /// A location the app knows, with the identifier it carries, if any.
@@ -39,14 +42,16 @@ AppLink? parseAppLink(Uri uri) {
     ['me'] => page(AppLinkKind.profile),
     ['me', AppPaths.appearanceSegment] => page(AppLinkKind.appearance),
     ['me', AppPaths.languageSegment] => page(AppLinkKind.language),
+    ['me', AppPaths.nameSegment] => page(AppLinkKind.rename),
     ['invite', _] => withId(AppLinkKind.invitation),
     ['sign-in'] => page(AppLinkKind.signIn),
+    ['name'] => page(AppLinkKind.name),
     _ => null,
   };
 }
 
-/// The path to return to after sign-in, or null when [from] is not a page of
-/// the app. [from] comes from the address, so anyone can write it: it must
+/// The path to return to after sign-in and after the name page, or null when
+/// [from] is not a page of the app. [from] comes from the address, so anyone can write it: it must
 /// never lead outside the app.
 String? safeFrom(String? from) {
   if (from == null || !from.startsWith('/') || from.startsWith('//')) {
@@ -56,7 +61,11 @@ String? safeFrom(String? from) {
   final uri = Uri.tryParse(from);
   if (uri == null || uri.hasScheme || uri.hasAuthority) return null;
   final link = parseAppLink(uri);
-  if (link == null || link.kind == AppLinkKind.signIn) return null;
+  if (link == null ||
+      link.kind == AppLinkKind.signIn ||
+      link.kind == AppLinkKind.name) {
+    return null;
+  }
   return _pathOf(uri.pathSegments);
 }
 
@@ -71,17 +80,29 @@ String inAppLocation(Uri uri) {
 }
 
 /// Where to go instead of [uri], or null to stay. The single place for
-/// "sign in, then come back" (decision record 0001).
-String? appRedirect(Uri uri, {required bool signedIn}) {
+/// "sign in, then come back" (decision record 0001), and for the display name
+/// asked in between (#15): only when the server said there is none.
+String? appRedirect(
+  Uri uri, {
+  required bool signedIn,
+  required NameState name,
+}) {
   if (uri.hasScheme) return inAppLocation(uri);
   final link = parseAppLink(uri);
   // An unknown address shows the not-found page, signed in or not.
   if (link == null) return null;
+  String from() => safeFrom(uri.queryParameters['from']) ?? AppPaths.home;
   if (link.kind == AppLinkKind.signIn) {
-    if (!signedIn) return null;
-    return safeFrom(uri.queryParameters['from']) ?? AppPaths.home;
+    return signedIn && name != NameState.awaited ? from() : null;
+  }
+  if (link.kind == AppLinkKind.name) {
+    if (!signedIn) return AppPaths.signInFrom(from());
+    return name == NameState.present ? from() : null;
+  }
+  if (signedIn) {
+    return name == NameState.absent ? AppPaths.nameFrom(uri.path) : null;
   }
   // An invitation is public: it is read before signing in.
-  if (signedIn || link.kind == AppLinkKind.invitation) return null;
+  if (link.kind == AppLinkKind.invitation) return null;
   return AppPaths.signInFrom(uri.path);
 }

@@ -140,11 +140,11 @@ class SignInMotion extends ChangeNotifier implements ValueListenable<KnotPose> {
                 math.sin(recoil * 5 * math.pi) *
                 math.pow(1 - recoil, 2).toDouble(),
       rings: [
-        ..._ring(_part(t, 3300, 4900, Curves.linear), width: 7),
-        ..._ring((lock / 0.75).clamp(0, 1), width: 9),
-        ..._ring(((lock - 0.25) / 0.75).clamp(0, 1), width: 9),
+        ...ring(_part(t, 3300, 4900, Curves.linear), width: 7),
+        ...ring((lock / 0.75).clamp(0, 1), width: 9),
+        ...ring(((lock - 0.25) / 0.75).clamp(0, 1), width: 9),
         // A hairline for a digit.
-        ..._ring(_digit.value, width: 2, reach: 70),
+        ...ring(_digit.value, width: 2, reach: 70),
       ],
       glint: _glint.value,
       // Only on a finished knot.
@@ -153,7 +153,7 @@ class SignInMotion extends ChangeNotifier implements ValueListenable<KnotPose> {
   }
 
   /// A circle that grows from the weave and fades, at [progress] of its way.
-  static Iterable<({double radius, double width, double opacity})> _ring(
+  static Iterable<({double radius, double width, double opacity})> ring(
     double progress, {
     required double width,
     double reach = 260,

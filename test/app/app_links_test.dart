@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/app/app_links.dart';
 import 'package:tied/app/app_routes.dart';
+import 'package:tied/session/name_gate.dart';
 
 AppLink? parse(String location) => parseAppLink(Uri.parse(location));
 
@@ -14,7 +15,9 @@ void main() {
       expect(parse('/me'), (kind: AppLinkKind.profile, id: null));
       expect(parse('/me/appearance')?.kind, AppLinkKind.appearance);
       expect(parse('/me/language')?.kind, AppLinkKind.language);
+      expect(parse('/me/name')?.kind, AppLinkKind.rename);
       expect(parse('/sign-in')?.kind, AppLinkKind.signIn);
+      expect(parse('/name')?.kind, AppLinkKind.name);
     });
 
     test('room, title and invitation carry their identifier', () {
@@ -98,6 +101,8 @@ void main() {
         '/nowhere',
         '/sign-in',
         '/sign-in?from=/sign-in',
+        '/name',
+        '/name?from=/rooms',
         ' /rooms/r1',
         '/rooms/r1#//evil.example',
       ]) {
@@ -127,8 +132,11 @@ void main() {
   });
 
   group('the redirect', () {
-    String? go(String location, {required bool signedIn}) =>
-        appRedirect(Uri.parse(location), signedIn: signedIn);
+    String? go(
+      String location, {
+      required bool signedIn,
+      NameState name = NameState.present,
+    }) => appRedirect(Uri.parse(location), signedIn: signedIn, name: name);
 
     test('signed in: every page opens', () {
       for (final location in ['/', '/rooms/r1', '/titles/t1', '/invite/k1']) {
@@ -168,6 +176,31 @@ void main() {
       ]) {
         expect(go('/sign-in?from=$from', signedIn: true), '/', reason: from);
       }
+    });
+
+    test('without a name, every page leads to the name page and back', () {
+      String? nameless(String location) =>
+          go(location, signedIn: true, name: NameState.absent);
+      expect(nameless('/rooms/r1'), '/name?from=%2Frooms%2Fr1');
+      expect(nameless('/invite/k1'), '/name?from=%2Finvite%2Fk1');
+      expect(nameless('/sign-in?from=%2Frooms%2Fr1'), '/rooms/r1');
+      expect(nameless('/name?from=%2Frooms%2Fr1'), isNull, reason: 'no loop');
+      expect(nameless('/nowhere'), isNull);
+      expect(go('/name?from=%2Frooms%2Fr1', signedIn: true), '/rooms/r1');
+      expect(go('/name?from=https%3A%2F%2Fevil.example', signedIn: true), '/');
+      expect(
+        go('/name?from=%2Frooms%2Fr1', signedIn: false),
+        '/sign-in?from=%2Frooms%2Fr1',
+      );
+    });
+
+    test('an unknown name asks nothing; only sign-in waits for it', () {
+      for (final name in [NameState.unknown, NameState.awaited]) {
+        expect(go('/rooms/r1', signedIn: true, name: name), isNull);
+        expect(go('/name', signedIn: true, name: name), isNull);
+      }
+      expect(go('/sign-in', signedIn: true, name: NameState.awaited), isNull);
+      expect(go('/sign-in', signedIn: true, name: NameState.unknown), '/');
     });
 
     test('a platform link is turned into its page first', () {

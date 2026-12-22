@@ -1,12 +1,14 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../session/name_gate.dart';
 import '../session/session_gate.dart';
 import 'adaptive_shell.dart';
 import 'app_links.dart';
 import 'app_routes.dart';
 import '../features/appearance/appearance_screen.dart';
 import '../features/language/language_screen.dart';
+import '../features/name/rename_screen.dart';
 import '../features/rooms/rooms_list_screen.dart';
 import '../l10n/app_localizations.dart';
 import 'screens/link_pages.dart';
@@ -25,7 +27,8 @@ import 'system_back.dart';
 /// own stack while the bar or the rail stays on screen.
 ///
 /// [session] says who is signed in. When it changes the redirect runs again:
-/// a signed-out person is sent to sign-in and comes back afterwards.
+/// a signed-out person is sent to sign-in and comes back afterwards. [name]
+/// does the same for a person who has no display name yet (#15).
 ///
 /// [back] decides what Android's back button does after a link (#138): every
 /// page a link can open is wrapped with it.
@@ -33,6 +36,7 @@ GoRouter createAppRouter({
   String initialLocation = AppPaths.home,
   bool ignoreLaunchAddress = false,
   required SessionGate session,
+  required NameGate name,
   required SystemBack back,
 }) {
   Widget scoped(Widget page) => SystemBackScope(back: back, child: page);
@@ -53,12 +57,16 @@ GoRouter createAppRouter({
   return GoRouter(
     initialLocation: initialLocation,
     overridePlatformDefaultLocation: ignoreLaunchAddress,
-    refreshListenable: session,
-    redirect: (context, state) =>
-        appRedirect(state.uri, signedIn: session.currentMemberId != null),
+    refreshListenable: Listenable.merge([session, name]),
+    redirect: (context, state) => appRedirect(
+      state.uri,
+      signedIn: session.currentMemberId != null,
+      name: name.state,
+    ),
     errorBuilder: (context, state) => notFound(context),
     routes: [
       GoRoute(path: AppPaths.signIn, builder: (_, _) => const SignInPage()),
+      GoRoute(path: AppPaths.name, builder: (_, _) => const NamePage()),
       GoRoute(
         path: '${AppPaths.invite}/:token',
         builder: (context, state) => checked(
@@ -156,11 +164,24 @@ GoRouter createAppRouter({
                 builder: (context, state) => scoped(
                   ProfileScreen(
                     labels: AppLocalizations.of(context),
+                    onName: () => context.go(AppPaths.rename),
                     onAppearance: () => context.go(AppPaths.appearance),
                     onLanguage: () => context.go(AppPaths.language),
                   ),
                 ),
                 routes: [
+                  GoRoute(
+                    path: AppPaths.nameSegment,
+                    builder: (context, state) => scoped(
+                      ProfileSubPage(
+                        labels: AppLocalizations.of(context),
+                        onBack: () => context.go(AppPaths.profile),
+                        child: RenameScreen(
+                          onSaved: () => context.go(AppPaths.profile),
+                        ),
+                      ),
+                    ),
+                  ),
                   GoRoute(
                     path: AppPaths.appearanceSegment,
                     builder: (context, state) => scoped(
@@ -201,7 +222,9 @@ String pageName(AppLocalizations labels, String path) =>
       AppLinkKind.profile => labels.shellProfile,
       AppLinkKind.appearance => labels.shellAppearance,
       AppLinkKind.language => labels.shellLanguage,
+      AppLinkKind.rename => labels.nameLabel,
       AppLinkKind.invitation => labels.linkInviteHeading,
       AppLinkKind.signIn => labels.signInTitle,
+      AppLinkKind.name => labels.nameTitle,
       null => labels.shellNotFoundTitle,
     };

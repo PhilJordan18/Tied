@@ -11,6 +11,7 @@ import '../data/repository_providers.dart';
 import '../features/language/app_language.dart';
 import '../features/language/interface_language_provider.dart';
 import '../l10n/app_localizations.dart';
+import '../session/name_gate.dart';
 import '../theme/appearance_mode_provider.dart';
 import '../theme/tied_theme.dart';
 import 'app_router.dart';
@@ -55,6 +56,8 @@ class _TiedAppState extends ConsumerState<TiedApp> {
     initialLocation: widget.restarted ? AppPaths.home : widget.initialLocation,
     ignoreLaunchAddress: widget.restarted,
     session: ref.read(sessionGateProvider),
+    // Created here, before the router follows the session.
+    name: ref.read(nameGateProvider),
     back: _back,
   );
 

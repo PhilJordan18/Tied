@@ -8,6 +8,7 @@ import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
 import '../../data/rooms_repository.dart';
 import '../../features/auth/sign_in_screen.dart';
+import '../../features/name/name_screen.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
@@ -160,6 +161,19 @@ class SignInPage extends StatelessWidget {
     // The page colours the status bar and keeps its content clear of it.
     safeArea: false,
     child: const SignInScreen(),
+  );
+}
+
+/// The page that asks a new person for their display name (#15). It does not
+/// navigate: saving changes the name gate and the redirect leaves the page.
+class NamePage extends StatelessWidget {
+  const NamePage({super.key});
+
+  @override
+  Widget build(BuildContext context) => _StandalonePage(
+    name: AppLocalizations.of(context).nameTitle,
+    safeArea: false,
+    child: const NameScreen(),
   );
 }
 
