@@ -13,5 +13,6 @@
   "studio": { "enabled": true, "port": 54323 },
   "local_smtp": { "enabled": true, "port": 54324 },
   "analytics": { "enabled": true, "port": 54327 },
-  "edge_runtime": { "enabled": true, "inspector_port": 8083 }
+  "edge_runtime": { "enabled": true, "inspector_port": 8083 },
+  "functions": { "catalog": { "verify_jwt": true } }
 }

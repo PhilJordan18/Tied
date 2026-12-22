@@ -1,0 +1,332 @@
+// Mocked upstream: no network, no real token. No imports, so the tests also
+// run in a container without network access.
+import { ATTRIBUTION, createHandler } from "./handler.ts";
+
+const TOKEN = "test-token-6f1d2c9a";
+
+function eq(actual: unknown, expected: unknown, what = "") {
+  const a = JSON.stringify(actual), e = JSON.stringify(expected);
+  if (a !== e) throw new Error(`${what}\n  actual:   ${a}\n  expected: ${e}`);
+}
+
+function jwt(claims: Record<string, unknown>) {
+  const b64 = (o: unknown) =>
+    btoa(JSON.stringify(o)).replace(/=+$/, "").replace(/\+/g, "-").replace(
+      /\//g,
+      "_",
+    );
+  return `Bearer ${b64({ alg: "HS256" })}.${b64(claims)}.c2ln`;
+}
+const USER = jwt({ role: "authenticated", sub: "u1" });
+const ANON = jwt({ role: "anon" });
+
+type Call = { url: string; auth: string | null };
+
+function setup(
+  reply: (url: string) => Response | Promise<Response> = () => ok({}),
+) {
+  const calls: Call[] = [];
+  const logs: string[] = [];
+  const handler = createHandler({
+    token: TOKEN,
+    log: (l) => logs.push(l),
+    fetch: ((input: string, init?: RequestInit) => {
+      calls.push({
+        url: input,
+        auth: new Headers(init?.headers).get("authorization"),
+      });
+      return Promise.resolve(reply(input));
+    }) as typeof fetch,
+  });
+  const get = (query: string, auth: string | null = USER) =>
+    handler(
+      new Request(`http://local/catalog?${query}`, {
+        headers: auth ? { authorization: auth } : {},
+      }),
+    );
+  return { calls, logs, get, handler };
+}
+
+function ok(
+  body: unknown,
+  headers: HeadersInit = { "cache-control": "public, max-age=5122" },
+) {
+  return new Response(JSON.stringify(body), { status: 200, headers });
+}
+
+async function body(res: Response) {
+  return JSON.parse(await res.text());
+}
+
+Deno.test("search: projection, attribution, private cache within TMDB's max-age", async () => {
+  const t = setup(() =>
+    ok({
+      results: [
+        {
+          media_type: "tv",
+          id: 60863,
+          name: "Haikyu!!",
+          original_name: "ハイキュー!!",
+          first_air_date: "2014-04-06",
+          genre_ids: [16, 18],
+          poster_path: "/p.jpg",
+          overview: "not returned",
+        },
+        {
+          media_type: "movie",
+          id: 449132,
+          title: "Let Me Eat Your Pancreas",
+          original_title: "x",
+          release_date: "2017-07-28",
+          genre_ids: [18],
+        },
+        { media_type: "person", id: 1, name: "someone" },
+      ],
+    })
+  );
+  const res = await t.get("op=search&query=haikyu&language=fr-FR");
+  eq(res.status, 200);
+  eq(res.headers.get("cache-control"), "private, max-age=5122");
+  eq(res.headers.get("access-control-allow-origin"), "*");
+  const b = await body(res);
+  eq(b.attribution, ATTRIBUTION);
+  eq(b.data.results.length, 2, "people are dropped");
+  eq(b.data.results[0], {
+    ref: { provider: "tmdb", kind: "tv", id: "60863" },
+    kind: "series",
+    title: "Haikyu!!",
+    original_title: "ハイキュー!!",
+    date: "2014-04-06",
+    animation: true,
+    poster_url: "https://image.tmdb.org/t/p/w342/p.jpg",
+  });
+  eq(b.data.results[1].animation, false, "live action is told apart");
+  eq(b.data.results[1].poster_url, null);
+  eq(
+    t.calls[0].url,
+    "https://api.themoviedb.org/3/search/multi?query=haikyu&include_adult=false&language=fr-FR",
+  );
+  eq(t.calls[0].auth, `Bearer ${TOKEN}`, "token only in the header");
+});
+
+Deno.test("work and season: series, film, episodes with their type", async () => {
+  const t = setup((url) =>
+    url.includes("/tv/100565/season/1")
+      ? ok({
+        id: 145370,
+        season_number: 1,
+        episodes: [{
+          id: 2817899,
+          episode_number: 11,
+          name: "x",
+          air_date: "2021-06-19",
+          runtime: 24,
+          episode_type: "mid_season",
+        }],
+      })
+      : url.includes("/movie/")
+      ? ok({
+        id: 504253,
+        title: "I Want to Eat Your Pancreas",
+        original_title: "x",
+        release_date: "2018-09-01",
+        runtime: 108,
+        genres: [{ id: 16 }],
+      })
+      : ok({
+        id: 60863,
+        name: "Haikyu!!",
+        original_name: "x",
+        genres: [{ id: 16 }],
+        seasons: [{
+          id: 82370,
+          season_number: 0,
+          name: "Specials",
+          episode_count: 9,
+          air_date: null,
+        }],
+      })
+  );
+  const tv = (await body(await t.get("op=work&kind=tv&id=60863"))).data;
+  eq(tv.kind, "series");
+  eq(tv.seasons[0], {
+    ref: { provider: "tmdb", kind: "season", id: "82370" },
+    number: 0,
+    title: "Specials",
+    episode_count: 9,
+    date: null,
+  });
+  const film = (await body(await t.get("op=work&kind=movie&id=504253"))).data;
+  eq([film.kind, film.runtime, film.animation], ["film", 108, true]);
+  const season = (await body(await t.get("op=season&id=100565&season=1"))).data;
+  eq(season.episodes[0], {
+    ref: { provider: "tmdb", kind: "episode", id: "2817899" },
+    number: 11,
+    title: "x",
+    date: "2021-06-19",
+    runtime: 24,
+    type: "mid_season",
+  });
+});
+
+Deno.test("signed-in callers only: missing, malformed and anonymous tokens get 401", async () => {
+  const t = setup();
+  for (const auth of [null, "Bearer nope", ANON, "Basic abc"]) {
+    const res = await t.get("op=search&query=x", auth);
+    eq(res.status, 401, `auth=${auth}`);
+    eq((await body(res)).error.code, "unauthenticated");
+  }
+  eq(t.calls.length, 0, "no upstream call without a signed-in caller");
+});
+
+Deno.test("invalid input is refused before any upstream call", async () => {
+  const t = setup();
+  const bad = [
+    "op=search&query=",
+    `op=search&query=${"a".repeat(101)}`,
+    "op=search&query=x&language=de-DE",
+    "op=search&query=x&language=fr-CA",
+    "op=work&kind=person&id=1",
+    "op=work&kind=tv&id=1/../../account",
+    "op=work&kind=tv&id=0",
+    "op=season&id=60863&season=-1",
+    "op=season&id=60863&season=1&language=fr-FR%26api_key%3Dx",
+    "op=delete",
+    "",
+  ];
+  for (const q of bad) {
+    const res = await t.get(q);
+    eq(res.status, 400, q);
+    eq((await body(res)).error.code, "invalid_request", q);
+  }
+  eq(t.calls.length, 0, "no TMDB address was built");
+  const post = await t.handler(
+    new Request("http://local/catalog?op=search&query=x", {
+      method: "POST",
+      headers: { authorization: USER },
+    }),
+  );
+  eq(post.status, 400);
+});
+
+Deno.test("search query is encoded, never spliced into the path", async () => {
+  const t = setup(() => ok({ results: [] }));
+  await t.get(`op=search&query=${encodeURIComponent("a&api_key=x/../")}`);
+  eq(
+    t.calls[0].url,
+    "https://api.themoviedb.org/3/search/multi?query=a%26api_key%3Dx%2F..%2F&include_adult=false&language=en-US",
+  );
+});
+
+Deno.test("upstream errors map to typed codes, with CORS and no-store", async () => {
+  const cases: [
+    () => Response | Promise<Response>,
+    number,
+    string,
+    string | null,
+  ][] = [
+    [() => new Response("{}", { status: 404 }), 404, "not_found", null],
+    [
+      () =>
+        new Response("{}", { status: 429, headers: { "retry-after": "3" } }),
+      429,
+      "quota_exceeded",
+      "3",
+    ],
+    [
+      () => new Response("boom", { status: 502 }),
+      503,
+      "upstream_unavailable",
+      null,
+    ],
+    [
+      () => Promise.reject(new TypeError("network")),
+      503,
+      "upstream_unavailable",
+      null,
+    ],
+    [
+      () => Promise.reject(new DOMException("t", "TimeoutError")),
+      504,
+      "upstream_timeout",
+      null,
+    ],
+  ];
+  for (const [reply, status, code, retryAfter] of cases) {
+    const t = setup(reply);
+    const res = await t.get("op=work&kind=tv&id=60863");
+    eq([res.status, (await body(res)).error.code], [status, code]);
+    eq(res.headers.get("retry-after"), retryAfter, code);
+    eq(res.headers.get("cache-control"), "no-store", code);
+    eq(res.headers.get("access-control-allow-origin"), "*", code);
+    eq(t.calls.length, 1, `${code}: one attempt, no server-side retry`);
+  }
+});
+
+Deno.test("no cache when TMDB gives no max-age", async () => {
+  const t = setup(() => ok({ results: [] }, {}));
+  eq(
+    (await t.get("op=search&query=x")).headers.get("cache-control"),
+    "no-store",
+  );
+});
+
+Deno.test("OPTIONS preflight answers with CORS and no upstream call", async () => {
+  const t = setup();
+  const res = await t.handler(
+    new Request("http://local/catalog", { method: "OPTIONS" }),
+  );
+  eq(res.status, 204);
+  eq(
+    res.headers.get("access-control-allow-headers"),
+    "authorization, x-client-info, apikey, content-type",
+  );
+  eq(t.calls.length, 0);
+});
+
+Deno.test("missing token is a server misconfiguration, never an upstream call", async () => {
+  const calls: string[] = [];
+  const h = createHandler({
+    token: undefined,
+    log: () => {},
+    fetch:
+      ((u: string) => (calls.push(u), Promise.resolve(ok({})))) as typeof fetch,
+  });
+  const res = await h(
+    new Request("http://local/catalog?op=search&query=x", {
+      headers: { authorization: USER },
+    }),
+  );
+  eq([res.status, (await body(res)).error.code, calls.length], [
+    500,
+    "misconfigured",
+    0,
+  ]);
+});
+
+Deno.test("the token never appears in a response or a log line", async () => {
+  const replies = [
+    () => ok({ results: [{ media_type: "tv", id: 1, name: TOKEN }] }),
+    () => new Response(`error with ${TOKEN}`, { status: 500 }),
+    () => Promise.reject(new Error(`failed ${TOKEN}`)),
+  ];
+  for (const reply of replies) {
+    const t = setup(reply);
+    const res = await t.get("op=search&query=x");
+    const text = await res.text() + JSON.stringify([...res.headers]);
+    const leaked = res.status !== 200 && text.includes(TOKEN);
+    eq(leaked, false, "error responses never echo upstream content");
+    eq(t.logs.some((l) => l.includes(TOKEN)), false, "logs carry codes only");
+  }
+});
+
+Deno.test("only TMDB is called", async () => {
+  const t = setup(() => ok({ results: [] }));
+  await t.get("op=search&query=x");
+  await t.get("op=work&kind=movie&id=1");
+  await t.get("op=season&id=1&season=2");
+  eq(
+    t.calls.every((c) => c.url.startsWith("https://api.themoviedb.org/3/")),
+    true,
+  );
+});

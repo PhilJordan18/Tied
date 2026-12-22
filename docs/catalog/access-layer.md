@@ -1,0 +1,97 @@
+# Catalog access layer
+
+Contract of the Supabase Edge Function `catalog`, [#32](https://github.com/PhilJordan18/Tied/issues/32), slice 1. Code: `supabase/functions/catalog/`.
+
+The function is the only path from the app to TMDB ([decision 0005](../decisions/0005-catalog-source.md)). It keeps the TMDB read token on the server and returns a small projection with the TMDB credit.
+
+**Slice 1 stores nothing.** Persistence into the tables of #72, with Tied ids and the 6-month refresh, is slice 2.
+
+## Call
+
+`GET {SUPABASE_URL}/functions/v1/catalog?op=…`, with `Authorization: Bearer <access token of a signed-in user>`.
+
+| `op` | Parameters | Returns |
+|---|---|---|
+| `search` | `query` (1 to 100 characters), `language` | Series and films matching the query; people are dropped |
+| `work` | `kind` (`tv` or `movie`), `id`, `language` | A series with its seasons, or a film |
+| `season` | `id` (the series), `season` (0 to 999; 0 = specials), `language` | The episodes of that season, with their `type` |
+
+`language` is the **language of titles**: `en-US` (default) or `fr-FR`. It is not a country. TMDB has no `fr-CA` titles and falls back to the original title (observed on 2026-12-22), so `fr-CA` is refused. A viewing country belongs to availability (#35).
+
+`id` and `season` are digits only. Every parameter is checked before any TMDB address is built; a bad one returns `invalid_request` and TMDB is never called.
+
+## Response
+
+```json
+{
+  "data": { ... },
+  "attribution": {
+    "source": "TMDB",
+    "notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    "link": "https://www.themoviedb.org",
+    "logo_rules": "https://www.themoviedb.org/about/logos-attribution"
+  }
+}
+```
+
+The app shows the credit wherever this data appears, and in About/Credits, with the approved TMDB logo bundled in the app, following `logo_rules` (`source-evaluation.md` §3.1).
+
+### Fields
+
+| Operation | Fields of `data` |
+|---|---|
+| `search` | `results[]`: `ref`, `kind` (`series` or `film`), `title`, `original_title`, `date`, `animation`, `poster_url` |
+| `work`, series | `ref`, `kind`, `title`, `original_title`, `date`, `animation`, `poster_url`, `seasons[]` (`ref`, `number`, `title`, `episode_count`, `date`) |
+| `work`, film | `ref`, `kind`, `title`, `original_title`, `date`, `runtime`, `animation`, `poster_url` |
+| `season` | `ref`, `number`, `episodes[]` (`ref`, `number`, `title`, `date`, `runtime`, `type`) |
+
+- **`ref`** is `{ "provider": "tmdb", "kind": "tv" | "movie" | "season" | "episode", "id": "…" }`. It is **opaque and provisional**: the app may send it back to this function, but it never shows it, never stores it as an identity, and never treats it as a Tied id. Slice 2 replaces it with Tied ids (`model.md` §6).
+- **`animation`** is `true` when TMDB lists the Animation genre. It tells apart the animated film `504253` from the live-action film `449132` (#29).
+- **`type`** is TMDB's `episode_type` (`standard`, `mid_season`, `finale`, …). It helps place a part boundary; it is not a Tied episode kind.
+- **`poster_url`** is a hot link to `image.tmdb.org`. No image is copied.
+- An absent value is `null`. No synopsis, cast or rating is returned.
+
+Every field is in `source-evaluation.md` §4.3 (*allowed to store*, 6 months at most). Slice 1 stores none of them.
+
+## Errors
+
+`{ "error": { "code": "…" } }`. No upstream body, header or token is ever echoed.
+
+| Code | HTTP | Cause | Client kind (#76) |
+|---|---|---|---|
+| `invalid_request` | 400 | Bad or missing parameter, wrong method | `refused` |
+| `unauthenticated` | 401 | No user session: missing token, or the anonymous key | `authExpired` |
+| `not_found` | 404 | TMDB has no such id | `notFound` |
+| `quota_exceeded` | 429 | TMDB rate limit. `Retry-After` is passed on. | `tooManyRequests`, never retried automatically |
+| `misconfigured` | 500 | The function has no TMDB token | `server` |
+| `upstream_unavailable` | 503 | TMDB 5xx or network failure | `server` |
+| `upstream_timeout` | 504 | TMDB did not answer within 2.5 s | `server` |
+
+**Time and retries**, agreed on [#76](https://github.com/PhilJordan18/Tied/issues/76#issuecomment-7938599618): one upstream attempt and no server-side retry. The client's `withRetry` owns retries within its 8 s budget.
+
+## Access and caching
+
+- **Signed-in users only.** The Supabase gateway checks the token's signature (`verify_jwt`, declared in `supabase/config.jsonc`). The function then requires `role = authenticated`, because the anonymous key also passes the gateway.
+- **CORS** headers are on every response, errors and the `OPTIONS` preflight included, so the web app can call it.
+- **`Cache-Control: private, max-age=<TMDB's own max-age>`** on success, and `no-store` on errors or when TMDB gives no `max-age`. Nothing is cached by shared caches, and nothing for longer than TMDB allows.
+
+## Running it locally
+
+The token stays in a file outside the repository, never in a command line or a log.
+
+```bash
+npx --yes supabase@3.4.0 start
+npx --yes supabase@3.4.0 functions serve catalog --env-file <file outside the repo with TMDB_READ_TOKEN=…>
+```
+
+Call it with the access token of a test user of the local stack.
+
+Tests, with a mocked TMDB and no network:
+
+```bash
+docker run --rm --network none -v "$PWD/supabase/functions:/fn" -w /fn denoland/deno:2.1.4 test --allow-env .
+```
+
+The same image runs `fmt --check .` and `lint .`. Deno 2.1.4 is the version the local Edge Runtime reports (`supabase-edge-runtime-1.79.5`).
+
+**Not deployed.** Slice 1 is local only. Philippe sets the secret and deploys the function on `tied-dev` himself, after the merge.
