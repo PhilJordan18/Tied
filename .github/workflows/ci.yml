@@ -17,9 +17,11 @@ permissions:
   contents: read
 
 # One run per pull request: a newer push replaces the older run of the same
-# pull request only. Runs on dev and main are never cancelled.
+# pull request only. A push to dev or main gets a group of its own: in a shared
+# group GitHub keeps one waiting run and cancels the others, even with
+# cancel-in-progress off, so close merges would go unchecked.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -35,6 +37,7 @@ jobs:
       ci: ${{ steps.classify.outputs.ci }}
       docs: ${{ steps.classify.outputs.docs }}
       dart: ${{ steps.classify.outputs.dart }}
+      functions: ${{ steps.classify.outputs.functions }}
       supabase: ${{ steps.classify.outputs.supabase }}
       android: ${{ steps.classify.outputs.android }}
       ios: ${{ steps.classify.outputs.ios }}
@@ -143,6 +146,25 @@ jobs:
           (cd "$RUNNER_TEMP/base" && flutter pub get)
           python3 tool/ci/plugin_sets.py "$RUNNER_TEMP/base" . | tee -a "$GITHUB_OUTPUT"
 
+  functions:
+    needs: changes
+    # Edge Functions: Deno only, no Supabase stack, no secret, no TMDB token.
+    if: needs.changes.outputs.functions == 'true' || needs.changes.outputs.ci == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Edge Functions
+        id: list
+        run: tool/ci/functions_check.sh --list >> "$GITHUB_OUTPUT"
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        if: steps.list.outputs.present == 'true'
+        with:
+          deno-version-file: supabase/functions/.dvmrc
+      - name: Format, lint, types and tests
+        if: steps.list.outputs.present == 'true'
+        run: tool/ci/functions_check.sh
+
   supabase:
     needs: changes
     # Migrations: only when supabase/ changed, or the CI itself (the job has to
@@ -203,7 +225,7 @@ jobs:
     # The single result of the run. Red if any job failed or was cancelled, or
     # if `changes` did not succeed. No run at all (for example a pull request
     # in conflict has no merge commit) means no `ci-ok`: absent is not green.
-    needs: [changes, docs, dart, supabase, android, ios]
+    needs: [changes, docs, dart, functions, supabase, android, ios]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

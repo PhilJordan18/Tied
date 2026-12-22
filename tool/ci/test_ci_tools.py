@@ -31,6 +31,9 @@ class ClassifyChanges(unittest.TestCase):
             'web/index.html': ['dart'],
             'pubspec.lock': ['dart', 'lock'],
             'supabase/migrations/20261201000000_initial.sql': ['supabase'],
+            'supabase/config.test.jsonc': ['supabase'],
+            'supabase/functions/catalog/index.ts': ['functions'],
+            'supabase/functions/.dvmrc': ['functions'],
             'android/app/build.gradle.kts': ['android'],
             'ios/Podfile': ['ios'],
             '.github/workflows/ci.yml': ['ci'],
@@ -61,7 +64,7 @@ class ClassifyChanges(unittest.TestCase):
         self.assertEqual(on(classify_changes.classify(['docs_old/file.txt', 'iosx/file'])), ['dart'])
 
     def test_everything_is_every_linux_check_and_leaves_ios_to_its_own_triggers(self):
-        self.assertEqual(on(classify_changes.everything()), ['android', 'ci', 'dart', 'docs', 'lock', 'supabase'])
+        self.assertEqual(on(classify_changes.everything()), ['android', 'ci', 'dart', 'docs', 'functions', 'lock', 'supabase'])
 
 
 class PluginSets(unittest.TestCase):
