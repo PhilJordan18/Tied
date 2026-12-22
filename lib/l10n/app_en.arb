@@ -519,7 +519,7 @@
   "@authExampleYou": {
     "description": "The reader, as a row of the example room on the sign-in page."
   },
-  "authExampleRoom": "Example: your group picks up at episode {episode}.",
+  "authExampleRoom": "Example: your room picks up at episode {episode}.",
   "@authExampleRoom": {
     "description": "Under the example room on the sign-in page: where the group resumes.",
     "placeholders": {
