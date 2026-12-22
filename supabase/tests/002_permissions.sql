@@ -108,6 +108,7 @@ SELECT set_eq(
     'call my_join_requests() -> TABLE(id uuid, room_name text, requested_at timestamp with time zone)',
     'call list_join_requests(uuid) -> TABLE(id uuid, display_name text, requested_at timestamp with time zone)',
     'call answer_join_request(uuid,boolean,text) -> TABLE(id uuid, outcome text)',
+    'call remove_member(uuid,uuid) -> TABLE(membership_id uuid, ended_at timestamp with time zone)',
     'call set_my_display_name(text) -> TABLE(id uuid, display_name text)',
     'call start_next_cycle(uuid,uuid) -> uuid',
     'call confirm_watch_session(uuid,uuid,text,uuid[],uuid[]) -> uuid',
