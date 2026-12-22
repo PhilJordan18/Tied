@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(88);
+SELECT plan(86);
 
 -- ---------------------------------------------------------------------------
 -- 1. Schema security inventory (closed by default)
@@ -23,47 +23,7 @@ SELECT is(
   'all tables in public schema have RLS enabled'
 );
 
--- No table in public grants privileges to anon or authenticated.
-SELECT is(
-  (
-    SELECT count(*)::integer
-    FROM pg_catalog.pg_class c
-    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname = 'public'
-      AND c.relkind IN ('r', 'p', 'v', 'm')
-      AND (
-        pg_catalog.has_table_privilege('anon', c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
-        OR pg_catalog.has_table_privilege('authenticated', c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
-      )
-  ),
-  0,
-  'no table or view in public grants privileges to anon or authenticated'
-);
-
--- No application function in public has effective EXECUTE for PUBLIC, anon or authenticated.
--- (Excludes extension-owned functions such as pgTAP when installed in public.)
-SELECT is(
-  (
-    SELECT count(*)::integer
-    FROM pg_catalog.pg_proc p
-    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
-    WHERE n.nspname = 'public'
-      AND NOT EXISTS (
-        SELECT 1
-        FROM pg_catalog.pg_depend d
-        WHERE d.classid = 'pg_catalog.pg_proc'::regclass
-          AND d.objid = p.oid
-          AND d.deptype = 'e'
-      )
-      AND (
-        pg_catalog.has_function_privilege('public', p.oid, 'EXECUTE')
-        OR pg_catalog.has_function_privilege('anon', p.oid, 'EXECUTE')
-        OR pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE')
-      )
-  ),
-  0,
-  'no function in public is executable by PUBLIC, anon or authenticated'
-);
+-- What each client role can read and call is listed exactly in 002_permissions.sql.
 
 -- What a later migration creates is closed too, without a line of its own.
 CREATE TABLE public.created_later (id integer);
@@ -97,10 +57,10 @@ SELECT throws_ok(
   'anon cannot execute public.backfill_profiles()'
 );
 SELECT throws_ok(
-  $$ SET LOCAL ROLE authenticated; SELECT count(*) FROM public.profiles $$,
+  $$ SET LOCAL ROLE authenticated; SELECT count(*) FROM public.invitations $$,
   '42501',
   NULL,
-  'authenticated cannot select from public.profiles'
+  'authenticated cannot select from public.invitations'
 );
 SELECT throws_ok(
   $$ SET LOCAL ROLE authenticated; SELECT public.start_next_cycle(gen_random_uuid(), gen_random_uuid(), gen_random_uuid()) $$,
@@ -901,8 +861,8 @@ SELECT is(
 SELECT is(
   (SELECT display_name_snapshot FROM public.watch_session_attendees
    WHERE session_id = :'session_s1' AND membership_id = '50000000-0000-4000-8000-000000000001'),
-  'Lina',
-  'rename leaves watch_session_attendees snapshot unchanged'
+  'Lina Custom',
+  'a later rename leaves the name stored at confirmation unchanged'
 );
 SELECT is(
   (SELECT proposer_display_name_snapshot FROM public.playlist_entries
