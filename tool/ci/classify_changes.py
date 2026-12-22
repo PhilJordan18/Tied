@@ -10,10 +10,12 @@ A path that matches no rule is `dart`: an unknown file gets the full check.
 """
 import sys
 
-CATEGORIES = ('ci', 'docs', 'supabase', 'android', 'ios', 'dart', 'lock')
+CATEGORIES = ('ci', 'docs', 'functions', 'supabase', 'android', 'ios', 'dart', 'lock')
 
 RULES = (
     ('ci', ('.github/workflows/', '.github/actions/', 'tool/ci/')),
+    # Before `supabase`: the replay of the migrations does not read the functions.
+    ('functions', ('supabase/functions/',)),
     ('supabase', ('supabase/',)),
     ('android', ('android/',)),
     ('ios', ('ios/',)),
