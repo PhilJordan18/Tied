@@ -67,7 +67,7 @@ Every field is in `source-evaluation.md` §4.3 (*allowed to store*, 6 months at 
 | `upstream_unavailable` | 503 | TMDB 5xx or network failure | `server` |
 | `upstream_timeout` | 504 | TMDB did not answer within 2.5 s | `server` |
 
-**Time and retries**, agreed on [#76](https://github.com/PhilJordan18/Tied/issues/76#issuecomment-7938599618): one upstream attempt and no server-side retry. The client's `withRetry` owns retries within its 8 s budget.
+**Time and retries**, agreed on [#76](https://github.com/PhilJordan18/Tied/issues/76#issuecomment-7938599618): one upstream attempt and no server-side retry; the client's `withRetry` owns retries within its 8 s budget. With a 2.5 s timeout per attempt and waits of 0.5 s and 2 s, three full attempts would take 10 s: so the 8 s budget allows one complete retry, and the second retry is cut after about 0.5 s. This is accepted (QA & Integration, 2026-12-22); lowering the timeout to 1.8 s would be needed for three complete attempts.
 
 ## Access and caching
 
