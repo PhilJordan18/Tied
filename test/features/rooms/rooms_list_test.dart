@@ -161,6 +161,11 @@ void main() {
       );
       expect(find.text(failureText(fr, DataFailure(kind))), findsOneWidget);
       expect(find.widgetWithText(FilledButton, action), findsOneWidget);
+      if (kind == FailureKind.authExpired) {
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+        expect(location(tester), startsWith('/sign-in'));
+      }
     });
   }
 
