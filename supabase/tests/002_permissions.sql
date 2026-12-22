@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(72);
+SELECT plan(73);
 
 -- ---------------------------------------------------------------------------
 -- 1. Inventory: the exact list of what client roles hold
@@ -415,6 +415,11 @@ SELECT is(
   pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000031', '99999999-0000-4000-8000-000000000000') $q$),
   '{"code": "22023", "message": "work_unavailable", "detail": "", "hint": ""}'::jsonb,
   'an unknown work gets a stable refusal, without a table name'
+);
+SELECT is(
+  pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000031', NULL) $q$),
+  pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000031', '99999999-0000-4000-8000-000000000000') $q$),
+  'a missing work gets the same refusal'
 );
 -- A closed admission of room A, for the comparison.
 INSERT INTO public.memberships (id, room_id, member_id, display_name_snapshot, started_at, ended_at, end_reason)

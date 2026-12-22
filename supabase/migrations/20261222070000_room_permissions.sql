@@ -564,8 +564,8 @@ AS $$
 BEGIN
   RETURN public.start_next_cycle(p_room_id, p_work_id, public.require_actor_id());
 EXCEPTION
-  -- The room exists by then: only the work can be missing.
-  WHEN foreign_key_violation THEN
+  -- The room exists by then: only the work can be unknown or missing.
+  WHEN foreign_key_violation OR not_null_violation THEN
     RAISE EXCEPTION 'work_unavailable' USING ERRCODE = 'invalid_parameter_value';
 END;
 $$;
