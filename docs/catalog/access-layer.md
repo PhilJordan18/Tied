@@ -55,23 +55,24 @@ Every field is in `source-evaluation.md` §4.3 (*allowed to store*, 6 months at 
 
 ## Errors
 
-`{ "error": { "code": "…" } }`. No upstream body, header or token is ever echoed.
+`{ "error": { "code": "…" } }`. No upstream body, header or token is ever echoed. Upstream calls refuse redirects, so the token never goes to another host.
 
 | Code | HTTP | Cause | Client kind (#76) |
 |---|---|---|---|
 | `invalid_request` | 400 | Bad or missing parameter, wrong method | `refused` |
 | `unauthenticated` | 401 | No user session: missing token, or the anonymous key | `authExpired` |
 | `not_found` | 404 | TMDB has no such id | `notFound` |
-| `quota_exceeded` | 429 | TMDB rate limit. `Retry-After` is passed on. | `tooManyRequests`, never retried automatically |
+| `quota_exceeded` | 429 | TMDB rate limit. `Retry-After` is passed on when it is a number of seconds. | `tooManyRequests`, never retried automatically |
 | `misconfigured` | 500 | The function has no TMDB token | `server` |
-| `upstream_unavailable` | 503 | TMDB 5xx or network failure | `server` |
+| `upstream_unavailable` | 503 | TMDB 5xx, network failure, a redirect, or TMDB refusing the server's token (401 or 403), which must not read as "sign in again" | `server` |
 | `upstream_timeout` | 504 | TMDB did not answer within 2.5 s | `server` |
 
 **Time and retries**, agreed on [#76](https://github.com/PhilJordan18/Tied/issues/76#issuecomment-7938599618): one upstream attempt and no server-side retry; the client's `withRetry` owns retries within its 8 s budget. With a 2.5 s timeout per attempt and waits of 0.5 s and 2 s, three full attempts would take 10 s: so the 8 s budget allows one complete retry, and the second retry is cut after about 0.5 s. This is accepted (QA & Integration, 2026-12-22); lowering the timeout to 1.8 s would be needed for three complete attempts.
 
 ## Access and caching
 
-- **Signed-in users only.** The Supabase gateway checks the token's signature (`verify_jwt`, declared in `supabase/config.jsonc`). The function then requires `role = authenticated`, because the anonymous key also passes the gateway.
+- **Signed-in users only.** The Supabase gateway checks the token's signature (`verify_jwt`, declared in `supabase/config.jsonc`). The function then requires `role = authenticated`, not an anonymous sign-in (`is_anonymous`), and an unexpired `exp`: the anonymous key also passes the gateway, and so does the service role, which is refused here too.
+- **`verify_jwt` must never be turned off for this function**, and it must not be deployed with `--no-verify-jwt`. The function reads the claims but does not check the signature itself: without the gateway, a forged token would be accepted. If `tied-dev` moves to asymmetric signing keys and the gateway check changes, slice 2 replaces this with a server-side user check.
 - **CORS** headers are on every response, errors and the `OPTIONS` preflight included, so the web app can call it.
 - **`Cache-Control: private, max-age=<TMDB's own max-age>`** on success, and `no-store` on errors or when TMDB gives no `max-age`. Nothing is cached by shared caches, and nothing for longer than TMDB allows.
 
@@ -89,9 +90,13 @@ Call it with the access token of a test user of the local stack.
 Tests, with a mocked TMDB and no network:
 
 ```bash
-docker run --rm --network none -v "$PWD/supabase/functions:/fn" -w /fn denoland/deno:2.1.4 test --allow-env .
+docker run --rm --network none -v "$PWD/supabase/functions:/fn" -w /fn --entrypoint deno denoland/deno:2.1.4 test .
 ```
 
-The same image runs `fmt --check .` and `lint .`. Deno 2.1.4 is the version the local Edge Runtime reports (`supabase-edge-runtime-1.79.5`).
+The same image runs `fmt --check .`, `lint .` and `check catalog/index.ts`; the tests need no permission. The version is in `supabase/functions/.dvmrc`, which CI reads (#75). Deno 2.1.4 is the version the local Edge Runtime reports (`supabase-edge-runtime-1.79.5`).
+
+## Known limits
+
+- **No per-user rate limit.** Every signed-in account shares the one TMDB token. If one account loops, every user gets `quota_exceeded`. To be set before sign-up opens beyond the test group: a limit per user, or a cache that serves repeated searches (slice 2).
 
 **Not deployed.** Slice 1 is local only. Philippe sets the secret and deploys the function on `tied-dev` himself, after the merge.

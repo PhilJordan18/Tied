@@ -17,10 +17,14 @@ function jwt(claims: Record<string, unknown>) {
     );
   return `Bearer ${b64({ alg: "HS256" })}.${b64(claims)}.c2ln`;
 }
-const USER = jwt({ role: "authenticated", sub: "u1" });
-const ANON = jwt({ role: "anon" });
+const EXP = Math.floor(Date.now() / 1000) + 3600;
+const USER = jwt({ role: "authenticated", sub: "u1", exp: EXP });
+const ANON = jwt({ role: "anon", exp: EXP });
+const SERVICE = jwt({ role: "service_role", exp: EXP });
+const GUEST = jwt({ role: "authenticated", is_anonymous: true, exp: EXP });
+const EXPIRED = jwt({ role: "authenticated", exp: EXP - 7200 });
 
-type Call = { url: string; auth: string | null };
+type Call = { url: string; auth: string | null; redirect?: string };
 
 function setup(
   reply: (url: string) => Response | Promise<Response> = () => ok({}),
@@ -34,6 +38,7 @@ function setup(
       calls.push({
         url: input,
         auth: new Headers(init?.headers).get("authorization"),
+        redirect: init?.redirect,
       });
       return Promise.resolve(reply(input));
     }) as typeof fetch,
@@ -107,6 +112,7 @@ Deno.test("search: projection, attribution, private cache within TMDB's max-age"
     "https://api.themoviedb.org/3/search/multi?query=haikyu&include_adult=false&language=fr-FR",
   );
   eq(t.calls[0].auth, `Bearer ${TOKEN}`, "token only in the header");
+  eq(t.calls[0].redirect, "error", "the token never follows a redirect");
 });
 
 Deno.test("work and season: series, film, episodes with their type", async () => {
@@ -171,7 +177,17 @@ Deno.test("work and season: series, film, episodes with their type", async () =>
 
 Deno.test("signed-in callers only: missing, malformed and anonymous tokens get 401", async () => {
   const t = setup();
-  for (const auth of [null, "Bearer nope", ANON, "Basic abc"]) {
+  for (
+    const auth of [
+      null,
+      "Bearer nope",
+      ANON,
+      SERVICE,
+      GUEST,
+      EXPIRED,
+      "Basic abc",
+    ]
+  ) {
     const res = await t.get("op=search&query=x", auth);
     eq(res.status, 401, `auth=${auth}`);
     eq((await body(res)).error.code, "unauthenticated");
@@ -232,6 +248,29 @@ Deno.test("upstream errors map to typed codes, with CORS and no-store", async ()
       429,
       "quota_exceeded",
       "3",
+    ],
+    [
+      () =>
+        new Response("{}", {
+          status: 429,
+          headers: { "retry-after": "Wed, x" },
+        }),
+      429,
+      "quota_exceeded",
+      null,
+    ],
+    // TMDB refusing the server's token is a Tied fault, never "sign in again".
+    [
+      () => new Response("{}", { status: 401 }),
+      503,
+      "upstream_unavailable",
+      null,
+    ],
+    [
+      () => new Response("{}", { status: 403 }),
+      503,
+      "upstream_unavailable",
+      null,
     ],
     [
       () => new Response("boom", { status: 502 }),

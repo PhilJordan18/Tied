@@ -83,7 +83,10 @@ function isAuthenticated(req: Request): boolean {
     const claims = JSON.parse(
       atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, "=")),
     );
-    return claims?.role === "authenticated";
+    // Anonymous sign-ins also carry role=authenticated; an expired token is
+    // refused even if the gateway's check is ever turned off.
+    return claims?.role === "authenticated" && claims?.is_anonymous !== true &&
+      typeof claims?.exp === "number" && claims.exp * 1000 > Date.now();
   } catch {
     return false;
   }
@@ -151,6 +154,8 @@ async function upstream(deps: Deps, path: string) {
         Accept: "application/json",
       },
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      // Never let the bearer token follow a redirect.
+      redirect: "error",
     });
   } catch (e) {
     const name = (e as Error)?.name;
@@ -164,7 +169,9 @@ async function upstream(deps: Deps, path: string) {
   if (res.status === 429) {
     throw new Failure(
       "quota_exceeded",
-      res.headers.get("retry-after") ?? undefined,
+      /^\d{1,6}$/.test(res.headers.get("retry-after") ?? "")
+        ? res.headers.get("retry-after")!
+        : undefined,
     );
   }
   if (!res.ok) throw new Failure("upstream_unavailable");
