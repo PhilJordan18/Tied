@@ -125,25 +125,57 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
 }
 
 /// Wraps a page so that Android's back button follows [back] first.
-class SystemBackScope extends StatelessWidget {
+class SystemBackScope extends StatefulWidget {
   const SystemBackScope({super.key, required this.back, required this.child});
 
   final SystemBack back;
   final Widget child;
 
   @override
+  State<SystemBackScope> createState() => _SystemBackScopeState();
+}
+
+class _SystemBackScopeState extends State<SystemBackScope> {
+  /// Whether the page has something of its own to close: see [BackCloses].
+  bool _held = false;
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: back,
+    listenable: widget.back,
     builder: (context, child) {
-      final target = back.target;
+      final target = widget.back.target;
       return PopScope<Object?>(
         canPop: target == null,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop && target != null) back.goTo(target);
+          if (!didPop && target != null && !_held) widget.back.goTo(target);
         },
         child: child!,
       );
     },
-    child: child,
+    child: widget.child,
   );
+}
+
+/// Back closes what the page shows before it leaves the page. A plain
+/// [PopScope] is not enough: the one of [SystemBackScope] answers the same
+/// press. One per page, around all of it.
+class BackCloses extends StatelessWidget {
+  const BackCloses({super.key, required this.onBack, required this.child});
+
+  /// Null when there is nothing to close.
+  final VoidCallback? onBack;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    context.findAncestorStateOfType<_SystemBackScopeState>()?._held =
+        onBack != null;
+    return PopScope<Object?>(
+      canPop: onBack == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) onBack?.call();
+      },
+      child: child,
+    );
+  }
 }

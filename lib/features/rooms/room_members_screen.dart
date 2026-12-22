@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/screens/placeholder_screen.dart' show BackLink, PageHeading;
+import '../../app/system_back.dart';
 import '../../components/big_form.dart' show ButtonStatus;
 import '../../components/member_avatars.dart';
 import '../../components/state_views.dart';
@@ -42,16 +43,12 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
   @override
   Widget build(BuildContext context) {
     watchLink();
-    return RoomLoader(
-      roomId: widget.roomId,
-      onRooms: widget.onRooms,
-      builder: (view) => PopScope<Object?>(
-        // Back closes the link before it leaves the page.
-        canPop: link == null,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop && link != null) closeLink();
-        },
-        child: _build(context, view),
+    return BackCloses(
+      onBack: link == null ? null : closeLink,
+      child: RoomLoader(
+        roomId: widget.roomId,
+        onRooms: widget.onRooms,
+        builder: (view) => _build(context, view),
       ),
     );
   }

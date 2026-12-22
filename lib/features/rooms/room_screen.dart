@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/screens/placeholder_screen.dart' show BackLink, PageHeading;
+import '../../app/system_back.dart';
 import '../../components/member_avatars.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/tied_focus_ring.dart';
@@ -61,10 +62,13 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
   @override
   Widget build(BuildContext context) {
     watchLink();
-    return RoomLoader(
-      roomId: widget.roomId,
-      onRooms: widget.onRooms,
-      builder: (view) => _build(context, view),
+    return BackCloses(
+      onBack: link == null ? null : closeLink,
+      child: RoomLoader(
+        roomId: widget.roomId,
+        onRooms: widget.onRooms,
+        builder: (view) => _build(context, view),
+      ),
     );
   }
 
@@ -100,94 +104,86 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
     return MediaQuery.removePadding(
       context: context,
       removeBottom: true,
-      child: PopScope<Object?>(
-        // Back closes the link before it leaves the room.
-        canPop: link == null,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop && this.link != null) closeLink();
-        },
-        child: SignInLayout(
-          knot: _motion,
-          back: link == null
-              ? BackLink(
-                  label: labels.shellBackLink(labels.shellRooms),
-                  semanticsLabel: labels.shellBackToRooms,
-                  color: color,
-                  onTap: widget.onRooms,
-                )
-              : BackLink(
-                  label: labels.shellBackLink(view.room.name),
-                  semanticsLabel: labels.roomBack(view.room.name),
-                  color: color,
-                  onTap: closeLink,
-                ),
-          form: KeyedSubtree(
-            key: _form,
-            child: link != null
-                ? buildLink(link)
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Wrap(
-                        spacing: TiedSpacing.lg,
-                        runSpacing: TiedSpacing.xs,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          PageHeading(title: view.room.name),
-                          MergeSemantics(
-                            child: Semantics(
-                              label: labels.roomSeeMembers,
-                              child: TiedFocusRing(
-                                child: TextButton(
-                                  key: const ValueKey('room-members'),
-                                  onPressed: widget.onMembers,
-                                  child: Wrap(
-                                    spacing: TiedSpacing.sm,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                      MemberAvatarStack(
-                                        size: 34,
-                                        ringColor: theme.colorScheme.surface,
-                                        members: [
-                                          for (final member in view.members)
-                                            (
-                                              name: member.displayName,
-                                              kind: member.id == view.viewer
-                                                  ? AvatarKind.viewer
-                                                  : AvatarKind.member,
-                                            ),
-                                        ],
-                                      ),
-                                      ExcludeSemantics(
-                                        child: Text(labels.membersTitle),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+      child: SignInLayout(
+        knot: _motion,
+        back: link == null
+            ? BackLink(
+                label: labels.shellBackLink(labels.shellRooms),
+                semanticsLabel: labels.shellBackToRooms,
+                color: color,
+                onTap: widget.onRooms,
+              )
+            : BackLink(
+                label: labels.shellBackLink(view.room.name),
+                semanticsLabel: labels.roomBack(view.room.name),
+                color: color,
+                onTap: closeLink,
+              ),
+        form: KeyedSubtree(
+          key: _form,
+          child: link != null
+              ? buildLink(link)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    PageHeading(title: view.room.name),
+                    const SizedBox(height: TiedSpacing.xs),
+                    MergeSemantics(
+                      child: Semantics(
+                        label: labels.roomSeeMembers,
+                        child: TiedFocusRing(
+                          child: TextButton(
+                            // The avatars start where the title does.
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.only(
+                                right: TiedSpacing.md,
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                      if (line != null) ...[
-                        const SizedBox(height: TiedSpacing.sm),
-                        Text(
-                          line,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                            key: const ValueKey('room-members'),
+                            onPressed: widget.onMembers,
+                            child: Wrap(
+                              spacing: TiedSpacing.sm,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                MemberAvatarStack(
+                                  size: 34,
+                                  ringColor: theme.colorScheme.surface,
+                                  members: [
+                                    for (final member in view.members)
+                                      (
+                                        name: member.displayName,
+                                        kind: member.id == view.viewer
+                                            ? AvatarKind.viewer
+                                            : AvatarKind.member,
+                                      ),
+                                  ],
+                                ),
+                                ExcludeSemantics(
+                                  child: Text(labels.membersTitle),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ],
-                      if (view.creator) ...[
-                        const SizedBox(height: TiedSpacing.xl),
-                        buildLinkProblem(),
-                        buildCreateLink(labels.roomInvite),
-                      ],
+                      ),
+                    ),
+                    if (line != null) ...[
+                      const SizedBox(height: TiedSpacing.sm),
+                      Text(
+                        line,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
                     ],
-                  ),
-          ),
+                    if (view.creator) ...[
+                      const SizedBox(height: TiedSpacing.xl),
+                      buildLinkProblem(),
+                      buildCreateLink(labels.roomInvite),
+                    ],
+                  ],
+                ),
         ),
       ),
     );
