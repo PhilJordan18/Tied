@@ -72,7 +72,7 @@ Every field is in `source-evaluation.md` §4.3 (*allowed to store*, 6 months at 
 ## Access and caching
 
 - **Signed-in users only.** The Supabase gateway checks the token's signature (`verify_jwt`, declared in `supabase/config.jsonc`). The function then requires `role = authenticated`, not an anonymous sign-in (`is_anonymous`), and an unexpired `exp`: the anonymous key also passes the gateway, and so does the service role, which is refused here too.
-- **`verify_jwt` must never be turned off for this function**, and it must not be deployed with `--no-verify-jwt`. The function reads the claims but does not check the signature itself: without the gateway, a forged token would be accepted. If `tied-dev` moves to asymmetric signing keys and the gateway check changes, slice 2 replaces this with a server-side user check.
+- **`verify_jwt` must never be turned off for this function**, and it must not be deployed with `--no-verify-jwt`. The function reads the claims but does not check the signature itself: without the gateway, a forged token would be accepted. `tied-dev` already publishes an ES256 signing key; the local gateway accepts a real ES256 session and refuses a forged one (QA & Integration, 2026-12-22). The same forged tokens are to be replayed on `tied-dev` after deployment.
 - **CORS** headers are on every response, errors and the `OPTIONS` preflight included, so the web app can call it.
 - **`Cache-Control: private, max-age=<TMDB's own max-age>`** on success, and `no-store` on errors or when TMDB gives no `max-age`. Nothing is cached by shared caches, and nothing for longer than TMDB allows.
 
