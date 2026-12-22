@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(23);
+SELECT plan(24);
 
 -- Lina created room A; Noah and Phil are members. Omar created room B. Max asks
 -- to join room A. Zoe is in no room. Ann signed in anonymously.
@@ -225,6 +225,13 @@ SELECT is(
   pg_temp.links(:'ra'),
   'ended live',
   'and leaves the new link live'
+);
+INSERT INTO public.memberships (room_id, member_id, display_name_snapshot, started_at, ended_at, end_reason)
+  VALUES (:'ra', '00000000-0000-4000-8000-000000000064', 'Zoe', now() - interval '1 day', clock_timestamp(), 'left');
+SELECT is(
+  pg_temp.ask('64', :'la2') -> 0 ->> 'state',
+  'waiting',
+  'someone who left by themselves can ask again with the same link'
 );
 SELECT pg_temp.ask('63', :'la2') -> 0 ->> 'request_id' AS qp \gset
 SELECT is(

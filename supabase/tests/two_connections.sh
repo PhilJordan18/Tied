@@ -46,7 +46,8 @@ DELETE FROM public.viewing_episode_coverage WHERE viewing_id IN (
 DELETE FROM public.viewings WHERE member_id IN (
   '90000000-0000-4000-8000-000000000001',
   '90000000-0000-4000-8000-000000000002',
-  '90000000-0000-4000-8000-000000000003'
+  '90000000-0000-4000-8000-000000000003',
+  '90000000-0000-4000-8000-000000000004'
 );
 DELETE FROM public.watch_session_attendees WHERE room_id IN (
   SELECT id FROM public.rooms WHERE creator_id = '90000000-0000-4000-8000-000000000001'
@@ -76,12 +77,14 @@ DELETE FROM public.works WHERE id = '91000000-0000-4000-8000-000000000001';
 DELETE FROM public.profiles WHERE id IN (
   '90000000-0000-4000-8000-000000000001',
   '90000000-0000-4000-8000-000000000002',
-  '90000000-0000-4000-8000-000000000003'
+  '90000000-0000-4000-8000-000000000003',
+  '90000000-0000-4000-8000-000000000004'
 );
 DELETE FROM auth.users WHERE id IN (
   '90000000-0000-4000-8000-000000000001',
   '90000000-0000-4000-8000-000000000002',
-  '90000000-0000-4000-8000-000000000003'
+  '90000000-0000-4000-8000-000000000003',
+  '90000000-0000-4000-8000-000000000004'
 );
 SQL
 }
@@ -137,7 +140,8 @@ INSERT INTO auth.users (id, email, raw_user_meta_data)
 VALUES
   ('90000000-0000-4000-8000-000000000001', 'tc-creator@example.test', '{"display_name":"Creator"}'::jsonb),
   ('90000000-0000-4000-8000-000000000002', 'tc-member@example.test', '{"display_name":"Member"}'::jsonb),
-  ('90000000-0000-4000-8000-000000000003', 'tc-guest@example.test', '{"display_name":"Guest"}'::jsonb);
+  ('90000000-0000-4000-8000-000000000003', 'tc-guest@example.test', '{"display_name":"Guest"}'::jsonb),
+  ('90000000-0000-4000-8000-000000000004', 'tc-noname@example.test', '{}'::jsonb);
 
 INSERT INTO public.works (id, kind, title)
 VALUES ('91000000-0000-4000-8000-000000000001', 'series', 'Concurrency Series');
@@ -273,6 +277,7 @@ echo "PASS: both calls waited, were refused, and created nothing."
 
 echo "[8/9] Test: requests to join, seven races on seven rooms, side by side..."
 as_guest="SET request.jwt.claims = '{\"sub\":\"90000000-0000-4000-8000-000000000003\"}'; SET request.jwt.claim.sub = '90000000-0000-4000-8000-000000000003';"
+as_nameless="SET request.jwt.claims = '{\"sub\":\"90000000-0000-4000-8000-000000000004\"}'; SET request.jwt.claim.sub = '90000000-0000-4000-8000-000000000004';"
 for race in accept refuse archive unlink ask unlink_ask accept_unlink; do
   declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('$race-$run_id', '$race');")"
   room_id="room_$race"
@@ -289,6 +294,8 @@ answer() { echo "SELECT outcome FROM public.answer_join_request('$1', $2, 'Guest
 ask="SELECT request_id FROM public.request_to_join('$token_ask');"
 unlink() { echo "SELECT id FROM public.revoke_invitation('$1');"; }
 
+second_ask=$(mktemp)
+trap 'cleanup; rm -f "$second_ask"' EXIT
 pids=()
 hold "$as_creator" "$(answer "$request_accept" true)" & pids+=($!)
 hold "$as_creator" "$(answer "$request_refuse" false)" & pids+=($!)
@@ -304,9 +311,10 @@ expect_refused "room_archived" "$as_creator $(answer "$request_archive" true)" &
 expect_refused "join_request_closed" "$as_creator $(answer "$request_unlink" true)" & pids+=($!)
 expect_refused "invitation_unavailable" "$as_guest SELECT state FROM public.request_to_join('$token_unlink_ask');" & pids+=($!)
 expect_waited "$as_creator $(unlink "$link_accept_unlink")" >/dev/null & pids+=($!)
+# Started before the next check, which can be slow: it has to find the room locked.
+expect_waited "$as_guest $ask" > "$second_ask" & pids+=($!)
 # Not the creator: refused while the room is locked, without waiting for it.
 at_once=$(psql_exec -c "SET lock_timeout = '200ms'; $as_guest $(answer "$request_accept" true)" 2>&1 || true)
-second=$(expect_waited "$as_guest $ask")
 for pid in "${pids[@]}"; do wait "$pid"; done
 case "$at_once" in
   *room_unavailable*) ;;
@@ -317,16 +325,21 @@ if [ "$found" != "accept:accepted:1 accept_unlink:accepted:1 archive:closed:0 as
   echo "FAIL: unexpected requests and arrivals: $found"
   exit 1
 fi
-if [ "$second" != "$(psql_exec -c "SELECT id FROM public.join_requests WHERE room_id = '$room_ask';")" ]; then
+if [ "$(cat "$second_ask")" != "$(psql_exec -c "SELECT id FROM public.join_requests WHERE room_id = '$room_ask';")" ]; then
   echo "FAIL: the same request sent twice returned two requests"
   exit 1
 fi
-# Refused, with a link still live: the check comes before the lock.
+# Refused, or without a name, with a link still live: the check comes before the lock.
 hold "" "SELECT 1 FROM public.rooms WHERE id = '$room_refuse' FOR UPDATE;" &
 p1=$!
 sleep 1
 at_once=$(psql_exec -c "SET lock_timeout = '200ms'; $as_guest SELECT state FROM public.request_to_join('$token_refuse');" 2>&1 || true)
+nameless=$(psql_exec -c "SET lock_timeout = '200ms'; $as_nameless SELECT state FROM public.request_to_join('$token_refuse');" 2>&1 || true)
 wait "$p1"
+case "$nameless" in
+  *display_name_required*) ;;
+  *) echo "FAIL: someone without a name should be answered at once, got: $nameless"; exit 1 ;;
+esac
 case "$at_once" in
   *invitation_unavailable*) ;;
   *) echo "FAIL: a refused person should be answered at once, got: $at_once"; exit 1 ;;
