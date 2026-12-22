@@ -9,6 +9,7 @@ class FixtureControls {
 
   final Duration delay;
 
-  /// Thrown by every repository call when not null.
+  /// Makes every repository call fail when not null, as the `cause` of a
+  /// `DataFailure`.
   final Object? failure;
 }
