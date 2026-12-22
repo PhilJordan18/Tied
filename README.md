@@ -154,13 +154,18 @@ Each line says who ran what, where. A CI runner, a Mac and a physical device are
 | Static analysis | `flutter analyze`: no issues | Agent session (Claude) | macOS 15.7.9 x86_64, Flutter 3.50.1 / Dart 3.14.0 | `917f6ab` |
 | Unit / widget | `flutter test`: 1 passed | Agent session (Claude) | same | `917f6ab` |
 | Web build | `flutter build web`: built `build/web` (not opened in a browser) | Agent session (Claude) | same | `917f6ab` |
-| Web in a browser | Not validated yet | — | — | — |
-| Android emulator or device | Not validated yet | — | — | — |
-| Physical iPhone | Not validated yet | — | — | — |
+| iOS simulator | Built, launched; a mode chosen in Appearance kept after killing and relaunching; tab change works ([#78](https://github.com/PhilJordan18/Tied/issues/78#issuecomment-7856993126)) | Platform validation session (Claude) | Intel Mac, iPhone 16e, iOS 26.3.1 | `4805fd6`, `dae4014` |
+| Web, Chromium engine | Local static server: mode applied at once, kept after reload, focus ring visible with Tab ([#78](https://github.com/PhilJordan18/Tied/issues/78#issuecomment-7825336452)) | Platform validation session (Claude) | Claude desktop built-in browser (Chromium 156) | `4805fd6` |
+| Web, Safari | Same journey: pass ([#78](https://github.com/PhilJordan18/Tied/issues/78#issuecomment-7825612203)) | Philippe | Safari 27.2, Intel Mac | `4805fd6` |
+| Web, Brave | Mode applied at once; interface in French from the browser language | Philippe | Brave 1.101.66 (Chromium 159) | `4805fd6` |
+| Web, Chrome | Not run: Chrome not installed; Philippe decided Safari plus a Chromium-engine browser stand in for it ([#78](https://github.com/PhilJordan18/Tied/issues/78#issuecomment-7825706683)) | — | — | — |
+| Android build | `flutter build apk --debug`: pass | Platform validation session (Claude) | Intel Mac, AGP 9.3.1, Gradle 9.5.0, JDK 25 | `dae4014` |
+| Android emulator | Home shown and tabs work **with Impeller turned off only** (diagnostic launch flag); with Impeller, the default, no frame: the emulator's graphics emulation fails on this Mac (`Failed to find ColorBuffer`, also without Tied running). Impeller on Android not verified ([#78](https://github.com/PhilJordan18/Tied/issues/78#issuecomment-7856993126)) | Platform validation session (Claude) | Intel Mac, emulator 37.3.10, API 36 x86_64 | `dae4014` |
+| Physical iPhone | Release build signed with the project's development team (no paid account bought); launched after the developer profile was trusted on the phone; mode and language kept after closing and reopening ([#78](https://github.com/PhilJordan18/Tied/issues/78#issuecomment-7931361247)) | Session (build, launch); Philippe (journey on the phone) | iPhone 12, iOS 26.5, USB | `dae4014` |
 | Supabase local reset, disposable-stack isolation and live probe | Passed: local and disposable resets, local stack untouched by the disposable reset, probe HTTP 200 then `request failed` with the stack stopped; see the [replay of 2026-12-16](https://github.com/PhilJordan18/Tied/issues/71#issuecomment-7761027750) | QA & Integration session (Claude) | Intel Mac, Docker 29.9.2, Supabase CLI 3.4.0, iPhone 16e simulator (iOS 26.3) | `c18e87e` |
 | CI runner | Workflow `ci`: runs recorded in [#90](https://github.com/PhilJordan18/Tied/pull/90); the result of a change is its `ci-ok` check | GitHub Actions | `ubuntu-26.04`, `macos-26-arm64` for iOS | see the run |
 
-Remaining baseline validations are tracked in [#78](https://github.com/PhilJordan18/Tied/issues/78).
+Not verified yet: Impeller on Android (no real device here), Chrome itself, a reload on a web path (hosted web, [#77](https://github.com/PhilJordan18/Tied/issues/77)), iPad, Android on a device. Details in [#78](https://github.com/PhilJordan18/Tied/issues/78).
 
 ## Working on Tied
 
