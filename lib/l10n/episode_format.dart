@@ -20,20 +20,23 @@ extension EpisodeFormat on AppLocalizations {
 
   /// Episode numbers in any order, written as runs: 6, 7, 8, 9 gives
   /// "6 à 9"; 4, 7 gives "4 et 7"; 2, 6, 7, 8 gives "2 et 6 à 8".
-  String episodeNumbers(Iterable<int> episodes) {
+  String episodeNumbers(Iterable<int> episodes) =>
+      _numbers(episodes, episodeSpan);
+
+  /// [episodeNumbers] as it is said aloud: "6 to 9", where the en dash of
+  /// "6–9" has no reliable spoken form.
+  String episodeNumbersSpoken(Iterable<int> episodes) => _numbers(
+    episodes,
+    (first, last) => first == last ? '$first' : episodeRangeSpoken(first, last),
+  );
+
+  String _numbers(Iterable<int> episodes, String Function(int, int) span) {
     final sorted = episodes.toSet().toList()..sort();
     final runs = <String>[];
     var start = 0;
     for (var i = 1; i <= sorted.length; i++) {
       if (i == sorted.length || sorted[i] != sorted[i - 1] + 1) {
-        // Two neighbours are a list, three or more a range.
-        if (i - start == 2) {
-          runs
-            ..add('${sorted[start]}')
-            ..add('${sorted[i - 1]}');
-        } else {
-          runs.add(episodeSpan(sorted[start], sorted[i - 1]));
-        }
+        runs.add(span(sorted[start], sorted[i - 1]));
         start = i;
       }
     }

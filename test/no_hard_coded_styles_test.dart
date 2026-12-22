@@ -58,7 +58,7 @@ void main() {
   test('no screen under lib/features/ or lib/app/ hard-codes a colour or a '
       'text style', () {
     final files = [
-      for (final directory in ['lib/features', 'lib/app'])
+      for (final directory in ['lib/features', 'lib/app', 'lib/components'])
         ...Directory(directory)
             .listSync(recursive: true)
             .whereType<File>()

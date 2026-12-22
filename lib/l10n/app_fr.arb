@@ -90,5 +90,21 @@
   "signInTitle": "Connexion",
   "signInSampleBody": "La connexion arrive bientôt. En attendant, cette version utilise des données d’exemple.",
   "signInSampleAction": "Continuer avec les données d’exemple",
-  "signInUnavailableBody": "La connexion n’est pas encore disponible dans cette version."
+  "signInUnavailableBody": "La connexion n’est pas encore disponible dans cette version.",
+  "episodeRangeSpoken": "{first} à {last}",
+  "stateOfflineTitle": "Tu es hors ligne",
+  "stateOfflineBody": "Vérifie ta connexion, puis réessaie.",
+  "availabilityKnown": "Offre connue",
+  "availabilityUnknown": "Non renseigné",
+  "availabilityNone": "Aucune offre",
+  "roomsLoadError": "Les salons n’ont pas pu être chargés",
+  "roomsEmptyTitle": "Aucun salon pour l’instant",
+  "roomsEmptyBody": "Les salons que tu crées ou rejoins apparaîtront ici.",
+  "roomNothingPlaying": "Aucun titre en cours",
+  "membersLabel": "Membres : {names}",
+  "memberYou": "{name} (toi)",
+  "membersMore": "+{count}",
+  "membersMoreSpoken": "{count} de plus",
+  "memberAbsent": "{name} (absent)",
+  "availabilityUnknownSpoken": "Disponibilité non renseignée"
 }
