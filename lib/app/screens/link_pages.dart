@@ -3,11 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../components/state_views.dart';
 import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
 import '../../data/rooms_repository.dart';
 import '../../features/auth/sign_in_screen.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
 import '../shell_strings.dart';
@@ -59,15 +61,26 @@ class RoomPage extends ConsumerWidget {
             ),
           ),
           // The error itself is for developers; the page says it in words.
-          error: (_, _) => PlaceholderScreen(
+          error: (error, _) => PlaceholderScreen(
             back: back,
             title: labels.loadErrorTitle,
-            body: labels.loadErrorBody,
+            body: failureText(labels, error),
             children: [
-              _Action(
-                label: labels.loadErrorRetry,
-                onPressed: () => ref.invalidate(_roomForViewerProvider(roomId)),
-              ),
+              switch (failureAction(error)) {
+                FailureAction.retry => _Action(
+                  label: labels.loadErrorRetry,
+                  onPressed: () =>
+                      ref.invalidate(_roomForViewerProvider(roomId)),
+                ),
+                FailureAction.signIn => _Action(
+                  label: labels.errorSignInAgain,
+                  onPressed: () => ref.read(authClientProvider).signOut(),
+                ),
+                FailureAction.leave => _Action(
+                  label: labels.noAccessAction,
+                  onPressed: onRooms,
+                ),
+              },
             ],
           ),
           data: (room) => room == null

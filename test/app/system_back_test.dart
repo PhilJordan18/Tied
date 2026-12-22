@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tied/data/data_errors.dart';
+import 'package:tied/data/fixtures/fixture_controls.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/session/session_gate.dart';
@@ -23,6 +25,7 @@ Future<void> _open(
   WidgetTester tester, {
   String location = '/',
   SessionGate? session,
+  FixtureControls? controls,
 }) async {
   _handlesBack = null;
   _left = false;
@@ -43,6 +46,7 @@ Future<void> _open(
     language: AppLanguage.fr,
     location: location,
     session: session ?? MemorySessionGate(Fx.phil),
+    controls: controls,
   );
 }
 
@@ -160,6 +164,25 @@ void main() {
     await _back(tester);
     expect(_left, isTrue);
     expect(location(tester), '/my-list');
+  }, variant: _android);
+
+  testWidgets('leaving a failed Rooms page for Home: back closes the app', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      location: '/discover',
+      controls: const FixtureControls(
+        failure: DataFailure(FailureKind.refused),
+      ),
+    );
+    await _link(tester, '/rooms');
+    await tester.tap(find.text('Aller à l’accueil'));
+    await tester.pumpAndSettle();
+    expect(location(tester), '/');
+    await _back(tester);
+    expect(_left, isTrue);
+    expect(location(tester), '/', reason: 'neither Rooms nor Discover');
   }, variant: _android);
 
   testWidgets('a dialog closes before the page is left', (tester) async {

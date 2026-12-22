@@ -95,7 +95,7 @@ Board `HF-Invitation`. Rules: [notes](notes.md#invitation).
 | Frame | Shows | Image | Issues |
 |---|---|---|---|
 | 1 | Invitation link opened on the web, signed out (Noah) | [invitation-1.png](screens/invitation-1.png) | #17, #9 |
-| 2 | Sign-in, only when needed | [invitation-2.png](screens/invitation-2.png) | #14, #17 |
+| 2 | Sign-in, only when needed. **Replaced in the app**: see [Sign-in and logo](notes.md#sign-in-and-logo) | [invitation-2.png](screens/invitation-2.png) | #14, #17 |
 | 3 | Arrival in the room after sign-in | [invitation-3.png](screens/invitation-3.png) | #17, #19 |
 | 4 | Expired or revoked link: one message that reveals nothing about the room | [invitation-4.png](screens/invitation-4.png) | #18 |
 
@@ -230,8 +230,8 @@ Issues: #6 (shared components and states), #5 (tokens), #8 (FR and EN labels, li
 |---|---|
 | Empty | First launch ([home-2](screens/home-2.png)); empty card ([components-10](screens/components-10.png)) |
 | Loading | Poster and text skeletons ([components-7](screens/components-7.png), [components-10](screens/components-10.png)); session saving ([session-states-2](screens/session-states-2.png)) |
-| Error and retry | Session not saved, then saved once ([session-states-3](screens/session-states-3.png), [session-states-4](screens/session-states-4.png)); error card with retry ([components-10](screens/components-10.png)) |
-| Offline | Wireframe only ([P1](screens/wf-p1-home.png)). The session draft kept on the device is drawn ([session-states-3](screens/session-states-3.png)) |
+| Error and its action (retry only where it helps: [rule](notes.md#10-carte-et-états--card-and-states)) | Session not saved, then saved once ([session-states-3](screens/session-states-3.png), [session-states-4](screens/session-states-4.png)); error card with retry ([components-10](screens/components-10.png)) |
+| Offline | Wireframe only ([P1](screens/wf-p1-home.png)). The app cannot know that the device is offline: it says that Tied cannot be reached (#76). The session draft kept on the device is drawn ([session-states-3](screens/session-states-3.png)) |
 | Unknown availability | [countries-3](screens/countries-3.png), [countries-4](screens/countries-4.png), [countries-5](screens/countries-5.png); dashed chip ([components-9](screens/components-9.png)) |
 | Confirmed unavailable | [countries-4](screens/countries-4.png), never merged with unknown |
 | Expired or revoked invitation | [invitation-4](screens/invitation-4.png) |

@@ -105,7 +105,11 @@ GoRouter createAppRouter({
                   path: destination.path,
                   builder: (context, state) {
                     if (destination == AppDestination.rooms) {
-                      return scoped(const RoomsListScreen());
+                      return scoped(
+                        RoomsListScreen(
+                          onHome: () => context.go(AppPaths.home),
+                        ),
+                      );
                     }
                     final labels = AppLocalizations.of(context);
                     return scoped(

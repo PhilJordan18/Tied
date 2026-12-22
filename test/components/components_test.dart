@@ -53,6 +53,9 @@ void main() {
         AsyncStateView<List<int>>(
           value: value,
           onRetry: onRetry ?? () {},
+          onSignIn: () {},
+          leaveLabel: 'Leave',
+          onLeave: () {},
           errorTitle: 'Failed title',
           isEmpty: (items) => items.isEmpty,
           empty: const StateCard.empty(title: 'Empty title'),

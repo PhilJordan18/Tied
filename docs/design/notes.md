@@ -39,13 +39,23 @@ Canvas board `HF-Invitation` — « L2 · Invitation ».
 1. **This scene happens earlier than the Haikyu!! scenario:** the room has two members and resumes at episode 1. Same people and room.
 2. **Frame 1 is public.** It shows only the room name, the inviter's display name, member names and the current title. No history, no ratings. Join continues on the web; the app is offered, never forced.
 3. **The invitation stays on screen through sign-in** (frame 2 banner) and must survive email confirmation and a change of device. To verify in the integrated app.
-4. **Sign-in method is not decided (#13).** The two buttons are placeholders for "an identity and a display name"; do not read a provider choice into them.
+4. **Sign-in is an e-mail code (#13, #14), and frame 2 is replaced** by the page described in [Sign-in and logo](#sign-in-and-logo). Its two buttons were placeholders. The invitation banner of frame 2 is not built yet (#17).
 5. **Landing is the room**, not Home and not a tutorial. The welcome card leaves on first interaction.
 6. **Assumption to confirm.** Episodes confirmed before someone joined are not "to catch up" for them; they may declare their own progress.
 7. **Expired and revoked share one message** and show no room name, so an outsider learns nothing about the room.
 8. **Already a member** (link opens the room directly, room list one level up) is still wireframe only: P2, frame 4.
 9. **Maps to:** #16 create a room and link, #17 accept in browser or app and return after sign-in, #18 edge cases, #14 sign-in and persistent session, #9 deep links, #19 several rooms.
-10. **FR · EN.** Phil t'invite dans « … » · Phil invites you to "…" — Rejoindre le salon · Join the room — Ouvrir dans l'app · Open in the app — Ce n'est pas pour moi · Not for me — Recevoir un lien de connexion · Get a sign-in link (placeholder until #13) — Ce lien n'est plus valable · This link is no longer valid.
+10. **FR · EN.** Phil t'invite dans « … » · Phil invites you to "…" — Rejoindre le salon · Join the room — Ouvrir dans l'app · Open in the app — Ce n'est pas pour moi · Not for me — Recevoir un code · Get a code — Ce lien n'est plus valable · This link is no longer valid.
+
+## Sign-in and logo
+
+No board: designed in the app for #14 and approved by Philippe on 2026-12-21. The code is the reference.
+
+1. **The knot is Tied's logo:** two ribbons, one from the left and one from the top, tied together (`lib/components/tied_knot.dart`). It uses palette roles only, so it exists in the seven modes: accent for the ground, `onAccent` and `onSurface` for the ribbons. In Noir et blanc the second ribbon takes `onSurfaceMuted`, because the accent is white. App icon, favicon and launch screen are not made yet.
+2. **A bare page.** The knot and the form, nothing else: beside each other with room for two panes, the knot above the form otherwise. No example, no promise, no provider button.
+3. **The knot ties itself once** when the page opens (under 5 s), then answers what happens: a light runs along the ribbons during a request, a recoil on a refused code, a lock on success. The form can be used from the first frame. At rest nothing moves.
+4. **Less motion:** read both `disableAnimations` and `reduceMotion`, because iOS sets only the second. The page is then finished at once.
+5. **Motion never carries a state alone:** the button says it in words ("Vérification…"), and the error is written.
 
 ## Discovery and title page (86)
 
@@ -354,7 +364,7 @@ Canvas board `HF-Composants` — « L2 · Composants ».
 - **Three surfaces, three meanings.** Filled = content. Solid outline = a summary or a confirmed fact. Dashed outline = unknown, optional or not saved yet.
 - **Empty.** Says what is missing and offers the one action that fills it. No illustration is required.
 - **Loading.** Skeleton rows the size of the content; after 8 seconds, switch to the error state.
-- **Error.** Names the state of the data before the cause, keeps what was typed, and always offers "Réessayer · Try again" (#6).
+- **Error.** Names the state of the data before the cause, keeps what was typed, and offers one action. "Réessayer · Try again" only where it can help; an expired session offers "Se reconnecter · Sign in again", and something missing or refused offers a way out. Decided by Philippe on 2026-12-21; the board still shows "Réessayer" everywhere. The table by kind of error is in [lib/data/README.md](../../lib/data/README.md) (#6, #76).
 
 ### 11. Lignes de choix · Choice rows
 
