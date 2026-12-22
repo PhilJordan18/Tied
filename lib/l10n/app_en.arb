@@ -464,14 +464,6 @@
       }
     }
   },
-  "stateOfflineTitle": "You’re offline",
-  "@stateOfflineTitle": {
-    "description": "Heading of the state shown when the device has no connection. Informal address in French (tu)."
-  },
-  "stateOfflineBody": "Check your connection, then try again.",
-  "@stateOfflineBody": {
-    "description": "Body under stateOfflineTitle. Informal address in French (tu)."
-  },
   "availabilityKnown": "Known offer",
   "@availabilityKnown": {
     "description": "Tag on a title: a service offers it in the person's viewing country."

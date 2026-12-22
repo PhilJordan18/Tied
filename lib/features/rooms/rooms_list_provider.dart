@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../components/member_avatars.dart';
-import '../../components/state_views.dart' show loadingLimit;
+import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
+import '../../data/retry.dart' show operationBudget;
 
 /// What the Rooms tab shows of one room.
 typedef RoomSummary = ({
@@ -23,7 +24,11 @@ typedef RoomSummary = ({
 
 /// The rooms of the signed-in member, read-only (#6).
 final roomsListProvider = FutureProvider.autoDispose<List<RoomSummary>>(
-  (ref) => _load(ref).timeout(loadingLimit),
+  // The limit is for the whole list, which takes several calls.
+  (ref) => _load(ref).timeout(
+    operationBudget,
+    onTimeout: () => throw const DataFailure(FailureKind.timeout),
+  ),
   // Nothing is retried behind the person's back: the page has a button.
   retry: (_, _) => null,
 );
@@ -36,17 +41,21 @@ Future<List<RoomSummary>> _load(Ref ref) async {
   final sessions = ref.watch(sessionsRepositoryProvider);
   final catalog = ref.watch(catalogRepositoryProvider);
 
-  final (rooms, catchUps) = await (
-    roomsRepository.rooms(viewer),
-    sessions.catchUps(viewer),
-  ).wait;
+  // `Future.wait` lets the DataFailure of a call through; `.wait` on a record
+  // would wrap it, and its cause would read as unexpected.
+  final roomsCall = roomsRepository.rooms(viewer);
+  final catchUpsCall = sessions.catchUps(viewer);
+  await Future.wait([roomsCall, catchUpsCall]);
+  final rooms = await roomsCall;
+  final catchUps = await catchUpsCall;
   return Future.wait([
     for (final room in rooms)
       () async {
-        final (members, playlist) = await (
-          roomsRepository.members(room.id),
-          playlists.playlist(room.id),
-        ).wait;
+        final membersCall = roomsRepository.members(room.id);
+        final playlistCall = playlists.playlist(room.id);
+        await Future.wait([membersCall, playlistCall]);
+        final members = await membersCall;
+        final playlist = await playlistCall;
         final titleId = playlist.firstOrNull?.titleId;
         final title = titleId == null ? null : await catalog.title(titleId);
         final resume = title == null || title.episodeCount == 1
