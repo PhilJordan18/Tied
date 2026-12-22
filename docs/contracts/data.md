@@ -38,6 +38,15 @@ An operation checks its caller before it answers anything else, a replayed reque
 
 Enable RLS on every table in the exposed schema and deny client table operations until #73. Revoke execution of every function in that schema from PUBLIC, anon and authenticated (including default privileges for migration owners). Lock down privileged functions and use schema-qualified dependencies and a safe search path. Grant only explicit operations after review in #73. Resolve the actor from Auth and validate references server-side. Archived rooms permit otherwise authorized reads; reject room-scoped mutations, including renames, membership and invitation changes, playlist changes, new cycles, confirmations and catch-up attachments. Archive lifecycle is #66.
 
+**What #73 opens** (`20261222070000_room_permissions.sql`). The exact list of columns and functions is asserted by `supabase/tests/002_permissions.sql`; a card that opens something else adds it there.
+
+- **Tables**: the client role reads named columns only, filtered by row policies. A client names its columns; `select=*` is refused. No client role writes a table, and nobody without a session reads anything.
+- **Reads that need more than the caller's own rows**: `list_room_members`, `get_cycle_progress`, `get_cycle_resume`.
+- **Writes**: `set_my_display_name`, `start_next_cycle`, `confirm_watch_session`, `record_solo_viewing`. The caller comes from Auth. The versions that take a caller ID are never granted.
+- **Names**: the current profile name for people in the room now; the stored name for past sessions and proposals.
+- **Anonymous sign-ins** are refused everywhere, although Auth gives them the same role as a signed-in person.
+- **Stable refusals**: `not_authenticated`, `room_unavailable`, `room_archived`, `cycle_closed`, `display_name_invalid`, `invalid_attendee_admission`, `invalid_session_episodes`, `invalid_solo_episodes`, `episodes_required`, `attendees_required`, `confirmation_key_conflict`, `request_key_conflict`. The message starts with this code. An invalid admission or episode ID gets one answer, whatever makes it invalid.
+
 | Surface | Intended readers | Intended writers |
 | --- | --- | --- |
 | Profile | Owner reads private profile. Active room peers see only the display name needed in their shared room. | Owner updates editable fields. Server provisioning and backfill own profile creation. |
