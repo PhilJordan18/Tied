@@ -1,9 +1,11 @@
 import 'dart:ui' show Locale, Size;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tied/app/adaptive_shell.dart';
 import 'package:tied/app/tied_app.dart';
+import 'package:tied/data/retry.dart';
 import 'package:tied/main.dart' as entry;
 
 import 'app/support.dart';
@@ -23,6 +25,9 @@ void main() {
     expect(find.byType(AdaptiveShell), findsOneWidget);
     expect(location(tester), '/');
     expect(bar, findsOneWidget);
+    // #76: Riverpod must not retry behind the screen's back.
+    final scope = tester.widget<ProviderScope>(find.byType(ProviderScope));
+    expect(scope.retry, same(noProviderRetry));
   });
 
   testWidgets('main() opens in the saved language from the first frame', (

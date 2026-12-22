@@ -398,7 +398,43 @@
   },
   "loadErrorRetry": "Try again",
   "@loadErrorRetry": {
-    "description": "Button that loads the page again."
+    "description": "Button that tries again: loads the page, or sends a change that was not saved."
+  },
+  "errorNotSavedTitle": "Not saved yet",
+  "@errorNotSavedTitle": {
+    "description": "Heading when a change is known not to be saved, or can be sent again without a duplicate. What the person entered is still there."
+  },
+  "errorOffline": "Tied can’t be reached right now. Check your connection and try again.",
+  "@errorOffline": {
+    "description": "Cause of an error: no answer from Tied. Does not say the device is offline, because the app cannot know. Informal address in French (tu)."
+  },
+  "errorTimeout": "Tied is taking too long to answer. Try again in a moment.",
+  "@errorTimeout": {
+    "description": "Cause of an error: no answer after 8 seconds. Informal address in French (tu)."
+  },
+  "errorAuthExpired": "Your sign-in has expired. Sign in again to continue.",
+  "@errorAuthExpired": {
+    "description": "Cause of an error: the person has to sign in again. Avoids the word session, which means a watch session here. Informal address in French (tu)."
+  },
+  "errorTooManyRequests": "Too many attempts. Wait a moment before trying again.",
+  "@errorTooManyRequests": {
+    "description": "Cause of an error: the server asks to slow down. Informal address in French (tu)."
+  },
+  "errorServer": "Something went wrong on Tied’s side. Try again in a moment.",
+  "@errorServer": {
+    "description": "Cause of an error: the server failed. Informal address in French (tu)."
+  },
+  "errorNotFound": "This no longer exists, or you don’t have access to it.",
+  "@errorNotFound": {
+    "description": "Cause of an error: missing and forbidden share one message, so it reveals nothing. Informal address in French (tu)."
+  },
+  "errorRefused": "This action isn’t possible. Check your choices.",
+  "@errorRefused": {
+    "description": "Cause of an error: a rule refused the request. Informal address in French (tu)."
+  },
+  "errorUnexpected": "Something unexpected happened. Try again in a moment.",
+  "@errorUnexpected": {
+    "description": "Cause of an error that fits no other message. Informal address in French (tu)."
   },
   "signInTitle": "Sign in",
   "@signInTitle": {

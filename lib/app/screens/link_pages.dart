@@ -24,8 +24,9 @@ final _roomForViewerProvider = FutureProvider.autoDispose.family<Room?, String>(
     try {
       final room = await ref.watch(roomsRepositoryProvider).room(roomId);
       return room.memberIds.contains(memberId) ? room : null;
-    } on DataNotFoundError {
-      return null;
+    } on DataFailure catch (failure) {
+      if (failure.kind == FailureKind.notFound) return null;
+      rethrow;
     }
   },
   // No hidden retry: the page shows the error and its own Retry button.
