@@ -46,8 +46,16 @@ Common evidence is in the [index](README.md). Specific to routing:
 - **[#77](https://github.com/PhilJordan18/Tied/issues/77), web hosting:** the host must answer `index.html` for any path that is not a file, and the app must be served from the root of its origin (or built with a matching `--base-href`). Without that rewrite, a reload or a shared link to anything but `/` fails.
 - When the redirect depends on application state, the router is created once and told to re-evaluate (`refreshListenable`); it is not rebuilt, or the navigation state is lost.
 
+## Back button on Android
+
+Settled by [#138](https://github.com/PhilJordan18/Tied/issues/138), in `lib/app/system_back.dart`:
+
+- A link received while the app is open replaces the page. Back returns to the page that was on screen, once. Any other navigation, or a change of session, forgets it. It is kept in memory only.
+- Otherwise back goes to the parent: Rooms for a room, Profile for its pages, Discover for a title, Home for an invitation or an unknown address. From a destination of the bar, back closes the app.
+- Since Android 13 the system closes the app without asking unless the app has said that it handles back. The app says so from one place, because the navigator of a hidden tab also sends an answer.
+- iOS and web are unchanged.
+
 ## Still unknown
 
 - Behaviour on iOS and Android: not run. #4 carries the simulator or emulator check.
-- Back-button behaviour on Android inside nested branches.
 - Universal links and app links: #9.

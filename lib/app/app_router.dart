@@ -15,6 +15,7 @@ import 'screens/placeholder_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/profile_sub_page.dart';
 import 'shell_strings.dart';
+import 'system_back.dart';
 
 /// Builds the router of the app. It is created once and never rebuilt, or
 /// the navigation state would be lost: the theme, the language and the
@@ -25,11 +26,16 @@ import 'shell_strings.dart';
 ///
 /// [session] says who is signed in. When it changes the redirect runs again:
 /// a signed-out person is sent to sign-in and comes back afterwards.
+///
+/// [back] decides what Android's back button does after a link (#138): every
+/// page a link can open is wrapped with it.
 GoRouter createAppRouter({
   String initialLocation = AppPaths.home,
   bool ignoreLaunchAddress = false,
   required SessionGate session,
+  required SystemBack back,
 }) {
+  Widget scoped(Widget page) => SystemBackScope(back: back, child: page);
   Widget notFound(BuildContext context) => NotFoundScreen(
     labels: AppLocalizations.of(context),
     onHome: () => context.go(AppPaths.home),
@@ -41,7 +47,7 @@ GoRouter createAppRouter({
     Widget Function(String id) page,
   ) {
     final id = parseAppLink(state.uri)?.id;
-    return id == null ? notFound(context) : page(id);
+    return scoped(id == null ? notFound(context) : page(id));
   }
 
   return GoRouter(
@@ -99,14 +105,18 @@ GoRouter createAppRouter({
                   path: destination.path,
                   builder: (context, state) {
                     if (destination == AppDestination.rooms) {
-                      return RoomsListScreen(
-                        onHome: () => context.go(AppPaths.home),
+                      return scoped(
+                        RoomsListScreen(
+                          onHome: () => context.go(AppPaths.home),
+                        ),
                       );
                     }
                     final labels = AppLocalizations.of(context);
-                    return PlaceholderScreen(
-                      title: labels.destination(destination),
-                      body: labels.shellPlaceholderBody,
+                    return scoped(
+                      PlaceholderScreen(
+                        title: labels.destination(destination),
+                        body: labels.shellPlaceholderBody,
+                      ),
                     );
                   },
                   routes: [
@@ -143,26 +153,32 @@ GoRouter createAppRouter({
             routes: [
               GoRoute(
                 path: AppPaths.profile,
-                builder: (context, state) => ProfileScreen(
-                  labels: AppLocalizations.of(context),
-                  onAppearance: () => context.go(AppPaths.appearance),
-                  onLanguage: () => context.go(AppPaths.language),
+                builder: (context, state) => scoped(
+                  ProfileScreen(
+                    labels: AppLocalizations.of(context),
+                    onAppearance: () => context.go(AppPaths.appearance),
+                    onLanguage: () => context.go(AppPaths.language),
+                  ),
                 ),
                 routes: [
                   GoRoute(
                     path: AppPaths.appearanceSegment,
-                    builder: (context, state) => ProfileSubPage(
-                      labels: AppLocalizations.of(context),
-                      onBack: () => context.go(AppPaths.profile),
-                      child: const AppearanceScreen(),
+                    builder: (context, state) => scoped(
+                      ProfileSubPage(
+                        labels: AppLocalizations.of(context),
+                        onBack: () => context.go(AppPaths.profile),
+                        child: const AppearanceScreen(),
+                      ),
                     ),
                   ),
                   GoRoute(
                     path: AppPaths.languageSegment,
-                    builder: (context, state) => ProfileSubPage(
-                      labels: AppLocalizations.of(context),
-                      onBack: () => context.go(AppPaths.profile),
-                      child: const LanguageScreen(),
+                    builder: (context, state) => scoped(
+                      ProfileSubPage(
+                        labels: AppLocalizations.of(context),
+                        onBack: () => context.go(AppPaths.profile),
+                        child: const LanguageScreen(),
+                      ),
                     ),
                   ),
                 ],

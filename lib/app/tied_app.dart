@@ -15,6 +15,7 @@ import '../theme/appearance_mode_provider.dart';
 import '../theme/tied_theme.dart';
 import 'app_router.dart';
 import 'app_routes.dart';
+import 'system_back.dart';
 
 /// The root widget: the router, the theme of the chosen appearance mode and
 /// the interface language.
@@ -49,14 +50,23 @@ class TiedApp extends ConsumerStatefulWidget {
 }
 
 class _TiedAppState extends ConsumerState<TiedApp> {
+  final _back = SystemBack();
   late final GoRouter _router = createAppRouter(
     initialLocation: widget.restarted ? AppPaths.home : widget.initialLocation,
     ignoreLaunchAddress: widget.restarted,
     session: ref.read(sessionGateProvider),
+    back: _back,
   );
 
   @override
+  void initState() {
+    super.initState();
+    _back.start(_router, ref.read(sessionGateProvider));
+  }
+
+  @override
   void dispose() {
+    _back.dispose();
     _router.dispose();
     super.dispose();
   }
@@ -68,6 +78,7 @@ class _TiedAppState extends ConsumerState<TiedApp> {
       // The banner would sit on the avatar, at the top right.
       debugShowCheckedModeBanner: false,
       routerConfig: _router,
+      onNavigationNotification: _back.onNavigationNotification,
       // The language the person chose; null follows the device.
       locale: ref.watch(interfaceLanguageProvider)?.locale,
       supportedLocales: AppLanguage.supportedLocales,
