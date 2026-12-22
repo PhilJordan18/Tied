@@ -262,6 +262,40 @@ void main() {
     await pumpEventQueue();
     expect(notices, 2);
   });
+
+  testWidgets('a sign-in waits for the pause before it is told; the end of a '
+      'session never waits, even during it', (tester) async {
+    const pause = Duration(milliseconds: 750);
+    final client = FixtureAuthClient();
+    final gate = AuthSessionGate(client, arrivalPause: () => pause);
+    final told = <String?>[];
+    gate.addListener(() => told.add(gate.currentMemberId));
+
+    await client.verifyCode('a@example.com', FixtureAuthClient.acceptedCode);
+    await tester.pump(pause - const Duration(milliseconds: 1));
+    expect(told, isEmpty);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(told, ['fixture-member:a@example.com']);
+    client.expire();
+    await tester.pump();
+    expect(told.last, isNull);
+
+    // Over before the pause is: told and ended, so the page is left.
+    told.clear();
+    await client.verifyCode('b@example.com', FixtureAuthClient.acceptedCode);
+    await tester.pump();
+    client.expire();
+    await tester.pump();
+    expect(told, ['fixture-member:b@example.com', null]);
+    await tester.pump(pause);
+    expect(told, hasLength(2));
+
+    // Closed during the pause: no timer is left.
+    await client.verifyCode('c@example.com', FixtureAuthClient.acceptedCode);
+    await tester.pump();
+    gate.dispose();
+    expect(told, hasLength(2));
+  });
 }
 
 class _Broken implements AuthClient {

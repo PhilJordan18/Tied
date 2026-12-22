@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,9 +15,10 @@ import '../../theme/tied_tokens.dart';
 ///
 /// Fills the window, status bar included: the page must not add a SafeArea.
 class SignInLayout extends StatelessWidget {
-  const SignInLayout({super.key, required this.form});
+  const SignInLayout({super.key, required this.form, required this.knot});
 
   final Widget form;
+  final ValueListenable<KnotPose> knot;
 
   static const double formWidth = 420;
 
@@ -39,6 +41,7 @@ class SignInLayout extends StatelessWidget {
               children: [
                 Expanded(
                   child: _Brand(
+                    knot: knot,
                     left: math.max(TiedSpacing.xl * 2, safe.left),
                     top: TiedSpacing.xl * 2,
                   ),
@@ -74,6 +77,7 @@ class SignInLayout extends StatelessWidget {
                   child: AnnotatedRegion<SystemUiOverlayStyle>(
                     value: SystemUiOverlayStyle.dark,
                     child: _Brand(
+                      knot: knot,
                       left: math.max(TiedSpacing.xl, safe.left),
                       top: TiedSpacing.xl,
                       statusBar: safe.top,
@@ -125,8 +129,14 @@ class _FillScroll extends StatelessWidget {
 
 /// The knot, with the name in its corner.
 class _Brand extends StatelessWidget {
-  const _Brand({required this.left, required this.top, this.statusBar = 0});
+  const _Brand({
+    required this.knot,
+    required this.left,
+    required this.top,
+    this.statusBar = 0,
+  });
 
+  final ValueListenable<KnotPose> knot;
   final double left;
   final double top;
 
@@ -138,7 +148,9 @@ class _Brand extends StatelessWidget {
     final name = AppLocalizations.of(context).appName;
     return Stack(
       children: [
-        Positioned.fill(child: TiedKnot(topInset: statusBar)),
+        Positioned.fill(
+          child: TiedKnot(topInset: statusBar, pose: knot),
+        ),
         Padding(
           padding: EdgeInsets.only(left: left, top: top + statusBar),
           child: Text(

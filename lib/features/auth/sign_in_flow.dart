@@ -24,6 +24,7 @@ class SignInState {
     this.email,
     this.busy = false,
     this.verifying = false,
+    this.signedIn = false,
     this.failure,
     this.resendIn = 0,
   });
@@ -36,6 +37,9 @@ class SignInState {
 
   /// The request in flight is the check of a code, not a new code.
   final bool verifying;
+
+  /// The code was accepted: the page only waits to be left.
+  final bool signedIn;
   final AuthFailureKind? failure;
 
   /// Seconds before a new code may be requested.
@@ -101,6 +105,7 @@ class SignInNotifier extends Notifier<SignInState> {
         email: state.email,
         busy: state.busy,
         verifying: state.verifying,
+        signedIn: state.signedIn,
         failure: state.failure,
         resendIn: left < 0 ? 0 : left,
       );
@@ -136,7 +141,16 @@ class SignInNotifier extends Notifier<SignInState> {
         resendIn: state.resendIn,
         failure: _kind(error),
       );
+      return;
     }
+    // The router may have left the page already.
+    if (!ref.mounted) return;
+    state = SignInState(
+      email: email,
+      busy: true,
+      signedIn: true,
+      resendIn: state.resendIn,
+    );
   }
 
   /// Back to the address step. The delay of the last code keeps running.

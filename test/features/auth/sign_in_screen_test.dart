@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,7 @@ import 'package:tied/data/auth_client.dart';
 import 'package:tied/data/fixtures/fixture_auth_client.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/features/auth/sign_in_flow.dart';
+import 'package:tied/features/auth/sign_in_motion.dart';
 import 'package:tied/features/auth/sign_in_screen.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/theme/appearance_mode.dart';
@@ -31,6 +33,7 @@ Future<FixtureAuthClient> _pump(
   AppLanguage language = AppLanguage.en,
   Size size = const Size(390, 844),
   double textScale = 1,
+  AppearanceMode mode = AppearanceMode.noirEtBlanc,
 }) async {
   setWindow(tester, size, textScale: textScale);
   final client = FixtureAuthClient();
@@ -41,7 +44,7 @@ Future<FixtureAuthClient> _pump(
         locale: language.locale,
         supportedLocales: AppLanguage.supportedLocales,
         localizationsDelegates: TiedApp.localizationsDelegates,
-        theme: tiedTheme(AppearanceMode.noirEtBlanc),
+        theme: tiedTheme(mode),
         home: const Scaffold(body: SignInScreen()),
       ),
     ),
@@ -111,7 +114,8 @@ void main() {
       await tester.tap(_verify);
       await tester.pump();
       expect(client.currentMemberId, isNotNull);
-      expect(find.text(labels.authVerifying), findsOneWidget);
+      expect(find.text(labels.authSignedIn), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsOneWidget);
     });
 
     testWidgets('every failure has its own sentence, never an exception '
@@ -405,6 +409,50 @@ void main() {
       expect(title.right, lessThanOrEqualTo(320));
     });
 
+    testWidgets('what the button says while it works is read out and never cut '
+        'in a word (${language.name})', (tester) async {
+      final client = await _pump(
+        tester,
+        language: language,
+        size: const Size(320, 640),
+        textScale: 2,
+      );
+      Future<void> said(String label) async {
+        final text = tester.renderObject<RenderParagraph>(find.text(label));
+        final words = label.split(' ');
+        expect(
+          text.size.height /
+              text.getFullHeightForCaret(const TextPosition(offset: 0)),
+          lessThan(words.length + 0.5),
+          reason: label,
+        );
+        expect(
+          tester.getSemantics(find.text(label)).flagsCollection.isLiveRegion,
+          isTrue,
+        );
+      }
+
+      var answer = Completer<void>();
+      client.wait = answer.future;
+      await _toCodeStep(tester);
+      await said(labels.authRequestingCode);
+      answer.complete();
+      await tester.pump();
+      answer = Completer<void>();
+      client.wait = answer.future;
+      await tester.enterText(_codeField, FixtureAuthClient.acceptedCode);
+      await tester.pump();
+      await tester.ensureVisible(_verify);
+      await tester.tap(_verify);
+      await tester.pump();
+      await said(labels.authVerifying);
+      answer.complete();
+      await tester.pump();
+      await tester.pump();
+      await said(labels.authSignedIn);
+      expect(tester.takeException(), isNull);
+    });
+
     // Landscape phone, small window, and the width where two panes begin.
     for (final size in const [Size(844, 390), Size(840, 320), Size(600, 320)]) {
       testWidgets('every control is reachable at $size (${language.name})', (
@@ -463,5 +511,170 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1234'), findsOneWidget);
     expect(FocusManager.instance.primaryFocus, same(before));
+  });
+
+  group('motion', () {
+    KnotPose pose(WidgetTester tester) =>
+        tester.widget<TiedKnot>(find.byType(TiedKnot)).pose.value;
+    double opacity(WidgetTester tester, Finder of) => tester
+        .widget<FadeTransition>(
+          find.ancestor(of: of, matching: find.byType(FadeTransition)).first,
+        )
+        .opacity
+        .value;
+    const frame = Duration(milliseconds: 100);
+
+    testWidgets('the knot ties itself, one ribbon after the other, with the '
+        'form following early; then nothing runs', (tester) async {
+      await _pump(tester);
+      expect(pose(tester).vertical, 0);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(pose(tester).vertical, greaterThan(0));
+      expect(pose(tester).horizontal, 0, reason: 'starts 560 ms later');
+      expect(
+        opacity(tester, find.text('SIGN IN')),
+        greaterThan(opacity(tester, _request)),
+      );
+      await tester.pump(frame * 5);
+      expect(pose(tester).horizontal, greaterThan(0));
+      expect(opacity(tester, _request), greaterThan(0.9));
+
+      await tester.pump(frame * 26);
+      expect(pose(tester).rings, hasLength(1), reason: 'the knot locks');
+      await tester.pump(const Duration(milliseconds: 1350));
+      final rest = pose(tester);
+      expect((rest.vertical, rest.horizontal, rest.scale), (1, 1, 1));
+      expect(rest.rings, isEmpty);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    testWidgets('the form takes text and taps while it arrives', (
+      tester,
+    ) async {
+      final client = await _pump(tester);
+      expect(opacity(tester, _request), 0);
+      expect(find.bySemanticsLabel('Sign in'), findsOneWidget);
+      await _toCodeStep(tester);
+      expect(client.requests, hasLength(1));
+    });
+
+    testWidgets(
+      'a resize, the keyboard, another theme or language replays nothing',
+      (tester) async {
+        await _pump(tester, size: const Size(1280, 720));
+        await tester.pumpAndSettle();
+        setWindow(tester, const Size(390, 844));
+        tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+        await tester.pump();
+        await tester.pump(frame);
+        expect((pose(tester).vertical, pose(tester).horizontal), (1, 1));
+        expect(opacity(tester, _request), 1);
+
+        final page = tester.state(find.byType(SignInScreen));
+        await _pump(
+          tester,
+          language: AppLanguage.fr,
+          mode: AppearanceMode.foret,
+        );
+        await tester.pump(frame);
+        expect(tester.state(find.byType(SignInScreen)), same(page));
+        expect(find.text('CONNEXION'), findsOneWidget);
+        expect((pose(tester).vertical, pose(tester).horizontal), (1, 1));
+        expect(opacity(tester, _request), 1);
+      },
+    );
+
+    testWidgets('a light runs while a code is checked; a refusal shakes the '
+        'knot, an accepted code locks it', (tester) async {
+      final client = await _pump(tester);
+      await tester.pumpAndSettle();
+      await _toCodeStep(tester);
+      await tester.pumpAndSettle();
+      expect(pose(tester).glintStrength, 0);
+
+      await tester.enterText(_codeField, '00000000');
+      await tester.pump();
+      await tester.pump(frame);
+      expect(pose(tester).rings, hasLength(1), reason: 'a digit');
+      final check = Completer<void>();
+      client.wait = check.future;
+      await tester.pump(frame * 3);
+      await tester.tap(_verify);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(frame * 4);
+      expect(pose(tester).glintStrength, 1);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      client.wait = null;
+      check.complete();
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(pose(tester).shift, isNot(0));
+      expect(pose(tester).rings, isEmpty);
+      await tester.pumpAndSettle();
+      expect(pose(tester).shift, closeTo(0, 0.001));
+      expect(pose(tester).glintStrength, 0);
+
+      await tester.enterText(_codeField, FixtureAuthClient.acceptedCode);
+      await tester.pumpAndSettle();
+      await tester.tap(_verify);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(frame * 3);
+      expect(pose(tester).rings, hasLength(2));
+      expect(pose(tester).scale, lessThan(1));
+      await tester.pumpAndSettle();
+      expect(pose(tester).scale, closeTo(1, 0.001));
+    });
+
+    // Android and the web set the first; "Reduce Motion" on iOS, the second.
+    for (final less in const [
+      FakeAccessibilityFeatures(disableAnimations: true),
+      FakeAccessibilityFeatures(reduceMotion: true),
+    ]) {
+      testWidgets('nothing moves with $less', (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue = less;
+        final client = await _pump(tester);
+        void still() {
+          final now = pose(tester);
+          expect((now.vertical, now.horizontal, now.scale), (1, 1, 1));
+          expect((now.shift, now.glintStrength), (0, 0));
+          expect(now.rings, isEmpty);
+        }
+
+        still();
+        expect(opacity(tester, _request), 1);
+        expect(signedInPause(), Duration.zero);
+        await _toCodeStep(tester);
+        await tester.enterText(_codeField, '00000000');
+        final check = Completer<void>();
+        client.wait = check.future;
+        await tester.pump();
+        await tester.tap(_verify);
+        await tester.pump();
+        await tester.pump(frame);
+        still();
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.text('Checking…'), findsOneWidget);
+        client.wait = null;
+        check.complete();
+        await tester.pump();
+        await tester.pump(frame);
+        still();
+      });
+    }
+
+    testWidgets('asked for less motion half-way, the page is finished at '
+        'once', (tester) async {
+      await _pump(tester);
+      await tester.pump(frame * 3);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(reduceMotion: true);
+      await tester.pump();
+      expect(pose(tester).horizontal, 1);
+      expect(opacity(tester, _request), 1);
+    });
   });
 }

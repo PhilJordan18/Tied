@@ -113,6 +113,7 @@
   "authCodeSpoken": "Code envoyé à {email}",
   "authVerify": "Se connecter",
   "authVerifying": "Vérification…",
+  "authSignedIn": "Connexion réussie",
   "authResend": "Renvoyer",
   "authResendIn": "Renvoyer dans {seconds} s",
   "authResendInSpoken": "{seconds, plural, one{Renvoyer le code dans 1 seconde} other{Renvoyer le code dans {seconds} secondes}}",

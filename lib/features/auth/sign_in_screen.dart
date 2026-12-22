@@ -9,6 +9,7 @@ import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
 import 'sign_in_flow.dart';
 import 'sign_in_layout.dart';
+import 'sign_in_motion.dart';
 
 /// Sign-up and sign-in on one page (#14): an e-mail address, then the code
 /// received at it. No password and no return link.
@@ -19,7 +20,8 @@ class SignInScreen extends ConsumerStatefulWidget {
   ConsumerState<SignInScreen> createState() => _SignInScreenState();
 }
 
-class _SignInScreenState extends ConsumerState<SignInScreen> {
+class _SignInScreenState extends ConsumerState<SignInScreen>
+    with TickerProviderStateMixin {
   final _email = TextEditingController();
   final _code = TextEditingController();
 
@@ -29,8 +31,31 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   // Back from the code step: the field that had the focus is gone.
   bool _addressAgain = false;
 
+  late final _motion = SignInMotion(this);
+  int _digits = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _code.addListener(() {
+      final digits = _code.text.replaceAll(RegExp(r'\s'), '').length;
+      if (digits > _digits) _motion.digit();
+      _digits = digits;
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // iOS sets only the second one for its "Reduce Motion".
+    _motion.still =
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.reduceMotionOf(context);
+  }
+
   @override
   void dispose() {
+    _motion.dispose();
     _email.dispose();
     _code.dispose();
     super.dispose();
@@ -59,6 +84,15 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     ref.listen(signInProvider.select((state) => state.email), (_, _) {
       _code.clear();
     });
+    // Apart from the rest: the countdown changes the state every second.
+    ref.listen(
+      signInProvider.select((state) => state.busy && !state.signedIn),
+      (_, waiting) => _motion.waiting = waiting,
+    );
+    ref.listen(signInProvider, (before, now) {
+      if (now.signedIn && before?.signedIn != true) _motion.locked();
+      if (now.failure != null && before?.verifying == true) _motion.refused();
+    });
     final error = switch (state.failure) {
       null => null,
       AuthFailureKind.invalidEmail => labels.authErrorInvalidEmail,
@@ -72,6 +106,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final primary = FilledButton.styleFrom(
       minimumSize: const Size.fromHeight(64),
       textStyle: large,
+    );
+    // Not dimmed: the words are the news.
+    final working = FilledButton.styleFrom(
+      minimumSize: const Size.fromHeight(64),
+      textStyle: large,
+      disabledBackgroundColor: theme.colorScheme.primary,
+      disabledForegroundColor: theme.colorScheme.onPrimary,
     );
     // Lined up with the edges of the field.
     final link = TextButton.styleFrom(padding: EdgeInsets.zero);
@@ -149,11 +190,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         TiedFocusRing(
           child: FilledButton(
             key: const ValueKey('auth-request'),
-            style: primary,
+            style: state.busy ? working : primary,
             onPressed: state.busy ? null : _request,
-            child: Text(
-              state.busy ? labels.authRequestingCode : labels.authRequestCode,
-            ),
+            child: state.busy
+                ? _Status(labels.authRequestingCode)
+                : Text(labels.authRequestCode),
           ),
         ),
       ];
@@ -195,13 +236,15 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             listenable: _code,
             builder: (context, _) => FilledButton(
               key: const ValueKey('auth-verify'),
-              style: primary,
+              style: state.verifying || state.signedIn ? working : primary,
               onPressed: state.busy || normalizedCode(_code.text) == null
                   ? null
                   : _verify,
-              child: Text(
-                state.verifying ? labels.authVerifying : labels.authVerify,
-              ),
+              child: state.signedIn
+                  ? _Status(labels.authSignedIn, done: true)
+                  : state.verifying
+                  ? _Status(labels.authVerifying)
+                  : Text(labels.authVerify),
             ),
           ),
         ),
@@ -244,19 +287,63 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     }
 
     return SignInLayout(
+      knot: _motion,
       form: AutofillGroup(
         key: _form,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final child in children)
-              // Buttons take the width of the column.
-              child is TiedFocusRing
-                  ? SizedBox(width: double.infinity, child: child)
-                  : child,
+            for (final (order, child) in children.indexed)
+              _motion.cascade(
+                order,
+                // Buttons take the width of the column.
+                child is TiedFocusRing
+                    ? SizedBox(width: double.infinity, child: child)
+                    : child,
+              ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// What a button says while it works and once it is done, read out when it
+/// changes. A mark goes with the words, never alone.
+class _Status extends StatelessWidget {
+  const _Status(this.label, {this.done = false});
+
+  final String label;
+  final bool done;
+
+  @override
+  Widget build(BuildContext context) {
+    final still =
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.reduceMotionOf(context);
+    return Semantics(
+      liveRegion: true,
+      // Not a row: large words go under the mark rather than being cut.
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: TiedSpacing.md,
+        children: [
+          if (done)
+            const Icon(Icons.check)
+          else if (!still)
+            SizedBox.square(
+              dimension: 18,
+              child: ExcludeSemantics(
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: DefaultTextStyle.of(context).style.color,
+                ),
+              ),
+            ),
+          Text(label),
+        ],
       ),
     );
   }
