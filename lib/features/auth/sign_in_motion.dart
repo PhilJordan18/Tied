@@ -49,9 +49,10 @@ class SignInMotion extends ChangeNotifier implements ValueListenable<KnotPose> {
     });
   }
 
-  static const int _draw = 1650;
-  static const int _stagger = 280;
-  static const Duration _entranceTime = Duration(milliseconds: 2650);
+  static const int _draw = 3300;
+  static const int _stagger = 560;
+  // Under 5 s: motion that starts by itself must not last longer (WCAG 2.2.2).
+  static const Duration _entranceTime = Duration(milliseconds: 4900);
   static const Duration _lockTime = Duration(milliseconds: 750);
   static const Curve _sweep = Cubic(0.16, 1, 0.30, 1);
 
@@ -126,7 +127,7 @@ class SignInMotion extends ChangeNotifier implements ValueListenable<KnotPose> {
   KnotPose get value {
     final t = _entrance.value;
     // The sweep is all but over long before its end: the knot settles then.
-    final settle = _part(t, 1450, 2150, Curves.easeOutCubic);
+    final settle = _part(t, 2900, 4300, Curves.easeOutCubic);
     final lock = _lock.value;
     final recoil = _recoil.value;
     return KnotPose(
@@ -139,7 +140,7 @@ class SignInMotion extends ChangeNotifier implements ValueListenable<KnotPose> {
                 math.sin(recoil * 5 * math.pi) *
                 math.pow(1 - recoil, 2).toDouble(),
       rings: [
-        ..._ring(_part(t, 1650, 2650, Curves.linear), width: 7),
+        ..._ring(_part(t, 3300, 4900, Curves.linear), width: 7),
         ..._ring((lock / 0.75).clamp(0, 1), width: 9),
         ..._ring(((lock - 0.25) / 0.75).clamp(0, 1), width: 9),
         // A hairline for a digit.

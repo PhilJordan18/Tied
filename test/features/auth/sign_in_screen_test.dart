@@ -528,21 +528,20 @@ void main() {
         'form following early; then nothing runs', (tester) async {
       await _pump(tester);
       expect(pose(tester).vertical, 0);
-      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump(const Duration(milliseconds: 500));
       expect(pose(tester).vertical, greaterThan(0));
-      expect(pose(tester).horizontal, 0, reason: 'starts 280 ms later');
-      await tester.pump(frame * 3);
-      expect(pose(tester).horizontal, greaterThan(0));
+      expect(pose(tester).horizontal, 0, reason: 'starts 560 ms later');
       expect(
         opacity(tester, find.text('SIGN IN')),
         greaterThan(opacity(tester, _request)),
       );
       await tester.pump(frame * 5);
+      expect(pose(tester).horizontal, greaterThan(0));
       expect(opacity(tester, _request), greaterThan(0.9));
 
-      await tester.pump(frame * 9);
+      await tester.pump(frame * 26);
       expect(pose(tester).rings, hasLength(1), reason: 'the knot locks');
-      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 1350));
       final rest = pose(tester);
       expect((rest.vertical, rest.horizontal, rest.scale), (1, 1, 1));
       expect(rest.rings, isEmpty);
