@@ -717,9 +717,14 @@
   "@roomSeeMembers": {
     "description": "Screen-reader label of the avatars that open the list of members."
   },
-  "roomBack": "Back to the room",
+  "roomBack": "Back to the room {name}",
   "@roomBack": {
-    "description": "Screen-reader label of the back control of a page under a room."
+    "description": "Screen-reader label of the back control of a page under a room.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "membersTitle": "Members",
   "@membersTitle": {

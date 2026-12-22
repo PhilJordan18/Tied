@@ -59,11 +59,14 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
   }
 
   @override
-  Widget build(BuildContext context) => RoomLoader(
-    roomId: widget.roomId,
-    onRooms: widget.onRooms,
-    builder: (view) => _build(context, view),
-  );
+  Widget build(BuildContext context) {
+    watchLink();
+    return RoomLoader(
+      roomId: widget.roomId,
+      onRooms: widget.onRooms,
+      builder: (view) => _build(context, view),
+    );
+  }
 
   Widget _build(BuildContext context, RoomView view) {
     final labels = AppLocalizations.of(context);
@@ -71,7 +74,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
     final newest = view.creator
         ? ref.watch(newestInvitationProvider(widget.roomId)).value
         : null;
-    final live = newest != null && newest.live;
+    final live = works(newest);
     final link = this.link;
     final alone = view.members.length == 1;
     _motion.show(
@@ -83,7 +86,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
           : 0,
     );
     final line = live
-        ? labels.linkOpenUntil(shortDay(context, newest.expiresAt))
+        ? labels.linkOpenUntil(shortDay(context, newest!.expiresAt))
         : alone
         ? labels.roomAlone
         : null;
@@ -109,7 +112,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
                 )
               : BackLink(
                   label: labels.shellBackLink(view.room.name),
-                  semanticsLabel: labels.roomBack,
+                  semanticsLabel: labels.roomBack(view.room.name),
                   color: color,
                   onTap: closeLink,
                 ),

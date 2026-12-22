@@ -45,6 +45,10 @@ final roomProvider = FutureProvider.autoDispose.family<RoomView?, String>(
   retry: (_, _) => null,
 );
 
+/// The links ended from this app. When the list cannot be read again after
+/// that, its last answer still says that they work.
+final endedLinksProvider = Provider<Set<String>>((ref) => {});
+
 /// The newest link of a room, for its creator.
 final newestInvitationProvider = FutureProvider.autoDispose
     .family<Invitation?, String>(

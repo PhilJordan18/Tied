@@ -90,7 +90,12 @@ class BackLink extends StatelessWidget {
             ? null
             : TextButton.styleFrom(foregroundColor: color),
         onPressed: onTap,
-        child: Text(label, semanticsLabel: semanticsLabel),
+        child: Text(
+          label,
+          semanticsLabel: semanticsLabel,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
     );
   }

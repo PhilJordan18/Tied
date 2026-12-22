@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,10 +56,13 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   bool endingLink = false;
 
   /// What to say of the last action, or null.
-  ({String title, String message, bool signIn})? linkProblem;
+  ({String title, String message, bool signIn, bool retry})? linkProblem;
 
   /// On the button that creates a link: it is there before and after.
   final createLinkFocus = FocusNode();
+
+  /// On the button that ends it.
+  final endLinkFocus = FocusNode();
   late final AppLifecycleListener _lifecycle;
   bool _busy = false;
   int _turn = 0;
@@ -73,10 +77,34 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   void dispose() {
     _lifecycle.dispose();
     createLinkFocus.dispose();
+    endLinkFocus.dispose();
     super.dispose();
   }
 
   AppLocalizations get _labels => AppLocalizations.of(context);
+
+  bool works(Invitation? invitation) =>
+      invitation != null &&
+      invitation.live &&
+      !ref.read(endedLinksProvider).contains(invitation.id);
+
+  /// To call from `build`. The other page of the room may be open under this
+  /// one, and replace or end the link shown here.
+  void watchLink() {
+    if (link == null) return; // Only its creator has one.
+    ref.listen(newestInvitationProvider(roomId), (_, next) {
+      if (!next.isLoading && !next.hasError) _compare(next.value);
+    });
+  }
+
+  void _compare(Invitation? newest) {
+    final shown = link;
+    if (shown == null || linkEnded) return;
+    if (newest?.id == shown.id && works(newest)) return;
+    setState(() => linkEnded = true);
+    // The button that had the focus is gone.
+    _focus(createLinkFocus);
+  }
 
   Future<Invitation?> _readNewest() =>
       ref.refresh(newestInvitationProvider(roomId).future);
@@ -101,7 +129,7 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       final newest = await _readNewest();
       if (!mounted) return;
       before = newest?.id;
-      if (newest != null && newest.live) {
+      if (works(newest)) {
         setState(() => creatingLink = false);
         final sure = await askToEndLink(context, replace: true);
         if (!sure || !mounted) return;
@@ -119,11 +147,15 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       checkLink().ignore();
     } on Object catch (error) {
       if (!mounted) return;
-      _fail(_labels.linkNotCreatedTitle, error);
+      _fail(_labels.linkNotCreatedTitle, error, creating: true);
       if (sent) _lookForLost(before, _turn).ignore();
     } finally {
       _busy = false;
-      if (mounted) setState(() => creatingLink = false);
+      if (mounted) {
+        setState(() => creatingLink = false);
+        // Working, the button could not keep the focus.
+        if (link == null || linkEnded) _focus(createLinkFocus);
+      }
     }
   }
 
@@ -136,24 +168,26 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       return;
     }
     if (!mounted || turn != _turn) return;
-    if (newest != null && newest.live && newest.id != before) {
+    if (works(newest) && newest?.id != before) {
       setState(
         () => linkProblem = (
           title: _labels.linkLostTitle,
           message: _labels.linkLostBody,
           signIn: false,
+          retry: false,
         ),
       );
     }
   }
 
-  void _fail(String title, Object error) {
+  void _fail(String title, Object error, {bool creating = false}) {
     final action = failureAction(error);
     setState(
       () => linkProblem = (
         title: title,
         message: failureText(_labels, error),
         signIn: action == FailureAction.signIn,
+        retry: creating && action == FailureAction.retry,
       ),
     );
     // The room is not what this page thinks: archived, or lost.
@@ -176,10 +210,7 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     } on Object {
       return;
     }
-    if (!mounted || link != shown) return;
-    if (newest == null || newest.id != shown.id || !newest.live) {
-      setState(() => linkEnded = true);
-    }
+    if (mounted && link == shown) _compare(newest);
   }
 
   void closeLink() {
@@ -188,7 +219,7 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       link = null;
       linkProblem = null;
     });
-    _focusCreate();
+    _focus(createLinkFocus);
   }
 
   Future<void> endLink(Invitation shown) async {
@@ -201,27 +232,31 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         endingLink = true;
         linkProblem = null;
       });
+      final ended = ref.read(endedLinksProvider);
       await ref.read(invitationsRepositoryProvider).revoke(shown.id);
+      ended.add(shown.id);
       if (!mounted) return;
       try {
         await _readNewest();
       } on Object {
-        // Ended all the same; the card no longer says that it is live.
+        // Ended all the same: see [endedLinksProvider].
       }
-      if (mounted) _focusCreate();
+      if (mounted) _focus(createLinkFocus);
     } on Object catch (error) {
       if (!mounted) return;
       _fail(_labels.errorNotSavedTitle, error);
       ref.invalidate(newestInvitationProvider(roomId));
+      _focus(endLinkFocus);
     } finally {
       _busy = false;
       if (mounted) setState(() => endingLink = false);
     }
   }
 
-  void _focusCreate() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (mounted) createLinkFocus.requestFocus();
-  });
+  void _focus(FocusNode node) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) node.requestFocus();
+      });
 
   /// The last problem, or nothing.
   Widget buildLinkProblem() {
@@ -245,7 +280,7 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     final theme = Theme.of(context);
     final child = creatingLink
         ? ButtonStatus(_labels.linkCreating)
-        : Text(linkProblem == null ? label : _labels.loadErrorRetry);
+        : Text(linkProblem?.retry ?? false ? _labels.loadErrorRetry : label);
     final onPressed = creatingLink || endingLink ? null : createLink;
     const key = ValueKey('link-create');
     return SizedBox(
@@ -362,7 +397,14 @@ class _LinkReadyState extends State<_LinkReady> {
               message: labels.linkNotCopiedBody,
             );
     });
-    if (copied) widget.onUsed();
+    if (!copied) return;
+    // The button already says so the second time.
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      labels.linkCopied,
+      Directionality.of(context),
+    ).ignore();
+    widget.onUsed();
   }
 
   Future<void> _share() async {
@@ -378,7 +420,9 @@ class _LinkReadyState extends State<_LinkReady> {
       setState(() => _problem = (title: labels.errorUnexpected, message: null));
       return;
     }
-    if (mounted) widget.onUsed();
+    if (!mounted) return;
+    setState(() => _problem = null);
+    widget.onUsed();
   }
 
   @override
@@ -404,10 +448,13 @@ class _LinkReadyState extends State<_LinkReady> {
           style: theme.textTheme.bodyLarge,
         ),
         const SizedBox(height: TiedSpacing.sm),
-        Text(
-          labels.linkReadyOnce,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            labels.linkReadyOnce,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
         const SizedBox(height: TiedSpacing.xl),

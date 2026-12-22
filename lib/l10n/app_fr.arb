@@ -144,7 +144,7 @@
   "roomAlone": "Personne d’autre pour l’instant.",
   "roomInvite": "Inviter quelqu’un",
   "roomSeeMembers": "Voir les membres",
-  "roomBack": "Retour au salon",
+  "roomBack": "Retour au salon {name}",
   "membersTitle": "Membres",
   "memberCreated": "A créé le salon",
   "memberSince": "Membre depuis {date}",

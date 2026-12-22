@@ -39,18 +39,21 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
   String get roomId => widget.roomId;
 
   @override
-  Widget build(BuildContext context) => RoomLoader(
-    roomId: widget.roomId,
-    onRooms: widget.onRooms,
-    builder: (view) => PopScope<Object?>(
-      // Back closes the link before it leaves the page.
-      canPop: link == null,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && link != null) closeLink();
-      },
-      child: _build(context, view),
-    ),
-  );
+  Widget build(BuildContext context) {
+    watchLink();
+    return RoomLoader(
+      roomId: widget.roomId,
+      onRooms: widget.onRooms,
+      builder: (view) => PopScope<Object?>(
+        // Back closes the link before it leaves the page.
+        canPop: link == null,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && link != null) closeLink();
+        },
+        child: _build(context, view),
+      ),
+    );
+  }
 
   Widget _build(BuildContext context, RoomView view) {
     final labels = AppLocalizations.of(context);
@@ -64,7 +67,9 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
             label: labels.shellBackLink(
               link == null ? view.room.name : labels.membersTitle,
             ),
-            semanticsLabel: link == null ? labels.roomBack : labels.membersBack,
+            semanticsLabel: link == null
+                ? labels.roomBack(view.room.name)
+                : labels.membersBack,
             onTap: link == null ? widget.onRoom : closeLink,
           ),
           const SizedBox(height: TiedSpacing.sm),
@@ -107,7 +112,7 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
     }
     final theme = Theme.of(context);
     final newest = state.value;
-    final live = newest != null && newest.live;
+    final live = works(newest);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(TiedSpacing.md),
@@ -146,7 +151,7 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
                             if (live)
                               Text(
                                 labels.linkUntil(
-                                  shortDay(context, newest.expiresAt),
+                                  shortDay(context, newest!.expiresAt),
                                 ),
                                 style: theme.textTheme.bodySmall,
                               ),
@@ -160,9 +165,10 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
                   TiedFocusRing(
                     child: OutlinedButton(
                       key: const ValueKey('link-end'),
+                      focusNode: endLinkFocus,
                       onPressed: endingLink || creatingLink
                           ? null
-                          : () => endLink(newest),
+                          : () => endLink(newest!),
                       child: endingLink
                           ? ButtonStatus(labels.linkEnding)
                           : Text(
@@ -197,10 +203,10 @@ class _MemberRow extends StatelessWidget {
     final labels = AppLocalizations.of(context);
     final theme = Theme.of(context);
     // A stop for the keyboard, which scrolls the list by moving through it.
-    return TiedFocusRing(
-      radius: TiedRadii.card,
-      child: Focus(
-        child: MergeSemantics(
+    return MergeSemantics(
+      child: TiedFocusRing(
+        radius: TiedRadii.card,
+        child: Focus(
           child: Container(
             constraints: const BoxConstraints(minHeight: TiedSizes.selectorRow),
             padding: const EdgeInsets.symmetric(

@@ -160,6 +160,9 @@ GoRouter createAppRouter({
                           context,
                           state,
                           (roomId) => RoomScreen(
+                            // Another room is another page: go_router
+                            // would keep the state, and its link.
+                            key: ValueKey(roomId),
                             roomId: roomId,
                             onRooms: () => context.go(AppPaths.rooms),
                             onMembers: () =>
@@ -173,6 +176,7 @@ GoRouter createAppRouter({
                               context,
                               state,
                               (roomId) => RoomMembersScreen(
+                                key: ValueKey(roomId),
                                 roomId: roomId,
                                 onRooms: () => context.go(AppPaths.rooms),
                                 onRoom: () => context.go(AppPaths.room(roomId)),

@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tied/app/screens/placeholder_screen.dart';
 import 'package:tied/components/tied_knot.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/repository_providers.dart';
@@ -110,10 +112,16 @@ void main() {
     await _press(tester, _copy);
     expect(copied, ['https://tied.example/invite/secret-token-of-link1']);
     expect(find.text(fr.linkCopied), findsOneWidget);
+    expect(_everything(tester), contains(fr.linkCopied));
+    expect(
+      tester.getSemantics(_copy),
+      isSemantics(label: fr.linkCopied, isButton: true),
+    );
+    expect(find.bySemanticsLabel(RegExp('secret-token')), findsNothing);
     expect(_everything(tester), isNot(contains('secret-token')));
     expect(location(tester), '/rooms/r1', reason: 'never in an address');
 
-    await _press(tester, find.bySemanticsLabel(fr.roomBack));
+    await _press(tester, find.bySemanticsLabel(fr.roomBack('Les Corbeaux')));
     expect(heading(tester), 'Les Corbeaux');
     expect(find.text('Lien ouvert jusqu’au 29 déc.'), findsOneWidget);
   });
@@ -214,6 +222,7 @@ void main() {
     await _press(tester, _confirm);
     expect(find.text(fr.errorNotSavedTitle), findsOneWidget);
     expect(find.text(fr.linkActive), findsOneWidget);
+    expect(find.text(fr.loadErrorRetry), findsNothing);
   });
 
   for (final kind in FailureKind.values) {
@@ -247,6 +256,87 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(fr.linkLostTitle), findsOneWidget);
     expect(find.text(fr.linkNotCreatedTitle), findsNothing);
+    expect(find.text(fr.loadErrorRetry), findsNothing);
+    expect(find.widgetWithText(FilledButton, fr.roomInvite), findsOneWidget);
+  });
+
+  testWidgets('another room never shows the link of this one', (tester) async {
+    final server = _server()..addRoom('r2', 'Ciné');
+    await _open(tester, server);
+    await _press(tester, _create);
+    GoRouter.of(tester.element(_copy)).go('/rooms/r2');
+    await tester.pumpAndSettle();
+    expect(heading(tester), 'Ciné');
+    expect(_copy, findsNothing);
+  });
+
+  testWidgets('a link replaced from the members page is not offered by the '
+      'room page under it', (tester) async {
+    final server = _server();
+    final hold = server.holds['create'] = Completer();
+    await _open(tester, server);
+    await tester.tap(_create);
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('room-members')));
+    await tester.pump(const Duration(seconds: 1));
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(fr.linkActive), findsOneWidget);
+    await _press(tester, _create);
+    await _press(tester, _confirm);
+    await _press(tester, find.bySemanticsLabel(fr.membersBack));
+    await _press(tester, find.bySemanticsLabel(fr.roomBack('Les Corbeaux')));
+    expect(heading(tester), fr.linkEndedTitle);
+    expect(_copy, findsNothing);
+  });
+
+  testWidgets('ended, then the network drops: the link is not said to be '
+      'active, on either page', (tester) async {
+    final server = _server()..createLink('r1');
+    await _open(tester, server, location: '/rooms/r1/members');
+    server.failures['newest'] = const DataFailure(FailureKind.offline);
+    await _press(tester, _end);
+    await _press(tester, _confirm);
+    expect(find.text(fr.linkNone), findsOneWidget);
+    await _press(tester, find.bySemanticsLabel(fr.roomBack('Les Corbeaux')));
+    expect(find.textContaining('Lien ouvert'), findsNothing);
+  });
+
+  testWidgets('keeping the link leaves the focus on the button', (
+    tester,
+  ) async {
+    final server = _server()..createLink('r1');
+    await _open(tester, server, size: const Size(1280, 800));
+    await _press(tester, _create);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(_keep, findsNothing);
+    expect(
+      Focus.of(tester.element(find.text(fr.roomInvite))).hasPrimaryFocus,
+      isTrue,
+    );
+  });
+
+  testWidgets('a member is one stop with a name', (tester) async {
+    await _open(tester, _server(), location: '/rooms/r1/members');
+    expect(
+      tester.getSemantics(find.text('Phil (toi)')),
+      isSemantics(label: 'Phil (toi)\nA créé le salon', isFocusable: true),
+    );
+  });
+
+  testWidgets('a long room name stays on one line over the knot', (
+    tester,
+  ) async {
+    final server = FakeServer()..addRoom('r1', 'Les Corbeaux du dimanche ' * 4);
+    await _open(tester, server, size: const Size(320, 640), textScale: 2);
+    await _press(tester, _create);
+    final link = find.descendant(
+      of: find.byType(BackLink),
+      matching: find.byType(Text),
+    );
+    expect(tester.getSize(link).height, lessThan(60));
   });
 
   group('a first call that lands late ends the link on screen', () {
@@ -345,7 +435,7 @@ void main() {
     expect(find.text('Phil (toi)'), findsOneWidget);
     expect(find.text('A créé le salon'), findsOneWidget);
     expect(find.text('Membre depuis décembre 2026'), findsOneWidget);
-    await _press(tester, find.bySemanticsLabel(fr.roomBack));
+    await _press(tester, find.bySemanticsLabel(fr.roomBack('Les Corbeaux')));
     expect(location(tester), '/rooms/r1');
   });
 

@@ -217,6 +217,20 @@ void main() {
     expect('$thrown', isNot(contains(_token)));
   });
 
+  test('a cut-off answer does not put its link in the error', () async {
+    final (_, invitations, _) = _on(
+      () => http.Response('[{"id":"$_id","token":"$_token"', 200),
+    );
+    await expectLater(
+      invitations.create(_id),
+      throwsA(
+        isA<DataFailure>()
+            .having((failure) => failure.kind, 'kind', FailureKind.unexpected)
+            .having((failure) => '$failure', 'text', isNot(contains(_token))),
+      ),
+    );
+  });
+
   test('the newest link is the first of the list, or none', () async {
     Map<String, Object?> row(String id, String state) => {
       'id': id,

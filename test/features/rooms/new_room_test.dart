@@ -189,6 +189,27 @@ void main() {
     expect(server.created.last.key, isNot(server.created.first.key));
   });
 
+  testWidgets('a room created after the page was left joins the list', (
+    tester,
+  ) async {
+    final server = FakeServer();
+    await _open(tester, server, location: '/rooms');
+    await tester.tap(find.text(fr.roomCreate));
+    await tester.pumpAndSettle();
+    final hold = server.holds['createRoom'] = Completer();
+    await tester.enterText(_field, 'Ciné');
+    await tester.tap(_create);
+    await tester.pump();
+    final late = server.all.remove('room1')!;
+    await tester.tap(find.bySemanticsLabel(fr.shellBackToRooms));
+    await tester.pumpAndSettle();
+    expect(find.text('Ciné'), findsNothing);
+    server.all['room1'] = late;
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Ciné'), findsOneWidget);
+  });
+
   testWidgets('without a display name: the name page, then back with the '
       'room name, and one room', (tester) async {
     final server = FakeServer()
@@ -212,6 +233,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(location(tester), '/rooms/new');
     expect(_typed(tester), 'Ciné');
+    expect(tester.widget<TextField>(_field).focusNode!.hasFocus, isFalse);
     await tester.tap(_create);
     await tester.pumpAndSettle();
     expect(location(tester), '/rooms/room1');

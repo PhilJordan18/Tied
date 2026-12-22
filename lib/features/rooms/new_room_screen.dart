@@ -18,14 +18,13 @@ import '../../theme/tied_tokens.dart';
 import '../auth/sign_in_layout.dart';
 import 'room_draft.dart';
 import 'room_motion.dart';
-import 'rooms_list_provider.dart';
 
 /// Whatever way the form is left: what was typed is forgotten, and the list
 /// is read again, since a room may exist whose answer never came (#16).
 void leaveNewRoom(BuildContext context) {
-  final container = ProviderScope.containerOf(context, listen: false);
-  container.read(roomDraftProvider).left();
-  container.invalidate(roomsListProvider);
+  ProviderScope.containerOf(context, listen: false).read(roomDraftProvider)
+    ..left()
+    ..refreshList();
 }
 
 /// Creates a room from its name (#16).
@@ -73,6 +72,14 @@ class _NewRoomScreenState extends ConsumerState<NewRoomScreen>
   void initState() {
     super.initState();
     _motion.typed(_draft.name);
+    // On a phone the keyboard would cover the page before it is seen. Not
+    // `autofocus`: it gives way to a field of the page before this one.
+    if (defaultTargetPlatform
+        case != TargetPlatform.android && != TargetPlatform.iOS) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    }
   }
 
   @override
@@ -119,7 +126,7 @@ class _NewRoomScreenState extends ConsumerState<NewRoomScreen>
       final room = await ref
           .read(roomsRepositoryProvider)
           .createRoom(name: name!, requestKey: _draft.requestKey);
-      if (!mounted) return;
+      if (!mounted) return _draft.refreshList();
       setState(() => _done = true);
       // The page is left at once: the button alone might not be read.
       SemanticsService.sendAnnouncement(
@@ -130,7 +137,7 @@ class _NewRoomScreenState extends ConsumerState<NewRoomScreen>
       await _motion.created();
       if (mounted) widget.onRoom(room.id);
     } on Object catch (error) {
-      if (!mounted) return;
+      if (!mounted) return _draft.refreshList();
       if (error is RoomRefused &&
           error.refusal == RoomRefusal.displayNameRequired &&
           await _askForName()) {
@@ -198,11 +205,6 @@ class _NewRoomScreenState extends ConsumerState<NewRoomScreen>
             focusNode: _focus,
             // Not `enabled`: a disabled field drops the focus and the keyboard.
             readOnly: _busy || _exists,
-            // On a phone the keyboard would cover the page before it is seen.
-            autofocus: switch (defaultTargetPlatform) {
-              TargetPlatform.android || TargetPlatform.iOS => false,
-              _ => true,
-            },
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.done,
             style: theme.textTheme.bodyLarge?.copyWith(fontSize: 18),

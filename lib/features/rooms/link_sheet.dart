@@ -18,6 +18,11 @@ Future<bool> askToEndLink(BuildContext context, {required bool replace}) async {
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
+    sheetAnimationStyle:
+        MediaQuery.disableAnimationsOf(context) ||
+            MediaQuery.reduceMotionOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     useSafeArea: true,
     clipBehavior: Clip.antiAlias,
     backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
