@@ -41,11 +41,18 @@ void main() {
     expect(fr.episodeNumbers(const [9, 6, 8, 7]), '6 à 9');
     expect(en.episodeNumbers(const [6, 7, 8, 9]), '6–9');
     expect(fr.episodeNumbers(const [4, 7]), '4 et 7');
-    expect(fr.episodeNumbers(const [6, 7]), '6 et 7', reason: 'two: a list');
+    expect(fr.episodeNumbers(const [6, 7]), '6 à 7', reason: 'as 8–9 in #1');
     expect(fr.episodeNumbers(const [2, 6, 7, 8]), '2 et 6 à 8');
     expect(en.episodeNumbers(const [2, 6, 7, 8, 12]), '2, 6–8, and 12');
     expect(en.episodeNumbers(const [5, 5]), '5', reason: 'no duplicate');
     expect(en.episodeNumbers(const []), '');
+  });
+
+  test('a range is said "to" aloud, where the dash cannot be heard', () {
+    expect(en.episodeNumbersSpoken(const [6, 7, 8, 9]), '6 to 9');
+    expect(en.episodeNumbersSpoken(const [2, 6, 7, 8]), '2 and 6 to 8');
+    expect(en.episodeNumbersSpoken(const [8]), '8');
+    expect(fr.episodeNumbersSpoken(const [6, 7, 8, 9]), '6 à 9');
   });
 
   test('a count out of a total', () {

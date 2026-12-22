@@ -1,6 +1,8 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tied/app/tied_app.dart';
+import 'package:tied/features/language/app_language.dart';
 import 'package:tied/theme/appearance_mode.dart';
 import 'package:tied/theme/tied_theme.dart';
 import 'package:tied/theme/tied_tokens.dart';
@@ -25,6 +27,8 @@ Future<void> pumpReference(
     MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: tiedTheme(mode),
+      supportedLocales: AppLanguage.supportedLocales,
+      localizationsDelegates: TiedApp.localizationsDelegates,
       home: Scaffold(body: ReferenceScreen(labels: labels)),
     ),
   );

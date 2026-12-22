@@ -9,6 +9,8 @@ import 'package:tied/app/tied_app.dart';
 import 'package:tied/data/auth_client.dart';
 import 'package:tied/data/fixtures/fixture_auth_client.dart';
 import 'package:tied/config/data_source.dart';
+import 'package:tied/data/fixtures/fixture_controls.dart';
+import 'package:tied/data/fixtures/fixture_providers.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/session/session_gate.dart';
 import 'package:tied/features/language/interface_language_provider.dart';
@@ -31,6 +33,8 @@ Future<MemoryAppearanceStore> pumpApp(
   SessionGate? session,
   DataSource? dataSource,
   AuthClient? auth,
+  FixtureControls? controls,
+  bool settle = true,
 }) async {
   setWindow(tester, size, textScale: textScale);
   final store = MemoryAppearanceStore(stored);
@@ -45,11 +49,13 @@ Future<MemoryAppearanceStore> pumpApp(
         if (auth != null) authClientProvider.overrideWithValue(auth),
         if (dataSource != null)
           dataSourceProvider.overrideWithValue(dataSource),
+        if (controls != null)
+          fixtureControlsProvider.overrideWithValue(controls),
       ],
       child: TiedApp(initialLocation: location),
     ),
   );
-  await tester.pumpAndSettle();
+  settle ? await tester.pumpAndSettle() : await tester.pump();
   return store;
 }
 

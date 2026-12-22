@@ -7,6 +7,7 @@ import 'app_links.dart';
 import 'app_routes.dart';
 import '../features/appearance/appearance_screen.dart';
 import '../features/language/language_screen.dart';
+import '../features/rooms/rooms_list_screen.dart';
 import '../l10n/app_localizations.dart';
 import 'screens/link_pages.dart';
 import 'screens/not_found_screen.dart';
@@ -97,6 +98,9 @@ GoRouter createAppRouter({
                 GoRoute(
                   path: destination.path,
                   builder: (context, state) {
+                    if (destination == AppDestination.rooms) {
+                      return const RoomsListScreen();
+                    }
                     final labels = AppLocalizations.of(context);
                     return PlaceholderScreen(
                       title: labels.destination(destination),

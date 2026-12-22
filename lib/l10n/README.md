@@ -14,7 +14,7 @@ Every string a person can read or hear comes from `app_en.arb` (the template, Am
 - **Sentence case** in the files. Uppercase is applied when the text is drawn, and the screen-reader label keeps the sentence case.
 - **French**: typographic apostrophe (’), and a narrow no-break space (U+202F) before `? ! : ;` and inside « ».
 - **Numbers of episodes**: use `episode_format.dart` (`episodeNumbers`, `episodeSpan`, `listOf`) rather than building a range or a list by hand. French writes "6 à 9", English "6–9".
-- **Spoken ranges**: "6–9" has no reliable spoken form in English. The first screen that draws a range gives it a `semanticsLabel` from a spoken key ("6 to 9"); none exists yet because no screen draws one.
+- **Spoken ranges**: "6–9" has no reliable spoken form in English. Draw a range with `EpisodeRangeLabel` (`lib/components/`), which says "6 to 9".
 - **A language is named in itself** ("Français", "English") whatever the interface language.
 - The interface language is its own setting. Nothing here reads or writes a country, an audio language or a subtitle language.
 

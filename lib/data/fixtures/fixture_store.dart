@@ -27,14 +27,18 @@ class FixtureStore {
   final Map<String, String> _soloViewingsByKey = {};
 
   /// Every repository answer goes through here: the delay and the failure of
-  /// [controls] apply to all of them alike.
+  /// [controls] apply to all of them alike, and only a [DataFailure] gets out.
   Future<T> answer<T>(T Function() compute) async {
     if (controls.delay > Duration.zero) {
       await Future<void>.delayed(controls.delay);
     }
-    final failure = controls.failure;
-    if (failure != null) throw failure;
-    return compute();
+    try {
+      final failure = controls.failure;
+      if (failure != null) throw failure;
+      return compute();
+    } on Object catch (error, stackTrace) {
+      Error.throwWithStackTrace(failureFrom(error), stackTrace);
+    }
   }
 
   CatalogTitle title(String id) => Fx.titles.firstWhere(
