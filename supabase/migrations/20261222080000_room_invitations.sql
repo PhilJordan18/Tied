@@ -38,6 +38,11 @@ BEGIN
     RAISE EXCEPTION 'request_key_required' USING ERRCODE = 'invalid_parameter_value';
   END IF;
 
+  -- Before the index refuses it with a raw error.
+  IF pg_catalog.char_length(p_request_key) > 200 THEN
+    RAISE EXCEPTION 'request_key_too_long' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+
   IF v_name IS NULL OR pg_catalog.char_length(v_name) > 120 THEN
     RAISE EXCEPTION 'room_name_invalid' USING ERRCODE = 'invalid_parameter_value';
   END IF;
@@ -115,7 +120,7 @@ END;
 $$;
 
 -- Locks the room for a change to its links. The caller is checked again under the
--- lock: an admission ends only under the same lock.
+-- lock: every operation that ends an admission or archives a room takes it first.
 CREATE FUNCTION public.lock_room_as_creator(p_room_id uuid)
 RETURNS void
 LANGUAGE plpgsql
@@ -141,7 +146,8 @@ BEGIN
 END;
 $$;
 
--- A link that expired before it was replaced or revoked is shown as expired.
+-- A link that expired before it was replaced or revoked is shown as expired. One
+-- that has been revoked is never live, even if it expired during the call.
 CREATE FUNCTION public.invitation_state(p_expires_at timestamptz, p_revoked_at timestamptz)
 RETURNS text
 LANGUAGE sql
@@ -150,7 +156,7 @@ SET search_path = ''
 AS $$
   SELECT CASE
     WHEN p_revoked_at < p_expires_at THEN 'revoked'
-    WHEN p_expires_at <= pg_catalog.now() THEN 'expired'
+    WHEN p_revoked_at IS NOT NULL OR p_expires_at <= pg_catalog.now() THEN 'expired'
     ELSE 'live'
   END;
 $$;

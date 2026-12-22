@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(48);
+SELECT plan(51);
 
 -- Lina creates room A, with Noah as a member and Phil removed. Omar creates room
 -- B. Zoe is in no room. Ann signed in anonymously. The last person has no name.
@@ -111,6 +111,11 @@ SELECT is(
   pg_temp.run_as('00000000-0000-4000-8000-000000000041', $q$ SELECT * FROM public.create_room(NULL, 'Room') $q$),
   '{"code": "22023", "message": "request_key_required", "detail": "", "hint": ""}'::jsonb,
   'no key is refused'
+);
+SELECT is(
+  pg_temp.run_as('00000000-0000-4000-8000-000000000041', $q$ SELECT * FROM public.create_room(repeat('k', 201), 'Room') $q$),
+  '{"code": "22023", "message": "request_key_too_long", "detail": "", "hint": ""}'::jsonb,
+  'a key over 200 characters is refused before the index'
 );
 SELECT is(
   pg_temp.run_as('00000000-0000-4000-8000-000000000047', $q$ SELECT * FROM public.create_room('k', 'Room') $q$),
@@ -334,6 +339,16 @@ SELECT is(
   (SELECT array_agg(r ->> 'state') FROM jsonb_array_elements(pg_temp.run_as('00000000-0000-4000-8000-000000000041', format('SELECT * FROM public.list_invitations(%L)', :'ra'))) r),
   ARRAY['live', 'revoked', 'revoked', 'expired'],
   'an expired link can be replaced, and still reads as expired'
+);
+SELECT is(
+  (SELECT array_agg(r ->> 'state') FROM jsonb_array_elements(pg_temp.run_as('00000000-0000-4000-8000-000000000045', format('SELECT * FROM public.list_invitations(%L)', :'rb'))) r),
+  ARRAY['live'],
+  'the link of room B is still live after the creations and the revocation in room A'
+);
+SELECT is(
+  public.invitation_state(now() + interval '1 second', now() + interval '2 seconds'),
+  'expired',
+  'a revoked link never reads as live, even when it expires during the call'
 );
 
 UPDATE public.rooms SET archived_at = now() WHERE id = :'ra';
