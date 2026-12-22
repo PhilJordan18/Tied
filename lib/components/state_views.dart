@@ -2,17 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import '../l10n/failure_text.dart';
 import '../theme/tied_focus_ring.dart';
 import '../theme/tied_theme.dart';
 import '../theme/tied_tokens.dart';
 import 'dashed_border.dart';
 
-/// How long a screen may stay in its loading state before it shows its error
-/// and Retry (`docs/design/notes.md`, card and states). A provider applies it
-/// with `Future.timeout`.
-const loadingLimit = Duration(seconds: 8);
-
-/// The shared states of a screen (#6): loading, empty, error, offline and
+/// The shared states of a screen (#6): loading, empty, error and
 /// unknown. Three surfaces, three meanings: filled is content, a solid
 /// outline is a confirmed fact, a dashed outline is unknown or not there yet.
 
@@ -20,8 +16,7 @@ enum StateSurface { solid, dashed }
 
 /// A card that says a state in words, with at most one action.
 ///
-/// It holds no wording of its own: the screen passes its texts, and the
-/// error convention (#76) owns the texts of each kind of error.
+/// It holds no wording of its own: the screen passes its texts.
 class StateCard extends StatelessWidget {
   const StateCard({
     super.key,
@@ -40,17 +35,6 @@ class StateCard extends StatelessWidget {
     this.actionLabel,
     this.onAction,
   }) : surface = StateSurface.dashed;
-
-  /// The device has no connection. The wording is the same everywhere.
-  StateCard.offline({
-    super.key,
-    required AppLocalizations labels,
-    required VoidCallback onRetry,
-  }) : title = labels.stateOfflineTitle,
-       message = labels.stateOfflineBody,
-       actionLabel = labels.loadErrorRetry,
-       onAction = onRetry,
-       surface = StateSurface.solid;
 
   final String title;
   final String? message;
@@ -181,14 +165,14 @@ class LoadingSkeleton extends StatelessWidget {
 
 /// Shows loading, an error with Retry, an empty state or the content of an
 /// asynchronous value, so that a screen does not rebuild that choice by
-/// hand. The error itself is for developers: the person reads [errorTitle].
+/// hand. Under [errorTitle] the person reads the cause in the words of #76
+/// (`failureText`), never the error itself.
 class AsyncStateView<T> extends StatelessWidget {
   const AsyncStateView({
     super.key,
     required this.value,
     required this.onRetry,
     required this.errorTitle,
-    this.errorMessage,
     this.isEmpty,
     this.empty,
     this.loading = const LoadingSkeleton.rows(),
@@ -198,7 +182,6 @@ class AsyncStateView<T> extends StatelessWidget {
   final AsyncValue<T> value;
   final VoidCallback onRetry;
   final String errorTitle;
-  final String? errorMessage;
 
   /// When it answers true for the loaded value, [empty] is shown instead.
   final bool Function(T value)? isEmpty;
@@ -211,9 +194,9 @@ class AsyncStateView<T> extends StatelessWidget {
     // Retry shows the loading state, so the press has an effect.
     skipLoadingOnRefresh: false,
     loading: () => loading,
-    error: (_, _) => StateCard(
+    error: (error, _) => StateCard(
       title: errorTitle,
-      message: errorMessage,
+      message: failureText(AppLocalizations.of(context), error),
       actionLabel: AppLocalizations.of(context).loadErrorRetry,
       onAction: onRetry,
     ),

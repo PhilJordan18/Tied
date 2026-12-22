@@ -4,16 +4,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/components/state_views.dart';
 import 'package:tied/config/data_source.dart';
+import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_controls.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/features/rooms/rooms_list_provider.dart';
 import 'package:tied/features/rooms/rooms_list_screen.dart';
+import 'package:tied/l10n/failure_text.dart';
 import 'package:tied/session/session_gate.dart';
 
 import '../../app/support.dart';
 import '../../support/fonts.dart';
+import '../../support/l10n.dart';
 
 /// Fixture controls whose failure a test can lift.
 class _Controls implements FixtureControls {
@@ -30,6 +33,8 @@ ProviderContainer _container(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(RoomsListScreen)));
 
 Finder _card(String roomId) => find.byKey(ValueKey('room-card-$roomId'));
+
+final fr = l10nOf(AppLanguage.fr);
 
 void main() {
   setUpAll(loadTiedFonts);
@@ -84,6 +89,22 @@ void main() {
     expect(find.text('Les Corbeaux'), findsOneWidget);
     expect(find.byType(StateCard), findsNothing);
   });
+
+  for (final kind in FailureKind.values) {
+    testWidgets('the cause ${kind.name} is said in its own words', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        language: AppLanguage.fr,
+        location: '/rooms',
+        controls: FixtureControls(failure: DataFailure(kind, 'HTTP detail')),
+      );
+      expect(find.text(fr.roomsLoadError), findsOneWidget);
+      expect(find.text(failureText(fr, DataFailure(kind))), findsOneWidget);
+      expect(find.textContaining('HTTP detail'), findsNothing);
+    });
+  }
 
   testWidgets('under supabase the translated error shows, never the text of '
       'the data error', (tester) async {
@@ -172,6 +193,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
     expect(find.text('Réessayer'), findsOneWidget);
+    expect(find.text(fr.errorTimeout), findsOneWidget);
     // Lets the abandoned answers end.
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(minutes: 1));

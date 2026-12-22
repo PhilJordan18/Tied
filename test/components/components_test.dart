@@ -97,24 +97,6 @@ void main() {
       expect(find.text('content [1]'), findsOneWidget);
     });
 
-    testWidgets('offline says so in both languages, with an optional retry', (
-      tester,
-    ) async {
-      for (final (language, title) in [
-        (AppLanguage.fr, 'Tu es hors ligne'),
-        (AppLanguage.en, 'You’re offline'),
-      ]) {
-        await _pump(
-          tester,
-          StateCard.offline(labels: l10nOf(language), onRetry: () {}),
-          language: language,
-        );
-        expect(find.text(title), findsOneWidget);
-        expect(find.byType(FilledButton), findsOneWidget);
-        expect(find.byType(DashedBorder), findsNothing);
-      }
-    });
-
     testWidgets('a state is announced when it replaces another', (
       tester,
     ) async {
@@ -347,7 +329,12 @@ void main() {
         Column(
           children: [
             const LoadingSkeleton.rows(),
-            StateCard.offline(labels: labels, onRetry: () {}),
+            StateCard(
+              title: labels.loadErrorTitle,
+              message: labels.errorOffline,
+              actionLabel: labels.loadErrorRetry,
+              onAction: () {},
+            ),
             StateCard.empty(
               title: labels.roomsEmptyTitle,
               message: labels.roomsEmptyBody,

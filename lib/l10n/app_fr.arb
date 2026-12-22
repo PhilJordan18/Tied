@@ -89,8 +89,6 @@
   "errorUnexpected": "Un problème inattendu est survenu. Réessaie dans un instant.",
   "signInTitle": "Connexion",
   "episodeRangeSpoken": "{first} à {last}",
-  "stateOfflineTitle": "Tu es hors ligne",
-  "stateOfflineBody": "Vérifie ta connexion, puis réessaie.",
   "availabilityKnown": "Offre connue",
   "availabilityUnknown": "Non renseigné",
   "availabilityNone": "Aucune offre",

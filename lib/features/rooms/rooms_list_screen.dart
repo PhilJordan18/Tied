@@ -28,7 +28,6 @@ class RoomsListScreen extends ConsumerWidget {
           value: ref.watch(roomsListProvider),
           onRetry: () => ref.invalidate(roomsListProvider),
           errorTitle: labels.roomsLoadError,
-          errorMessage: labels.loadErrorBody,
           isEmpty: (rooms) => rooms.isEmpty,
           empty: StateCard.empty(
             title: labels.roomsEmptyTitle,
