@@ -1,3 +1,5 @@
+import 'package:flutter/rendering.dart';
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -408,16 +410,60 @@ void main() {
     }
   }
 
-  testWidgets('the example is drawn at once when animations are off', (
-    tester,
-  ) async {
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(disableAnimations: true);
-    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    await _pump(tester);
-    await tester.pump();
-    final opacities = tester.widgetList<Opacity>(find.byType(Opacity));
-    expect(opacities, isNotEmpty);
-    expect(opacities.every((widget) => widget.opacity == 1), isTrue);
+  for (final (name, features) in const [
+    ('animations off', FakeAccessibilityFeatures(disableAnimations: true)),
+    ('reduced motion (iOS)', FakeAccessibilityFeatures(reduceMotion: true)),
+  ]) {
+    testWidgets('the example is drawn at once: $name', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = features;
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await _pump(tester);
+      await tester.pump();
+      final opacities = tester.widgetList<Opacity>(find.byType(Opacity));
+      expect(opacities, isNotEmpty);
+      expect(opacities.every((widget) => widget.opacity == 1), isTrue);
+    });
+  }
+
+  for (final language in AppLanguage.values) {
+    for (final (size, scale) in const [
+      (Size(840, 700), 1.0),
+      (Size(1260, 800), 1.5),
+      (Size(1680, 1000), 2.0),
+    ]) {
+      testWidgets('no word of the promise is cut at $size, text ×$scale '
+          '(${language.name})', (tester) async {
+        await _pump(tester, language: language, size: size, textScale: scale);
+        final promise = l10nOf(language).authPromise.toUpperCase();
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text(promise),
+            matching: find.byType(RichText),
+          ),
+        );
+        for (final word in RegExp(r'\S+').allMatches(promise)) {
+          final lines = paragraph
+              .getBoxesForSelection(
+                TextSelection(baseOffset: word.start, extentOffset: word.end),
+              )
+              .map((box) => box.top)
+              .toSet();
+          expect(lines, hasLength(1), reason: word[0]);
+        }
+      });
+    }
+  }
+
+  testWidgets('the focus survives going from two panes to one', (tester) async {
+    await _pump(tester, size: const Size(1280, 720));
+    await _toCodeStep(tester);
+    await tester.enterText(_codeField, '1234');
+    final before = FocusManager.instance.primaryFocus;
+    setWindow(tester, const Size(390, 844));
+    await tester.pumpAndSettle();
+    expect(find.text('1234'), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus, same(before));
   });
 }

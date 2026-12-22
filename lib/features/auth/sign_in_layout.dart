@@ -147,6 +147,9 @@ class _Promise extends StatelessWidget {
     return Text(
       promise.toUpperCase(),
       semanticsLabel: promise,
+      // Sized from the pane and never under 56: scaled again, a word would
+      // be cut in two.
+      textScaler: TextScaler.noScaling,
       style: TiedTheme.of(context).poster
           .copyWith(fontSize: size, letterSpacing: 0),
     );
@@ -184,7 +187,10 @@ class _RoomExample extends StatelessWidget {
           // Episodes appear in order, once, when the page opens.
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: _episodes + 1),
-            duration: MediaQuery.disableAnimationsOf(context)
+            // iOS reports its setting as reduceMotion only.
+            duration:
+                MediaQuery.disableAnimationsOf(context) ||
+                    MediaQuery.reduceMotionOf(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 1100),
             builder: (context, shown, _) => IntrinsicHeight(

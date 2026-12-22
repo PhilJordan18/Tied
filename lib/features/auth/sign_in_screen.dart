@@ -22,6 +22,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   final _email = TextEditingController();
   final _code = TextEditingController();
 
+  // Keeps the focus when the window goes from one pane to two.
+  final _form = GlobalKey();
+
   @override
   void dispose() {
     _email.dispose();
@@ -211,6 +214,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
     return SignInLayout(
       form: AutofillGroup(
+        key: _form,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,

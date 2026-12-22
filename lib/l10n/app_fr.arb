@@ -104,6 +104,6 @@
   "authExampleFirstFriend": "Lina",
   "authExampleSecondFriend": "Noah",
   "authExampleYou": "Toi",
-  "authExampleRoom": "Ton groupe reprend à l’épisode {episode}.",
+  "authExampleRoom": "Exemple : ton groupe reprend à l’épisode {episode}.",
   "authExampleGap": "Tu as raté 6 à 9 ? Tied les garde de côté pour toi."
 }
