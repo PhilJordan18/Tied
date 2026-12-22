@@ -78,7 +78,7 @@ check() {
 }
 
 mkdir "$work/supabase"
-cp -R supabase/migrations "$work/supabase/"
+cp -R supabase/migrations supabase/templates "$work/supabase/"
 cp supabase/config.test.jsonc "$work/supabase/config.jsonc"
 if [ -d supabase/tests ]; then cp -R supabase/tests "$work/supabase/"; fi
 

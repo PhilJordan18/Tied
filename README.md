@@ -100,7 +100,10 @@ and lists have no Supabase-backed data yet, so their pages show an error.
 
 Sign-in is a code sent by e-mail and typed in the app. On the local stack no
 e-mail leaves the machine: read the code in the mail catcher at
-`http://127.0.0.1:54324`. With `fixtures` the sample member is signed in from
+`http://127.0.0.1:54324` (55324 on the disposable stack). The local e-mail is
+`supabase/templates/sign_in_code.html`; the hosted ones are set in the
+dashboard. An e-mail asked for just after `start` may still carry the default
+link: ask for another code. With `fixtures` the sample member is signed in from
 the start; add `--dart-define=TIED_START_SIGNED_OUT=true` to a debug run to
 see the sign-in page, where any address and the code `12345678` are accepted,
 then the page that asks for a display name.
@@ -125,7 +128,7 @@ repository root:
 ```bash
 tied_test_dir=$(mktemp -d)
 mkdir "$tied_test_dir/supabase"
-cp -R supabase/migrations "$tied_test_dir/supabase/"
+cp -R supabase/migrations supabase/templates "$tied_test_dir/supabase/"
 cp supabase/config.test.jsonc "$tied_test_dir/supabase/config.jsonc"
 npx --yes supabase@3.4.0 --workdir "$tied_test_dir" start
 npx --yes supabase@3.4.0 --workdir "$tied_test_dir" status
