@@ -90,8 +90,17 @@ void main() {
     expect(find.byType(StateCard), findsNothing);
   });
 
-  for (final kind in FailureKind.values) {
-    testWidgets('the cause ${kind.name} is said in its own words', (
+  for (final (kind, action) in [
+    (FailureKind.offline, 'Réessayer'),
+    (FailureKind.timeout, 'Réessayer'),
+    (FailureKind.server, 'Réessayer'),
+    (FailureKind.tooManyRequests, 'Réessayer'),
+    (FailureKind.unexpected, 'Réessayer'),
+    (FailureKind.authExpired, 'Se reconnecter'),
+    (FailureKind.notFound, 'Aller à l’accueil'),
+    (FailureKind.refused, 'Aller à l’accueil'),
+  ]) {
+    testWidgets('${kind.name}: its own words and the action that helps', (
       tester,
     ) async {
       await pumpApp(
@@ -103,6 +112,55 @@ void main() {
       expect(find.text(fr.roomsLoadError), findsOneWidget);
       expect(find.text(failureText(fr, DataFailure(kind))), findsOneWidget);
       expect(find.textContaining('HTTP detail'), findsNothing);
+      expect(find.byType(FilledButton), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, action), findsOneWidget);
+    });
+  }
+
+  testWidgets('an expired session leads to sign-in; a page that cannot open '
+      'leads Home', (tester) async {
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: '/rooms',
+      controls: const FixtureControls(
+        failure: DataFailure(FailureKind.authExpired),
+      ),
+    );
+    await tester.tap(find.text('Se reconnecter'));
+    await tester.pumpAndSettle();
+    expect(location(tester), startsWith('/sign-in'));
+
+    await tester.pumpWidget(const SizedBox());
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: '/rooms',
+      controls: const FixtureControls(
+        failure: DataFailure(FailureKind.refused),
+      ),
+    );
+    await tester.tap(find.text('Aller à l’accueil'));
+    await tester.pumpAndSettle();
+    expect(location(tester), '/');
+  });
+
+  for (final (kind, action) in [
+    (FailureKind.server, 'Réessayer'),
+    (FailureKind.authExpired, 'Se reconnecter'),
+    (FailureKind.refused, 'Aller aux salons'),
+  ]) {
+    testWidgets('the room page offers the same for ${kind.name}', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        language: AppLanguage.fr,
+        location: '/rooms/${Fx.nousDeux}',
+        controls: FixtureControls(failure: DataFailure(kind)),
+      );
+      expect(find.text(failureText(fr, DataFailure(kind))), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, action), findsOneWidget);
     });
   }
 

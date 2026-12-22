@@ -392,10 +392,6 @@
   "@loadErrorTitle": {
     "description": "Heading shown when the content of a page failed to load."
   },
-  "loadErrorBody": "Try again in a moment.",
-  "@loadErrorBody": {
-    "description": "Body under loadErrorTitle. Informal address in French (tu)."
-  },
   "loadErrorRetry": "Try again",
   "@loadErrorRetry": {
     "description": "Button that tries again: loads the page, or sends a change that was not saved."
@@ -628,5 +624,9 @@
   "authSignOut": "Sign out",
   "@authSignOut": {
     "description": "Button on the profile page that ends the sign-in on this device."
+  },
+  "errorSignInAgain": "Sign in again",
+  "@errorSignInAgain": {
+    "description": "Button under errorAuthExpired. Leads to the sign-in page."
   }
 }

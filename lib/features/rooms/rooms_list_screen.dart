@@ -6,6 +6,7 @@ import '../../components/episode_range_label.dart';
 import '../../components/member_avatars.dart';
 import '../../components/state_views.dart';
 import '../../components/title_row.dart';
+import '../../data/repository_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
@@ -14,7 +15,9 @@ import 'rooms_list_provider.dart';
 /// The Rooms tab: the person's rooms, read-only. Creating, joining and
 /// opening a room come with the room cards.
 class RoomsListScreen extends ConsumerWidget {
-  const RoomsListScreen({super.key});
+  const RoomsListScreen({super.key, required this.onHome});
+
+  final VoidCallback onHome;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -27,6 +30,9 @@ class RoomsListScreen extends ConsumerWidget {
         AsyncStateView(
           value: ref.watch(roomsListProvider),
           onRetry: () => ref.invalidate(roomsListProvider),
+          onSignIn: () => ref.read(authClientProvider).signOut(),
+          leaveLabel: labels.shellNotFoundAction,
+          onLeave: onHome,
           errorTitle: labels.roomsLoadError,
           isEmpty: (rooms) => rooms.isEmpty,
           empty: StateCard.empty(
