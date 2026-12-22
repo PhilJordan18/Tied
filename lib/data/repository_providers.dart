@@ -15,9 +15,11 @@ import 'fixtures/fixture_repositories.dart';
 import 'fixtures/fixture_store.dart';
 import 'library_repository.dart';
 import 'playlist_repository.dart';
+import 'profile_repository.dart';
 import 'rooms_repository.dart';
 import 'sessions_repository.dart';
 import 'supabase/supabase_auth_client.dart';
+import 'supabase/supabase_profile_repository.dart';
 
 /// The single switch between fixtures and real sources (decision record
 /// 0004). This is the only file outside `lib/data/fixtures/` allowed to
@@ -35,7 +37,7 @@ T _select<T>(Ref ref, String repository, T Function(FixtureStore) fixtures) {
     case DataSource.fixtures:
       return fixtures(ref.watch(fixtureStoreProvider));
     case DataSource.supabase:
-      // No Supabase-backed repository exists before the data contract (#72).
+      // Only the profile (#15) has a Supabase-backed repository so far.
       throw DataSourceNotAvailableError(
         repository: repository,
         deliveredBy: '#72',
@@ -68,6 +70,15 @@ final catalogRepositoryProvider = Provider<CatalogRepository>(
 
 final libraryRepositoryProvider = Provider<LibraryRepository>(
   (ref) => _select(ref, 'library', FixtureLibraryRepository.new),
+);
+
+final profileRepositoryProvider = Provider<ProfileRepository>(
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures => FixtureProfileRepository(
+      ref.watch(fixtureStoreProvider),
+    ),
+    DataSource.supabase => SupabaseProfileRepository(Supabase.instance.client),
+  },
 );
 
 final roomsRepositoryProvider = Provider<RoomsRepository>(

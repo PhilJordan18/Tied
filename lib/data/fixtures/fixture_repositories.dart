@@ -1,6 +1,7 @@
 import '../catalog_repository.dart';
 import '../library_repository.dart';
 import '../playlist_repository.dart';
+import '../profile_repository.dart';
 import '../rooms_repository.dart';
 import '../sessions_repository.dart';
 import 'fixture_data.dart';
@@ -81,6 +82,19 @@ class FixtureLibraryRepository implements LibraryRepository {
   );
 }
 
+class FixtureProfileRepository implements ProfileRepository {
+  const FixtureProfileRepository(this._store);
+
+  final FixtureStore _store;
+
+  @override
+  Future<String?> displayName() => _store.answer(() => _store.viewerName);
+
+  @override
+  Future<String> setDisplayName(String name) =>
+      _store.answer(() => _store.viewerName = name);
+}
+
 class FixtureRoomsRepository implements RoomsRepository {
   const FixtureRoomsRepository(this._store);
 
@@ -100,9 +114,7 @@ class FixtureRoomsRepository implements RoomsRepository {
   @override
   Future<List<Member>> members(String roomId) => _store.answer(() {
     final ids = _store.room(roomId).memberIds;
-    return [
-      for (final id in ids) Fx.members.firstWhere((member) => member.id == id),
-    ];
+    return [for (final id in ids) _store.member(id)];
   });
 }
 

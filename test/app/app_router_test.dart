@@ -49,7 +49,7 @@ void main() {
     ('/rooms', 'Salons', 'Rooms'),
     ('/discover', 'Découvrir', 'Discover'),
     ('/my-list', 'Ma liste', 'My list'),
-    ('/me', 'Profil', 'Profile'),
+    ('/me', 'Phil', 'Phil'), // The display name of the sample viewer (#15).
   ]) {
     testWidgets('$path opens its page directly, as a reload would', (
       tester,

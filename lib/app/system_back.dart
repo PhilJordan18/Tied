@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+import '../session/name_gate.dart';
 import '../session/session_gate.dart';
 import 'app_links.dart';
 import 'app_routes.dart';
@@ -60,7 +61,10 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
   @override
   Future<bool> didPushRouteInformation(RouteInformation routeInformation) {
     // Signed out, the page on screen is the sign-in: nothing to return to.
-    if (applies && _session.currentMemberId != null) {
+    // The name page is left for good once there is a name (#15).
+    if (applies &&
+        _session.currentMemberId != null &&
+        parseAppLink(_current)?.kind != AppLinkKind.name) {
       final arrival = _page(_landing(routeInformation.uri));
       // A link to the page on screen changes nothing.
       if (arrival != _page(_current)) {
@@ -113,7 +117,7 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   static Uri _landing(Uri link) {
-    final next = appRedirect(link, signedIn: true);
+    final next = appRedirect(link, signedIn: true, name: NameState.present);
     return next == null ? link : _landing(Uri.parse(next));
   }
 

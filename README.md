@@ -94,14 +94,16 @@ server) or `supabase`. A debug run or a test may leave it out and gets
 or with `--dart-define=TIED_DATA_SOURCE=fixtures`: without it, with an unknown
 value, or with `supabase` and no valid Supabase values, the app stops at
 start-up and shows why. There is no fallback to fixtures. With `supabase` the
-app starts and sign-in is real, but no Supabase-backed data exists yet
-([#72](https://github.com/PhilJordan18/Tied/issues/72)): the first read fails.
+app starts, and sign-in and the display name
+([#15](https://github.com/PhilJordan18/Tied/issues/15)) are real; rooms, titles
+and lists have no Supabase-backed data yet, so their pages show an error.
 
 Sign-in is a code sent by e-mail and typed in the app. On the local stack no
 e-mail leaves the machine: read the code in the mail catcher at
 `http://127.0.0.1:54324`. With `fixtures` the sample member is signed in from
 the start; add `--dart-define=TIED_START_SIGNED_OUT=true` to a debug run to
-see the sign-in page, where any address and the code `12345678` are accepted.
+see the sign-in page, where any address and the code `12345678` are accepted,
+then the page that asks for a display name.
 
 ```bash
 flutter devices

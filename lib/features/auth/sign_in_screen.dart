@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../components/big_form.dart';
 import '../../data/auth_client.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/tied_focus_ring.dart';
@@ -101,19 +102,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
       AuthFailureKind.unreachable => labels.authErrorUnreachable,
       AuthFailureKind.unexpected => labels.authErrorUnexpected,
     };
-    final large = theme.textTheme.titleMedium?.copyWith(fontSize: 18);
     final fieldText = theme.textTheme.bodyLarge?.copyWith(fontSize: 18);
-    final primary = FilledButton.styleFrom(
-      minimumSize: const Size.fromHeight(64),
-      textStyle: large,
-    );
-    // Not dimmed: the words are the news.
-    final working = FilledButton.styleFrom(
-      minimumSize: const Size.fromHeight(64),
-      textStyle: large,
-      disabledBackgroundColor: theme.colorScheme.primary,
-      disabledForegroundColor: theme.colorScheme.onPrimary,
-    );
+    final primary = bigButtonStyle(theme);
+    final working = bigButtonStyle(theme, working: true);
     // Lined up with the edges of the field.
     final link = TextButton.styleFrom(padding: EdgeInsets.zero);
     InputDecoration field(Widget? error) =>
@@ -132,35 +123,12 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
           );
     final email = state.email;
 
-    Widget heading(String title) => Semantics(
-      header: true,
-      // One line at any text size: a word is never cut in two.
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          title.toUpperCase(),
-          semanticsLabel: title,
-          softWrap: false,
-          style: theme.textTheme.displayLarge,
-        ),
-      ),
-    );
-
-    // Drawn above the field, as in the mock-up. The field below is named
-    // with the same text for a screen reader, so this one is not read twice.
-    Widget fieldLabel(String label) => Padding(
-      padding: const EdgeInsets.only(bottom: TiedSpacing.sm),
-      child: ExcludeSemantics(
-        child: Text(label, style: theme.textTheme.titleMedium),
-      ),
-    );
-
     final List<Widget> children;
     if (email == null) {
       children = [
-        heading(labels.authTitle),
+        BigHeading(labels.authTitle),
         const SizedBox(height: TiedSpacing.xl),
-        fieldLabel(labels.authEmailLabel),
+        BigFieldLabel(labels.authEmailLabel),
         Semantics(
           label: labels.authEmailLabel,
           child: TextField(
@@ -193,7 +161,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
             style: state.busy ? working : primary,
             onPressed: state.busy ? null : _request,
             child: state.busy
-                ? _Status(labels.authRequestingCode)
+                ? ButtonStatus(labels.authRequestingCode)
                 : Text(labels.authRequestCode),
           ),
         ),
@@ -201,10 +169,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
     } else {
       final waiting = state.resendIn > 0;
       children = [
-        heading(labels.authCodeTitle),
+        BigHeading(labels.authCodeTitle),
         const SizedBox(height: TiedSpacing.xl),
         // Says where the code went, so a mistyped address shows.
-        fieldLabel(labels.authCodeLabel(email)),
+        BigFieldLabel(labels.authCodeLabel(email)),
         Semantics(
           label: labels.authCodeSpoken(email),
           child: TextField(
@@ -241,9 +209,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
                   ? null
                   : _verify,
               child: state.signedIn
-                  ? _Status(labels.authSignedIn, done: true)
+                  ? ButtonStatus(labels.authSignedIn, done: true)
                   : state.verifying
-                  ? _Status(labels.authVerifying)
+                  ? ButtonStatus(labels.authVerifying)
                   : Text(labels.authVerify),
             ),
           ),
@@ -304,46 +272,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
               ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// What a button says while it works and once it is done, read out when it
-/// changes. A mark goes with the words, never alone.
-class _Status extends StatelessWidget {
-  const _Status(this.label, {this.done = false});
-
-  final String label;
-  final bool done;
-
-  @override
-  Widget build(BuildContext context) {
-    final still =
-        MediaQuery.disableAnimationsOf(context) ||
-        MediaQuery.reduceMotionOf(context);
-    return Semantics(
-      liveRegion: true,
-      // Not a row: large words go under the mark rather than being cut.
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: TiedSpacing.md,
-        children: [
-          if (done)
-            const Icon(Icons.check)
-          else if (!still)
-            SizedBox.square(
-              dimension: 18,
-              child: ExcludeSemantics(
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: DefaultTextStyle.of(context).style.color,
-                ),
-              ),
-            ),
-          Text(label),
-        ],
       ),
     );
   }

@@ -189,7 +189,7 @@ void main() {
 
   testWidgets('reached from the profile, and back', (tester) async {
     await pumpApp(tester, language: AppLanguage.fr, location: '/me');
-    await tester.tap(find.text('Langue'));
+    await tester.tap(find.text('Langue de l’interface'));
     await tester.pumpAndSettle();
     expect(location(tester), '/me/language');
     expect(find.byType(LanguageScreen), findsOneWidget);

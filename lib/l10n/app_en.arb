@@ -628,5 +628,54 @@
   "errorSignInAgain": "Sign in again",
   "@errorSignInAgain": {
     "description": "Button under errorAuthExpired. Leads to the sign-in page."
+  },
+  "nameTitle": "Your name",
+  "@nameTitle": {
+    "description": "Title of the page that asks a new person for their display name."
+  },
+  "nameLabel": "Display name",
+  "@nameLabel": {
+    "description": "The display name, as a setting on the profile and as a page title."
+  },
+  "nameFieldLabel": "Name shown in your rooms",
+  "@nameFieldLabel": {
+    "description": "Label of the field for the display name."
+  },
+  "nameContinue": "Continue",
+  "@nameContinue": {
+    "description": "Button that saves the first display name and goes on."
+  },
+  "nameSave": "Save",
+  "@nameSave": {
+    "description": "Button that saves a changed display name."
+  },
+  "nameSaving": "Saving…",
+  "@nameSaving": {
+    "description": "On the button while the display name is being saved."
+  },
+  "nameSaved": "Name saved",
+  "@nameSaved": {
+    "description": "On the button, and said by a screen reader, once the display name is saved."
+  },
+  "nameErrorEmpty": "Enter your name.",
+  "@nameErrorEmpty": {
+    "description": "Under the field when nothing visible was typed."
+  },
+  "nameErrorTooLong": "{limit} characters at most.",
+  "@nameErrorTooLong": {
+    "description": "Under the field when the name is too long.",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "profileInterface": "Interface",
+  "@profileInterface": {
+    "description": "Heading above the language and appearance settings on the profile."
+  },
+  "profileInterfaceLanguage": "Interface language",
+  "@profileInterfaceLanguage": {
+    "description": "Setting on the profile that opens the language page."
   }
 }

@@ -15,11 +15,15 @@ import 'fixture_data.dart';
 class FixtureStore {
   FixtureStore({
     this.controls = const FixtureControls(),
+    this.viewerName,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
   final FixtureControls controls;
   final DateTime Function() _clock;
+
+  /// The display name of the sample viewer; null until they choose one.
+  String? viewerName;
 
   final List<WatchSession> sessions = [...Fx.sessions];
   final List<Viewing> viewings = [...Fx.viewings];
@@ -39,6 +43,13 @@ class FixtureStore {
     } on Object catch (error, stackTrace) {
       Error.throwWithStackTrace(failureFrom(error), stackTrace);
     }
+  }
+
+  Member member(String id) {
+    final name = id == Fx.phil ? viewerName : null;
+    return name == null
+        ? Fx.members.firstWhere((member) => member.id == id)
+        : Member(id: id, displayName: name);
   }
 
   CatalogTitle title(String id) => Fx.titles.firstWhere(

@@ -10,9 +10,12 @@ abstract final class AppPaths {
   static const String appearance = '$profile/$appearanceSegment';
   static const String languageSegment = 'language';
   static const String language = '$profile/$languageSegment';
+  static const String nameSegment = 'name';
+  static const String rename = '$profile/$nameSegment';
   static const String titles = '/titles';
   static const String invite = '/invite';
   static const String signIn = '/sign-in';
+  static const String name = '/name';
 
   static String room(String roomId) => '$rooms/$roomId';
   static String title(String titleId) => '$titles/$titleId';
@@ -21,6 +24,11 @@ abstract final class AppPaths {
   /// The sign-in page, which returns to [from] once someone is signed in.
   static String signInFrom(String from) =>
       Uri(path: signIn, queryParameters: {'from': from}).toString();
+
+  /// The page that asks for a display name, which returns to [from] once
+  /// there is one.
+  static String nameFrom(String from) =>
+      Uri(path: name, queryParameters: {'from': from}).toString();
 }
 
 /// The four destinations of the bar and the rail, in the validated order.
