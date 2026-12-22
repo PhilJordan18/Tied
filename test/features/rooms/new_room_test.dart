@@ -96,6 +96,25 @@ void main() {
     expect(location(tester), '/rooms/room1');
   });
 
+  testWidgets('the field takes the focus back once its error is drawn', (
+    tester,
+  ) async {
+    await _open(tester, FakeServer());
+    final focus = tester.widget<TextField>(_field).focusNode!..unfocus();
+    await tester.pump();
+    bool? drawn;
+    focus.addListener(() {
+      if (focus.hasFocus) {
+        drawn ??= find.text(fr.roomNameEmpty).evaluate().isNotEmpty;
+      }
+    });
+    await tester.tap(_create);
+    await tester.pumpAndSettle();
+    // Earlier, the web engine takes the focus away again.
+    expect(drawn, isTrue);
+    expect(focus.hasFocus, isTrue);
+  });
+
   testWidgets('no name, or too long a one, is said under the field and not '
       'sent', (tester) async {
     final server = FakeServer();

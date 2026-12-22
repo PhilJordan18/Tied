@@ -93,7 +93,7 @@ class _NameFormState extends ConsumerState<NameForm> {
     });
     if (problem != null) {
       // Once the error is drawn: on the web, with the accessibility tree on,
-      // a field taken back in the same frame stops receiving what is typed.
+      // a field taken back in the same frame can stop receiving the typing.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _focus.requestFocus();
       });
