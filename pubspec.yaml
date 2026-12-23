@@ -47,8 +47,6 @@ dependencies:
     sdk: flutter
   supabase_flutter: ^2.18.5
   share_plus: ^13.3.1
-  flutter_svg: ^2.6.0
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -87,9 +85,9 @@ flutter:
         - asset: assets/fonts/DMSans-Variable.ttf
 
 
-  # The official TMDB logo, unmodified (#33).
+  # The official TMDB logo (#33): its SVG drawn as PNG, colours kept.
   assets:
-    - assets/images/tmdb_logo_short.svg
+    - assets/images/tmdb_logo_short.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

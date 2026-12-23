@@ -33,6 +33,8 @@ void main() {
     expect(pageName(fr, '/'), 'Accueil');
     expect(pageName(fr, '/rooms'), 'Salons');
     expect(pageName(fr, '/discover'), 'Découvrir');
+    // The chosen search result is a Discover page, not an unknown one.
+    expect(pageName(fr, '/discover/result'), 'Découvrir');
     expect(pageName(fr, '/my-list'), 'Ma liste');
     expect(pageName(fr, '/me'), 'Profil');
     expect(pageName(fr, '/me/appearance'), 'Apparence');

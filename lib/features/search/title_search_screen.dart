@@ -1,7 +1,6 @@
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/screens/placeholder_screen.dart' show PageHeading;
@@ -360,10 +359,7 @@ class TmdbNotice extends StatelessWidget {
     return Row(
       children: [
         ExcludeSemantics(
-          child: SvgPicture.asset(
-            'assets/images/tmdb_logo_short.svg',
-            height: 14,
-          ),
+          child: Image.asset('assets/images/tmdb_logo_short.png', height: 14),
         ),
         const SizedBox(width: TiedSpacing.md),
         Expanded(

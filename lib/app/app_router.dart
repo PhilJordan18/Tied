@@ -289,7 +289,9 @@ String pageName(AppLocalizations labels, String path) =>
       AppLinkKind.rooms || AppLinkKind.room => labels.shellRooms,
       AppLinkKind.newRoom => labels.roomNewTitle,
       AppLinkKind.members => labels.membersTitle,
-      AppLinkKind.discover || AppLinkKind.title => labels.shellDiscover,
+      AppLinkKind.discover ||
+      AppLinkKind.searchResult ||
+      AppLinkKind.title => labels.shellDiscover,
       AppLinkKind.myList => labels.shellMyList,
       AppLinkKind.profile => labels.shellProfile,
       AppLinkKind.appearance => labels.shellAppearance,
