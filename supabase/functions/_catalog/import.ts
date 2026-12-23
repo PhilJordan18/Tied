@@ -17,6 +17,13 @@ export const MAX_EPISODES = 3000;
 const seasonKey = (n: number) => `season/${n}`;
 const hasEpisodes = (s: Json) => Array.isArray(s?.episodes);
 const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+/** The SQL function refuses a blank title or one over 500 characters: a TMDB
+ * editing mistake becomes "no title" here instead of a refused import. */
+const MAX_TITLE = 500;
+const title = (v: unknown) => {
+  const t = str(v)?.trim();
+  return t && t.length <= MAX_TITLE ? t : null;
+};
 const int = (v: unknown) => (Number.isInteger(v) ? v as number : null);
 
 /** Reads a title in as few requests as possible (plan §2). */
@@ -89,7 +96,7 @@ function frenchTitle(work: Json, field: "name" | "title") {
   const all: Json[] = work?.translations?.translations ?? [];
   const fr = all.find((t) => t?.iso_639_1 === "fr" && t?.iso_3166_1 === "FR") ??
     all.find((t) => t?.iso_639_1 === "fr");
-  return str(fr?.data?.[field]);
+  return title(fr?.data?.[field]);
 }
 
 const byNumber = (season: Json): Json[] =>
@@ -117,16 +124,16 @@ export function toPayload(
   };
 
   if (ref.kind === "movie") {
-    const title = str(work?.title) ?? str(work?.original_title);
+    const name = title(work?.title) ?? title(work?.original_title);
     // Not released yet: there is nothing to watch, so nothing to import.
-    if (!title || !aired(work?.release_date)) throw new Failure("not_found");
+    if (!name || !aired(work?.release_date)) throw new Failure("not_found");
     return {
       ...head,
       work: {
         kind: "film",
-        title,
+        title: name,
         title_fr: frenchTitle(work, "title"),
-        original_title: str(work?.original_title),
+        original_title: title(work?.original_title),
         first_date: work.release_date,
         poster_path: str(work?.poster_path),
         airing: false,
@@ -140,8 +147,8 @@ export function toPayload(
     };
   }
 
-  const title = str(work?.name) ?? str(work?.original_name);
-  if (!title) throw new Failure("not_found");
+  const name = title(work?.name) ?? title(work?.original_name);
+  if (!name) throw new Failure("not_found");
   const numbers = [...seasons.keys()].sort((a, b) => a - b);
 
   // Walk the regular episodes backwards: an undated one is kept only when a
@@ -220,9 +227,9 @@ export function toPayload(
     ...head,
     work: {
       kind: "series",
-      title,
+      title: name,
       title_fr: frenchTitle(work, "name"),
-      original_title: str(work?.original_name),
+      original_title: title(work?.original_name),
       first_date: str(work?.first_air_date),
       poster_path: str(work?.poster_path),
       airing: work?.in_production === true ||

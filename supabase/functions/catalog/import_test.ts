@@ -617,3 +617,19 @@ Deno.test("no write starts when it could commit after the 5 s answer", async () 
   eq(res.status, 504);
   eq(sql, [], "the write is not started");
 });
+
+Deno.test("titles are trimmed; a blank or over-long one is no title", () => {
+  const w = eightySix();
+  w.name = "   ";
+  w.original_name = "  86 original  ";
+  w.translations.translations[1].data.name = "x".repeat(501);
+  const p = toPayload(
+    { kind: "tv", id: "100001" },
+    w,
+    new Map([[1, w["season/1"]]]),
+    NOW,
+  );
+  eq(p.work.title, "86 original", "falls back to the original title");
+  eq(p.work.original_title, "86 original");
+  eq(p.work.title_fr, null, "an over-long French title is no title");
+});
