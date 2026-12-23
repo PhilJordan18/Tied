@@ -298,6 +298,11 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen>
     final labels = AppLocalizations.of(context);
     final invitation = _signedIn ? _invitation : null;
     final asks = !_closed && invitation != null && !_waits;
+    // An expired link leaves its request open, and a new link would close it.
+    final pending =
+        _closed &&
+        _signedIn &&
+        (ref.watch(myJoinRequestsProvider).value?.isNotEmpty ?? false);
     if (_closed || _leaving) {
       _motion.show(0, place: false);
     } else if (_accepted) {
@@ -320,9 +325,11 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen>
         child: _closed
             ? DoorPage(
                 title: labels.inviteClosedTitle,
-                body: labels.inviteClosedBody,
+                body: pending ? null : labels.inviteClosedBody,
                 children: [
-                  _bigButton(labels.shellNotFoundAction, widget.onHome),
+                  pending
+                      ? _bigButton(labels.waitRooms, widget.onRooms)
+                      : _bigButton(labels.shellNotFoundAction, widget.onHome),
                 ],
               )
             : !_signedIn
