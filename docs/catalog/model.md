@@ -179,7 +179,7 @@ This list is for Infrastructure. Each item can become a constraint or a database
     - a verified date is required;
     - no row means unknown.
 11. Viewing cycle (added 2026-12-17): at most **one active collective cycle per (room, work)**. A new collective viewing of a finished work opens a new cycle, and earlier cycles stay. A solo catch-up viewing carries a foreign key to the cycle viewing it serves.
-12. The catalog structure taken from TMDB (numbers, ordinals, existence of episodes) is refreshed within 6 months, as a precaution. Tied ids and recorded history never depend on it.
+12. The catalog structure taken from TMDB (numbers, ordinals, existence of episodes) is refreshed within 6 months while TMDB answers. **A work that cannot be refreshed in time keeps its Tied ids, numbers and ordinals**: recorded progress depends on them (Philippe, 2026-12-23, question 5 of [#32](https://github.com/PhilJordan18/Tied/issues/32#issuecomment-8004631891)). Its TMDB values go: title (shown « Titre inconnu · Unknown title »), French and original titles, dates, runtime, poster, and every TMDB id. Tied ids and recorded history never depend on TMDB.
 
 ## 8. Confirmed, unknown, allowed to store
 
@@ -198,7 +198,7 @@ Evidence: #29 §2.1 and §2.4, observed 2026-12-16.
 ### 8.2 Unknown
 
 - **Stability of TMDB episode ids over time.** It cannot be measured within this card. §6 makes progress independent of it.
-- **Whether a catalog structure derived from TMDB counts as "TMDB information"** under the 6-month rule. It stays legally unclear, but Philippe decided on 2026-12-17 to **treat it as if it does**: it is refreshed within 6 months (invariant 12). If the licence ends, Tied keeps its ids and every recorded progress, and rebuilds the structure from another source.
+- **Whether a catalog structure derived from TMDB counts as "TMDB information"** under the 6-month rule. It stays legally unclear, but Philippe decided on 2026-12-17 to **treat it as if it does**: it is refreshed within 6 months (invariant 12). On 2026-12-23 ([#32](https://github.com/PhilJordan18/Tied/issues/32#issuecomment-8004631891), question 5) he decided that **numbers and ordinals stay after a purge**, since recorded progress depends on them; only the TMDB values listed in invariant 12 go. If the licence ends, Tied keeps its ids and every recorded progress, and rebuilds the rest from another source.
 
 Decided on 2026-12-17 and no longer unknown: who curates relations (Philippe; invariant 10 requires a verified date), how a solo catch-up attaches (a separate, attached viewing), the joining rule (no retroactive catch-up), and rewatches in a room (a new cycle).
 
@@ -206,7 +206,7 @@ Decided on 2026-12-17 and no longer unknown: who curates relations (Philippe; in
 
 | Data | Duration | Condition |
 |---|---|---|
-| Tied ids, segments, numbers, ordinals, kinds | Permanent for the ids. The structure taken from TMDB is refreshed within 6 months (invariant 12). | — |
+| Tied ids, segments, numbers, ordinals, kinds | Permanent. Refreshed from TMDB within 6 months while it answers; kept after a purge (invariant 12, question 5 of #32). | — |
 | TMDB external references and TMDB fields | 6 months at most, then refresh or delete | Non-commercial use, attribution shown (decision 0005) |
 | Wikidata references | No limit | CC0 |
 | Curated relations | Permanent | Verified, dated, with their evidence |

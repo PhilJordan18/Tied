@@ -272,7 +272,7 @@ A field is listed here only if a clause permits it.
 
 | Source | Field | Duration | Condition |
 |---|---|---|---|
-| TMDB | Any information obtained through the API: ids of works, seasons and episodes, numbering, `episode_type`, dates, runtime, titles, `poster_path` | **6 months at most**, then refresh or delete | Non-commercial use (scenario A). TMDB attribution shown. Purged if the licence ends. |
+| TMDB | Any information obtained through the API: ids of works, seasons and episodes, numbering, `episode_type`, dates, runtime, titles, `poster_path` | **6 months at most**, then refresh or delete. **Exception decided by Philippe** (2026-12-23, question 5 of [#32](https://github.com/PhilJordan18/Tied/issues/32#issuecomment-8004631891)): Tied's own numbers and ordinals of a work stay after a purge, because recorded progress depends on them; TMDB ids, titles, dates, runtime and poster are deleted. | Non-commercial use (scenario A). TMDB attribution shown. Purged if the licence ends. |
 | TMDB | Image files | `unknown` | Hot-link `image.tmdb.org` until clarified |
 | Wikidata | Structured data: cross-ids, labels | No limit (CC0) | None |
 | AniList | Any | **Not allowed** | Excluded as a tracker |
@@ -314,7 +314,7 @@ TMDB is the only candidate that:
 
 Conditions:
 1. **Tied's identifiers are internal** and independent of providers (Philippe's architectural direction). TMDB ids are kept only as a mapping that is **refreshed or deleted within 6 months**. Each mapping records the date it was last fetched. A viewing or a progress record never depends on a TMDB id that has not been refreshed.
-2. #32's cache stores only the fields in §4.3 and refreshes them within 6 months.
+2. #32's cache stores only the fields in §4.3 and refreshes them within 6 months. What cannot be refreshed in time is deleted at `fetched_at` + 6 months − 3 days, except Tied's numbers and ordinals (question 5 of #32).
 3. Posters are hot-linked from `image.tmdb.org`.
 4. The TMDB logo and notice are shown in the app and in "About/Credits".
 5. The token stays server-side.
