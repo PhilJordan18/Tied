@@ -108,6 +108,8 @@ Followed in [#175](https://github.com/PhilJordan18/Tied/issues/175). **Every ste
 
 ### 1. Try the upload, at Railway's own address
 
+Railway may give a public address [as soon as the first upload](https://docs.railway.com/websites). Nobody signs in there before part 3: the database has no tables yet.
+
 1. Write `config/supabase.trial.json` with the address of `tied-dev`, its public key and `"TIED_DATA_SOURCE": "supabase"`. Git ignores this file.
 2. `python3 tool/ci/web_publication.py config/supabase.trial.json`, and read "Ready in build/web".
 3. In Railway, create an empty project `tied`. Do not connect the GitHub repository: Railway would build the site itself, without our check.
@@ -121,6 +123,7 @@ Followed in [#175](https://github.com/PhilJordan18/Tied/issues/175). **Every ste
 6. Settings → Networking → *Generate Domain*, then check the address:
    - `curl -sI https://<address>/rooms/x` answers 200 with the four headers;
    - the `main.dart.<hash>.js` it serves has the same name as in `build/web`: nothing was built again;
+   - a file of `assets/` has a hash in its name if its `Cache-Control` lasts a year. `--web-content-hash` puts one in all of them today; a file without it would stay old after an update;
    - `/me/appearance` opens after a reload.
 
 **If Railway builds something or drops a header, stop here.** The other way is to run our command inside Railway's build. No invitation is sent from this address: links stop working when it changes.
@@ -135,8 +138,15 @@ Followed in [#175](https://github.com/PhilJordan18/Tied/issues/175). **Every ste
 
 ### 3. `tied-dev`
 
-Prepared with Infrastructure, in its own GO: look at what is there, export, apply the migrations, the `catalog` function and its TMDB secret, remove the test data.
+Prepared with Infrastructure and Catalogue, in its own GO. In this order:
+
+1. **Read its state**: applied migrations, accounts, GitHub integration. *Deploy to production* was [off](https://github.com/PhilJordan18/Tied/issues/71#issuecomment-7322013393); turned on, it would apply migrations by itself at each merge into `main`.
+2. **Export**, kept outside the repository since it holds personal data, and restored once in a disposable local database: an export nobody has restored is not a backup.
+3. **Remove the test data**, from a list of accounts and rows that Philippe has read and accepted.
+4. **Migrations** of `dev`, the one of [#172](https://github.com/PhilJordan18/Tied/pull/172) included.
+5. **Functions**, only after the migrations: `catalog` and `catalog-maintenance` together, with the secrets `TMDB_READ_TOKEN` and `CATALOG_MAINTENANCE_SECRET`, and **a daily call of `catalog-maintenance` set up at the same time**. `import` may not go online without it: see the [conditions](catalog/access-layer.md).
+6. **Checks**: `catalog` refuses a forged token, the public key alone and a call without a session; `catalog-maintenance` refuses a wrong secret and answers 200 once with the right one; a removed member reads nothing.
 
 ### 4. Check, and go back
 
-Sign in, create a room, open its invitation from another device, look at Railway's log for the paths it keeps. To go back: Deployments → the previous one → *Rollback*. The database does not go back with it.
+Sign in, create a room, open its invitation from another device, look at Railway's log for the paths it keeps. Tell the friends that Railway keeps paths and IP addresses for 30 days. To go back: Deployments → the previous one → *Rollback*. The database does not go back with it.
