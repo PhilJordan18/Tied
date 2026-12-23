@@ -45,6 +45,7 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
   @override
   Widget build(BuildContext context) {
     watchLink();
+    watchRemoval();
     return BackCloses(
       onBack: link == null ? null : closeLink,
       child: RoomLoader(
@@ -173,12 +174,19 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
                   ],
                 ),
                 // One button for both, so that it keeps the focus. Not beside
-                // a creation to try again, which reads the link too.
-                if (live || failure != null && !(linkProblem?.retry ?? false))
+                // something else to try again: one button of that name.
+                if (live ||
+                    failure != null &&
+                        !(linkProblem?.retry ?? false) &&
+                        !removalRetries)
                   TiedFocusRing(
                     child: OutlinedButton(
                       focusNode: endLinkFocus,
-                      onPressed: endingLink || creatingLink || checkingLink
+                      onPressed:
+                          endingLink ||
+                              creatingLink ||
+                              checkingLink ||
+                              otherwiseBusy
                           ? null
                           : switch (failure == null
                                 ? null

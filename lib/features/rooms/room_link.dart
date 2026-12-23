@@ -39,6 +39,13 @@ final shareLinkProvider =
 String shortDay(BuildContext context, DateTime date) =>
     MaterialLocalizations.of(context).formatShortMonthDay(date.toLocal());
 
+/// Whether nothing is open over the page of [context]. Sheets open over the
+/// tabs: each navigator above has its say.
+bool onTop(BuildContext context) {
+  final route = ModalRoute.of(context);
+  return route == null || route.isCurrent && onTop(route.navigator!.context);
+}
+
 /// Creating, checking and ending the link of a room (#16), for the two pages
 /// that do it. The link stays in the memory of the page that created it.
 mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
@@ -54,6 +61,9 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   bool linkEnded = false;
   bool creatingLink = false;
   bool endingLink = false;
+
+  /// Whether the page is doing something else that ends the link.
+  bool get otherwiseBusy => false;
 
   /// Reading the link again before asking whether to end it.
   bool checkingLink = false;
@@ -132,25 +142,21 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   }
 
   /// Asks, and asks again when more people wait than what was said.
-  Future<bool> askWith(
-    int? waiting,
-    Future<bool> Function(int? waiting) ask,
-  ) async {
-    final sure = await ask(waiting);
+  Future<bool> _sure(bool replace, bool live, int? waiting) async {
+    final sure = await askToEndLink(
+      context,
+      replace: replace,
+      live: live,
+      waiting: waiting,
+    );
     if (!sure || waiting == null) return sure;
     final now = await countWaiting();
     if (!mounted) return false;
-    return now == null || now <= waiting || await askWith(now, ask);
+    return now == null || now <= waiting || await _sure(replace, live, now);
   }
 
-  Future<bool> _sure(bool replace, bool live, int? waiting) => askWith(
-    waiting,
-    (waiting) =>
-        askToEndLink(context, replace: replace, live: live, waiting: waiting),
-  );
-
   Future<void> createLink() async {
-    if (_busy) return;
+    if (_busy || otherwiseBusy) return;
     _busy = true;
     _turn++;
     setState(() {
@@ -272,7 +278,7 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   }
 
   Future<void> endLink() async {
-    if (_busy) return;
+    if (_busy || otherwiseBusy) return;
     _busy = true;
     _turn++;
     setState(() {
@@ -345,7 +351,8 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
   void focusOn(FocusNode node) =>
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) node.requestFocus();
+        // Not from under a sheet or a page opened meanwhile.
+        if (mounted && onTop(context)) node.requestFocus();
       });
 
   /// The last problem, or nothing.
@@ -371,7 +378,8 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     final child = creatingLink
         ? ButtonStatus(_labels.linkCreating)
         : Text(linkProblem?.retry ?? false ? _labels.loadErrorRetry : label);
-    final onPressed = creatingLink || endingLink || checkingLink
+    final onPressed =
+        creatingLink || endingLink || checkingLink || otherwiseBusy
         ? null
         : createLink;
     const key = ValueKey('link-create');

@@ -288,7 +288,130 @@ void main() {
     expect(spoken, [fr.removeDone('Ami 0')]);
   });
 
+  testWidgets('a link created while the question is open is said', (
+    tester,
+  ) async {
+    final server = _server();
+    await _open(tester, server);
+    await _press(tester, _remove(0));
+    server.createLink('r1');
+    await _press(tester, _confirm);
+    expect(server.removals, isEmpty);
+    expect(find.textContaining(fr.removeEndsLink), findsOneWidget);
+    await _press(tester, _confirm);
+    expect(server.removals, hasLength(1));
+  });
+
+  testWidgets('no link is created while someone is being removed', (
+    tester,
+  ) async {
+    final server = _server();
+    await _open(tester, server);
+    final hold = server.holds['members'] = Completer<void>();
+    await tester.tap(_remove(0));
+    await tester.pump();
+    final create = find.byKey(const ValueKey('link-create'));
+    expect(_enabled(tester, create), isFalse);
+    hold.complete();
+    await tester.pumpAndSettle();
+    await _press(tester, _keep);
+    expect(_enabled(tester, create), isTrue);
+  });
+
+  testWidgets('let in again while it is sent: the button is still theirs', (
+    tester,
+  ) async {
+    final server = _server();
+    await _open(tester, server);
+    final spoken = _listen(tester);
+    final hold = server.holds['remove'] = Completer<void>();
+    await _press(tester, _remove(0));
+    await _confirmAndHold(tester);
+    server.all['r1']!.members.add(
+      FakeServer.member('other0', 'Ami 0', MemberRole.member),
+    );
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Ami 0'), findsOneWidget);
+    expect(spoken, isEmpty);
+    expect(
+      tester.widget<OutlinedButton>(_remove(0)).focusNode!.hasFocus,
+      isTrue,
+    );
+  });
+
+  testWidgets('an answer that comes on another tab takes no focus there', (
+    tester,
+  ) async {
+    final server = _server();
+    await _open(tester, server);
+    final hold = server.holds['remove'] = Completer<void>();
+    await _press(tester, _remove(0));
+    await _confirmAndHold(tester);
+    await tester.tap(find.text(fr.shellHome.toUpperCase()).last);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(location(tester), '/');
+    final before = FocusManager.instance.primaryFocus;
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus, before);
+  });
+
   group('a removal that fails', () {
+    testWidgets('at the end of a long list is said on screen', (tester) async {
+      final server = FakeServer()
+        ..addRoom('r1', 'Les Corbeaux', others: 12)
+        ..failures['remove'] = _offline;
+      await _open(tester, server, size: const Size(320, 640));
+      await _press(tester, _remove(11));
+      await _press(tester, _confirm);
+      final card = tester.getRect(find.text(fr.removeFailedTitle('Ami 11')));
+      expect(card.top, greaterThanOrEqualTo(0));
+      expect(card.bottom, lessThan(560));
+    });
+
+    testWidgets('in doubt, then gone when the app comes back: said once', (
+      tester,
+    ) async {
+      final server = _server();
+      await _open(tester, server);
+      final spoken = _listen(tester);
+      final leaving = _membership(server, 0);
+      await _press(tester, _remove(0));
+      server.failures
+        ..['remove'] = _offline
+        ..['members'] = _offline
+        ..['newest'] = _offline;
+      await _press(tester, _confirm);
+      expect(find.text(fr.removeUnknownTitle('Ami 0')), findsOneWidget);
+      expect(find.text(fr.loadErrorRetry), findsOneWidget, reason: 'one only');
+      server
+        ..failures.clear()
+        ..takeOut('r1', leaving);
+      _resume(tester);
+      await tester.pumpAndSettle();
+      expect(spoken, [fr.removeDone('Ami 0')]);
+      expect(find.text('Ami 0'), findsNothing);
+      expect(_focused(tester, find.text(fr.memberYou('Phil'))), isTrue);
+    });
+
+    testWidgets('then a new link: Try again asks before ending it', (
+      tester,
+    ) async {
+      final server = _server()..failures['remove'] = _offline;
+      await _open(tester, server);
+      await _removeFirst(tester);
+      server
+        ..failures.clear()
+        ..createLink('r1');
+      await _press(tester, _again);
+      expect(server.removals, hasLength(1));
+      expect(find.textContaining(fr.removeEndsLink), findsOneWidget);
+      await _press(tester, _confirm);
+      expect(server.removals.toSet(), hasLength(1), reason: 'same admission');
+      expect(find.text('Ami 0'), findsNothing);
+    });
+
     testWidgets('while they are still there: not removed yet, and Try again '
         'sends the same admission', (tester) async {
       final server = _server()..failures['remove'] = _offline;
@@ -440,9 +563,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(heading(tester), fr.roomClosedTitle);
         expect(find.text(fr.roomClosedBody), findsOneWidget);
+        expect(find.text('TIED'), findsOneWidget);
         expect(find.textContaining('Ami'), findsNothing);
         await _press(tester, _closed);
         expect(location(tester), '/rooms');
+        expect(find.text('Les Corbeaux'), findsNothing);
       });
     }
 

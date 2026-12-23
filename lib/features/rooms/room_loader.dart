@@ -88,16 +88,16 @@ class RoomLoader extends ConsumerWidget {
 }
 
 /// The person was in this room, and is not any more (#58). It names nobody.
-class _ClosedRoom extends StatefulWidget {
+class _ClosedRoom extends ConsumerStatefulWidget {
   const _ClosedRoom({required this.onRooms});
 
   final VoidCallback onRooms;
 
   @override
-  State<_ClosedRoom> createState() => _ClosedRoomState();
+  ConsumerState<_ClosedRoom> createState() => _ClosedRoomState();
 }
 
-class _ClosedRoomState extends State<_ClosedRoom>
+class _ClosedRoomState extends ConsumerState<_ClosedRoom>
     with TickerProviderStateMixin {
   late final _motion = DoorMotion(this)..show(1);
 
@@ -106,7 +106,10 @@ class _ClosedRoomState extends State<_ClosedRoom>
     super.initState();
     // Their strand leaves the ribbon of the room.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _motion.show(0, place: false);
+      if (!mounted) return;
+      _motion.show(0, place: false);
+      // The Rooms tab must not show it any more.
+      ref.read(readRoomsAgainProvider)();
     });
   }
 
@@ -132,6 +135,8 @@ class _ClosedRoomState extends State<_ClosedRoom>
       removeBottom: true,
       child: SignInLayout(
         knot: _motion,
+        // The bar of the shell already names the app.
+        back: const SizedBox.shrink(),
         form: DoorPage(
           title: labels.roomClosedTitle,
           body: labels.roomClosedBody,
