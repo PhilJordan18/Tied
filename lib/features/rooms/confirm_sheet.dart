@@ -145,7 +145,10 @@ class _ConfirmSheetState extends State<_ConfirmSheet>
         return; // Closed meanwhile.
       }
     }
-    if (mounted) Navigator.of(context).pop(true);
+    // The person may have changed their mind while it slid.
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      Navigator.of(context).pop(true);
+    }
   }
 
   @override

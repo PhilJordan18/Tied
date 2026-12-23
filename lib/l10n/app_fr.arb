@@ -189,7 +189,7 @@
   "requestRefuseSpoken": "Refuser {name}",
   "requestAnswering": "Envoi…",
   "requestAccepted": "{name} est maintenant membre",
-  "requestRefused": "Demande de {name} refusée",
+  "requestRefused": "{name} : demande refusée",
   "requestRefuseTitle": "Refuser {name} ?",
   "requestRefuseBody": "{name} aura besoin d’un nouveau lien pour redemander.",
   "requestsKeep": "{count, plural, one{Garder la demande} other{Garder les demandes}}",
@@ -198,9 +198,9 @@
   "requestsCloseUnknown": "Les demandes en attente se fermeront.",
   "linkNewTitle": "Créer un nouveau lien ?",
   "linkNewBody": "Les membres restent.",
-  "requestNotAcceptedTitle": "Demande pas encore acceptée",
-  "requestNotRefusedTitle": "Demande pas encore refusée",
-  "requestNameChangedTitle": "Ce nom vient de changer",
-  "requestClosedTitle": "Cette demande n’est plus ouverte",
+  "requestNotAcceptedTitle": "{name} : demande pas encore acceptée",
+  "requestNotRefusedTitle": "{name} : demande pas encore refusée",
+  "requestNameChangedTitle": "{name} vient de changer de nom",
+  "requestClosedTitle": "{name} : demande fermée entre-temps",
   "requestsLoadError": "Les demandes n’ont pas pu être lues"
 }

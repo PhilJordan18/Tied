@@ -109,7 +109,8 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
           ? ButtonStatus(labels.loadingLabel)
           : Text(
               labels.linkEndLong,
-              style: const TextStyle(decoration: TextDecoration.underline),
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(decoration: TextDecoration.underline),
             ),
     ),
   );

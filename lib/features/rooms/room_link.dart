@@ -129,6 +129,20 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     }
   }
 
+  /// Asks, and asks again when more people wait than what was said.
+  Future<bool> _sure(bool replace, bool live, int? waiting) async {
+    final sure = await askToEndLink(
+      context,
+      replace: replace,
+      live: live,
+      waiting: waiting,
+    );
+    if (!sure || waiting == null) return sure;
+    final now = await _countWaiting();
+    if (!mounted) return false;
+    return now == null || now <= waiting || await _sure(replace, live, now);
+  }
+
   Future<void> createLink() async {
     if (_busy) return;
     _busy = true;
@@ -153,12 +167,7 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       before = newest?.id;
       if (works(newest) || waiting != 0) {
         setState(() => creatingLink = false);
-        final sure = await askToEndLink(
-          context,
-          replace: true,
-          live: works(newest),
-          waiting: waiting,
-        );
+        final sure = await _sure(true, works(newest), waiting);
         if (!sure || !mounted) return;
         setState(() => creatingLink = true);
       }
@@ -272,12 +281,7 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       if (!mounted) return;
       setState(() => checkingLink = false);
       if (!works(newest)) return _focus(createLinkFocus);
-      final sure = await askToEndLink(
-        context,
-        replace: false,
-        live: true,
-        waiting: waiting,
-      );
+      final sure = await _sure(false, true, waiting);
       if (!mounted) return;
       if (!sure) return _focus(endLinkFocus);
       setState(() => endingLink = true);

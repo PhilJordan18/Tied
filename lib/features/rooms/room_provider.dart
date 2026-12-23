@@ -5,6 +5,7 @@ import '../../data/invitations_repository.dart';
 import '../../data/join_requests_repository.dart';
 import '../../data/repository_providers.dart';
 import '../../data/rooms_repository.dart';
+import 'rooms_list_provider.dart';
 
 /// A room as the signed-in person sees it.
 typedef RoomView = ({
@@ -54,6 +55,18 @@ final joinRequestsProvider = FutureProvider.autoDispose
           ref.watch(joinRequestsRepositoryProvider).waiting(roomId),
       retry: (_, _) => null,
     );
+
+/// Reads a room and its requests again, also for an answer that comes once the
+/// page is gone.
+final readRoomAgainProvider = Provider<void Function(String roomId)>(
+  (ref) => (roomId) {
+    if (!ref.mounted) return;
+    ref
+      ..invalidate(joinRequestsProvider(roomId))
+      ..invalidate(roomProvider(roomId))
+      ..invalidate(roomsListProvider);
+  },
+);
 
 /// The newest link of a room, for its creator. After a failed read it keeps its
 /// last answer, which may be wrong by then: check `hasError` before `value`.

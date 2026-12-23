@@ -59,6 +59,8 @@ Future<void> _open(
 );
 
 Future<void> _press(WidgetTester tester, Finder finder) async {
+  // A tap right after the names moved is not taken.
+  await tester.pump(const Duration(milliseconds: 500));
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
   await tester.tap(finder);
@@ -142,14 +144,15 @@ void main() {
     server.failures['answer'] = const DataFailure(FailureKind.offline);
     await _open(tester, server);
     await _press(tester, _accept('Noah'));
-    expect(find.text(fr.requestNotAcceptedTitle), findsOneWidget);
+    expect(find.text(fr.requestNotAcceptedTitle('Noah')), findsOneWidget);
     expect(find.text(fr.errorOffline), findsOneWidget);
     expect(_accept('Noah'), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus!.debugLabel, 'request-problem');
     server.failures.clear();
     await _press(tester, _retry);
     expect(server.answers, hasLength(2));
     expect(server.answers.toSet(), hasLength(1));
-    expect(find.text(fr.requestNotAcceptedTitle), findsNothing);
+    expect(find.text(fr.requestNotAcceptedTitle('Noah')), findsNothing);
     expect(_accept('Noah'), findsNothing);
   });
 
@@ -160,7 +163,7 @@ void main() {
     await _open(tester, server);
     server.take(server.asks['r1']!.first, accept: true);
     await _press(tester, _accept('Noah'));
-    expect(find.text(fr.requestNotAcceptedTitle), findsNothing);
+    expect(find.text(fr.requestNotAcceptedTitle('Noah')), findsNothing);
     expect(find.text('1 demande'), findsOneWidget);
     expect(_pose(tester).people, 2);
   });
@@ -174,12 +177,12 @@ void main() {
       const JoinRequest(id: 'ask-Noah', displayName: 'Nathan'),
     ];
     await _press(tester, _accept('Noah'));
-    expect(find.text(fr.requestNameChangedTitle), findsOneWidget);
+    expect(find.text(fr.requestNameChangedTitle('Noah')), findsOneWidget);
     expect(find.text('Nathan'), findsOneWidget);
     expect(server.all['r1']!.members, hasLength(2));
     await _press(tester, _accept('Noah'));
     expect(server.answers.last.name, 'Nathan');
-    expect(find.text(fr.requestNameChangedTitle), findsNothing);
+    expect(find.text(fr.requestNameChangedTitle('Noah')), findsNothing);
     expect(server.all['r1']!.members, hasLength(3));
   });
 
@@ -188,7 +191,7 @@ void main() {
     await _open(tester, server);
     server.asks.clear();
     await _press(tester, _accept('Noah'));
-    expect(find.text(fr.requestClosedTitle), findsOneWidget);
+    expect(find.text(fr.requestClosedTitle('Noah')), findsOneWidget);
     expect(_accept('Noah'), findsNothing);
   });
 
@@ -202,8 +205,15 @@ void main() {
     expect(find.textContaining(fr.requestsCloseUnknown), findsOneWidget);
     await _press(tester, _keep);
     server.failures.clear();
-    await _press(tester, _retry);
+    server.holds['waiting'] = Completer();
+    await tester.ensureVisible(_retry);
+    await tester.tap(_retry);
+    await tester.pump();
+    expect(find.text(fr.loadingLabel), findsOneWidget);
+    server.holds.remove('waiting')!.complete();
+    await tester.pumpAndSettle();
     expect(find.text('2 demandes'), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus!.debugLabel, 'requests');
   });
 
   testWidgets('a member sees no request and asks for none', (tester) async {
@@ -319,6 +329,80 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(server.answers, hasLength(1), reason: 'Enter again answers nobody');
+  });
+
+  testWidgets('a second tap does not accept the next person', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final server = _server();
+    await _open(tester, server);
+    final at = tester.getCenter(_accept('Noah'));
+    await tester.tapAt(at);
+    await tester.pumpAndSettle();
+    await tester.tap(_accept('Sami'));
+    await tester.pumpAndSettle();
+    expect(server.answers.map((answer) => answer.name), ['Noah']);
+    await _press(tester, _accept('Sami'));
+    expect(server.answers, hasLength(2));
+  });
+
+  testWidgets('someone asks while the question is open: it is asked again', (
+    tester,
+  ) async {
+    final server = _server(asks: []);
+    await _open(tester, server, location: '/rooms/r1/members');
+    await _press(tester, find.widgetWithText(OutlinedButton, fr.linkEnd));
+    expect(find.text(fr.linkEndBody), findsOneWidget);
+    server.ask('r1', ['Noah']);
+    await _press(tester, _confirm);
+    expect(find.textContaining(fr.requestsCloseToo(1)), findsOneWidget);
+    expect(server.calls, isNot(contains('revoke')));
+    await _press(tester, _confirm);
+    expect(server.calls, contains('revoke'));
+  });
+
+  testWidgets('changing one’s mind while the sheet slides sends nothing and '
+      'leaves the page there', (tester) async {
+    final server = _server();
+    await _open(tester, server);
+    await _press(tester, _refuse('Noah'));
+    await tester.tap(_confirm);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(_keep);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(server.answers, isEmpty);
+    expect(find.text('2 demandes'), findsOneWidget);
+  });
+
+  testWidgets('the end of an answer leaves the focus in a sheet opened '
+      'meanwhile', (tester) async {
+    final server = _server()..holds['answer'] = Completer();
+    await _open(tester, server);
+    await tester.tap(_accept('Noah'));
+    await tester.pump();
+    await tester.ensureVisible(_create);
+    await tester.tap(_create);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    server.holds.remove('answer')!.complete();
+    await tester.pumpAndSettle();
+    expect(Focus.of(tester.element(find.text(fr.linkKeep))).hasFocus, isTrue);
+  });
+
+  testWidgets('leaving before the answer: the Rooms tab is right all the '
+      'same', (tester) async {
+    final server = _server()..holds['answer'] = Completer();
+    await _open(tester, server);
+    await tester.tap(_accept('Noah'));
+    await tester.pump();
+    await tester.tap(find.text('‹ Salons'));
+    await tester.pumpAndSettle();
+    server.holds.remove('answer')!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('1 demande'), findsOneWidget);
   });
 
   for (final language in AppLanguage.values) {

@@ -942,7 +942,7 @@
       }
     }
   },
-  "requestRefused": "Request from {name} refused",
+  "requestRefused": "{name}: request refused",
   "@requestRefused": {
     "description": "Read out once the person was refused.",
     "placeholders": {
@@ -1008,21 +1008,41 @@
   "@linkNewBody": {
     "description": "Under linkNewTitle. requestsClose follows on the same line."
   },
-  "requestNotAcceptedTitle": "Request not accepted yet",
+  "requestNotAcceptedTitle": "{name}: request not accepted yet",
   "@requestNotAcceptedTitle": {
-    "description": "Heading shown when accepting failed. The cause follows."
+    "description": "Heading shown when accepting failed. The cause follows.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
-  "requestNotRefusedTitle": "Request not refused yet",
+  "requestNotRefusedTitle": "{name}: request not refused yet",
   "@requestNotRefusedTitle": {
-    "description": "Heading shown when refusing failed. The cause follows."
+    "description": "Heading shown when refusing failed. The cause follows.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
-  "requestNameChangedTitle": "This name has just changed",
+  "requestNameChangedTitle": "{name} has just changed names",
   "@requestNameChangedTitle": {
-    "description": "Shown instead of accepting someone who changed their name since the list was read. The list then shows the new name."
+    "description": "Shown instead of accepting someone who changed their name since the list was read. The list then shows the new name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
-  "requestClosedTitle": "This request is no longer open",
+  "requestClosedTitle": "{name}: request no longer open",
   "@requestClosedTitle": {
-    "description": "Shown when a request was answered elsewhere, or closed with its link, before the answer."
+    "description": "Shown when a request was answered elsewhere, or closed with its link, before the answer.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "requestsLoadError": "The requests could not be read",
   "@requestsLoadError": {
