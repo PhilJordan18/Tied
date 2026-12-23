@@ -159,7 +159,7 @@ class _SystemBackScopeState extends State<SystemBackScope> {
 /// Back closes what the page shows before it leaves the page. A plain
 /// [PopScope] is not enough: the one of [SystemBackScope] answers the same
 /// press. One per page, around all of it.
-class BackCloses extends StatelessWidget {
+class BackCloses extends StatefulWidget {
   const BackCloses({super.key, required this.onBack, required this.child});
 
   /// Null when there is nothing to close.
@@ -167,15 +167,31 @@ class BackCloses extends StatelessWidget {
   final Widget child;
 
   @override
+  State<BackCloses> createState() => _BackClosesState();
+}
+
+class _BackClosesState extends State<BackCloses> {
+  _SystemBackScopeState? _scope;
+
+  // The scope can stay for another page. Not in `dispose`: that comes after
+  // the next page is built.
+  @override
+  void deactivate() {
+    _scope?._held = false;
+    super.deactivate();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    context.findAncestorStateOfType<_SystemBackScopeState>()?._held =
-        onBack != null;
+    final onBack = widget.onBack;
+    _scope = context.findAncestorStateOfType<_SystemBackScopeState>()
+      ?.._held = onBack != null;
     return PopScope<Object?>(
       canPop: onBack == null,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) onBack?.call();
       },
-      child: child,
+      child: widget.child,
     );
   }
 }
