@@ -57,6 +57,36 @@ Future<bool> askToRefuse(BuildContext context, String name) {
   );
 }
 
+/// Asks before removing [name] (#58). [live] is whether a link works, and
+/// [waiting] how many requests end too, or null when nobody knows.
+Future<bool> askToRemove(
+  BuildContext context,
+  String name, {
+  required bool live,
+  required int? waiting,
+}) {
+  final labels = AppLocalizations.of(context);
+  return _ask(
+    context,
+    title: labels.removeTitle(name),
+    body: [
+      labels.removeBody(name),
+      ...switch ((live, waiting)) {
+        (true, null) => [labels.removeEndsLink, labels.requestsCloseUnknown],
+        (true, 0) => [labels.removeEndsLink],
+        (true, final count?) => [labels.removeEndsLinkAndRequests(count)],
+        (false, null) => [labels.requestsCloseUnknown],
+        (false, 0) => const <String>[],
+        (false, final count?) => [labels.requestsCloseToo(count)],
+      },
+    ].join(' '),
+    keep: labels.removeKeep(name),
+    confirm: labels.memberRemove,
+    place: live,
+    member: true,
+  );
+}
+
 Future<bool> _ask(
   BuildContext context, {
   required String title,
@@ -64,6 +94,7 @@ Future<bool> _ask(
   required String keep,
   required String confirm,
   bool place = false,
+  bool member = false,
   String? guest,
 }) async {
   final sure = await showModalBottomSheet<bool>(
@@ -88,6 +119,7 @@ Future<bool> _ask(
       keep: keep,
       confirm: confirm,
       place: place,
+      member: member,
       guest: guest,
     ),
   );
@@ -101,6 +133,7 @@ class _ConfirmSheet extends StatefulWidget {
     required this.keep,
     required this.confirm,
     required this.place,
+    required this.member,
     required this.guest,
   });
 
@@ -111,6 +144,9 @@ class _ConfirmSheet extends StatefulWidget {
 
   /// Whether the open place of a link is drawn.
   final bool place;
+
+  /// Whether the strand of a member is drawn.
+  final bool member;
 
   /// The initial of the person who asks, or null.
   final String? guest;
@@ -170,6 +206,7 @@ class _ConfirmSheetState extends State<_ConfirmSheet>
                   ribbon: palette.onAccent,
                   strand: secondRibbon(context),
                   place: widget.place,
+                  member: widget.member,
                   guest: widget.guest,
                   letter: theme.textTheme.displayLarge!.copyWith(
                     color: palette.onAccent,
@@ -224,8 +261,8 @@ class _ConfirmSheetState extends State<_ConfirmSheet>
   }
 }
 
-/// The ribbon of the room, and under it the open place of its link or the
-/// strand of the person who asks.
+/// The ribbon of the room, and under it the strand of a member, the open place
+/// of its link or the strand of the person who asks.
 class _SheetPainter extends CustomPainter {
   _SheetPainter(
     this.away, {
@@ -233,6 +270,7 @@ class _SheetPainter extends CustomPainter {
     required this.ribbon,
     required this.strand,
     required this.place,
+    required this.member,
     required this.guest,
     required this.letter,
   }) : super(repaint: away);
@@ -242,6 +280,7 @@ class _SheetPainter extends CustomPainter {
   final Color ribbon;
   final Color strand;
   final bool place;
+  final bool member;
   final String? guest;
   final TextStyle letter;
 
@@ -250,17 +289,25 @@ class _SheetPainter extends CustomPainter {
     canvas
       ..clipRect(Offset.zero & size)
       ..drawRect(Offset.zero & size, Paint()..color = ground);
+    // Three ribbons are thinner than two.
+    final (width, top, bottom) = member
+        ? (28.0, 24.0, 108.0)
+        : (40.0, 40.0, 92.0);
     final paint = Paint()
-      ..strokeWidth = 40
+      ..strokeWidth = width
       ..color = ribbon;
-    canvas.drawLine(const Offset(0, 40), Offset(size.width, 40), paint);
+    canvas.drawLine(Offset(0, top), Offset(size.width, top), paint);
     final gone = size.width * Curves.easeInCubic.transform(away.value);
+    if (member) {
+      paint.color = strand;
+      canvas.drawLine(Offset(gone, 66), Offset(size.width + gone, 66), paint);
+    }
     if (place) {
       paint.color = ribbon.withValues(alpha: 0.3);
       for (var x = gone; x < size.width; x += 38) {
         canvas.drawLine(
-          Offset(x, 92),
-          Offset(math.min(x + 26, size.width), 92),
+          Offset(x, bottom),
+          Offset(math.min(x + 26, size.width), bottom),
           paint,
         );
       }

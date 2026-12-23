@@ -14,11 +14,13 @@ import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 import '../auth/sign_in_layout.dart' show SignInLayout;
+import 'member_removal.dart';
 import 'room_link.dart';
 import 'room_loader.dart';
 import 'room_provider.dart';
 
-/// The members of a room and, for its creator, its link (#16).
+/// The members of a room and, for its creator, its link (#16) and the way to
+/// remove someone (#58).
 class RoomMembersScreen extends ConsumerStatefulWidget {
   const RoomMembersScreen({
     super.key,
@@ -36,7 +38,7 @@ class RoomMembersScreen extends ConsumerStatefulWidget {
 }
 
 class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
-    with RoomLinkActions {
+    with RoomLinkActions, MemberRemoval {
   @override
   String get roomId => widget.roomId;
 
@@ -80,12 +82,19 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
               _linkCard(context, labels),
               const SizedBox(height: TiedSpacing.lg),
             ],
-            for (final member in view.members)
+            buildRemovalProblem(view),
+            for (final member in stillIn(view))
               Padding(
                 padding: const EdgeInsets.only(bottom: TiedSpacing.sm),
                 child: _MemberRow(
                   member: member,
                   viewer: member.id == view.viewer,
+                  focusNode: member.role == MemberRole.creator
+                      ? membersFocus
+                      : null,
+                  remove: view.creator && member.role != MemberRole.creator
+                      ? buildRemove(member)
+                      : null,
                 ),
               ),
           ],
@@ -218,64 +227,92 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
 }
 
 class _MemberRow extends StatelessWidget {
-  const _MemberRow({required this.member, required this.viewer});
+  const _MemberRow({
+    required this.member,
+    required this.viewer,
+    required this.focusNode,
+    required this.remove,
+  });
 
   final Member member;
   final bool viewer;
+  final FocusNode? focusNode;
+
+  /// The button that removes them, or null.
+  final Widget? remove;
 
   @override
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final who = MergeSemantics(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(
+            child: MemberAvatar(
+              initial: initialOf(member.displayName),
+              kind: viewer ? AvatarKind.viewer : AvatarKind.member,
+              size: 34,
+            ),
+          ),
+          const SizedBox(width: TiedSpacing.md),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  viewer
+                      ? labels.memberYou(member.displayName)
+                      : member.displayName,
+                  style: theme.textTheme.titleMedium,
+                ),
+                Text(switch (member.role) {
+                  MemberRole.creator => labels.memberCreated,
+                  MemberRole.member => labels.memberSince(
+                    MaterialLocalizations.of(context)
+                        .formatMonthYear(member.since.toLocal()),
+                  ),
+                }, style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    final remove = this.remove;
+    final row = Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: TiedSizes.selectorRow),
+      padding: const EdgeInsets.symmetric(
+        horizontal: TiedSpacing.md,
+        vertical: TiedSpacing.sm,
+      ),
+      alignment: Alignment.centerLeft,
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(TiedRadii.card),
+      ),
+      child: remove == null
+          ? who
+          // The button goes under a name that needs the whole width.
+          : SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: TiedSpacing.sm,
+                runSpacing: TiedSpacing.sm,
+                children: [who, remove],
+              ),
+            ),
+    );
+    if (remove != null) return row;
     // A stop for the keyboard, which scrolls the list by moving through it.
     return MergeSemantics(
       child: TiedFocusRing(
         radius: TiedRadii.card,
-        child: Focus(
-          child: Container(
-            constraints: const BoxConstraints(minHeight: TiedSizes.selectorRow),
-            padding: const EdgeInsets.symmetric(
-              horizontal: TiedSpacing.md,
-              vertical: TiedSpacing.sm,
-            ),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(TiedRadii.card),
-            ),
-            child: Row(
-              children: [
-                ExcludeSemantics(
-                  child: MemberAvatar(
-                    initial: initialOf(member.displayName),
-                    kind: viewer ? AvatarKind.viewer : AvatarKind.member,
-                    size: 34,
-                  ),
-                ),
-                const SizedBox(width: TiedSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        viewer
-                            ? labels.memberYou(member.displayName)
-                            : member.displayName,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      Text(switch (member.role) {
-                        MemberRole.creator => labels.memberCreated,
-                        MemberRole.member => labels.memberSince(
-                          MaterialLocalizations.of(context)
-                              .formatMonthYear(member.since.toLocal()),
-                        ),
-                      }, style: theme.textTheme.bodySmall),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+        child: Focus(focusNode: focusNode, child: row),
       ),
     );
   }

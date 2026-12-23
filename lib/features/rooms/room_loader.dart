@@ -2,10 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/screens/placeholder_screen.dart';
+import '../../components/big_form.dart' show bigButtonStyle;
 import '../../components/state_views.dart';
 import '../../data/repository_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/failure_text.dart';
+import '../../theme/tied_focus_ring.dart';
+import '../auth/sign_in_layout.dart';
+import 'join_request_screen.dart' show DoorPage;
+import 'room_motion.dart';
 import 'room_provider.dart';
 
 /// Shows the room with [builder] once it is read, and otherwise why it is not
@@ -66,7 +71,10 @@ class RoomLoader extends ConsumerWidget {
           },
         ],
       ),
-      data: (view) => view == null
+      data: (view) =>
+          view == null && ref.read(roomsSeenProvider).contains(roomId)
+          ? _ClosedRoom(onRooms: onRooms)
+          : view == null
           ? PlaceholderScreen(
               title: labels.noAccessTitle,
               body: labels.noAccessBody,
@@ -75,6 +83,74 @@ class RoomLoader extends ConsumerWidget {
               ],
             )
           : builder(view),
+    );
+  }
+}
+
+/// The person was in this room, and is not any more (#58). It names nobody.
+class _ClosedRoom extends StatefulWidget {
+  const _ClosedRoom({required this.onRooms});
+
+  final VoidCallback onRooms;
+
+  @override
+  State<_ClosedRoom> createState() => _ClosedRoomState();
+}
+
+class _ClosedRoomState extends State<_ClosedRoom>
+    with TickerProviderStateMixin {
+  late final _motion = DoorMotion(this)..show(1);
+
+  @override
+  void initState() {
+    super.initState();
+    // Their strand leaves the ribbon of the room.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _motion.show(0, place: false);
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _motion.still =
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.reduceMotionOf(context);
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = AppLocalizations.of(context);
+    return MediaQuery.removePadding(
+      context: context,
+      removeBottom: true,
+      child: SignInLayout(
+        knot: _motion,
+        form: DoorPage(
+          title: labels.roomClosedTitle,
+          body: labels.roomClosedBody,
+          children: [
+            SizedBox(
+              width: double.infinity,
+              child: TiedFocusRing(
+                child: FilledButton(
+                  key: const ValueKey('closed-rooms'),
+                  autofocus: true,
+                  style: bigButtonStyle(Theme.of(context)),
+                  onPressed: widget.onRooms,
+                  child: Text(labels.noAccessAction),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

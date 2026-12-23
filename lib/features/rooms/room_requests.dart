@@ -135,6 +135,9 @@ class _RoomRequestsState extends ConsumerState<RoomRequests> {
   Future<void> _read() async {
     final requests = joinRequestsProvider(widget.roomId);
     ref.invalidate(requests);
+    // The page may still say that the link could not be checked.
+    final link = newestInvitationProvider(widget.roomId);
+    if (ref.read(link).hasError) ref.invalidate(link);
     try {
       await ref.read(requests.future);
     } on Object {

@@ -50,12 +50,14 @@ class SupabaseRoomsRepository implements RoomsRepository {
       (row) => switch (row) {
         {
           'member_id': final String id,
+          'membership_id': final String membershipId,
           'display_name': final String name,
           'role': final String role,
           'started_at': final String since,
         } =>
           Member(
             id: id,
+            membershipId: membershipId,
             displayName: name,
             role: MemberRole.values.byName(role),
             since: DateTime.parse(since),
@@ -64,6 +66,20 @@ class SupabaseRoomsRepository implements RoomsRepository {
       },
     ),
     idempotent: true,
+  );
+
+  @override
+  Future<void> remove(String roomId, String membershipId) => withRetry(
+    () => _client
+        .rpc<void>(
+          'remove_member',
+          params: {
+            'p_room_id': checkedUuid(roomId),
+            'p_membership_id': checkedUuid(membershipId),
+          },
+        )
+        .retry(enabled: false),
+    idempotent: false,
   );
 
   @override
