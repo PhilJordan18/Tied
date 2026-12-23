@@ -1,10 +1,11 @@
 """Unit tests for the CI scripts. Run: python3 -m unittest discover tool/ci"""
-import json, os, sys, tempfile, unittest
+import base64, contextlib, io, json, os, pathlib, sys, tempfile, unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-import check_flutter_version, check_l10n, check_links, check_migrations, ci_ok, classify_changes, plugin_sets, redact, replay_failure  # noqa: E402
+import check_flutter_version, check_l10n, check_links, check_migrations, ci_ok, classify_changes, plugin_sets, redact, replay_failure, web_publication  # noqa: E402
 
 
 def on(found):
@@ -298,6 +299,113 @@ class Redact(unittest.TestCase):
         with open(path, 'a', encoding='utf-8') as handle:
             handle.write('  b:\n    with:\n      flutter-version: "3.49.0"\n')
         self.assertEqual(len(check_flutter_version.problems(root)), 1)
+
+
+class WebPublication(unittest.TestCase):
+    """No key-shaped literal here: every value is put together at run time."""
+    URL = 'https://abcdefgh.supabase.co'
+
+    def token(self, **content):
+        body = base64.urlsafe_b64encode(json.dumps(content).encode()).decode().rstrip('=')
+        return '.'.join(('ey' + 'JhbGciOiJIUzI1NiJ9', body, 'c2lnbmF0dXJl'))
+
+    def values(self, **changes):
+        good = {'SUPABASE_URL': self.URL, 'SUPABASE_PUBLISHABLE_KEY': 'sb_' + 'publishable_' + 'x' * 20,
+                'TIED_DATA_SOURCE': 'supabase'}
+        return {name: value for name, value in {**good, **changes}.items() if value is not None}
+
+    def test_good_values_pass_with_either_kind_of_public_key(self):
+        self.assertEqual(web_publication.values_problems(self.values()), [])
+        self.assertEqual(web_publication.values_problems(self.values(
+            SUPABASE_PUBLISHABLE_KEY=self.token(role='anon'), TIED_PUBLIC_ADDRESS='https://tied.example')), [])
+
+    def test_each_wrong_value_is_refused_and_named_without_being_shown(self):
+        for name, value in (
+                ('TIED_DATA_SOURCE', None), ('TIED_DATA_SOURCE', 'fixtures'), ('TIED_DATA_SOURCE', 'Supabase'),
+                ('SUPABASE_URL', None), ('SUPABASE_URL', 'http://abcdefgh.supabase.co'),
+                ('SUPABASE_URL', 'https://localhost'), ('SUPABASE_URL', 'https://127.0.0.1:54321'),
+                ('SUPABASE_URL', 'https://192.168.1.4'), ('SUPABASE_URL', 'https://mac.local'),
+                ('SUPABASE_URL', 'https://[::1]'), ('SUPABASE_URL', 'https://a.example/path'),
+                ('SUPABASE_URL', 'https://name' + '@a.example'), ('SUPABASE_URL', 'https://a.example; script-src *'),
+                ('SUPABASE_URL', 'https://x; script-src-elem * [a.example]'), ('SUPABASE_URL', 'https://a.example\n'),
+                ('SUPABASE_URL', ' https://a.example'), ('SUPABASE_URL', 'https://a.example:+443'),
+                ('SUPABASE_URL', 'https://a.example?x'), ('SUPABASE_URL', 'https://a.example#x'),
+                ('TIED_PUBLIC_ADDRESS', 'zzzzzzzz'), ('TIED_PUBLIC_ADDRESS', 'http://localhost:8084'),
+                ('SUPABASE_PUBLISHABLE_KEY', None), ('SUPABASE_PUBLISHABLE_KEY', ''),
+                ('SUPABASE_PUBLISHABLE_KEY', 'sb_' + 'secret_' + 'y' * 20),
+                ('SUPABASE_PUBLISHABLE_KEY', self.token(role='service_role')),
+                ('TMDB_READ_TOKEN', 'zzzzzzzz'), ('TIED_START_SIGNED_OUT', 'true')):
+            with self.subTest(name=name, value=value):
+                found = web_publication.values_problems(self.values(**{name: value}))
+                self.assertEqual(len(found), 1, found)
+                self.assertTrue(found[0].startswith(name + ':'))
+                if value and value.lower() != 'supabase':
+                    self.assertNotIn(value, found[0])
+
+    def test_a_file_that_is_not_an_object_of_texts_is_refused(self):
+        for values in ([], {'SUPABASE_URL': 1}):
+            self.assertEqual(len(web_publication.values_problems(values)), 1)
+
+    def build(self, **files):
+        folder = pathlib.Path(tempfile.mkdtemp())
+        good = {'index.html': '<html>', '_headers': 'connect-src %s' % self.URL,
+                'main.dart.js': 'a="%s";b="%s"' % (self.URL, self.token(role='anon'))}
+        for name, text in {**good, **files}.items():
+            if text is not None:
+                (folder / name).write_text(text, encoding='utf-8')
+        return web_publication.build_problems(folder, self.URL)
+
+    def test_result_of_the_build(self):
+        self.assertEqual(self.build(), [])
+        for files in ({'main.dart.js': 'nothing'}, {'index.html': None}, {'_headers': None},
+                      {'_headers': 'connect-src {SUPABASE_ORIGIN}'},
+                      {'x.json': 'k="sb_' + 'secret_' + 'y' * 20 + '"'},
+                      {'x.js': self.token(role='service_role')},
+                      # The shape of the TMDB read token: signed, without a role.
+                      {'x.js': self.token(aud='abc', scopes=['api_read'])}):
+            with self.subTest(files=list(files)):
+                self.assertEqual(len(self.build(**files)), 1)
+
+    def test_a_name_that_may_be_a_key_is_not_shown(self):
+        found = web_publication.values_problems(self.values(**{'sb_' + 'secret_' + 'y' * 20: 'x'}))
+        self.assertEqual(found, ['a name: this name is not a known build value'])
+
+    def run_command(self, values, built=None):
+        """Runs the command with a false `flutter` that writes [built]; an earlier build is already there."""
+        root = pathlib.Path(tempfile.mkdtemp())
+        folder = root / 'build' / 'web'
+        folder.mkdir(parents=True)
+        (folder / 'earlier.js').write_text('fixtures', encoding='utf-8')
+        path = root / 'values.json'
+        path.write_text(json.dumps(values), encoding='utf-8')
+
+        def flutter(*_, **__):
+            self.assertFalse(folder.exists(), 'the earlier build is gone before the new one starts')
+            folder.mkdir(parents=True)
+            for name, text in built.items():
+                (folder / name).write_text(text, encoding='utf-8')
+
+        with mock.patch.object(web_publication, 'ROOT', root), mock.patch.object(web_publication, 'BUILD', folder), \
+                mock.patch.object(web_publication.subprocess, 'run', side_effect=flutter) as run, \
+                contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            return web_publication.main([str(path)]), run.called, folder
+
+    def test_wrong_values_start_no_build_and_leave_none(self):
+        code, called, folder = self.run_command(self.values(TIED_DATA_SOURCE='fixtures'))
+        self.assertEqual((code, called, folder.exists()), (1, False, False))
+
+    def test_a_good_build_is_kept_with_its_header_filled_in(self):
+        code, _, folder = self.run_command(self.values(), {
+            'index.html': '<html>', 'main.dart.js': self.URL, '_headers': 'connect-src {SUPABASE_ORIGIN};'})
+        self.assertEqual(code, 0)
+        self.assertEqual((folder / '_headers').read_text(encoding='utf-8'), 'connect-src %s;' % self.URL)
+
+    def test_a_refused_build_is_deleted(self):
+        good = {'index.html': '<html>', 'main.dart.js': self.URL, '_headers': '{SUPABASE_ORIGIN}'}
+        for built in ({**good, 'x.js': self.token(role='service_role')},
+                      {name: text for name, text in good.items() if name != '_headers'}):
+            code, _, folder = self.run_command(self.values(), built)
+            self.assertEqual((code, folder.exists()), (1, False))
 
 
 if __name__ == '__main__':

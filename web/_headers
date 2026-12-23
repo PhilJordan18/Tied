@@ -1,0 +1,7 @@
+# Read by the static host (Cloudflare, Railway), see docs/web-hosting.md.
+# {SUPABASE_ORIGIN} is filled in by tool/ci/web_publication.py.
+/*
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Robots-Tag: noindex
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://image.tmdb.org; font-src 'self' https://fonts.gstatic.com; connect-src 'self' {SUPABASE_ORIGIN} https://image.tmdb.org https://fonts.gstatic.com; manifest-src 'self'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'

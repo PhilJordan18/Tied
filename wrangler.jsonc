@@ -1,0 +1,14 @@
+// The web app on Cloudflare: static files only, no code on the server.
+// Used by a person, by hand, after tool/ci/web_publication.py: docs/web-hosting.md.
+{
+  "name": "tied",
+  "compatibility_date": "2026-12-23",
+  "assets": {
+    "directory": "build/web",
+    // A path that is not a file opens the app (decision record 0001).
+    "not_found_handling": "single-page-application"
+  },
+  // Only an address written here on purpose, in "routes", is public.
+  "workers_dev": false,
+  "preview_urls": false
+}
