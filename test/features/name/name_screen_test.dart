@@ -95,13 +95,13 @@ void main() {
   testWidgets('the invitation survives sign-in and the name page', (
     tester,
   ) async {
-    await _open(tester, FakeProfiles(), location: '/invite/k1');
+    await _open(tester, FakeProfiles(), location: '/invite#k1');
     // Public: it stays on screen, then the name is asked at once.
-    expect(location(tester), '/name?from=%2Finvite%2Fk1');
+    expect(location(tester), '/name?from=%2Finvite#k1');
     await tester.enterText(_field, 'Noah');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(location(tester), '/invite/k1');
+    expect(location(tester), '/invite#k1');
   });
 
   testWidgets('sign-in waits for the answer, 2 seconds at most; a later one '

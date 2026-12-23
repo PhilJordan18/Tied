@@ -415,7 +415,7 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
           key: ValueKey(link.id),
           url: ref
               .read(publicAddressProvider)!
-              .replace(path: AppPaths.invitation(link.token))
+              .resolve(AppPaths.invitation(link.token))
               .toString(),
           expiresAt: link.expiresAt,
           share: ref.watch(shareLinkProvider),

@@ -12,7 +12,7 @@ import 'support.dart';
 
 const _room = '/rooms/${Fx.nousDeux}';
 const _title = '/titles/${Fx.eightySix}';
-const _invite = '/invite/k1';
+const _invite = '/invite#k1';
 
 final _android = TargetPlatformVariant.only(TargetPlatform.android);
 
@@ -73,6 +73,8 @@ void main() {
     ('/discover', _invite),
     ('/discover', _title),
     ('/me/appearance', _invite),
+    (_invite, '/invite#k2'),
+    (_invite, 'tied://invite#k2'),
     ('/', '/me/language'),
     ('/my-list', '/nowhere'),
     (_title, 'tied://rooms/${Fx.nousDeux}'),

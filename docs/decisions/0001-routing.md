@@ -44,6 +44,7 @@ Common evidence is in the [index](README.md). Specific to routing:
 - **#4** adds `go_router` and `flutter_web_plugins` (SDK package, needed as a direct dependency for `usePathUrlStrategy()`; the analyzer reports it otherwise). #4 can build the router without Riverpod: the redirect arrives with sign-in.
 - **#9** gets the path scheme and the redirect as the single place for “sign in, then come back”. The requested location travels in a `from` query parameter; #9 must restrict it to in-app paths.
 - **[#77](https://github.com/PhilJordan18/Tied/issues/77), web hosting:** the host must answer `index.html` for any path that is not a file, and the app must be served from the root of its origin (or built with a matching `--base-href`). Without that rewrite, a reload or a shared link to anything but `/` fails.
+- **Invitation links** ([#77](https://github.com/PhilJordan18/Tied/issues/77), decided by Philippe on 2026-12-22): `/invite#<token>`. A browser sends what follows the `#` to no server, so the token is in no host's log. During sign-in and on the name page it stays after the `#` of the page (`/sign-in?from=%2Finvite#<token>`), never in `from`; any other page drops it. On the web this needs `PathUrlStrategy` with `includeHash`, not `usePathUrlStrategy()`. The checks above used the earlier `/invite/<token>`, which is now an unknown address.
 - When the redirect depends on application state, the router is created once and told to re-evaluate (`refreshListenable`); it is not rebuilt, or the navigation state is lost.
 
 ## Back button on Android

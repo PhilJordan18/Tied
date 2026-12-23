@@ -145,18 +145,20 @@ void main() {
     expect(find.textContaining('NOUS DEUX'), findsNothing);
   });
 
-  testWidgets('after a member ends, the address the app was launched with '
-      'is forgotten', (tester) async {
-    // The address the platform launched the app with, as from a link.
-    tester.platformDispatcher.defaultRouteNameTestValue = _room;
-    addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
-    final client = await _pump(tester, signedInAs: Fx.phil);
-    expect(location(tester), _room);
+  for (final launch in [_room, '/invite#k1']) {
+    testWidgets('after a member ends, the address the app was launched with '
+        'is forgotten: $launch', (tester) async {
+      // The address the platform launched the app with, as from a link.
+      tester.platformDispatcher.defaultRouteNameTestValue = launch;
+      addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+      final client = await _pump(tester, signedInAs: Fx.phil);
+      expect(location(tester), launch);
 
-    client.expire();
-    await tester.pumpAndSettle();
-    expect(location(tester), '/sign-in?from=%2F');
-  });
+      client.expire();
+      await tester.pumpAndSettle();
+      expect(location(tester), '/sign-in?from=%2F');
+    });
+  }
 
   testWidgets('with a session at start-up the app opens on the page asked '
       'for, with no sign-in page in between', (tester) async {

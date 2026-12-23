@@ -49,7 +49,7 @@ GoRouter createAppRouter({
     labels: AppLocalizations.of(context),
     onHome: () => context.go(AppPaths.home),
   );
-  // A path that matches a route but carries a malformed identifier.
+  // An address that matches a route but carries no valid identifier.
   Widget checked(
     BuildContext context,
     GoRouterState state,
@@ -74,11 +74,13 @@ GoRouter createAppRouter({
       GoRoute(path: AppPaths.signIn, builder: (_, _) => const SignInPage()),
       GoRoute(path: AppPaths.name, builder: (_, _) => const NamePage()),
       GoRoute(
-        path: '${AppPaths.invite}/:token',
+        path: AppPaths.invite,
         builder: (context, state) => checked(
           context,
           state,
           (token) => InvitationPage(
+            // Two invitations share one path: another token, another page.
+            key: ValueKey(token),
             token: token,
             onHome: () => context.go(AppPaths.home),
           ),

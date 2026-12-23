@@ -111,7 +111,7 @@ void main() {
     expect(_share, findsNothing, reason: 'no share sheet here');
 
     await _press(tester, _copy);
-    expect(copied, ['https://tied.example/invite/secret-token-of-link1']);
+    expect(copied, ['https://tied.example/invite#secret-token-of-link1']);
     expect(find.text(fr.linkCopied), findsOneWidget);
     expect(_everything(tester), contains(fr.linkCopied));
     expect(
@@ -139,7 +139,7 @@ void main() {
     );
     await _press(tester, _create);
     await _press(tester, _share);
-    expect(shared, ['https://tied.example/invite/secret-token-of-link1']);
+    expect(shared, ['https://tied.example/invite#secret-token-of-link1']);
   });
 
   testWidgets('a refused copy says so and never claims "copied"', (
