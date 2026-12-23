@@ -92,17 +92,16 @@ function setup(
 
 Deno.test("refused before any work without the exact secret header", async () => {
   const t = setup();
-  for (
-    const headers of [
-      {},
-      { authorization: jwt({ role: "authenticated", sub: "u1", exp: EXP }) },
-      { authorization: jwt({ role: "anon", exp: EXP }) },
-      { authorization: jwt({ role: "service_role", exp: EXP }) },
-      { [HEADER]: "" },
-      { [HEADER]: SECRET.slice(0, -1) },
-      { [HEADER]: SECRET + "x" },
-    ]
-  ) {
+  const attempts: Record<string, string>[] = [
+    {},
+    { authorization: jwt({ role: "authenticated", sub: "u1", exp: EXP }) },
+    { authorization: jwt({ role: "anon", exp: EXP }) },
+    { authorization: jwt({ role: "service_role", exp: EXP }) },
+    { [HEADER]: "" },
+    { [HEADER]: SECRET.slice(0, -1) },
+    { [HEADER]: SECRET + "x" },
+  ];
+  for (const headers of attempts) {
     const res = await t.call(headers);
     eq(res.status, 401, JSON.stringify(headers).slice(0, 40));
     eq(await res.json(), { error: { code: "unauthenticated" } });
@@ -171,7 +170,11 @@ Deno.test("a stopped refresh is recorded in a second call, and the others go on"
 Deno.test("a locked work with a different structure is reported", async () => {
   const t = setup({
     importReply: () =>
-      Promise.resolve({ work_id: "w", created: false, locked_difference: true }),
+      Promise.resolve({
+        work_id: "w",
+        created: false,
+        locked_difference: true,
+      }),
   });
   const body = await (await t.call({ [HEADER]: SECRET })).json();
   eq(body.data.issues.length, 3);
@@ -187,4 +190,32 @@ Deno.test("no secret, token or TMDB value in the answer or the log", async () =>
     eq(all.includes(s), false, s);
   }
   eq(t.logs, ["catalog-maintenance due=3 refreshed=3 issues=0 purged=2"]);
+});
+
+Deno.test("a renumbering the SQL function recorded needs no second call", async () => {
+  const t = setup({
+    importReply: (p) =>
+      Promise.resolve(
+        p.external_id === "400001"
+          ? { work_id: "w", created: false, renumbered: true }
+          : { work_id: "w", created: false },
+      ),
+  });
+  const body = await (await t.call({ [HEADER]: SECRET })).json();
+  eq(body.data.refreshed, 2);
+  eq(body.data.issues, [{ work_id: due(1).work_id, reason: "renumbered" }]);
+  eq(t.sql.some((c) => c.fn === "catalog_record_issue"), false);
+});
+
+Deno.test("catalog_record_issue answers 204 with no body", async () => {
+  const { postgrest } = await import("../_catalog/import.ts");
+  const rpc = postgrest(
+    "http://db.local",
+    "k",
+    (() =>
+      Promise.resolve(
+        new Response(null, { status: 204 }),
+      )) as unknown as typeof fetch,
+  );
+  eq(await rpc("catalog_record_issue", {}), null);
 });

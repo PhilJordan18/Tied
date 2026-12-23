@@ -44,6 +44,25 @@ class FixtureCatalogRepository implements CatalogRepository {
   });
 }
 
+/// A fixture search key is already a fixture title id (#32 slice 2).
+class FixtureTitleImportRepository implements TitleImportRepository {
+  const FixtureTitleImportRepository(this._store);
+
+  final FixtureStore _store;
+
+  @override
+  Future<String> open(String key) => _store.answer(() {
+    // An unknown key fails as the real source does, never with a random title.
+    if (!Fx.searchEntries.any((e) => e.byLanguage.values.first.key == key)) {
+      throw DataNotFoundError('search result', key);
+    }
+    return _store.title(key).id;
+  });
+
+  @override
+  Future<void> refresh(String workId) => _store.answer(() {});
+}
+
 /// Matches the query inside any name of a work, ignoring case and accents,
 /// as the real source does for its own titles (#33).
 class FixtureTitleSearchRepository implements TitleSearchRepository {
@@ -70,24 +89,6 @@ class FixtureTitleSearchRepository implements TitleSearchRepository {
           entry.byLanguage[languageCode] ?? entry.byLanguage['en']!,
     ];
   });
-}
-
-/// A fixture search key is already a fixture title id (#32 slice 2).
-class FixtureTitleImportRepository implements TitleImportRepository {
-  const FixtureTitleImportRepository(this._store);
-
-  final FixtureStore _store;
-
-  @override
-  Future<String> open(String key) => _store.answer(() {
-    if (!Fx.searchEntries.any((e) => e.byLanguage.values.first.key == key)) {
-      throw DataNotFoundError('search result', key);
-    }
-    return key;
-  });
-
-  @override
-  Future<void> refresh(String workId) => _store.answer(() {});
 }
 
 class FixtureLibraryRepository implements LibraryRepository {

@@ -60,7 +60,11 @@ function eightySix(): Json {
     translations: {
       translations: [
         { iso_639_1: "fr", iso_3166_1: "CA", data: { name: "Mauvais pays" } },
-        { iso_639_1: "fr", iso_3166_1: "FR", data: { name: "86 : version fr" } },
+        {
+          iso_639_1: "fr",
+          iso_3166_1: "FR",
+          data: { name: "86 : version fr" },
+        },
       ],
     },
     "season/0": {
@@ -72,7 +76,12 @@ function eightySix(): Json {
       episodes: Array.from(
         { length: 23 },
         (_, i) =>
-          ep(300001 + i, i + 1, "2021-05-01", i === 10 ? "mid_season" : "standard"),
+          ep(
+            300001 + i,
+            i + 1,
+            "2021-05-01",
+            i === 10 ? "mid_season" : "standard",
+          ),
       ),
     },
   };
@@ -276,9 +285,7 @@ Deno.test("a failure on the last season writes nothing", async () => {
   const t = setup({
     works: { "100002": longSeries(25) },
     fail: (p) =>
-      p.includes("season/19,")
-        ? new Response("{}", { status: 503 })
-        : null,
+      p.includes("season/19,") ? new Response("{}", { status: 503 }) : null,
   });
   const res = await t.post(tv("100002"));
   eq(res.status, 503);
@@ -301,6 +308,7 @@ Deno.test("the whole import answers within 5 s", async () => {
     importBudgetMs: 30,
     timeoutMs: 10_000,
   });
+  const started = Date.now();
   const res = await handler(
     new Request("http://local/catalog?op=import", {
       method: "POST",
@@ -309,16 +317,27 @@ Deno.test("the whole import answers within 5 s", async () => {
     }),
   );
   eq(res.status, 504);
+  eq(Date.now() - started < 1000, true, "the budget, not the request deadline");
   eq(calls, [], "nothing written");
 });
 
-Deno.test("an adult title is answered as unknown", async () => {
+Deno.test("an adult title is answered as unknown, series or film", async () => {
   const w = eightySix();
   w.adult = true;
-  const t = setup({ works: { "100001": w } });
-  const res = await t.post(tv("100001"));
-  eq(res.status, 404);
-  eq(await read(res), { error: { code: "not_found" } });
+  const film = {
+    id: 400009,
+    title: "Adult film",
+    release_date: "2018-09-01",
+    adult: true,
+  };
+  const t = setup({ works: { "100001": w, "400009": film } });
+  for (
+    const ref of [tv("100001").ref, { ...tv("400009").ref, kind: "movie" }]
+  ) {
+    const res = await t.post({ ref });
+    eq(res.status, 404, ref.kind);
+    eq(await read(res), { error: { code: "not_found" } });
+  }
   eq(t.sql.length, 0);
 });
 
@@ -471,14 +490,15 @@ Deno.test("no secret in any answer or log", async () => {
 
 Deno.test("the SQL call: service role key in headers only, refusal code read", async () => {
   const seen: Array<{ url: string; headers: Headers; body: string }> = [];
-  const reply = (status: number, body: unknown) => (input: string, init?: RequestInit) => {
-    seen.push({
-      url: input,
-      headers: new Headers(init?.headers),
-      body: String(init?.body),
-    });
-    return Promise.resolve(new Response(JSON.stringify(body), { status }));
-  };
+  const reply =
+    (status: number, body: unknown) => (input: string, init?: RequestInit) => {
+      seen.push({
+        url: input,
+        headers: new Headers(init?.headers),
+        body: String(init?.body),
+      });
+      return Promise.resolve(new Response(JSON.stringify(body), { status }));
+    };
   const okRpc = postgrest(
     "http://db.local",
     SERVICE_KEY,
@@ -507,4 +527,14 @@ Deno.test("the SQL call: service role key in headers only, refusal code read", a
     code = (e as DbRefusal).code;
   }
   eq(code, "catalog_renumbered");
+});
+
+Deno.test("a renumbered known work opens as stored (plan revision 7)", async () => {
+  const t = setup(
+    { works: { "100001": eightySix() } },
+    () => Promise.resolve({ work_id: WORK, created: false, renumbered: true }),
+  );
+  const res = await t.post(tv("100001"));
+  eq(res.status, 200);
+  eq(await read(res), { data: { work_id: WORK, created: false } });
 });

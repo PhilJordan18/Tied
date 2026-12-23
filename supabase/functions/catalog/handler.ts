@@ -2,13 +2,7 @@
 // stores nothing. Slice 2: `import`, which turns a title into Tied rows.
 // Contract: docs/catalog/access-layer.md.
 
-import {
-  type Code,
-  Failure,
-  STATUS,
-  type Upstream,
-  upstream,
-} from "../_catalog/tmdb.ts";
+import { Failure, STATUS, type Upstream, upstream } from "../_catalog/tmdb.ts";
 import { importRef, type Ref, type Rpc } from "../_catalog/import.ts";
 export { UPSTREAM_TIMEOUT_MS } from "../_catalog/tmdb.ts";
 

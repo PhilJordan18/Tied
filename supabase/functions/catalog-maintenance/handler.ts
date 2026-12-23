@@ -36,7 +36,10 @@ async function sameSecret(given: string | null, secret: string | undefined) {
 const json = (body: unknown, status: number) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
   });
 
 type Issue = { work_id: string; reason: string };
@@ -93,7 +96,11 @@ export function createMaintenance(deps: Deps) {
       try {
         const r = await importRef({ ...deps, rpc }, ref, now);
         refreshed++;
-        if (r.locked_difference) {
+        if (r.renumbered) {
+          // Already recorded in the same transaction: no second call.
+          refreshed--;
+          issues.push({ work_id: workId, reason: "renumbered" });
+        } else if (r.locked_difference) {
           issues.push({ work_id: workId, reason: "locked_difference" });
         }
       } catch (e) {

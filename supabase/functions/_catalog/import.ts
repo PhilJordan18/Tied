@@ -46,7 +46,9 @@ export async function read(get: (path: string) => Promise<Json>, ref: Ref) {
 
   const seasons = new Map<number, Json>();
   const take = (b: Json) => {
-    for (const n of listed) if (b?.[seasonKey(n)]) seasons.set(n, b[seasonKey(n)]);
+    for (const n of listed) {
+      if (b?.[seasonKey(n)]) seasons.set(n, b[seasonKey(n)]);
+    }
   };
   const one = async (n: number) =>
     seasons.set(n, await get(`/tv/${ref.id}/season/${n}?language=en-US`));
@@ -151,7 +153,12 @@ export function toPayload(
 
   const segments: Json[] = [];
   const episodes: Json[] = [];
-  const episode = (e: Json, kind: string, season: number, part: number | null) =>
+  const episode = (
+    e: Json,
+    kind: string,
+    season: number,
+    part: number | null,
+  ) =>
     episodes.push({
       external_id: String(e.id),
       kind,
@@ -195,7 +202,9 @@ export function toPayload(
         ...(p === 1 ? { external_id: String(season.id) } : {}),
       });
     }
-    eps.forEach((e, i) => episode(e, "regular", n, count > 1 ? parts[i] : null));
+    eps.forEach((e, i) =>
+      episode(e, "regular", n, count > 1 ? parts[i] : null)
+    );
   }
   if (episodes.length > MAX_EPISODES) throw new Failure("too_large");
 
@@ -261,6 +270,9 @@ export type ImportResult = {
   work_id: string;
   created: boolean;
   locked_difference?: boolean;
+  /** A known work TMDB renumbered: nothing was written, the issue is
+   * recorded by the SQL function, and the stored work opens (plan rev. 7). */
+  renumbered?: boolean;
 };
 
 /** Reads the title and writes it in one transaction. Answers in the
