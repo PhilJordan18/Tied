@@ -14,6 +14,7 @@ import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
 import 'confirm_sheet.dart';
+import 'room_link.dart' show onTop;
 import 'room_motion.dart';
 import 'room_provider.dart';
 import 'rooms_list_provider.dart';
@@ -135,6 +136,9 @@ class _RoomRequestsState extends ConsumerState<RoomRequests> {
   Future<void> _read() async {
     final requests = joinRequestsProvider(widget.roomId);
     ref.invalidate(requests);
+    // The page may still say that the link could not be checked.
+    final link = newestInvitationProvider(widget.roomId);
+    if (ref.read(link).hasError) ref.invalidate(link);
     try {
       await ref.read(requests.future);
     } on Object {
@@ -154,7 +158,7 @@ class _RoomRequestsState extends ConsumerState<RoomRequests> {
   /// The button that was pressed is gone, or could not keep the focus.
   void _focus() => WidgetsBinding.instance.addPostFrameCallback((_) {
     // Not from under a sheet or a page opened meanwhile.
-    if (!mounted || !_onTop(context)) return;
+    if (!mounted || !onTop(context)) return;
     final failed = ref.read(joinRequestsProvider(widget.roomId)).hasError;
     (_shownProblem != null || failed
             ? _notice
@@ -163,12 +167,6 @@ class _RoomRequestsState extends ConsumerState<RoomRequests> {
             : _title)
         .requestFocus();
   });
-
-  /// Sheets open over the tabs: each navigator above has its say.
-  static bool _onTop(BuildContext context) {
-    final route = ModalRoute.of(context);
-    return route == null || route.isCurrent && _onTop(route.navigator!.context);
-  }
 
   @override
   Widget build(BuildContext context) {

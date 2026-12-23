@@ -77,4 +77,42 @@ void main() {
     expect(await names(), isEmpty);
     expect(Fx.rooms.last.memberIds, hasLength(2), reason: 'the sample stays');
   });
+
+  test('removing someone ends their admission, the link and its requests, '
+      'and they can come back', () async {
+    final container = containerOn(DataSource.fixtures);
+    final rooms = container.read(roomsRepositoryProvider);
+    final links = container.read(invitationsRepositoryProvider);
+    final requests = container.read(joinRequestsRepositoryProvider);
+    await links.create(Fx.nousDeux);
+    final noah = (await requests.waiting(Fx.nousDeux)).first;
+    await requests.answer(noah, accept: true);
+    Future<Member> find() async =>
+        (await rooms.members(Fx.nousDeux))
+            .firstWhere((one) => one.id == Fx.noah);
+    final first = await find();
+
+    await rooms.remove(Fx.nousDeux, first.membershipId);
+    expect((await rooms.members(Fx.nousDeux)).map((one) => one.id), [
+      Fx.phil,
+      Fx.lina,
+    ]);
+    expect((await links.newest(Fx.nousDeux))!.live, isFalse);
+    expect(await requests.waiting(Fx.nousDeux), isEmpty);
+
+    await links.create(Fx.nousDeux);
+    await requests.answer(
+      (await requests.waiting(Fx.nousDeux)).first,
+      accept: true,
+    );
+    expect((await find()).membershipId, isNot(first.membershipId));
+    await rooms.remove(Fx.nousDeux, first.membershipId);
+    expect((await find()).displayName, 'Noah', reason: 'an old admission');
+
+    final creator = (await rooms.members(Fx.nousDeux)).first;
+    await expectLater(
+      rooms.remove(Fx.nousDeux, creator.membershipId),
+      throwsA(isA<DataFailure>()),
+    );
+  });
 }

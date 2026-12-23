@@ -31,6 +31,9 @@ class FixtureStore {
   final Map<String, Room> _roomsByKey = {};
   final List<({String roomId, Invitation invitation})> _invitations = [];
   final List<({String id, String roomId, String memberId})> _joinRequests = [];
+
+  /// How many times someone left a room, by room and person.
+  final Map<String, int> _departures = {};
   final List<WatchSession> sessions = [...Fx.sessions];
   final List<Viewing> viewings = [...Fx.viewings];
   final Map<String, WatchSession> _sessionsByKey = {};
@@ -57,6 +60,7 @@ class FixtureStore {
       for (final id in room.memberIds)
         Member(
           id: id,
+          membershipId: _membershipId(roomId, id),
           displayName: (id == Fx.phil ? viewerName : null) ?? Fx.names[id]!,
           role: id == room.memberIds.first
               ? MemberRole.creator
@@ -64,6 +68,31 @@ class FixtureStore {
           since: room.since,
         ),
     ];
+  }
+
+  String _membershipId(String roomId, String memberId) =>
+      'fx-membership-$roomId-$memberId-'
+      '${_departures['$roomId $memberId'] ?? 0}';
+
+  void removeMember(String roomId, String membershipId) {
+    final entry = _entry(roomId);
+    final gone = entry.memberIds
+        .where((id) => _membershipId(roomId, id) == membershipId)
+        .firstOrNull;
+    if (gone == null) return;
+    if (gone == entry.memberIds.first) {
+      throw const InvalidDataRequestError('The creator cannot be removed.');
+    }
+    final link = newestInvitation(roomId);
+    if (link != null) revokeInvitation(link.id);
+    _joinRequests.removeWhere((request) => request.roomId == roomId);
+    // A new list: the sample one is shared.
+    rooms[rooms.indexOf(entry)] = (
+      room: entry.room,
+      memberIds: [...entry.memberIds.where((id) => id != gone)],
+      since: entry.since,
+    );
+    _departures.update('$roomId $gone', (n) => n + 1, ifAbsent: () => 1);
   }
 
   CatalogTitle title(String id) => Fx.titles.firstWhere(

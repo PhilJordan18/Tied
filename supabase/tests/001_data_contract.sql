@@ -417,6 +417,24 @@ VALUES ('40000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-0000000
 -- 5. Scenario S1-S5, S6, S7 and room isolation
 -- ---------------------------------------------------------------------------
 
+-- Confirms as one person, on an up-to-date screen; returns the session. What the
+-- operation itself does is tested in 006_confirm_session.sql.
+CREATE FUNCTION pg_temp.confirm(p_room uuid, p_cycle uuid, p_actor uuid, p_key text, p_episodes uuid[], p_attendees uuid[])
+RETURNS uuid LANGUAGE plpgsql AS $$
+DECLARE
+  v_session uuid;
+BEGIN
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', p_actor)::text, true);
+  PERFORM set_config('request.jwt.claim.sub', p_actor::text, true);
+  SELECT session_id INTO v_session FROM public.confirm_watch_session(
+    p_room, (SELECT work_id FROM public.collective_cycles WHERE id = p_cycle), p_cycle, p_key,
+    p_episodes, p_attendees, COALESCE(public.get_cycle_resume_ordinal(p_cycle), 0));
+  PERFORM set_config('request.jwt.claims', '', true);
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+  RETURN v_session;
+END;
+$$;
+
 -- Start cycle 1 for Haikyu in Room 1 and Room 2.
 SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001') AS cycle_r1_c1 \gset
 SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000003') AS cycle_r2_c1 \gset
@@ -432,7 +450,7 @@ SELECT throws_ok(
 );
 
 -- S1: Lina, Noah and Phil watch 1-5 together.
-SELECT public.confirm_watch_session(
+SELECT pg_temp.confirm(
   '40000000-0000-4000-8000-000000000001',
   :'cycle_r1_c1',
   '00000000-0000-4000-8000-000000000001',
@@ -452,7 +470,7 @@ SELECT public.confirm_watch_session(
 ) AS session_s1 \gset
 
 -- S2: Lina and Noah watch 6-9 without Phil.
-SELECT public.confirm_watch_session(
+SELECT pg_temp.confirm(
   '40000000-0000-4000-8000-000000000001',
   :'cycle_r1_c1',
   '00000000-0000-4000-8000-000000000001',
@@ -482,7 +500,7 @@ SELECT is(
 );
 
 -- S5: Session 10 with all three.
-SELECT public.confirm_watch_session(
+SELECT pg_temp.confirm(
   '40000000-0000-4000-8000-000000000001',
   :'cycle_r1_c1',
   '00000000-0000-4000-8000-000000000001',
@@ -529,7 +547,7 @@ SELECT public.record_solo_viewing(
 ) AS phil_unlinked_solo \gset
 
 -- Another room's session covering 6-9 for Phil does NOT reduce Room 1 gap.
-SELECT public.confirm_watch_session(
+SELECT pg_temp.confirm(
   '40000000-0000-4000-8000-000000000002',
   :'cycle_r2_c1',
   '00000000-0000-4000-8000-000000000003',
@@ -725,7 +743,7 @@ SELECT throws_ok(
 
 -- Confirmation retries & guards.
 SELECT is(
-  public.confirm_watch_session(
+  pg_temp.confirm(
     '40000000-0000-4000-8000-000000000001',
     :'cycle_r1_c1',
     '00000000-0000-4000-8000-000000000001',
@@ -743,7 +761,7 @@ SELECT is(
 
 SELECT throws_ok(
   format(
-    $$ SELECT public.confirm_watch_session(
+    $$ SELECT pg_temp.confirm(
          '40000000-0000-4000-8000-000000000001',
          %L::uuid,
          '00000000-0000-4000-8000-000000000001',
@@ -754,13 +772,13 @@ SELECT throws_ok(
     :'cycle_r1_c1'
   ),
   '23505',
-  NULL,
+  'confirmation_key_conflict',
   'conflicting confirmation key payload is rejected'
 );
 
 SELECT throws_ok(
   format(
-    $$ SELECT public.confirm_watch_session(
+    $$ SELECT pg_temp.confirm(
          '40000000-0000-4000-8000-000000000001',
          %L::uuid,
          '00000000-0000-4000-8000-000000000001',
@@ -771,13 +789,13 @@ SELECT throws_ok(
     :'cycle_r1_c1'
   ),
   '23514',
-  NULL,
+  'invalid_session_episodes',
   'special episode in watch session is rejected'
 );
 
 SELECT throws_ok(
   format(
-    $$ SELECT public.confirm_watch_session(
+    $$ SELECT pg_temp.confirm(
          '40000000-0000-4000-8000-000000000001',
          %L::uuid,
          '00000000-0000-4000-8000-000000000001',
@@ -788,13 +806,13 @@ SELECT throws_ok(
     :'cycle_r1_c1'
   ),
   '23514',
-  NULL,
+  'invalid_session_episodes',
   'cross-work episode in watch session is rejected'
 );
 
 SELECT throws_ok(
   format(
-    $$ SELECT public.confirm_watch_session(
+    $$ SELECT pg_temp.confirm(
          '40000000-0000-4000-8000-000000000001',
          %L::uuid,
          '00000000-0000-4000-8000-000000000004',
@@ -811,7 +829,7 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   format(
-    $$ SELECT public.confirm_watch_session(
+    $$ SELECT pg_temp.confirm(
          '40000000-0000-4000-8000-000000000001', %L::uuid,
          '00000000-0000-4000-8000-000000000004', 's5',
          ARRAY['20000000-0000-4000-8000-000000000010'::uuid],
@@ -829,7 +847,7 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-  $$ SELECT public.confirm_watch_session(
+  $$ SELECT pg_temp.confirm(
        gen_random_uuid(), gen_random_uuid(), '00000000-0000-4000-8000-000000000004', 'unknown-room',
        ARRAY['20000000-0000-4000-8000-000000000010'::uuid],
        ARRAY['50000000-0000-4000-8000-000000000001'::uuid]
@@ -896,7 +914,7 @@ SELECT is(
 
 SELECT throws_ok(
   format(
-    $$ SELECT public.confirm_watch_session(
+    $$ SELECT pg_temp.confirm(
          '40000000-0000-4000-8000-000000000001',
          %L::uuid,
          '00000000-0000-4000-8000-000000000003',
@@ -913,7 +931,7 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   format(
-    $$ SELECT public.confirm_watch_session(
+    $$ SELECT pg_temp.confirm(
          '40000000-0000-4000-8000-000000000001',
          %L::uuid,
          '00000000-0000-4000-8000-000000000001',
@@ -924,13 +942,13 @@ SELECT throws_ok(
     :'cycle_r1_c1'
   ),
   '23514',
-  NULL,
+  'invalid_attendee_admission',
   'closed attendee admission in watch session is rejected'
 );
 
 SELECT throws_ok(
   format(
-    $$ SELECT public.confirm_watch_session(
+    $$ SELECT pg_temp.confirm(
          '40000000-0000-4000-8000-000000000001', %L::uuid,
          '00000000-0000-4000-8000-000000000003', 's5',
          ARRAY['20000000-0000-4000-8000-000000000010'::uuid],
@@ -1009,7 +1027,7 @@ SELECT throws_like(
 -- 8. Resume gap check: 1-5 then 7 resumes at 8
 -- ---------------------------------------------------------------------------
 
-SELECT public.confirm_watch_session(
+SELECT pg_temp.confirm(
   '40000000-0000-4000-8000-000000000001',
   :'cycle_r1_c2',
   '00000000-0000-4000-8000-000000000001',

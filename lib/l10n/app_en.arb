@@ -1166,6 +1166,98 @@
   "@roomWelcomeBody": {
     "description": "Under roomWelcomeTitle."
   },
+  "memberRemove": "Remove",
+  "@memberRemove": {
+    "description": "Button that removes a member of a room, on their row and in the question."
+  },
+  "memberRemoveSpoken": "Remove {name}",
+  "@memberRemoveSpoken": {
+    "description": "memberRemove for a screen reader.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "memberRemoving": "Removing…",
+  "@memberRemoving": {
+    "description": "In place of memberRemove while it is sent."
+  },
+  "removeTitle": "Remove {name}?",
+  "@removeTitle": {
+    "description": "Title of the question before a member is removed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "removeBody": "{name} loses access to the room but keeps their history.",
+  "@removeBody": {
+    "description": "Under removeTitle.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "removeEndsLink": "The invitation link will also end.",
+  "@removeEndsLink": {
+    "description": "After removeBody, when a link works and nobody waits."
+  },
+  "removeEndsLinkAndRequests": "The invitation link and {count, plural, one{{count} pending request} other{{count} pending requests}} will also end.",
+  "@removeEndsLinkAndRequests": {
+    "description": "After removeBody, when a link works and people wait.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "removeKeep": "Keep {name}",
+  "@removeKeep": {
+    "description": "Button of the question: nobody is removed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "removeFailedTitle": "{name}: not removed yet",
+  "@removeFailedTitle": {
+    "description": "A member is still in the room after a failure.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "removeUnknownTitle": "{name}: removal not confirmed",
+  "@removeUnknownTitle": {
+    "description": "Nobody knows whether the member was removed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "removeDone": "{name} is no longer a member.",
+  "@removeDone": {
+    "description": "Read by a screen reader once the member is removed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "roomClosedTitle": "This room is no longer open to you",
+  "@roomClosedTitle": {
+    "description": "A room that was on screen, for someone who is not in it any more. It must not say who removed them."
+  },
+  "roomClosedBody": "You keep your history.",
+  "@roomClosedBody": {
+    "description": "Under roomClosedTitle."
+  },
   "linkInviteBody": "Invitation starting with {token}. You will soon be able to join a room.",
   "@linkInviteBody": {
     "description": "Body of the provisional invitation page. {token} is the start of the invitation code, never the whole code. Informal address in French (tu).",

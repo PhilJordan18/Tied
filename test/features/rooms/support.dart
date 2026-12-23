@@ -60,8 +60,12 @@ class FakeServer
     );
   }
 
+  static int _admissions = 0;
+
+  /// A new admission each time.
   static Member member(String id, String name, MemberRole role) => Member(
     id: id,
+    membershipId: 'in-${_admissions++}-$id',
     displayName: name,
     role: role,
     since: DateTime.utc(2026, 12, 5),
@@ -85,7 +89,27 @@ class FakeServer
 
   @override
   Future<List<Member>> members(String roomId) =>
-      _answer('members', () => _find(roomId).members);
+      _answer('members', () => [..._find(roomId).members]);
+
+  /// Every admission that was asked to end.
+  final List<String> removals = [];
+
+  @override
+  Future<void> remove(String roomId, String membershipId) {
+    removals.add(membershipId);
+    return _answer('remove', () => takeOut(roomId, membershipId));
+  }
+
+  /// Also what a removal whose reply was lost does.
+  void takeOut(String roomId, String membershipId) {
+    final members = _find(roomId).members;
+    final before = members.length;
+    members.removeWhere((one) => one.membershipId == membershipId);
+    if (members.length == before) return;
+    asks.remove(roomId);
+    final list = links[roomId];
+    if (list != null && list.isNotEmpty) list[0] = _ended(list[0]);
+  }
 
   ({Room room, List<Member> members}) _find(String id) =>
       all[id] ?? (throw const DataFailure(FailureKind.notFound));

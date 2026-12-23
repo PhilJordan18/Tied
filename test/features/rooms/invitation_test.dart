@@ -368,6 +368,21 @@ void main() {
       expect(find.text(fr.roomWelcomeTitle('Phil')), findsOneWidget);
     });
 
+    testWidgets('opened again: the requests that wait, not a new link', (
+      tester,
+    ) async {
+      server = FakeServer()
+        ..invite('k1')
+        ..askFor('k1')
+        ..invites.clear();
+      await _open(tester, server);
+      expect(heading(tester), fr.inviteClosedTitle);
+      expect(find.text(fr.inviteClosedBody), findsNothing);
+      await _press(tester, _action);
+      expect(location(tester), '/rooms');
+      expect(find.text(fr.roomsWaiting), findsOneWidget);
+    });
+
     testWidgets('refused, the link is dead', (tester) async {
       await wait(tester);
       server.sent.clear();

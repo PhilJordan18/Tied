@@ -17,6 +17,10 @@ typedef RoomView = ({
   bool creator,
 });
 
+/// The rooms already read since the app started for this person. One that is
+/// closed to them later may say so: it reveals nothing they had not seen.
+final roomsSeenProvider = Provider((_) => <String>{});
+
 /// The room if the signed-in person belongs to it, otherwise null: a missing
 /// room and a room of other people give the same answer, so the page cannot
 /// tell which rooms exist.
@@ -30,6 +34,7 @@ final roomProvider = FutureProvider.autoDispose.family<RoomView?, String>(
       await Future.wait([roomCall, membersCall]);
       final members = await membersCall;
       final me = members.where((member) => member.id == viewer).firstOrNull;
+      if (me != null) ref.read(roomsSeenProvider).add(roomId);
       return me == null
           ? null
           : (
@@ -81,13 +86,14 @@ class Arrival {
 
 final arrivalProvider = Provider((_) => Arrival());
 
-/// Reads a room and its requests again, also for an answer that comes once the
+/// Reads a room, its requests and its link again, also for an answer that comes once the
 /// page is gone.
 final readRoomAgainProvider = Provider<void Function(String roomId)>(
   (ref) => (roomId) {
     if (!ref.mounted) return;
     ref
       ..invalidate(joinRequestsProvider(roomId))
+      ..invalidate(newestInvitationProvider(roomId))
       ..invalidate(roomProvider(roomId))
       ..invalidate(roomsListProvider);
   },
