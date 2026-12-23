@@ -214,6 +214,21 @@ void main() {
     expect(_left, isFalse);
   }, variant: _android);
 
+  testWidgets('a wrong link over an open invitation link: back still leaves '
+      'the page', (tester) async {
+    await _open(tester, location: '/discover');
+    await _link(tester, _room);
+    final create = find.byKey(const ValueKey('link-create'));
+    await tester.ensureVisible(create);
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    await _link(tester, '/rooms/bad!id');
+    expect(find.byKey(const ValueKey('link-copy')), findsNothing);
+    await _back(tester);
+    expect(location(tester), _room);
+    expect(_left, isFalse);
+  }, variant: _android);
+
   testWidgets('a dialog closes before the page is left', (tester) async {
     await _open(tester, location: '/discover');
     await _link(tester, _room);

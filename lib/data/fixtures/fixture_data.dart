@@ -15,6 +15,7 @@ abstract final class Fx {
   static const phil = 'fx-member-phil';
   static const lina = 'fx-member-lina';
   static const noah = 'fx-member-noah';
+  static const sami = 'fx-member-sami';
 
   static const lesCorbeaux = 'fx-room-les-corbeaux';
   static const nousDeux = 'fx-room-nous-deux';
@@ -25,7 +26,7 @@ abstract final class Fx {
   static const haikyuFilm = 'fx-title-haikyu-film';
   static const eightySix = 'fx-title-86';
 
-  static const names = {phil: 'Phil', lina: 'Lina', noah: 'Noah'};
+  static const names = {phil: 'Phil', lina: 'Lina', noah: 'Noah', sami: 'Sami'};
 
   static final rooms = <FixtureRoom>[
     (

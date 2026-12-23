@@ -893,5 +893,159 @@
   "linkOtherBody": "It was created in the meantime. End it too if nobody else should join.",
   "@linkOtherBody": {
     "description": "Body under linkOtherTitle. Informal address in French (tu)."
+  },
+  "requestsCount": "{count, plural, one{{count} request} other{{count} requests}}",
+  "@requestsCount": {
+    "description": "How many people ask to join a room. For its creator: on the card of the room, and above the list of requests.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "requestAccept": "Accept",
+  "@requestAccept": {
+    "description": "Button beside the name of someone who asks to join the room."
+  },
+  "requestAcceptSpoken": "Accept {name}",
+  "@requestAcceptSpoken": {
+    "description": "Screen-reader label of requestAccept.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requestRefuse": "Refuse",
+  "@requestRefuse": {
+    "description": "Button beside the name of someone who asks to join the room, and button that confirms it."
+  },
+  "requestRefuseSpoken": "Refuse {name}",
+  "@requestRefuseSpoken": {
+    "description": "Screen-reader label of requestRefuse.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requestAnswering": "Sending…",
+  "@requestAnswering": {
+    "description": "On requestAccept or requestRefuse while the answer is on its way."
+  },
+  "requestAccepted": "{name} is now a member",
+  "@requestAccepted": {
+    "description": "Read out once the person was accepted.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requestRefused": "{name}: request refused",
+  "@requestRefused": {
+    "description": "Read out once the person was refused.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requestRefuseTitle": "Refuse {name}?",
+  "@requestRefuseTitle": {
+    "description": "Title of the sheet that asks before refusing someone.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requestRefuseBody": "{name} will need a new link to ask again.",
+  "@requestRefuseBody": {
+    "description": "Consequence, under requestRefuseTitle.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requestsKeep": "{count, plural, one{Keep the request} other{Keep the requests}}",
+  "@requestsKeep": {
+    "description": "Button of a sheet: nothing is refused or closed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "requestsCloseToo": "{count, plural, one{{count} pending request will also close.} other{{count} pending requests will also close.}}",
+  "@requestsCloseToo": {
+    "description": "After linkEndBody or linkReplaceBody: ending the link closes the requests made with it.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "requestsClose": "{count, plural, one{{count} pending request will close.} other{{count} pending requests will close.}}",
+  "@requestsClose": {
+    "description": "After linkNewBody, when the link had already stopped working.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "requestsCloseUnknown": "Pending requests will close.",
+  "@requestsCloseUnknown": {
+    "description": "In place of requestsCloseToo or requestsClose when their number could not be read."
+  },
+  "linkNewTitle": "Create a new link?",
+  "@linkNewTitle": {
+    "description": "Title of the sheet that asks before a new link closes the requests that wait. No link works at that moment."
+  },
+  "linkNewBody": "The members stay.",
+  "@linkNewBody": {
+    "description": "Under linkNewTitle. requestsClose follows on the same line."
+  },
+  "requestNotAcceptedTitle": "{name}: request not accepted yet",
+  "@requestNotAcceptedTitle": {
+    "description": "Heading shown when accepting failed. The cause follows.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requestNotRefusedTitle": "{name}: request not refused yet",
+  "@requestNotRefusedTitle": {
+    "description": "Heading shown when refusing failed. The cause follows.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requestNameChangedTitle": "{name} has just changed names",
+  "@requestNameChangedTitle": {
+    "description": "Shown instead of accepting someone who changed their name since the list was read. The list then shows the new name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requestClosedTitle": "{name}: request no longer open",
+  "@requestClosedTitle": {
+    "description": "Shown when a request was answered elsewhere, or closed with its link, before the answer.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requestsLoadError": "The requests could not be read",
+  "@requestsLoadError": {
+    "description": "Heading shown on the page of a room when its requests could not be loaded. The cause follows."
   }
 }

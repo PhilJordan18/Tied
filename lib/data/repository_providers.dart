@@ -15,6 +15,7 @@ import 'fixtures/fixture_providers.dart';
 import 'fixtures/fixture_repositories.dart';
 import 'fixtures/fixture_store.dart';
 import 'invitations_repository.dart';
+import 'join_requests_repository.dart';
 import 'library_repository.dart';
 import 'playlist_repository.dart';
 import 'profile_repository.dart';
@@ -22,6 +23,7 @@ import 'rooms_repository.dart';
 import 'sessions_repository.dart';
 import 'supabase/supabase_auth_client.dart';
 import 'supabase/supabase_invitations_repository.dart';
+import 'supabase/supabase_join_requests_repository.dart';
 import 'supabase/supabase_profile_repository.dart';
 import 'supabase/supabase_rooms_repository.dart';
 
@@ -41,7 +43,8 @@ T _select<T>(Ref ref, String repository, T Function(FixtureStore) fixtures) {
     case DataSource.fixtures:
       return fixtures(ref.watch(fixtureStoreProvider));
     case DataSource.supabase:
-      // The profile (#15), the rooms and their links (#16) have one.
+      // The profile (#15), the rooms and their links (#16) and the
+      // requests to join (#17) have one.
       throw DataSourceNotAvailableError(
         repository: repository,
         deliveredBy: '#72',
@@ -100,6 +103,17 @@ final invitationsRepositoryProvider = Provider<InvitationsRepository>(
       ref.watch(fixtureStoreProvider),
     ),
     DataSource.supabase => SupabaseInvitationsRepository(
+      Supabase.instance.client,
+    ),
+  },
+);
+
+final joinRequestsRepositoryProvider = Provider<JoinRequestsRepository>(
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures => FixtureJoinRequestsRepository(
+      ref.watch(fixtureStoreProvider),
+    ),
+    DataSource.supabase => SupabaseJoinRequestsRepository(
       Supabase.instance.client,
     ),
   },

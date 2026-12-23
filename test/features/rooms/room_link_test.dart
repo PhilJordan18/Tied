@@ -24,8 +24,8 @@ final _create = find.byKey(const ValueKey('link-create'));
 final _copy = find.byKey(const ValueKey('link-copy'));
 final _share = find.byKey(const ValueKey('link-share'));
 final _end = find.widgetWithText(OutlinedButton, fr.linkEnd);
-final _keep = find.byKey(const ValueKey('link-keep'));
-final _confirm = find.byKey(const ValueKey('link-confirm'));
+final _keep = find.byKey(const ValueKey('sheet-keep'));
+final _confirm = find.byKey(const ValueKey('sheet-confirm'));
 
 /// What was put in the clipboard.
 List<String> _clipboard(WidgetTester tester, {bool refuse = false}) {
@@ -69,6 +69,7 @@ Future<void> _open(
   overrides: [
     roomsRepositoryProvider.overrideWithValue(server),
     invitationsRepositoryProvider.overrideWithValue(server),
+    joinRequestsRepositoryProvider.overrideWithValue(server),
     shareLinkProvider.overrideWithValue(share),
   ],
 );

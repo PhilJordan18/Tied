@@ -10,10 +10,11 @@ import '../../data/repository_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
+import 'room_provider.dart';
 import 'rooms_list_provider.dart';
 
 /// The Rooms tab: the person's rooms, and the way to create one (#16).
-class RoomsListScreen extends ConsumerWidget {
+class RoomsListScreen extends ConsumerStatefulWidget {
   const RoomsListScreen({
     super.key,
     required this.onHome,
@@ -26,62 +27,105 @@ class RoomsListScreen extends ConsumerWidget {
   final VoidCallback onCreate;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RoomsListScreen> createState() => _RoomsListScreenState();
+}
+
+class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () => ref.invalidate(joinRequestsProvider),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    ref
+      ..invalidate(joinRequestsProvider)
+      ..invalidate(roomsListProvider);
+    try {
+      await ref.read(roomsListProvider.future);
+    } on Object {
+      // The page says it.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context);
-    return ListView(
-      padding: const EdgeInsets.all(TiedSpacing.lg),
-      children: [
-        PageHeading(title: labels.shellRooms),
-        const SizedBox(height: TiedSpacing.lg),
-        AsyncStateView(
-          value: ref.watch(roomsListProvider),
-          onRetry: () => ref.invalidate(roomsListProvider),
-          onSignIn: () => ref.read(authClientProvider).signOut(),
-          leaveLabel: labels.shellNotFoundAction,
-          onLeave: onHome,
-          errorTitle: labels.roomsLoadError,
-          isEmpty: (rooms) => rooms.isEmpty,
-          empty: StateCard.empty(
-            title: labels.roomsEmptyTitle,
-            message: labels.roomsEmptyBody,
-            actionLabel: labels.roomCreate,
-            onAction: onCreate,
-          ),
-          builder: (rooms) => Column(
-            children: [
-              for (final room in rooms)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: TiedSpacing.md),
-                  child: _RoomCard(room: room, onTap: () => onRoom(room.id)),
-                ),
-              SizedBox(
-                width: double.infinity,
-                child: TiedFocusRing(
-                  child: OutlinedButton(
-                    key: const ValueKey('rooms-create'),
-                    onPressed: onCreate,
-                    child: Text(labels.roomCreate),
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(TiedSpacing.lg),
+        children: [
+          PageHeading(title: labels.shellRooms),
+          const SizedBox(height: TiedSpacing.lg),
+          AsyncStateView(
+            value: ref.watch(roomsListProvider),
+            onRetry: () => ref.invalidate(roomsListProvider),
+            onSignIn: () => ref.read(authClientProvider).signOut(),
+            leaveLabel: labels.shellNotFoundAction,
+            onLeave: widget.onHome,
+            errorTitle: labels.roomsLoadError,
+            isEmpty: (rooms) => rooms.isEmpty,
+            empty: StateCard.empty(
+              title: labels.roomsEmptyTitle,
+              message: labels.roomsEmptyBody,
+              actionLabel: labels.roomCreate,
+              onAction: widget.onCreate,
+            ),
+            builder: (rooms) => Column(
+              children: [
+                for (final room in rooms)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: TiedSpacing.md),
+                    child: _RoomCard(
+                      room: room,
+                      onTap: () => widget.onRoom(room.id),
+                    ),
+                  ),
+                SizedBox(
+                  width: double.infinity,
+                  child: TiedFocusRing(
+                    child: OutlinedButton(
+                      key: const ValueKey('rooms-create'),
+                      onPressed: widget.onCreate,
+                      child: Text(labels.roomCreate),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-class _RoomCard extends StatelessWidget {
+class _RoomCard extends ConsumerWidget {
   const _RoomCard({required this.room, required this.onTap});
 
   final RoomSummary room;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final labels = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    // Not known: nothing here, and the page of the room says why.
+    final requests = room.creator
+        ? ref.watch(joinRequestsProvider(room.id)).value?.length ?? 0
+        : 0;
     final surface = theme.colorScheme.surfaceContainer;
     final resume = room.resumeEpisode;
     // One stop per room, for a screen reader and for the keyboard.
@@ -103,7 +147,37 @@ class _RoomCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(room.name, style: theme.textTheme.titleLarge),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: TiedSpacing.sm,
+                        runSpacing: TiedSpacing.xs,
+                        children: [
+                          Text(room.name, style: theme.textTheme.titleLarge),
+                          if (requests > 0)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: TiedSpacing.md,
+                                vertical: TiedSpacing.xs,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primary,
+                                borderRadius: BorderRadius.circular(
+                                  TiedRadii.card,
+                                ),
+                              ),
+                              child: Text(
+                                labels.requestsCount(requests),
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  color: theme.colorScheme.onPrimary,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: TiedSpacing.xs),
                     MemberAvatarStack(
                       members: room.members,

@@ -26,54 +26,55 @@ class RoomLoader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final labels = AppLocalizations.of(context);
-    return ref
-        .watch(roomProvider(roomId))
-        .when(
-          // Retry shows the progress indicator, so the press has an effect.
-          skipLoadingOnRefresh: false,
-          loading: () => Center(
-            child: CircularProgressIndicator(
-              semanticsLabel: labels.loadingLabel,
+    final room = ref.watch(roomProvider(roomId));
+    // A room on screen stays there while it is read again, and when that fails
+    // for a reason that trying again can solve.
+    if (room.value case final view?
+        when !room.hasError ||
+            failureAction(room.error!) == FailureAction.retry) {
+      return builder(view);
+    }
+    return room.when(
+      // Retry shows the progress indicator, so the press has an effect.
+      skipLoadingOnRefresh: false,
+      loading: () => Center(
+        child: CircularProgressIndicator(semanticsLabel: labels.loadingLabel),
+      ),
+      // The error itself is for developers; the page says it in words.
+      error: (error, _) => PlaceholderScreen(
+        back: BackLink(
+          label: labels.shellBackLink(labels.shellRooms),
+          semanticsLabel: labels.shellBackToRooms,
+          onTap: onRooms,
+        ),
+        title: labels.loadErrorTitle,
+        body: failureText(labels, error),
+        children: [
+          switch (failureAction(error)) {
+            FailureAction.retry => PageAction(
+              label: labels.loadErrorRetry,
+              onPressed: () => ref.invalidate(roomProvider(roomId)),
             ),
-          ),
-          // The error itself is for developers; the page says it in words.
-          error: (error, _) => PlaceholderScreen(
-            back: BackLink(
-              label: labels.shellBackLink(labels.shellRooms),
-              semanticsLabel: labels.shellBackToRooms,
-              onTap: onRooms,
+            FailureAction.signIn => PageAction(
+              label: labels.errorSignInAgain,
+              onPressed: () => ref.read(authClientProvider).signOut(),
             ),
-            title: labels.loadErrorTitle,
-            body: failureText(labels, error),
-            children: [
-              switch (failureAction(error)) {
-                FailureAction.retry => PageAction(
-                  label: labels.loadErrorRetry,
-                  onPressed: () => ref.invalidate(roomProvider(roomId)),
-                ),
-                FailureAction.signIn => PageAction(
-                  label: labels.errorSignInAgain,
-                  onPressed: () => ref.read(authClientProvider).signOut(),
-                ),
-                FailureAction.leave => PageAction(
-                  label: labels.noAccessAction,
-                  onPressed: onRooms,
-                ),
-              },
-            ],
-          ),
-          data: (view) => view == null
-              ? PlaceholderScreen(
-                  title: labels.noAccessTitle,
-                  body: labels.noAccessBody,
-                  children: [
-                    PageAction(
-                      label: labels.noAccessAction,
-                      onPressed: onRooms,
-                    ),
-                  ],
-                )
-              : builder(view),
-        );
+            FailureAction.leave => PageAction(
+              label: labels.noAccessAction,
+              onPressed: onRooms,
+            ),
+          },
+        ],
+      ),
+      data: (view) => view == null
+          ? PlaceholderScreen(
+              title: labels.noAccessTitle,
+              body: labels.noAccessBody,
+              children: [
+                PageAction(label: labels.noAccessAction, onPressed: onRooms),
+              ],
+            )
+          : builder(view),
+    );
   }
 }

@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/data_errors.dart';
 import '../../data/invitations_repository.dart';
+import '../../data/join_requests_repository.dart';
 import '../../data/repository_providers.dart';
 import '../../data/rooms_repository.dart';
+import 'rooms_list_provider.dart';
 
 /// A room as the signed-in person sees it.
 typedef RoomView = ({
@@ -43,6 +45,27 @@ final roomProvider = FutureProvider.autoDispose.family<RoomView?, String>(
   },
   // No hidden retry: the page shows the error and its own Retry button.
   retry: (_, _) => null,
+);
+
+/// Who asks to join a room, for its creator (#17). After a failed read it keeps
+/// its last answer.
+final joinRequestsProvider = FutureProvider.autoDispose
+    .family<List<JoinRequest>, String>(
+      (ref, roomId) =>
+          ref.watch(joinRequestsRepositoryProvider).waiting(roomId),
+      retry: (_, _) => null,
+    );
+
+/// Reads a room and its requests again, also for an answer that comes once the
+/// page is gone.
+final readRoomAgainProvider = Provider<void Function(String roomId)>(
+  (ref) => (roomId) {
+    if (!ref.mounted) return;
+    ref
+      ..invalidate(joinRequestsProvider(roomId))
+      ..invalidate(roomProvider(roomId))
+      ..invalidate(roomsListProvider);
+  },
 );
 
 /// The newest link of a room, for its creator. After a failed read it keeps its

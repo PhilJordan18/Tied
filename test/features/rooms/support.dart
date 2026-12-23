@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/invitations_repository.dart';
+import 'package:tied/data/join_requests_repository.dart';
 import 'package:tied/data/rooms_repository.dart';
 
 /// A server the test controls: rooms, their members and their links. It
 /// follows the rules of the SQL that the pages depend on.
-class FakeServer implements RoomsRepository, InvitationsRepository {
+class FakeServer
+    implements RoomsRepository, InvitationsRepository, JoinRequestsRepository {
   FakeServer({this.viewer = 'me'});
 
   final String viewer;
@@ -14,6 +16,12 @@ class FakeServer implements RoomsRepository, InvitationsRepository {
   final Map<String, Room> byKey = {};
   final List<({String name, String key})> created = [];
   final Map<String, List<Invitation>> links = {};
+
+  /// Who asks to join, by room.
+  final Map<String, List<JoinRequest>> asks = {};
+
+  /// Every answer that was sent.
+  final List<({String id, bool accept, String name})> answers = [];
 
   /// Every call, by its name.
   final List<String> calls = [];
@@ -100,6 +108,7 @@ class FakeServer implements RoomsRepository, InvitationsRepository {
 
   /// Also what a call that was given up does when it lands.
   NewInvitation createLink(String roomId) {
+    asks.remove(roomId);
     final list = links.putIfAbsent(roomId, () => []);
     if (list.isNotEmpty) list[0] = _ended(list[0]);
     final link = Invitation(
@@ -121,12 +130,47 @@ class FakeServer implements RoomsRepository, InvitationsRepository {
 
   @override
   Future<Invitation> revoke(String invitationId) => _answer('revoke', () {
-    for (final list in links.values) {
+    for (final MapEntry(key: roomId, value: list) in links.entries) {
       final at = list.indexWhere((link) => link.id == invitationId);
-      if (at >= 0) return list[at] = _ended(list[at]);
+      if (at < 0) continue;
+      asks.remove(roomId);
+      return list[at] = _ended(list[at]);
     }
     throw const DataFailure(FailureKind.notFound);
   });
+
+  void ask(String roomId, List<String> names) => asks[roomId] = [
+    for (final name in names) JoinRequest(id: 'ask-$name', displayName: name),
+  ];
+
+  @override
+  Future<List<JoinRequest>> waiting(String roomId) =>
+      _answer('waiting', () => [...?asks[roomId]]);
+
+  @override
+  Future<void> answer(JoinRequest request, {required bool accept}) {
+    answers.add((id: request.id, accept: accept, name: request.displayName));
+    return _answer('answer', () => take(request, accept: accept));
+  }
+
+  /// Also what an answer whose reply was lost does.
+  void take(JoinRequest request, {required bool accept}) {
+    for (final MapEntry(key: roomId, value: list) in asks.entries) {
+      final at = list.indexWhere((ask) => ask.id == request.id);
+      if (at < 0) continue;
+      if (accept && list[at].displayName != request.displayName) {
+        throw const JoinAnswerRefused(JoinRefusal.nameChanged);
+      }
+      list.removeAt(at);
+      if (accept) {
+        all[roomId]!.members.add(
+          member(request.id, request.displayName, MemberRole.member),
+        );
+      }
+      return;
+    }
+    throw const JoinAnswerRefused(JoinRefusal.closed);
+  }
 
   static Invitation _ended(Invitation link) => link.live
       ? Invitation(

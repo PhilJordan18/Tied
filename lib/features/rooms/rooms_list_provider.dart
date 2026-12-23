@@ -4,13 +4,16 @@ import '../../components/member_avatars.dart';
 import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
 import '../../data/retry.dart' show operationBudget;
-import '../../data/rooms_repository.dart' show Member;
+import '../../data/rooms_repository.dart' show Member, MemberRole;
 
 /// What the Rooms tab shows of one room.
 typedef RoomSummary = ({
   String id,
   String name,
   List<AvatarMember> members,
+
+  /// Whether the viewer answers its requests (#17).
+  bool creator,
 
   /// The first title of the room's playlist, or null when it is empty or when
   /// titles cannot be read yet ([titlesKnown]).
@@ -47,14 +50,19 @@ Future<List<RoomSummary>> _load(Ref ref) async {
         kind: member.id == viewer ? AvatarKind.viewer : AvatarKind.member,
       ),
   ];
+  bool creates(List<Member> members) => members.any(
+    (member) => member.id == viewer && member.role == MemberRole.creator,
+  );
   if (!ref.watch(roomTitlesAvailableProvider)) {
     return Future.wait([
       for (final room in await roomsRepository.rooms(viewer))
         () async {
+          final members = await roomsRepository.members(room.id);
           return (
             id: room.id,
             name: room.name,
-            members: avatars(await roomsRepository.members(room.id)),
+            members: avatars(members),
+            creator: creates(members),
             currentTitle: null,
             titlesKnown: false,
             resumeEpisode: null,
@@ -91,6 +99,7 @@ Future<List<RoomSummary>> _load(Ref ref) async {
           id: room.id,
           name: room.name,
           members: avatars(members),
+          creator: creates(members),
           currentTitle: title?.name,
           titlesKnown: true,
           // 1 means that the room has watched nothing yet.

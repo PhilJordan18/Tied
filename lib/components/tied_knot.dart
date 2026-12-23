@@ -26,6 +26,8 @@ class KnotPose {
     this.people = 1,
     this.slots = 1,
     this.open = 0,
+    this.asking = 0,
+    this.asker = '',
   });
 
   /// How much of each ribbon is drawn, from 0 to 1.
@@ -60,6 +62,22 @@ class KnotPose {
   final int people;
   final double slots;
   final double open;
+
+  /// Someone asks for the open place (#17): how far their strand reaches, and
+  /// the letter in the disc at its end until they are being tied. At
+  /// [askingRest] the disc is between the two arms of the other ribbon.
+  final double asking;
+  final String asker;
+  static const double askingRest = 0.3;
+}
+
+/// The colour of the ribbon from the top.
+Color secondRibbon(BuildContext context) {
+  final tied = TiedTheme.of(context);
+  // The accent is white in this mode: a near-white ribbon would vanish.
+  return tied.mode == AppearanceMode.noirEtBlanc
+      ? tied.palette.onSurfaceMuted
+      : tied.palette.onSurface;
 }
 
 /// Tied's logo: two ribbons, one from the left and one from the top, tied
@@ -79,18 +97,14 @@ class TiedKnot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tied = TiedTheme.of(context);
-    final palette = tied.palette;
+    final palette = TiedTheme.of(context).palette;
     return RepaintBoundary(
       child: CustomPaint(
         size: Size.infinite,
         painter: _KnotPainter(
           ground: palette.accent,
           first: palette.onAccent,
-          // The accent is white in this mode: a near-white ribbon would vanish.
-          second: tied.mode == AppearanceMode.noirEtBlanc
-              ? palette.onSurfaceMuted
-              : palette.onSurface,
+          second: secondRibbon(context),
           letter: Theme.of(context).textTheme.displayLarge!
               .copyWith(color: palette.onAccent, fontSize: 144, height: 1),
           topInset: topInset,
@@ -182,7 +196,21 @@ class _KnotPainter extends CustomPainter {
     // Several strands follow one another; the first one leads.
     final late = now.people > 1 ? 0.5 : 0.0;
     final lead = now.vertical * (1 + late);
-    final down = vertical.length * math.min(1, lead);
+    // How far the strand of the person who asks goes, out of [length].
+    double asked(double length) {
+      const rest = KnotPose.askingRest;
+      final middle = _middle.dy - top;
+      return now.asking <= rest
+          ? middle * now.asking / rest
+          : middle +
+                (length - middle) *
+                    math.min(1, (now.asking - rest) / (1 - rest));
+    }
+
+    final down = math.max(
+      vertical.length * math.min(1.0, lead),
+      asked(vertical.length),
+    );
 
     final word = _word(now.word ?? '', from: _inset(size, scale));
     var across = horizontal.length * now.horizontal;
@@ -285,6 +313,15 @@ class _KnotPainter extends CustomPainter {
         width: width,
       );
     }
+    if (now.asking > 0) {
+      final path = strand(now.people);
+      final reach = asked(path.length);
+      _drawRibbon(canvas, path, reach, second, now, 0.5, under, width: width);
+      final end = path.getTangentForOffset(reach)?.position;
+      if (end != null && now.asking < 0.42) {
+        _drawTip(canvas, end, now.asker, size: 0.44);
+      }
+    }
     if (tip != null) _drawTip(canvas, tip, now.tip!);
   }
 
@@ -321,14 +358,17 @@ class _KnotPainter extends CustomPainter {
     return (painter: painter, at: Offset(from, 620 - painter.height / 2));
   }
 
-  void _drawTip(Canvas canvas, Offset at, String text) {
-    const radius = 120.0, line = 24.0;
+  void _drawTip(Canvas canvas, Offset at, String text, {double size = 1}) {
+    final radius = 120 * size, line = 24 * size;
     canvas
       ..drawCircle(at, radius + line / 2, Paint()..color = second)
       ..drawCircle(at, radius - line / 2, Paint()..color = ground);
     if (text.isEmpty) return;
     final painter = TextPainter(
-      text: TextSpan(text: text, style: letter),
+      text: TextSpan(
+        text: text,
+        style: letter.copyWith(fontSize: letter.fontSize! * size),
+      ),
       textDirection: TextDirection.ltr,
     )..layout();
     painter

@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/screens/placeholder_screen.dart' show BackLink, PageHeading;
 import '../../app/system_back.dart';
+import '../../components/big_form.dart' show ButtonStatus;
 import '../../components/member_avatars.dart';
+import '../../data/join_requests_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
@@ -13,6 +15,7 @@ import 'room_link.dart';
 import 'room_loader.dart';
 import 'room_motion.dart';
 import 'room_provider.dart';
+import 'room_requests.dart';
 
 /// A room (#16): its name, its members and, for its creator, the way to
 /// invite. What the room watches comes with its own cards.
@@ -45,6 +48,16 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
   void linkRefused() => _motion.refused();
 
   @override
+  void initState() {
+    super.initState();
+    // The Rooms tab keeps its last reading: this page needs the one of now.
+    // Nothing is read twice: it starts once the room is there.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) readRequests();
+    });
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // iOS sets only the second one for its "Reduce Motion".
@@ -72,6 +85,36 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
     );
   }
 
+  Future<void> _refresh() async {
+    checkLink().ignore();
+    readRequests();
+    ref.invalidate(roomProvider(roomId));
+    try {
+      await ref.read(roomProvider(roomId).future);
+    } on Object {
+      // The page says it.
+    }
+  }
+
+  Widget _endLink(AppLocalizations labels) => TiedFocusRing(
+    child: TextButton(
+      key: const ValueKey('requests-end-link'),
+      focusNode: endLinkFocus,
+      // It starts where the names do.
+      style: TextButton.styleFrom(padding: EdgeInsets.zero),
+      onPressed: creatingLink || checkingLink || endingLink ? null : endLink,
+      child: endingLink
+          ? ButtonStatus(labels.linkEnding)
+          : checkingLink
+          ? ButtonStatus(labels.loadingLabel)
+          : Text(
+              labels.linkEndLong,
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(decoration: TextDecoration.underline),
+            ),
+    ),
+  );
+
   Widget _build(BuildContext context, RoomView view) {
     final labels = AppLocalizations.of(context);
     final theme = Theme.of(context);
@@ -84,6 +127,9 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
     final live = works(newest);
     final link = this.link;
     final alone = view.members.length == 1;
+    final requests = view.creator
+        ? ref.watch(joinRequestsProvider(widget.roomId)).value ?? const []
+        : const <JoinRequest>[];
     _motion.show(
       others: view.members.length - 1,
       open: live || (link != null && !linkEnded)
@@ -91,12 +137,17 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
           : creatingLink
           ? 0.6
           : 0,
+      asker: link != null || requests.isEmpty
+          ? null
+          : initialOf(requests.first.displayName),
     );
-    final line = live
+    final line = live && requests.isNotEmpty
+        ? null // The way to end the link is with the requests.
+        : live
         ? labels.linkOpenUntil(shortDay(context, newest!.expiresAt))
         : unknown && linkProblem == null
         ? labels.linkUnknownTitle
-        : alone
+        : alone && requests.isEmpty
         ? labels.roomAlone
         : null;
     final color = TiedTheme.of(context).palette.onAccent;
@@ -104,86 +155,101 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
     return MediaQuery.removePadding(
       context: context,
       removeBottom: true,
-      child: SignInLayout(
-        knot: _motion,
-        back: link == null
-            ? BackLink(
-                label: labels.shellBackLink(labels.shellRooms),
-                semanticsLabel: labels.shellBackToRooms,
-                color: color,
-                onTap: widget.onRooms,
-              )
-            : BackLink(
-                label: labels.shellBackLink(view.room.name),
-                semanticsLabel: labels.roomBack(view.room.name),
-                color: color,
-                onTap: closeLink,
-              ),
-        form: KeyedSubtree(
-          key: _form,
-          child: link != null
-              ? buildLink(link)
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    PageHeading(title: view.room.name),
-                    const SizedBox(height: TiedSpacing.xs),
-                    MergeSemantics(
-                      child: Semantics(
-                        label: labels.roomSeeMembers,
-                        child: TiedFocusRing(
-                          child: TextButton(
-                            // The avatars start where the title does.
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.only(
-                                right: TiedSpacing.md,
-                              ),
-                            ),
-                            key: const ValueKey('room-members'),
-                            onPressed: widget.onMembers,
-                            child: Wrap(
-                              spacing: TiedSpacing.sm,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                MemberAvatarStack(
-                                  size: 34,
-                                  ringColor: theme.colorScheme.surface,
-                                  members: [
-                                    for (final member in view.members)
-                                      (
-                                        name: member.displayName,
-                                        kind: member.id == view.viewer
-                                            ? AvatarKind.viewer
-                                            : AvatarKind.member,
-                                      ),
+      child: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context)
+              .copyWith(physics: const AlwaysScrollableScrollPhysics()),
+          child: SignInLayout(
+            knot: _motion,
+            back: link == null
+                ? BackLink(
+                    label: labels.shellBackLink(labels.shellRooms),
+                    semanticsLabel: labels.shellBackToRooms,
+                    color: color,
+                    onTap: widget.onRooms,
+                  )
+                : BackLink(
+                    label: labels.shellBackLink(view.room.name),
+                    semanticsLabel: labels.roomBack(view.room.name),
+                    color: color,
+                    onTap: closeLink,
+                  ),
+            form: KeyedSubtree(
+              key: _form,
+              child: link != null
+                  ? buildLink(link)
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PageHeading(title: view.room.name),
+                        const SizedBox(height: TiedSpacing.xs),
+                        MergeSemantics(
+                          child: Semantics(
+                            label: labels.roomSeeMembers,
+                            child: TiedFocusRing(
+                              child: TextButton(
+                                // The avatars start where the title does.
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.only(
+                                    right: TiedSpacing.md,
+                                  ),
+                                ),
+                                key: const ValueKey('room-members'),
+                                onPressed: widget.onMembers,
+                                child: Wrap(
+                                  spacing: TiedSpacing.sm,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    MemberAvatarStack(
+                                      size: 34,
+                                      ringColor: theme.colorScheme.surface,
+                                      members: [
+                                        for (final member in view.members)
+                                          (
+                                            name: member.displayName,
+                                            kind: member.id == view.viewer
+                                                ? AvatarKind.viewer
+                                                : AvatarKind.member,
+                                          ),
+                                      ],
+                                    ),
+                                    ExcludeSemantics(
+                                      child: Text(labels.membersTitle),
+                                    ),
                                   ],
                                 ),
-                                ExcludeSemantics(
-                                  child: Text(labels.membersTitle),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                        if (view.creator)
+                          RoomRequests(
+                            roomId: widget.roomId,
+                            motion: _motion,
+                            next: createLinkFocus,
+                            endLink: live ? _endLink(labels) : null,
+                            onSignIn: signInAgain,
+                          ),
+                        if (line != null) ...[
+                          const SizedBox(height: TiedSpacing.sm),
+                          Text(
+                            line,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                        if (view.creator) ...[
+                          const SizedBox(height: TiedSpacing.xl),
+                          buildLinkProblem(),
+                          buildCreateLink(labels.roomInvite),
+                        ],
+                      ],
                     ),
-                    if (line != null) ...[
-                      const SizedBox(height: TiedSpacing.sm),
-                      Text(
-                        line,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                    if (view.creator) ...[
-                      const SizedBox(height: TiedSpacing.xl),
-                      buildLinkProblem(),
-                      buildCreateLink(labels.roomInvite),
-                    ],
-                  ],
-                ),
+            ),
+          ),
         ),
       ),
     );
