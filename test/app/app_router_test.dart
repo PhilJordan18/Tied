@@ -33,6 +33,8 @@ void main() {
     expect(pageName(fr, '/'), 'Accueil');
     expect(pageName(fr, '/rooms'), 'Salons');
     expect(pageName(fr, '/discover'), 'Découvrir');
+    // The chosen search result is a Discover page, not an unknown one.
+    expect(pageName(fr, '/discover/result'), 'Découvrir');
     expect(pageName(fr, '/my-list'), 'Ma liste');
     expect(pageName(fr, '/me'), 'Profil');
     expect(pageName(fr, '/me/appearance'), 'Apparence');
@@ -47,7 +49,8 @@ void main() {
   for (final (path, fr, en) in [
     ('/', 'Accueil', 'Home'),
     ('/rooms', 'Salons', 'Rooms'),
-    ('/discover', 'Découvrir', 'Discover'),
+    // The Discover tab opens on title search (#33).
+    ('/discover', 'Chercher un titre', 'Search for a title'),
     ('/my-list', 'Ma liste', 'My list'),
     ('/me', 'Phil', 'Phil'), // The display name of the sample viewer (#15).
   ]) {

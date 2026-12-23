@@ -11,6 +11,10 @@ void main() {
       expect(parse('/'), (kind: AppLinkKind.home, id: null));
       expect(parse('/rooms'), (kind: AppLinkKind.rooms, id: null));
       expect(parse('/discover'), (kind: AppLinkKind.discover, id: null));
+      expect(parse('/discover/result'), (
+        kind: AppLinkKind.searchResult,
+        id: null,
+      ));
       expect(parse('/my-list'), (kind: AppLinkKind.myList, id: null));
       expect(parse('/me'), (kind: AppLinkKind.profile, id: null));
       expect(parse('/me/appearance')?.kind, AppLinkKind.appearance);

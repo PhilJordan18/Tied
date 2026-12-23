@@ -26,7 +26,9 @@ import 'supabase/supabase_invitations_repository.dart';
 import 'supabase/supabase_join_requests_repository.dart';
 import 'supabase/supabase_profile_repository.dart';
 import 'supabase/supabase_rooms_repository.dart';
+import 'supabase/supabase_title_import_repository.dart';
 import 'supabase/supabase_title_search_repository.dart';
+import 'title_import_repository.dart';
 import 'title_search_repository.dart';
 
 /// The single switch between fixtures and real sources (decision record
@@ -84,6 +86,18 @@ final titleSearchRepositoryProvider = Provider<TitleSearchRepository>(
       ref.watch(fixtureStoreProvider),
     ),
     DataSource.supabase => SupabaseTitleSearchRepository(
+      Supabase.instance.client,
+    ),
+  },
+);
+
+/// Opening a search result saves its work (#32 slice 2).
+final titleImportRepositoryProvider = Provider<TitleImportRepository>(
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures => FixtureTitleImportRepository(
+      ref.watch(fixtureStoreProvider),
+    ),
+    DataSource.supabase => SupabaseTitleImportRepository(
       Supabase.instance.client,
     ),
   },

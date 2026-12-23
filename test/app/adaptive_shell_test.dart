@@ -255,7 +255,7 @@ void main() {
       await pumpApp(tester, language: AppLanguage.en);
       for (final (id, path, title) in [
         ('rooms', '/rooms', 'Rooms'),
-        ('discover', '/discover', 'Discover'),
+        ('discover', '/discover', 'Search for a title'),
         ('myList', '/my-list', 'My list'),
         ('home', '/', 'Home'),
       ]) {
@@ -307,7 +307,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(rail, findsOneWidget);
       expect(location(tester), '/discover');
-      expect(heading(tester), 'Découvrir');
+      expect(heading(tester), 'Chercher un titre');
       expect(isSelected(tester, 'discover'), isTrue);
 
       await tester.tap(nav('profile'));

@@ -13,6 +13,8 @@ abstract final class AppPaths {
   static const String nameSegment = 'name';
   static const String rename = '$profile/$nameSegment';
   static const String titles = '/titles';
+  static const String searchResultSegment = 'result';
+  static const String searchResult = '$discover/$searchResultSegment';
   static const String invite = '/invite';
   static const String signIn = '/sign-in';
   static const String name = '/name';
