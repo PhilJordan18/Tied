@@ -23,8 +23,9 @@ import 'theme/appearance_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Web addresses are plain paths (`/rooms`), not hash fragments.
-  usePathUrlStrategy();
+  // Web addresses are plain paths (`/rooms`). What follows a `#` is kept: the
+  // token of an invitation is there.
+  setUrlStrategy(PathUrlStrategy(BrowserPlatformLocation(), true));
   // Decision record 0004: a missing or wrong TIED_DATA_SOURCE stops start-up.
   // There is no fallback to fixtures, so the app is never shown instead.
   final DataSource dataSource;

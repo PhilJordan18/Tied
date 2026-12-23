@@ -144,6 +144,67 @@ class FixtureStore {
     return ended;
   }
 
+  /// A link that Lina sent. The viewer is in the rooms of every other one.
+  static const String linasToken = 'fx-lina';
+  static final FixtureRoom _linasRoom = (
+    room: const Room(id: 'fx-room-dimanche', name: 'Ciné du dimanche'),
+    memberIds: const [Fx.lina, Fx.sami],
+    since: DateTime.utc(2026, 12, 4),
+  );
+  bool _asksLina = false;
+
+  /// Nobody else uses the sample data: Lina accepts by the time the viewer
+  /// reads the invitation again.
+  InvitationPreview previewInvitation(String token) {
+    if (token == linasToken && _asksLina) {
+      _asksLina = false;
+      rooms.add((
+        room: _linasRoom.room,
+        memberIds: [..._linasRoom.memberIds, Fx.phil],
+        since: _clock(),
+      ));
+    }
+    final room = _invited(token);
+    final inside = rooms.contains(room);
+    return InvitationPreview(
+      roomName: room.room.name,
+      inviterName: Fx.names[room.memberIds.first]!,
+      standing: inside ? InvitationStanding.member : InvitationStanding.none,
+      roomId: inside ? room.room.id : null,
+    );
+  }
+
+  String? askToJoin(String token) {
+    final room = _invited(token);
+    if (rooms.contains(room)) return room.room.id;
+    if (viewerName == null) throw const JoinNameRequired();
+    _asksLina = true;
+    return null;
+  }
+
+  List<MyJoinRequest> myJoinRequests() => [
+    if (_asksLina)
+      MyJoinRequest(id: 'fx-request-lina', roomName: _linasRoom.room.name),
+  ];
+
+  /// The room that [token] opens: one of [rooms] once the viewer is in it.
+  FixtureRoom _invited(String token) {
+    final id = token == linasToken
+        ? _linasRoom.room.id
+        : _invitations
+              .where(
+                (entry) =>
+                    entry.invitation.live &&
+                    entry.invitation.id ==
+                        token.replaceFirst('token', 'invitation'),
+              )
+              .firstOrNull
+              ?.roomId;
+    if (id == null) throw const InvitationUnavailable();
+    return rooms.where((entry) => entry.room.id == id).firstOrNull ??
+        _linasRoom;
+  }
+
   List<JoinRequest> joinRequests(String roomId) {
     room(roomId);
     return [

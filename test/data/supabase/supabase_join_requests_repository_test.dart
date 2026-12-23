@@ -140,4 +140,103 @@ void main() {
     );
     expect(sent, isEmpty);
   });
+
+  group('an invitation', () {
+    Map<String, Object?> invitation(String state, [String? roomId]) => {
+      'room_name': 'Ciné',
+      'inviter_name': 'Lina',
+      'expires_at': '2026-12-29T12:00:00Z',
+      'state': state,
+      'room_id': roomId,
+    };
+
+    for (final (state, roomId) in [
+      ('none', null),
+      ('waiting', null),
+      ('member', _id),
+    ]) {
+      test('is read with its token in the body only: $state', () async {
+        final (requests, sent) = _on(() => _rows([invitation(state, roomId)]));
+        final preview = await requests.preview('tok');
+        expect(preview.roomName, 'Ciné');
+        expect(preview.inviterName, 'Lina');
+        expect(preview.standing.name, state);
+        expect(preview.roomId, roomId);
+        expect(sent.single.url.toString(), isNot(contains('tok')));
+        expect(sent.single.url.path, '/rest/v1/rpc/preview_invitation');
+        expect(jsonDecode(sent.single.body), {'p_token': 'tok'});
+      });
+    }
+
+    for (final rows in <List<Object?>>[
+      [],
+      [invitation('member')],
+      [invitation('none', _id)],
+      [invitation('other')],
+    ]) {
+      test('that is not what was agreed is a failure: $rows', () async {
+        final (requests, _) = _on(() => _rows(rows));
+        await expectLater(
+          requests.preview('tok'),
+          _fails(FailureKind.unexpected),
+        );
+      });
+    }
+
+    test('is asked for again after a lost answer, and says where the person '
+        'stands', () async {
+      var calls = 0;
+      final (requests, sent) = _on(
+        () => ++calls == 1
+            ? json(503, {'message': 'down'})
+            : _rows([
+                {'state': 'waiting', 'room_id': null, 'request_id': _id},
+              ]),
+      );
+      expect(await requests.ask('tok'), isNull);
+      expect(sent, hasLength(2));
+      expect(sent.last.url.path, '/rest/v1/rpc/request_to_join');
+      expect(jsonDecode(sent.last.body), {'p_token': 'tok'});
+
+      final (member, _) = _on(
+        () => _rows([
+          {'state': 'member', 'room_id': _id, 'request_id': null},
+        ]),
+      );
+      expect(await member.ask('tok'), _id);
+    });
+
+    test('that opens nothing, and a missing name, have their own '
+        'meaning', () async {
+      final (closed, sent) = _on(
+        () => json(403, {'code': '42501', 'message': 'invitation_unavailable'}),
+      );
+      final unavailable = throwsA(isA<InvitationUnavailable>());
+      await expectLater(closed.preview('tok'), unavailable);
+      await expectLater(closed.ask('tok'), unavailable);
+      expect(sent, hasLength(2), reason: 'each tried once');
+      final (nameless, _) = _on(
+        () => json(400, {'code': '22023', 'message': 'display_name_required'}),
+      );
+      await expectLater(nameless.ask('tok'), throwsA(isA<JoinNameRequired>()));
+      final (signedOut, _) = _on(
+        () => json(403, {'code': '42501', 'message': 'not_authenticated'}),
+      );
+      await expectLater(
+        signedOut.preview('tok'),
+        _fails(FailureKind.authExpired),
+      );
+    });
+  });
+
+  test('reads the requests of the person', () async {
+    final (requests, sent) = _on(
+      () => _rows([
+        {'id': _id, 'room_name': 'Ciné', 'requested_at': 'x'},
+      ]),
+    );
+    final mine = await requests.mine();
+    expect((mine.single.id, mine.single.roomName), (_id, 'Ciné'));
+    expect(sent.single.url.path, '/rest/v1/rpc/my_join_requests');
+  });
 }

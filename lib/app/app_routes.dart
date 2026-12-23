@@ -22,20 +22,36 @@ abstract final class AppPaths {
   static const String newRoomSegment = 'new';
   static const String newRoom = '$rooms/$newRoomSegment';
   static const String membersSegment = 'members';
+  static const String requestsSegment = 'requests';
 
   static String room(String roomId) => '$rooms/$roomId';
   static String members(String roomId) => '${room(roomId)}/$membersSegment';
+
+  /// A request of the signed-in person to join a room (#17).
+  static String request(String requestId) =>
+      '$rooms/$requestsSegment/$requestId';
   static String title(String titleId) => '$titles/$titleId';
-  static String invitation(String token) => '$invite/$token';
+
+  /// The token comes after a `#` (#77): a browser sends that part to no
+  /// server, so it is in nobody's logs.
+  static String invitation(String token) => '$invite#$token';
 
   /// The sign-in page, which returns to [from] once someone is signed in.
-  static String signInFrom(String from) =>
-      Uri(path: signIn, queryParameters: {'from': from}).toString();
+  static String signInFrom(String from) => _withFrom(signIn, from);
 
   /// The page that asks for a display name, which returns to [from] once
   /// there is one.
-  static String nameFrom(String from) =>
-      Uri(path: name, queryParameters: {'from': from}).toString();
+  static String nameFrom(String from) => _withFrom(name, from);
+
+  /// What follows the `#` in [from] stays after the `#`, never in the query.
+  static String _withFrom(String page, String from) {
+    final to = Uri.parse(from);
+    return Uri(
+      path: page,
+      queryParameters: {'from': to.path},
+      fragment: to.hasFragment ? to.fragment : null,
+    ).toString();
+  }
 }
 
 /// The four destinations of the bar and the rail, in the validated order.

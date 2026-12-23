@@ -35,7 +35,7 @@ void main() {
         kind: AppLinkKind.title,
         id: 'fx-title-86',
       ));
-      expect(parse('/invite/Ab3_x-9'), (
+      expect(parse('/invite#Ab3_x-9'), (
         kind: AppLinkKind.invitation,
         id: 'Ab3_x-9',
       ));
@@ -46,6 +46,10 @@ void main() {
       expect(parse(AppPaths.title('t1')), (kind: AppLinkKind.title, id: 't1'));
       expect(parse(AppPaths.invitation('k1'))?.id, 'k1');
       expect(AppPaths.signInFrom('/rooms/r1'), '/sign-in?from=%2Frooms%2Fr1');
+      expect(
+        AppPaths.signInFrom(AppPaths.invitation('k1')),
+        '/sign-in?from=%2Finvite#k1',
+      );
     });
 
     test('one trailing slash and a query are accepted', () {
@@ -60,6 +64,14 @@ void main() {
         '/rooms/r1/extra',
         '/titles',
         '/invite',
+        '/invite#',
+        '/invite#a%20b',
+        '/invite#a/b',
+        '/invite#k1?x=1',
+        '/invite#%',
+        '/invite#${'a' * 129}',
+        '/invite/k1',
+        '/invite/k1#k1',
         '/Rooms',
         '/rooms//',
         '/rooms/a%20b',
@@ -74,11 +86,40 @@ void main() {
     });
   });
 
+  test('a request of the person is a page, never taken for a room', () {
+    final link = parseAppLink(Uri.parse('/rooms/requests/r1'));
+    expect(link, (kind: AppLinkKind.request, id: 'r1'));
+    expect(parseAppLink(Uri.parse('/rooms/requests/a.b')), isNull);
+    expect(AppPaths.request('r1'), '/rooms/requests/r1');
+  });
+
+  test('a copied text gives the token of its invitation', () {
+    for (final text in [
+      'https://tied.example/invite#k1',
+      ' Viens !\nhttps://tied.example/invite#k1 \n',
+      'tied://invite#k1',
+      'tied:///invite#k1',
+    ]) {
+      expect(invitationTokenIn(text), 'k1', reason: text);
+    }
+    for (final text in [
+      '',
+      'invite k1',
+      'https://tied.example/invite',
+      'https://tied.example/rooms/k1',
+      'https://tied.example/invite#a%20b',
+      'http://[',
+    ]) {
+      expect(invitationTokenIn(text), isNull, reason: text);
+    }
+  });
+
   group('the return path after sign-in', () {
     test('a page of the app is kept', () {
       expect(safeFrom('/'), '/');
       expect(safeFrom('/rooms/r1'), '/rooms/r1');
-      expect(safeFrom('/invite/k1'), '/invite/k1');
+      expect(safeFrom('/invite', token: 'k1'), '/invite#k1');
+      expect(safeFrom('/rooms/r1', token: 'k1'), '/rooms/r1');
       expect(safeFrom('/me/language'), '/me/language');
       expect(safeFrom('/rooms/r1?x=1'), '/rooms/r1', reason: 'path only');
     });
@@ -110,6 +151,9 @@ void main() {
         '/name',
         '/name?from=/rooms',
         ' /rooms/r1',
+        '/invite',
+        '/invite#k1',
+        '/invite/k1',
         '/rooms/r1#//evil.example',
       ]) {
         final kept = safeFrom(from);
@@ -127,7 +171,10 @@ void main() {
     test('both ways of writing a tied:// link give the same page', () {
       expect(inAppLocation(Uri.parse('tied:///rooms/r1')), '/rooms/r1');
       expect(inAppLocation(Uri.parse('tied://rooms/r1')), '/rooms/r1');
-      expect(inAppLocation(Uri.parse('tied://invite/k1')), '/invite/k1');
+      expect(inAppLocation(Uri.parse('tied://invite#k1')), '/invite#k1');
+      expect(inAppLocation(Uri.parse('tied:///invite#k1')), '/invite#k1');
+      expect(inAppLocation(Uri.parse('tied://invite?x=1#k1')), '/invite#k1');
+      expect(inAppLocation(Uri.parse('tied://rooms/r1#k1')), '/rooms/r1');
       expect(inAppLocation(Uri.parse('tied:///')), '/');
       expect(inAppLocation(Uri.parse('tied://')), '/');
       expect(
@@ -145,7 +192,7 @@ void main() {
     }) => appRedirect(Uri.parse(location), signedIn: signedIn, name: name);
 
     test('signed in: every page opens', () {
-      for (final location in ['/', '/rooms/r1', '/titles/t1', '/invite/k1']) {
+      for (final location in ['/', '/rooms/r1', '/titles/t1', '/invite#k1']) {
         expect(go(location, signedIn: true), isNull, reason: location);
       }
     });
@@ -160,7 +207,8 @@ void main() {
     );
 
     test('signed out: the invitation, sign-in and unknown pages stay', () {
-      expect(go('/invite/k1', signedIn: false), isNull);
+      expect(go('/invite#k1', signedIn: false), isNull);
+      expect(go('/invite', signedIn: false), isNull);
       expect(go('/sign-in', signedIn: false), isNull);
       expect(go('/sign-in?from=%2Frooms%2Fr1', signedIn: false), isNull);
       expect(go('/nowhere', signedIn: false), isNull);
@@ -168,7 +216,10 @@ void main() {
 
     test('once signed in, sign-in leads to the page asked for', () {
       expect(go('/sign-in?from=%2Frooms%2Fr1', signedIn: true), '/rooms/r1');
-      expect(go('/sign-in?from=%2Finvite%2Fk1', signedIn: true), '/invite/k1');
+      expect(go('/sign-in?from=%2Finvite#k1', signedIn: true), '/invite#k1');
+      expect(go('/sign-in?from=%2Finvite', signedIn: true), '/');
+      expect(go('/sign-in?from=%2Finvite#a%20b', signedIn: true), '/');
+      expect(go('/sign-in?from=%2Frooms%2Fr1#k1', signedIn: true), '/rooms/r1');
       expect(go('/sign-in', signedIn: true), '/');
     });
 
@@ -188,7 +239,7 @@ void main() {
       String? nameless(String location) =>
           go(location, signedIn: true, name: NameState.absent);
       expect(nameless('/rooms/r1'), '/name?from=%2Frooms%2Fr1');
-      expect(nameless('/invite/k1'), '/name?from=%2Finvite%2Fk1');
+      expect(nameless('/invite#k1'), '/name?from=%2Finvite#k1');
       expect(nameless('/sign-in?from=%2Frooms%2Fr1'), '/rooms/r1');
       expect(nameless('/name?from=%2Frooms%2Fr1'), isNull, reason: 'no loop');
       expect(nameless('/nowhere'), isNull);
@@ -197,6 +248,11 @@ void main() {
       expect(
         go('/name?from=%2Frooms%2Fr1', signedIn: false),
         '/sign-in?from=%2Frooms%2Fr1',
+      );
+      expect(go('/name?from=%2Finvite#k1', signedIn: true), '/invite#k1');
+      expect(
+        go('/name?from=%2Finvite#k1', signedIn: false),
+        '/sign-in?from=%2Finvite#k1',
       );
     });
 

@@ -33,7 +33,7 @@ FakeServer _server({
   final server = FakeServer()
     ..addRoom('r1', 'Les Corbeaux', role: role, others: 1);
   if (live) server.createLink('r1');
-  return server..ask('r1', asks);
+  return server..asked('r1', asks);
 }
 
 Future<void> _open(
@@ -330,17 +330,17 @@ void main() {
     final server = _server();
     await _open(tester, server, location: '/rooms');
     expect(find.text('2 demandes'), findsOneWidget);
-    server.ask('r1', ['Noah']);
+    server.asked('r1', ['Noah']);
     tester.binding
       ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
       ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(find.text('1 demande'), findsOneWidget);
-    server.ask('r1', ['Noah', 'Sami', 'Inès']);
+    server.asked('r1', ['Noah', 'Sami', 'Inès']);
     await tester.fling(find.text('Les Corbeaux'), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
     expect(find.text('3 demandes'), findsOneWidget);
-    server.ask('r1', ['Noah']);
+    server.asked('r1', ['Noah']);
     await _press(tester, find.text('Les Corbeaux'));
     expect(find.text('1 demande'), findsOneWidget, reason: 'read again');
   });
@@ -348,7 +348,7 @@ void main() {
   testWidgets('pulling the page of the room reads who asks', (tester) async {
     final server = _server(asks: []);
     await _open(tester, server);
-    server.ask('r1', ['Noah']);
+    server.asked('r1', ['Noah']);
     await tester.fling(find.byType(TiedKnot), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
     expect(find.text('1 demande'), findsOneWidget);
@@ -405,7 +405,7 @@ void main() {
     await _open(tester, server, location: '/rooms/r1/members');
     await _press(tester, find.widgetWithText(OutlinedButton, fr.linkEnd));
     expect(find.text(fr.linkEndBody), findsOneWidget);
-    server.ask('r1', ['Noah']);
+    server.asked('r1', ['Noah']);
     await _press(tester, _confirm);
     expect(find.textContaining(fr.requestsCloseToo(1)), findsOneWidget);
     expect(server.calls, isNot(contains('revoke')));

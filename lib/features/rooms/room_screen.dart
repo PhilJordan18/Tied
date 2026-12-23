@@ -5,6 +5,7 @@ import '../../app/screens/placeholder_screen.dart' show BackLink, PageHeading;
 import '../../app/system_back.dart';
 import '../../components/big_form.dart' show ButtonStatus;
 import '../../components/member_avatars.dart';
+import '../../components/state_views.dart';
 import '../../data/join_requests_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/tied_focus_ring.dart';
@@ -40,6 +41,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
   // Keeps what is on screen when the window goes from one pane to two.
   final _form = GlobalKey();
   late final _motion = RoomMotion(this);
+  bool _justArrived = false;
 
   @override
   String get roomId => widget.roomId;
@@ -50,6 +52,9 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
   @override
   void initState() {
     super.initState();
+    final arrival = ref.read(arrivalProvider);
+    _justArrived = arrival.roomId == roomId;
+    arrival.roomId = null;
     // The Rooms tab keeps its last reading: this page needs the one of now.
     // Nothing is read twice: it starts once the room is there.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -224,6 +229,17 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
                             ),
                           ),
                         ),
+                        if (_justArrived) ...[
+                          const SizedBox(height: TiedSpacing.lg),
+                          StateCard(
+                            title: labels.roomWelcomeTitle(
+                              view.members
+                                  .firstWhere((one) => one.id == view.viewer)
+                                  .displayName,
+                            ),
+                            message: labels.roomWelcomeBody,
+                          ),
+                        ],
                         if (view.creator)
                           RoomRequests(
                             roomId: widget.roomId,
