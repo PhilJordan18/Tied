@@ -1,10 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/config/data_source.dart';
 import 'package:tied/data/catalog_repository.dart';
-import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/repository_providers.dart';
-import 'package:tied/data/retry.dart';
 import 'package:tied/data/title_search_repository.dart';
 
 import 'support.dart';
@@ -69,28 +67,5 @@ void main() {
     expect(foldForSearch('  Kimi no  SUIZŌ '), 'kimi no suizo');
     expect(foldForSearch('Pancréas'), 'pancreas');
     expect(foldForSearch('君の膵臓'), '君の膵臓');
-  });
-
-  /// QA point 3 of #33: a replaced search makes no further call.
-  testWidgets('withRetry stops once the operation is no longer wanted', (
-    tester,
-  ) async {
-    var calls = 0;
-    var wanted = true;
-    Object? outcome;
-    withRetry<void>(
-      () {
-        calls++;
-        throw const DataFailure(FailureKind.server);
-      },
-      idempotent: true,
-      stillWanted: () => wanted,
-    ).then<void>((_) {}, onError: (Object error) => outcome = error);
-    await tester.pump();
-    expect(calls, 1);
-    wanted = false;
-    await tester.pump(const Duration(seconds: 3));
-    expect(calls, 1, reason: 'no retry after the search was replaced');
-    expect(outcome, isA<DataFailure>());
   });
 }

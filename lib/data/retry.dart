@@ -24,6 +24,8 @@ const _worthRetrying = {
 ///
 /// [stillWanted], when given, is asked after each pause: once it says no,
 /// for a search the person replaced (#33), no further attempt is made.
+/// The attempt already sent is not cancelled: the caller ignores the answer
+/// and the error of a replaced operation.
 Future<T> withRetry<T>(
   Future<T> Function() attempt, {
   required bool idempotent,
