@@ -23,5 +23,10 @@
   "local_smtp": { "enabled": true, "port": 54324 },
   "analytics": { "enabled": true, "port": 54327 },
   "edge_runtime": { "enabled": true, "inspector_port": 8083 },
-  "functions": { "catalog": { "verify_jwt": true } }
+  "functions": {
+    "catalog": { "verify_jwt": true },
+    // Called by a schedule with its own secret header, never with a user's
+    // JWT: the handler refuses every call without that header (#32).
+    "catalog-maintenance": { "verify_jwt": false }
+  }
 }

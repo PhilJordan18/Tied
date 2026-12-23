@@ -5,7 +5,9 @@ import '../library_repository.dart';
 import '../playlist_repository.dart';
 import '../profile_repository.dart';
 import '../rooms_repository.dart';
+import '../data_errors.dart';
 import '../sessions_repository.dart';
+import '../title_import_repository.dart';
 import '../title_search_repository.dart';
 import 'fixture_data.dart';
 import 'fixture_store.dart';
@@ -40,6 +42,25 @@ class FixtureCatalogRepository implements CatalogRepository {
     _store.title(titleId);
     return OfferAvailability.unknown;
   });
+}
+
+/// A fixture search key is already a fixture title id (#32 slice 2).
+class FixtureTitleImportRepository implements TitleImportRepository {
+  const FixtureTitleImportRepository(this._store);
+
+  final FixtureStore _store;
+
+  @override
+  Future<String> open(String key) => _store.answer(() {
+    // An unknown key fails as the real source does, never with a random title.
+    if (!Fx.searchEntries.any((e) => e.byLanguage.values.first.key == key)) {
+      throw DataNotFoundError('search result', key);
+    }
+    return _store.title(key).id;
+  });
+
+  @override
+  Future<void> refresh(String workId) => _store.answer(() {});
 }
 
 /// Matches the query inside any name of a work, ignoring case and accents,
