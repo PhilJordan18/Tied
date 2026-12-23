@@ -90,11 +90,12 @@ CREATE FUNCTION pg_temp.seen(p_who text, p_room text, p_cycle text) RETURNS json
       ('members()', format('SELECT * FROM public.list_room_members(%L)', p_room)),
       ('progress()', format('SELECT * FROM public.get_cycle_progress(%L)', p_cycle)),
       ('resume()', format('SELECT public.get_cycle_resume(%L)', p_cycle)),
+      ('last()', format('SELECT * FROM public.get_last_attendees(%L)', p_room)),
       ('links()', format('SELECT * FROM public.list_invitations(%L)', p_room)),
       ('new link()', format('SELECT * FROM public.create_invitation(%L)', p_room)),
       ('requests()', format('SELECT * FROM public.list_join_requests(%L)', p_room)),
       ('cycle()', format('SELECT public.start_next_cycle(%L, %L)', p_room, '10000000-0000-4000-8000-000000000061')),
-      ('confirm()', format('SELECT public.confirm_watch_session(%L, %L, %L, ARRAY[%L]::uuid[], %L)', p_room, p_cycle, 'w', '20000000-0000-4000-8000-000000000061', '{}')),
+      ('confirm()', format('SELECT public.confirm_watch_session(%L, %L, %L, %L, ARRAY[%L]::uuid[], %L, 0)', p_room, '10000000-0000-4000-8000-000000000061', p_cycle, 'w', '20000000-0000-4000-8000-000000000061', '{}')),
       ('remove()', format('SELECT * FROM public.remove_member(%L, %L)', p_room, '50000000-0000-4000-8000-000000000062')),
       ('catch-up()', format('SELECT public.record_solo_viewing(%L, ARRAY[%L]::uuid[], %L, %L)', '10000000-0000-4000-8000-000000000061', '20000000-0000-4000-8000-000000000061', 'w', p_cycle))
   ) s(name, sql), LATERAL pg_temp.as_(p_who, replace(s.sql, '%', '%%')) r
@@ -112,8 +113,8 @@ INSERT INTO public.episodes (id, work_id, kind, ordinal) VALUES ('20000000-0000-
 INSERT INTO public.playlist_entries (room_id, work_id, proposer_id, proposer_display_name_snapshot, position)
   VALUES (:'ra', '10000000-0000-4000-8000-000000000061', '00000000-0000-4000-8000-000000000061', 'Lina', 1);
 SELECT pg_temp.as_('61', 'SELECT public.start_next_cycle(%L, %L) AS id', :'ra', '10000000-0000-4000-8000-000000000061') -> 0 ->> 'id' AS cycle \gset
-SELECT pg_temp.as_('61', 'SELECT public.confirm_watch_session(%L, %L, %L, ARRAY[%L]::uuid[], ARRAY(SELECT membership_id FROM public.list_room_members(%L))) AS id',
-  :'ra', :'cycle', 's1', '20000000-0000-4000-8000-000000000061', :'ra') AS session \gset
+SELECT pg_temp.as_('61', 'SELECT public.confirm_watch_session(%L, %L, %L, %L, ARRAY[%L]::uuid[], ARRAY(SELECT membership_id FROM public.list_room_members(%L)), 1) AS id',
+  :'ra', '10000000-0000-4000-8000-000000000061', :'cycle', 's1', '20000000-0000-4000-8000-000000000061', :'ra') AS session \gset
 SELECT pg_temp.as_('63', 'SELECT public.record_solo_viewing(%L, ARRAY[%L]::uuid[], %L) AS id', '10000000-0000-4000-8000-000000000061', '20000000-0000-4000-8000-000000000061', 'solo') AS solo \gset
 SELECT pg_temp.new_link('61', :'ra') AS la \gset
 SELECT pg_temp.new_link('65', :'rb') AS lb \gset
@@ -187,7 +188,7 @@ SELECT is(
 );
 SELECT is(
   pg_temp.seen('63', :'ra', :'cycle'),
-  '{"rooms": 0, "playlist_entries": 0, "collective_cycles": 0, "watch_sessions": 0, "watch_session_episodes": 0, "watch_session_attendees": 0, "profiles": 1, "memberships": 1, "viewings": 2, "viewing_episode_coverage": 2, "invitations": "permission denied for table invitations", "join_requests": "permission denied for table join_requests", "external_mappings": "permission denied for table external_mappings", "members()": "room_unavailable", "progress()": "room_unavailable", "resume()": "room_unavailable", "links()": "room_unavailable", "new link()": "room_unavailable", "requests()": "room_unavailable", "cycle()": "room_unavailable", "confirm()": "room_unavailable", "remove()": "room_unavailable", "catch-up()": "room_unavailable"}'::jsonb,
+  '{"rooms": 0, "playlist_entries": 0, "collective_cycles": 0, "watch_sessions": 0, "watch_session_episodes": 0, "watch_session_attendees": 0, "profiles": 1, "memberships": 1, "viewings": 2, "viewing_episode_coverage": 2, "invitations": "permission denied for table invitations", "join_requests": "permission denied for table join_requests", "external_mappings": "permission denied for table external_mappings", "members()": "room_unavailable", "progress()": "room_unavailable", "resume()": "room_unavailable", "last()": "room_unavailable", "links()": "room_unavailable", "new link()": "room_unavailable", "requests()": "room_unavailable", "cycle()": "room_unavailable", "confirm()": "room_unavailable", "remove()": "room_unavailable", "catch-up()": "room_unavailable"}'::jsonb,
   'with the same session, every read and write of the room is refused: their own admission and history remain'
 );
 SELECT is(
