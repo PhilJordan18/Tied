@@ -383,6 +383,27 @@ void main() {
       expect(find.text(fr.roomsWaiting), findsOneWidget);
     });
 
+    testWidgets(
+      'sent though its answer was lost, then read again: no new link',
+      (tester) async {
+        server = FakeServer()
+          ..invite('k1')
+          ..failures['ask'] = _offline;
+        await _open(tester, server);
+        await _press(tester, _ask);
+        server
+          ..askFor('k1')
+          ..invites.clear();
+        _resume(tester);
+        await tester.pumpAndSettle();
+        expect(heading(tester), fr.inviteClosedTitle);
+        expect(find.text(fr.inviteClosedBody), findsNothing);
+        await _press(tester, _action);
+        expect(location(tester), '/rooms');
+        expect(find.text(fr.roomsWaiting), findsOneWidget);
+      },
+    );
+
     testWidgets('refused, and a request to another room waits: a new link', (
       tester,
     ) async {
