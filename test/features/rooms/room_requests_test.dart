@@ -156,6 +156,55 @@ void main() {
     expect(_accept('Noah'), findsNothing);
   });
 
+  group('with no network at all, the room stays on screen', () {
+    void cut(FakeServer server, [FailureKind kind = FailureKind.offline]) {
+      for (final call in [
+        'answer',
+        'waiting',
+        'room',
+        'members',
+        'rooms',
+        'newest',
+      ]) {
+        server.failures[call] = DataFailure(kind);
+      }
+    }
+
+    testWidgets('after an answer, with its reason', (tester) async {
+      final server = _server();
+      await _open(tester, server);
+      cut(server);
+      await _press(tester, _accept('Noah'));
+      expect(_create, findsOneWidget);
+      expect(find.text(fr.requestNotAcceptedTitle('Noah')), findsOneWidget);
+      server.failures.clear();
+      await _press(tester, _retry);
+      expect(find.text(fr.requestNotAcceptedTitle('Noah')), findsNothing);
+      expect(_pose(tester).people, 2);
+    });
+
+    testWidgets('after pulling the page down', (tester) async {
+      final server = _server();
+      await _open(tester, server);
+      cut(server);
+      await tester.fling(find.byType(TiedKnot), const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      expect(_create, findsOneWidget);
+      expect(find.text(fr.requestsLoadError), findsOneWidget);
+    });
+
+    for (final kind in [FailureKind.authExpired, FailureKind.notFound]) {
+      testWidgets('but not after ${kind.name}', (tester) async {
+        final server = _server();
+        await _open(tester, server);
+        cut(server, kind);
+        await tester.fling(find.byType(TiedKnot), const Offset(0, 400), 1000);
+        await tester.pumpAndSettle();
+        expect(_create, findsNothing);
+      });
+    }
+  });
+
   testWidgets('an answer taken although its reply was lost: no failure is '
       'left', (tester) async {
     final server = _server();

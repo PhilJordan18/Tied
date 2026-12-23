@@ -27,10 +27,16 @@ class RoomLoader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final labels = AppLocalizations.of(context);
     final room = ref.watch(roomProvider(roomId));
+    // A room on screen stays there while it is read again, and when that fails
+    // for a reason that trying again can solve.
+    if (room.value case final view?
+        when !room.hasError ||
+            failureAction(room.error!) == FailureAction.retry) {
+      return builder(view);
+    }
     return room.when(
-      // Retry shows the progress indicator, so the press has an effect. A
-      // room on screen stays there while it is read again.
-      skipLoadingOnRefresh: !room.hasError,
+      // Retry shows the progress indicator, so the press has an effect.
+      skipLoadingOnRefresh: false,
       loading: () => Center(
         child: CircularProgressIndicator(semanticsLabel: labels.loadingLabel),
       ),
