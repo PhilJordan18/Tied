@@ -2,7 +2,12 @@ import 'dart:async' show TimeoutException;
 
 import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show AuthException, AuthRetryableFetchException, PostgrestException;
+    show
+        AuthException,
+        AuthRetryableFetchException,
+        FunctionException,
+        FunctionsFetchException,
+        PostgrestException;
 
 /// What went wrong, as far as a person is concerned. Each kind has its text
 /// in `lib/l10n/failure_text.dart`.
@@ -58,6 +63,12 @@ DataFailure failureFrom(Object error) => switch (error) {
   // The SDK refreshes an expired session before it sends a request.
   AuthRetryableFetchException() => DataFailure(FailureKind.offline, error),
   AuthException() => DataFailure(FailureKind.authExpired, error),
+  // Edge Functions (#33): the request never left, or the function answered.
+  FunctionsFetchException() => DataFailure(FailureKind.offline, error),
+  FunctionException(:final status) => DataFailure(
+    failureFromStatus(status).kind,
+    error,
+  ),
   _ => DataFailure(FailureKind.unexpected, error),
 };
 

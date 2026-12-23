@@ -6,6 +6,7 @@ import '../playlist_repository.dart';
 import '../profile_repository.dart';
 import '../rooms_repository.dart';
 import '../sessions_repository.dart';
+import '../title_search_repository.dart';
 import 'fixture_data.dart';
 import 'fixture_store.dart';
 import 'progress_rules.dart' as rules;
@@ -38,6 +39,34 @@ class FixtureCatalogRepository implements CatalogRepository {
   }) => _store.answer(() {
     _store.title(titleId);
     return OfferAvailability.unknown;
+  });
+}
+
+/// Matches the query inside any name of a work, ignoring case and accents,
+/// as the real source does for its own titles (#33).
+class FixtureTitleSearchRepository implements TitleSearchRepository {
+  const FixtureTitleSearchRepository(this._store);
+
+  final FixtureStore _store;
+
+  @override
+  Future<List<TitleSearchResult>> search(
+    String query, {
+    required String languageCode,
+    Future<void>? cancel,
+  }) => _store.answer(() {
+    final wanted = foldForSearch(query);
+    if (wanted.isEmpty) return const [];
+    return [
+      for (final entry in Fx.searchEntries)
+        if ([
+          ...entry.byLanguage.values.expand(
+            (result) => [result.title, ?result.originalTitle],
+          ),
+          ...entry.aliases,
+        ].any((name) => foldForSearch(name).contains(wanted)))
+          entry.byLanguage[languageCode] ?? entry.byLanguage['en']!,
+    ];
   });
 }
 

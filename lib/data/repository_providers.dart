@@ -26,6 +26,8 @@ import 'supabase/supabase_invitations_repository.dart';
 import 'supabase/supabase_join_requests_repository.dart';
 import 'supabase/supabase_profile_repository.dart';
 import 'supabase/supabase_rooms_repository.dart';
+import 'supabase/supabase_title_search_repository.dart';
+import 'title_search_repository.dart';
 
 /// The single switch between fixtures and real sources (decision record
 /// 0004). This is the only file outside `lib/data/fixtures/` allowed to
@@ -73,6 +75,18 @@ final authClientProvider = Provider<AuthClient>(
 
 final catalogRepositoryProvider = Provider<CatalogRepository>(
   (ref) => _select(ref, 'catalog', FixtureCatalogRepository.new),
+);
+
+/// Title search (#33): on Supabase, through the `catalog` function (#32).
+final titleSearchRepositoryProvider = Provider<TitleSearchRepository>(
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures => FixtureTitleSearchRepository(
+      ref.watch(fixtureStoreProvider),
+    ),
+    DataSource.supabase => SupabaseTitleSearchRepository(
+      Supabase.instance.client,
+    ),
+  },
 );
 
 final libraryRepositoryProvider = Provider<LibraryRepository>(
