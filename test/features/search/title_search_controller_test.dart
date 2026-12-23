@@ -234,4 +234,53 @@ void main() {
     expect(state().results, isNull);
     expect(source.cancelled, ['pancreas']);
   });
+
+  // QA's verdict on 300767b: four cases.
+  testWidgets('leaving during a search ends "searching"', (tester) async {
+    start();
+    search.edit('haikyu', languageCode: 'en');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(state().searching, isTrue);
+    search.leave();
+    await tester.pump(const Duration(seconds: 20));
+    expect(state().searching, isFalse);
+  });
+
+  testWidgets('Enter four times while the same search runs: one call', (
+    tester,
+  ) async {
+    start();
+    search.edit('haikyu', languageCode: 'en');
+    await tester.pump(const Duration(milliseconds: 400));
+    for (var i = 0; i < 4; i++) {
+      expect(search.submit(languageCode: 'en'), isNull);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(source.calls, hasLength(1));
+  });
+
+  testWidgets('a failure, then Try again five times 100 ms apart: two calls', (
+    tester,
+  ) async {
+    start();
+    search.edit('haikyu', languageCode: 'en');
+    await tester.pump(const Duration(milliseconds: 400));
+    source.fail(0, FailureKind.server);
+    await tester.pump();
+    for (var i = 0; i < 5; i++) {
+      search.retry(languageCode: 'en');
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(source.calls, hasLength(2));
+  });
+
+  testWidgets('a space added while the search runs: one call', (tester) async {
+    start();
+    search.edit('haikyu', languageCode: 'en');
+    await tester.pump(const Duration(milliseconds: 400));
+    search.edit('haikyu ', languageCode: 'en');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(source.calls, hasLength(1));
+    expect(source.cancelled, isEmpty);
+  });
 }

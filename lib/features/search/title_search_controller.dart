@@ -79,6 +79,9 @@ class TitleSearchController extends Notifier<TitleSearchState> {
   final _cache = <String, List<TitleSearchResult>>{};
   Timer? _timer;
   Completer<void>? _cancel;
+
+  /// The key of the search under way: asking for it again sends nothing.
+  String? _inFlight;
   String? _member;
 
   @override
@@ -137,13 +140,25 @@ class TitleSearchController extends Notifier<TitleSearchState> {
     _search(state.text, languageCode);
   }
 
-  /// The page closed: pending answers are dropped, the cache is kept.
-  void leave() => _stop();
+  /// The page closed: pending answers are dropped, the cache is kept, and
+  /// the page finds no search under way when it comes back.
+  void leave() {
+    _stop();
+    if (state.searching) {
+      state = TitleSearchState(
+        text: state.text,
+        answered: state.answered,
+        results: state.results,
+        failure: state.failure,
+      );
+    }
+  }
 
   void _stop() {
     _timer?.cancel();
     _cancel?.complete();
     _cancel = null;
+    _inFlight = null;
   }
 
   static String _key(String text, String languageCode) =>
@@ -151,8 +166,11 @@ class TitleSearchController extends Notifier<TitleSearchState> {
 
   Future<void> _search(String text, String languageCode) async {
     final key = _key(text, languageCode);
+    // Enter, Try again or a trailing space while the same search runs.
+    if (key == _inFlight) return;
     _cancel?.complete();
     _cancel = null;
+    _inFlight = null;
     final cached = _cache[key];
     if (cached != null) {
       state = TitleSearchState(
@@ -163,6 +181,7 @@ class TitleSearchController extends Notifier<TitleSearchState> {
       return;
     }
     final cancel = _cancel = Completer<void>();
+    _inFlight = key;
     state = TitleSearchState(
       text: state.text,
       answered: state.answered,
@@ -184,6 +203,7 @@ class TitleSearchController extends Notifier<TitleSearchState> {
         _cache.remove(_cache.keys.first);
       }
       _cancel = null;
+      _inFlight = null;
       state = TitleSearchState(
         text: state.text,
         answered: key,
@@ -192,6 +212,7 @@ class TitleSearchController extends Notifier<TitleSearchState> {
     } on DataFailure catch (failure) {
       if (!ref.mounted || cancel.isCompleted) return;
       _cancel = null;
+      _inFlight = null;
       state = TitleSearchState(
         text: state.text,
         answered: key,
