@@ -3,6 +3,15 @@ import '../library_repository.dart';
 import '../playlist_repository.dart';
 import '../rooms_repository.dart';
 import '../sessions_repository.dart';
+import '../title_search_repository.dart';
+
+/// A work the fixture search can find (#33): its result in each interface
+/// language, and the other names it answers to (romaji, other spellings),
+/// which the real source matches but never returns.
+typedef FixtureSearchEntry = ({
+  Map<String, TitleSearchResult> byLanguage,
+  List<String> aliases,
+});
 
 /// A room with its members; the first one created it.
 typedef FixtureRoom = ({Room room, List<String> memberIds, DateTime since});
@@ -88,6 +97,81 @@ abstract final class Fx {
       seasons: [Season(number: 1, firstEpisode: 1, episodeCount: 23)],
     ),
   ];
+
+  /// Illustrative, like [titles]. The two Pancreas films reproduce the
+  /// homonyms TMDB returns for the investigation titles of #29; "K" is a
+  /// one-letter title (#33, QA point 1).
+  static final searchEntries = <FixtureSearchEntry>[
+    _entry(
+      key: pancreas,
+      en: 'I Want to Eat Your Pancreas',
+      fr: 'Je veux manger ton pancréas',
+      original: '君の膵臓をたべたい',
+      kind: TitleKind.film,
+      year: 2018,
+      animation: true,
+      aliases: ['Kimi no Suizō o Tabetai', 'Kimi no Suizou wo Tabetai'],
+    ),
+    _entry(
+      key: 'fx-title-pancreas-live-action',
+      en: 'Let Me Eat Your Pancreas',
+      fr: 'Let Me Eat Your Pancreas',
+      original: '君の膵臓をたべたい',
+      kind: TitleKind.film,
+      year: 2017,
+      animation: false,
+      aliases: ['Kimi no Suizō o Tabetai', 'Je veux manger ton pancréas'],
+    ),
+    _entry(
+      key: haikyu,
+      en: 'Haikyu!!',
+      fr: 'Haikyu!!',
+      original: 'ハイキュー!!',
+      kind: TitleKind.series,
+      year: 2014,
+      animation: true,
+    ),
+    _entry(
+      key: eightySix,
+      en: '86 EIGHTY-SIX',
+      fr: '86 EIGHTY-SIX',
+      original: '86―エイティシックス―',
+      kind: TitleKind.series,
+      year: 2021,
+      animation: true,
+      aliases: ['Eighty Six'],
+    ),
+    _entry(
+      key: 'fx-title-k',
+      en: 'K',
+      fr: 'K',
+      original: 'K',
+      kind: TitleKind.series,
+      year: 2012,
+      animation: true,
+    ),
+  ];
+
+  static FixtureSearchEntry _entry({
+    required String key,
+    required String en,
+    required String fr,
+    required String original,
+    required TitleKind kind,
+    required int year,
+    required bool animation,
+    List<String> aliases = const [],
+  }) {
+    TitleSearchResult result(String title) => TitleSearchResult(
+      key: key,
+      title: title,
+      originalTitle: original,
+      kind: kind,
+      year: year,
+      animation: animation,
+    );
+    return (byLanguage: {'en': result(en), 'fr': result(fr)}, aliases: aliases);
+  }
 
   static const playlist = [
     PlaylistEntry(roomId: lesCorbeaux, titleId: haikyu, proposedBy: lina),

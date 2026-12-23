@@ -21,9 +21,15 @@ const _worthRetrying = {
 ///
 /// When the budget ends, the attempt under way is abandoned, not cancelled:
 /// a write may still have reached the server.
+///
+/// [stillWanted], when given, is asked after each pause: once it says no,
+/// for a search the person replaced (#33), no further attempt is made.
+/// The attempt already sent is not cancelled: the caller ignores the answer
+/// and the error of a replaced operation.
 Future<T> withRetry<T>(
   Future<T> Function() attempt, {
   required bool idempotent,
+  bool Function()? stillWanted,
 }) {
   DataFailure? last;
   var expired = false;
@@ -41,7 +47,7 @@ Future<T> withRetry<T>(
         }
       }
       await Future<void>.delayed(_pauses[retries]);
-      if (expired) throw last!;
+      if (expired || stillWanted?.call() == false) throw last!;
     }
   }
 

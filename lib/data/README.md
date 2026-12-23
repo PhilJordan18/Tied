@@ -28,6 +28,7 @@ After a failed read, `AsyncStateView` and `failureAction` (`lib/components/state
 - **Any other write is attempted once.** If it ends in `offline` or `timeout`, it may still have reached the server. `create_invitation` is one: the page reads the newest link again after a failure, and after each creation, copy or share, because a call that was given up can land later and end the link on screen (#16).
 - `tooManyRequests`, `authExpired`, `notFound`, `refused` and `unexpected` are never retried automatically.
 - Riverpod's own retry of failed providers is off at the root `ProviderScope` (`noProviderRetry`).
+- `stillWanted` (optional) is checked after each pause: once it says no, for a search the person replaced (#33), no further attempt is made and the last error is thrown. The attempt already sent is not cancelled, so the caller ignores both the answer and the error of a replaced operation.
 
 ## Adding a transport
 

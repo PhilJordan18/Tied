@@ -97,6 +97,8 @@ The same image runs `fmt --check .`, `lint .` and `check catalog/index.ts`; the 
 
 ## Known limits
 
+- **Search reads TMDB's first page only** (20 results), in TMDB's order. The app (#33) lists animated works first, then the others under "Hors animation · Not animated"; `animation` = false does not prove live action. TMDB does not say which alternative title matched, so the app shows the original title whenever it differs, and nothing more.
+
 - **No per-user rate limit.** Every signed-in account shares the one TMDB token. If one account loops, every user gets `quota_exceeded`. To be set before sign-up opens beyond the test group: a limit per user, or a cache that serves repeated searches (slice 2).
 
 **Not deployed.** Slice 1 is local only. Philippe sets the secret and deploys the function on `tied-dev` himself, after the merge.
