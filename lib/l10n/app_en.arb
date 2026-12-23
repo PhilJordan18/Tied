@@ -1257,5 +1257,99 @@
   "roomClosedBody": "You keep your history.",
   "@roomClosedBody": {
     "description": "Under roomClosedTitle."
+  },
+  "linkInviteBody": "Invitation starting with {token}. You will soon be able to join a room.",
+  "@linkInviteBody": {
+    "description": "Body of the provisional invitation page. {token} is the start of the invitation code, never the whole code. Informal address in French (tu).",
+    "placeholders": {
+      "token": {
+        "type": "String"
+      }
+    }
+  },
+  "searchTitle": "Search for a title",
+  "@searchTitle": {
+    "description": "Heading of the title search page, also the label of its search field."
+  },
+  "searchClear": "Clear the search",
+  "@searchClear": {
+    "description": "Spoken label of the button that empties the search field."
+  },
+  "searchHint": "In English, French or Japanese.",
+  "@searchHint": {
+    "description": "Shown under the search field before anything is typed."
+  },
+  "searchSearching": "Searching…",
+  "@searchSearching": {
+    "description": "Announced to screen readers while a search runs."
+  },
+  "searchResults": "{count, plural, one{{count} result} other{{count} results}}",
+  "@searchResults": {
+    "description": "Announced when results arrive.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "searchNotAnimated": "Not animated",
+  "@searchNotAnimated": {
+    "description": "Heading above the results that are not animated works, after the animated ones."
+  },
+  "searchFilm": "Film",
+  "@searchFilm": {
+    "description": "Kind of a result: a film."
+  },
+  "searchSeries": "Series",
+  "@searchSeries": {
+    "description": "Kind of a result: a series."
+  },
+  "searchRowLine": "{kind} · {year}",
+  "@searchRowLine": {
+    "description": "Line under a result's title: its kind and year.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "searchNone": "No title found",
+  "@searchNone": {
+    "description": "Title when a search finds nothing."
+  },
+  "searchNoneBody": "Try its original title.",
+  "@searchNoneBody": {
+    "description": "Under searchNone: what to try next."
+  },
+  "searchFailed": "Search failed",
+  "@searchFailed": {
+    "description": "Title when a search could not be done. The button searchRetry follows."
+  },
+  "searchRetry": "Try again",
+  "@searchRetry": {
+    "description": "Button that runs the same search again."
+  },
+  "searchPaused": "Search paused",
+  "@searchPaused": {
+    "description": "Title when the catalog asked the app to wait. The button searchRetry follows."
+  },
+  "searchExpired": "Sign-in expired",
+  "@searchExpired": {
+    "description": "Title when the sign-in expired during a search. The button searchSignIn follows."
+  },
+  "searchSignIn": "Sign in again",
+  "@searchSignIn": {
+    "description": "Button that goes back to sign-in."
+  },
+  "searchOpenedSoon": "The page for this title is coming soon.",
+  "@searchOpenedSoon": {
+    "description": "Shown on the provisional page of a chosen result until the title page exists (#34)."
+  },
+  "searchTmdbNotice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+  "@searchTmdbNotice": {
+    "description": "TMDB's attribution notice. Keep it in English in every language: it is the wording TMDB's attribution rules give, and the screen marks it as English for screen readers."
   }
 }
