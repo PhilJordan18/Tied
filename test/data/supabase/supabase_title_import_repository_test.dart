@@ -36,7 +36,7 @@ const _work = '0b6f7f0e-4f4e-4c8a-9a51-2f7b8f0c1d2e';
 }
 
 final _imported = json(200, {
-  'data': {'work_id': _work, 'created': true},
+  'data': {'work_id': _work},
 });
 
 Matcher _fails(FailureKind kind) =>

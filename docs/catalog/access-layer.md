@@ -22,15 +22,15 @@ The function is the only path from the app to TMDB ([decision 0005](../decisions
 
 | Body | Does |
 |---|---|
-| `{ "ref": { "provider": "tmdb", "kind": "tv" \| "movie", "id": "…" } }` | Saves the title of a search result, or brings it up to date when it is due, and returns its Tied id. Importing a known title returns the same id. |
+| `{ "ref": { "provider": "tmdb", "kind": "tv" \| "movie", "id": "…" } }` | Reads TMDB, then saves the title of a search result, or brings it up to date when it is due, and returns its Tied id. TMDB is read on every call; the SQL function writes only when the work is new or due. Importing a known title returns the same id. |
 | `{ "work_id": "<uuid>" }` | For a work opened from Tied: reads it again only when it is airing and was read more than 24 hours ago. The TMDB reference is read on the server; otherwise the same id comes back without a TMDB request. |
 
-Answer: `{ "data": { "work_id": "<uuid>", "created": true | false } }`, `Cache-Control: no-store`. It is idempotent, so the client's `withRetry` may retry it.
+Answer: `{ "data": { "work_id": "<uuid>" } }`, `Cache-Control: no-store`. Nothing says whether the title was new: that would tell a member what someone else had opened. It is idempotent, so the client's `withRetry` may retry it.
 
 - **Reads:** a series is one request, `append_to_response=translations,season/0,…,season/18` (TMDB allows 20 items). Further seasons go 20 per request, together. A season TMDB leaves out of the answer, or sends without its episode list, is read on its own, which covers `season/N` not being honoured (it is not documented); if it still has no episode list, the import fails and writes nothing. A film is one request.
 - **Only aired episodes**, as of the import date in UTC. An undated regular episode is kept only when a later one has aired. An episode TMDB numbers 0 is left out: Tied numbers start at 1. A season is split into parts at its `mid_season` episodes; a part exists only once an episode follows the break.
 - **Titles:** English in `title`, French from `translations` (France first) in `title_fr`, and the original.
-- **All or nothing, within 5 s:** any failed TMDB request writes nothing; past 5 s on the server the answer is `upstream_timeout`.
+- **All or nothing, within 5 s:** any failed TMDB request writes nothing; past 5 s on the server the answer is `upstream_timeout`. The write is not started when less than its own 2 s are left, so nothing commits after that answer.
 - **Refused:** an adult title or a film not yet released is `not_found`; more than 60 seasons or 3,000 episodes is `too_large`.
 
 `language` is the **language of titles**: `en-US` (default) or `fr-FR`. It is not a country. TMDB has no `fr-CA` titles and falls back to the original title (observed on 2026-12-22), so `fr-CA` is refused. A viewing country belongs to availability (#35).
@@ -102,10 +102,11 @@ For `import`, `upstream_unavailable` also covers the database being unreachable.
 
 Keeps every TMDB-derived row within 6 months of its fetch (`model.md` §6). Not for users.
 
-- **Who may call it:** the gateway's JWT check is **off** for this function only (`supabase/config.jsonc`). The function requires the header `x-tied-maintenance` equal to the secret `CATALOG_MAINTENANCE_SECRET` (its own random value, 32 bytes or more), compared in constant time. Anything else gets 401 before any work: a user's JWT, the anonymous key, the service role, a forged token, a missing or wrong header. A missing or short secret on the server refuses everyone.
+- **Who may call it:** the gateway's JWT check is **off** for this function only (`supabase/config.jsonc`). The function requires the header `x-tied-maintenance` equal to the secret `CATALOG_MAINTENANCE_SECRET` (its own random value, 32 characters or more), compared in constant time. Anything else gets 401 before any work: a user's JWT, the anonymous key, the service role, a forged token, a missing or wrong header. A missing or short secret on the server refuses everyone.
 - **Call:** `POST …/functions/v1/catalog-maintenance?limit=25` (1 to 100).
 - **Refresh first, within 60 s:** refreshes stop at 60 s, or at TMDB's first `quota_exceeded` (nothing recorded, the rest stays due), so the purge always runs; `cut` says which (`time`, `quota` or `null`). The works due (`catalog_due_works`, 5 months after their fetch; works with an open issue last) are imported again, one after the other.
 - **A refresh that stops** writes nothing and is recorded in `catalog_refresh_issues`: by the SQL function itself for `renumbered` (also when a member opens the title) and `locked_difference`, by a second call (`catalog_record_issue`) for `not_found` (TMDB 404) and `upstream`. A work has one open issue at most. Only an import that wrote the payload closes it. Philippe reads that table in Supabase Studio.
+- **The purge runs in every case** where the database answers: after a TMDB failure, a quota stop, the time limit, or a due list that cannot be read (then the answer is 503, with `purged`).
 - **Purge second:** `catalog_purge_expired()` removes what is past `fetched_at` + 6 months − 3 days. A purged work keeps its Tied id, numbers and progress, and shows « Titre inconnu · Unknown title ».
 - **Answer:** `{ "data": { "refreshed": n, "stopped": [{ "work_id", "reason" }], "cut": "time" | "quota" | null, "purged": n, "issues": [...] } }`. `stopped` is this run's; `issues` is every open issue (`catalog_open_issues()`), those recorded by a member's opening included. The log holds counts only, never a TMDB value.
 
@@ -145,4 +146,10 @@ The same image runs `fmt --check .`, `lint .` and `check catalog/index.ts catalo
 - **Any signed-in user can trigger an import**, which costs one to a few TMDB requests. Accepted for the test group (#32 plan); a per-user limit is required before sign-up opens.
 - **A renumbered work** opens as stored, and its new episodes stop arriving until Philippe resolves the issue. If it is airing, each opening reads TMDB again meanwhile (accepted; to take with the per-user limit).
 
-**Not deployed.** Slices 1 and 2 are local only. `import` and `catalog-maintenance` work only once the slice 2 migration is in place: both are deployed together, migration first. Philippe sets the secret and deploys the function on `tied-dev` himself, after the merge.
+**Not deployed.** Slices 1 and 2 are local only. `import` and `catalog-maintenance` work only once the slice 2 migration is in place: both are deployed together, migration first.
+
+**Conditions to deploy `import` on `tied-dev`** (permissions review of #170):
+- **a schedule calls `catalog-maintenance` at least daily**, set up at the same time, not later: the 3-day margin before 6 months assumes it;
+- **if the schedule uses `pg_cron` with `pg_net`,** the secret goes in Vault, never in the job's command text;
+- **the SQL functions check every payload value** (types, lengths, dates, ids) and refuse with `catalog_payload_invalid`: TMDB data is editable by anyone with a TMDB account;
+- **imports of the same title are serialised** by the SQL function (advisory lock on the reference, plan §Contract). Philippe sets the secret and deploys the function on `tied-dev` himself, after the merge.

@@ -247,9 +247,13 @@ export function parseImport(text: string): Import {
   return { by: "ref", ref: { kind: r.kind, id: r.id } };
 }
 
-async function runImport(deps: Deps & { rpc: Rpc }, o: Import) {
+async function runImport(
+  deps: Deps & { rpc: Rpc },
+  o: Import,
+  deadline: number,
+) {
   const now = deps.now?.() ?? new Date();
-  if (o.by === "ref") return await importRef(deps, o.ref, now);
+  if (o.by === "ref") return await importRef(deps, o.ref, now, deadline);
   // By Tied work id: the reference is read on the server, since clients
   // cannot read mappings (plan §6.1).
   let row;
@@ -268,7 +272,12 @@ async function runImport(deps: Deps & { rpc: Rpc }, o: Import) {
   ) {
     return { work_id: o.workId, created: false };
   }
-  return await importRef(deps, { kind, id: row.external_id }, now);
+  return await importRef(
+    deps,
+    { kind, id: row.external_id },
+    now,
+    deadline,
+  );
 }
 
 function withinBudget<T>(ms: number, work: Promise<T>): Promise<T> {
@@ -299,12 +308,14 @@ export function createHandler(deps: Deps) {
         const o = parseImport(await req.text());
         if (!deps.token || !deps.rpc) throw new Failure("misconfigured");
         const rpc = deps.rpc;
+        const budget = deps.importBudgetMs ?? IMPORT_BUDGET_MS;
         const r = await withinBudget(
-          deps.importBudgetMs ?? IMPORT_BUDGET_MS,
-          runImport({ ...deps, rpc }, o),
+          budget,
+          runImport({ ...deps, rpc }, o, Date.now() + budget),
         );
         log(`catalog import 200`);
-        return json({ data: { work_id: r.work_id, created: r.created } }, 200, {
+        // Only the id: `created` would tell whether someone else opened it.
+        return json({ data: { work_id: r.work_id } }, 200, {
           "Cache-Control": "no-store",
         });
       }

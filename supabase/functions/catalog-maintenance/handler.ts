@@ -82,12 +82,14 @@ export function createMaintenance(deps: Deps) {
       : DEFAULT_LIMIT;
     const now = deps.now?.() ?? new Date();
 
-    let due: Array<Record<string, unknown>>;
+    let due: Array<Record<string, unknown>> = [];
+    // Without the list, nothing is refreshed, but the purge still runs.
+    let dueFailed = false;
     try {
       due = (await rpc("catalog_due_works", { limit })) ?? [];
     } catch {
-      log("catalog-maintenance due 503");
-      return json({ error: { code: "upstream_unavailable" } }, 503);
+      dueFailed = true;
+      log("catalog-maintenance due failed");
     }
 
     let refreshed = 0;
@@ -158,6 +160,9 @@ export function createMaintenance(deps: Deps) {
     log(
       `catalog-maintenance due=${due.length} refreshed=${refreshed} stopped=${stopped.length} cut=${cut} purged=${purged} open=${issues.length}`,
     );
+    if (dueFailed) {
+      return json({ error: { code: "upstream_unavailable" }, purged }, 503);
+    }
     return json({ data: { refreshed, stopped, cut, purged, issues } }, 200);
   };
 }

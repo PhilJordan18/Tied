@@ -49,6 +49,7 @@ function setup(
     tmdb429?: string;
     openIssues?: Json[];
     refreshBudgetMs?: number;
+    dueFails?: boolean;
   } = {},
 ) {
   const order: string[] = [];
@@ -60,7 +61,9 @@ function setup(
     sql.push({ fn, args });
     switch (fn) {
       case "catalog_due_works":
-        return Promise.resolve([due(1), due(2), due(3)]);
+        return opts.dueFails
+          ? Promise.reject(new DbRefusal("unreachable"))
+          : Promise.resolve([due(1), due(2), due(3)]);
       case "catalog_import_work":
         return opts.importReply?.(args.payload) ??
           Promise.resolve({ work_id: "w", created: false });
@@ -269,4 +272,16 @@ Deno.test("refreshes stop at their time budget, and the purge still runs", async
     "catalog_purge_expired",
     "catalog_open_issues",
   ]);
+});
+
+Deno.test("the purge runs even when the due list cannot be read", async () => {
+  const t = setup({ dueFails: true });
+  const res = await t.call({ [HEADER]: SECRET });
+  eq(res.status, 503);
+  eq(await res.json(), {
+    error: { code: "upstream_unavailable" },
+    purged: 2,
+  });
+  eq(t.order.includes("catalog_purge_expired"), true);
+  eq(t.tmdbCalls.length, 0);
 });

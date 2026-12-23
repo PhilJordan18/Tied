@@ -181,7 +181,11 @@ Deno.test("86: one request, season 1 in two parts, aired specials only", async (
   const t = setup({ works: { "100001": eightySix() } });
   const res = await t.post(tv("100001"));
   eq(res.status, 200);
-  eq(await read(res), { data: { work_id: WORK, created: true } });
+  eq(
+    await read(res),
+    { data: { work_id: WORK } },
+    "no created: it would tell who opened what",
+  );
   eq(t.calls.length, 1, "one TMDB request");
   eq(
     t.calls[0].includes("append_to_response=translations,season/0,"),
@@ -422,7 +426,7 @@ Deno.test("by Tied work id: the reference is read on the server", async () => {
   let t = setup({ works: { "100001": eightySix() } }, refRow({}));
   let res = await t.post({ work_id: WORK });
   eq(res.status, 200);
-  eq(await read(res), { data: { work_id: WORK, created: false } });
+  eq(await read(res), { data: { work_id: WORK } });
   eq(t.calls.length, 1);
   // Read today, finished, or purged: no TMDB request.
   for (
@@ -489,13 +493,16 @@ Deno.test("no secret in any answer or log", async () => {
 });
 
 Deno.test("the SQL call: service role key in headers only, refusal code read", async () => {
-  const seen: Array<{ url: string; headers: Headers; body: string }> = [];
+  const seen: Array<
+    { url: string; headers: Headers; body: string; redirect?: string }
+  > = [];
   const reply =
     (status: number, body: unknown) => (input: string, init?: RequestInit) => {
       seen.push({
         url: input,
         headers: new Headers(init?.headers),
         body: String(init?.body),
+        redirect: init?.redirect,
       });
       return Promise.resolve(new Response(JSON.stringify(body), { status }));
     };
@@ -510,6 +517,7 @@ Deno.test("the SQL call: service role key in headers only, refusal code read", a
   });
   eq(seen[0].url, "http://db.local/rest/v1/rpc/catalog_import_work");
   eq(seen[0].headers.get("apikey"), SERVICE_KEY);
+  eq(seen[0].redirect, "error", "the key never follows a redirect");
   eq(seen[0].body.includes(SERVICE_KEY), false);
 
   const refused = postgrest(
@@ -536,7 +544,7 @@ Deno.test("a renumbered known work opens as stored (plan revision 7)", async () 
   );
   const res = await t.post(tv("100001"));
   eq(res.status, 200);
-  eq(await read(res), { data: { work_id: WORK, created: false } });
+  eq(await read(res), { data: { work_id: WORK } });
 });
 
 Deno.test("a season without its episode list is read alone, then fails the import", async () => {
@@ -580,4 +588,32 @@ Deno.test("an episode numbered 0 is left out", () => {
   );
   eq(p.episodes.some((e: Json) => e.episode_number === 0), false);
   eq(p.episodes.length, 24);
+});
+
+Deno.test("no write starts when it could commit after the 5 s answer", async () => {
+  const sql: string[] = [];
+  const handler = createHandler({
+    token: TOKEN,
+    log: () => {},
+    fetch: (() =>
+      Promise.resolve(
+        ok({ ...eightySix(), seasons: [] }),
+      )) as unknown as typeof fetch,
+    rpc: (fn) => {
+      sql.push(fn);
+      return Promise.resolve({ work_id: WORK, created: true });
+    },
+    now: () => NOW,
+    // Less than the SQL call's own 2 s is left once TMDB has answered.
+    importBudgetMs: 1500,
+  });
+  const res = await handler(
+    new Request("http://local/catalog?op=import", {
+      method: "POST",
+      headers: { authorization: USER },
+      body: JSON.stringify(tv("100001")),
+    }),
+  );
+  eq(res.status, 504);
+  eq(sql, [], "the write is not started");
 });

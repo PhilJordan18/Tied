@@ -259,6 +259,8 @@ export function postgrest(url: string, key: string, f: typeof fetch): Rpc {
         },
         body: JSON.stringify(args),
         signal: AbortSignal.timeout(DB_TIMEOUT_MS),
+        // The service role key must never follow a redirect.
+        redirect: "error",
       });
     } catch {
       throw new DbRefusal("unreachable");
@@ -289,12 +291,18 @@ export async function importRef(
   deps: Upstream & { rpc: Rpc },
   ref: Ref,
   now: Date,
+  /** Epoch ms after which nothing may be written: a write that could still
+   * commit after the caller got `upstream_timeout` is not started. */
+  deadline?: number,
 ): Promise<ImportResult> {
   const { work, seasons } = await read(
     async (path) => (await upstream(deps, path)).body,
     ref,
   );
   const payload = toPayload(ref, work, seasons, now);
+  if (deadline !== undefined && deadline - Date.now() < DB_TIMEOUT_MS) {
+    throw new Failure("upstream_timeout");
+  }
   try {
     const r = await deps.rpc("catalog_import_work", { payload });
     if (typeof r?.work_id !== "string") throw new DbRefusal("error");
