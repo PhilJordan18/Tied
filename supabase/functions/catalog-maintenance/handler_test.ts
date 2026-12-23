@@ -46,7 +46,9 @@ function setup(
     secret?: string;
     importReply?: (payload: Json) => Promise<Json>;
     tmdb404?: string;
+    tmdb429?: string;
     openIssues?: Json[];
+    refreshBudgetMs?: number;
   } = {},
 ) {
   const order: string[] = [];
@@ -76,11 +78,14 @@ function setup(
     rpc,
     log: (l) => logs.push(l),
     now: () => NOW,
+    refreshBudgetMs: opts.refreshBudgetMs,
     fetch: ((input: string) => {
       tmdbCalls.push(input);
       const id = /\/movie\/(\d+)/.exec(input)?.[1] ?? "";
       return Promise.resolve(
-        id === opts.tmdb404
+        id === opts.tmdb429
+          ? new Response("{}", { status: 429 })
+          : id === opts.tmdb404
           ? new Response("{}", { status: 404 })
           : new Response(JSON.stringify(film(Number(id))), { status: 200 }),
       );
@@ -126,7 +131,7 @@ Deno.test("refresh first, then purge; answers counts and Tied ids only", async (
   const res = await t.call({ [HEADER]: SECRET });
   eq(res.status, 200);
   eq(await res.json(), {
-    data: { refreshed: 3, stopped: [], purged: 2, issues: [] },
+    data: { refreshed: 3, stopped: [], cut: null, purged: 2, issues: [] },
   });
   eq(t.order, [
     "catalog_due_works",
@@ -196,7 +201,7 @@ Deno.test("no secret, token or TMDB value in the answer or the log", async () =>
     eq(all.includes(s), false, s);
   }
   eq(t.logs, [
-    "catalog-maintenance due=3 refreshed=3 stopped=0 purged=2 open=0",
+    "catalog-maintenance due=3 refreshed=3 stopped=0 cut=null purged=2 open=0",
   ]);
 });
 
@@ -240,4 +245,28 @@ Deno.test("the answer lists every open issue, those of members' openings too", a
   const body = await (await t.call({ [HEADER]: SECRET })).json();
   eq(body.data.stopped, []);
   eq(body.data.issues, [member], "not refreshed by this run, still listed");
+});
+
+Deno.test("TMDB's quota stops the refreshes, records nothing, and the purge still runs", async () => {
+  const t = setup({ tmdb429: "400002" });
+  const body = await (await t.call({ [HEADER]: SECRET })).json();
+  eq(body.data.cut, "quota");
+  eq(body.data.refreshed, 1);
+  eq(body.data.stopped, [], "the quota is no work's fault");
+  eq(t.tmdbCalls.length, 2, "work 3 is not tried");
+  eq(t.sql.some((c) => c.fn === "catalog_record_issue"), false);
+  eq(t.order.includes("catalog_purge_expired"), true);
+});
+
+Deno.test("refreshes stop at their time budget, and the purge still runs", async () => {
+  const t = setup({ refreshBudgetMs: 0 });
+  const body = await (await t.call({ [HEADER]: SECRET })).json();
+  eq(body.data.cut, "time");
+  eq(body.data.refreshed, 0);
+  eq(t.tmdbCalls.length, 0);
+  eq(t.order, [
+    "catalog_due_works",
+    "catalog_purge_expired",
+    "catalog_open_issues",
+  ]);
 });

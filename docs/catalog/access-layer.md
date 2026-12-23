@@ -27,8 +27,8 @@ The function is the only path from the app to TMDB ([decision 0005](../decisions
 
 Answer: `{ "data": { "work_id": "<uuid>", "created": true | false } }`, `Cache-Control: no-store`. It is idempotent, so the client's `withRetry` may retry it.
 
-- **Reads:** a series is one request, `append_to_response=translations,season/0,…,season/18` (TMDB allows 20 items). Further seasons go 20 per request, together. A season TMDB leaves out of the answer is read on its own, which covers `season/N` not being honoured (it is not documented). A film is one request.
-- **Only aired episodes**, as of the import date in UTC. An undated regular episode is kept only when a later one has aired. A season is split into parts at its `mid_season` episodes; a part exists only once an episode follows the break.
+- **Reads:** a series is one request, `append_to_response=translations,season/0,…,season/18` (TMDB allows 20 items). Further seasons go 20 per request, together. A season TMDB leaves out of the answer, or sends without its episode list, is read on its own, which covers `season/N` not being honoured (it is not documented); if it still has no episode list, the import fails and writes nothing. A film is one request.
+- **Only aired episodes**, as of the import date in UTC. An undated regular episode is kept only when a later one has aired. An episode TMDB numbers 0 is left out: Tied numbers start at 1. A season is split into parts at its `mid_season` episodes; a part exists only once an episode follows the break.
 - **Titles:** English in `title`, French from `translations` (France first) in `title_fr`, and the original.
 - **All or nothing, within 5 s:** any failed TMDB request writes nothing; past 5 s on the server the answer is `upstream_timeout`.
 - **Refused:** an adult title or a film not yet released is `not_found`; more than 60 seasons or 3,000 episodes is `too_large`.
@@ -104,10 +104,10 @@ Keeps every TMDB-derived row within 6 months of its fetch (`model.md` §6). Not 
 
 - **Who may call it:** the gateway's JWT check is **off** for this function only (`supabase/config.jsonc`). The function requires the header `x-tied-maintenance` equal to the secret `CATALOG_MAINTENANCE_SECRET` (its own random value, 32 bytes or more), compared in constant time. Anything else gets 401 before any work: a user's JWT, the anonymous key, the service role, a forged token, a missing or wrong header. A missing or short secret on the server refuses everyone.
 - **Call:** `POST …/functions/v1/catalog-maintenance?limit=25` (1 to 100).
-- **Refresh first:** the works due (`catalog_due_works`, 5 months after their fetch; works with an open issue last) are imported again, one after the other.
+- **Refresh first, within 60 s:** refreshes stop at 60 s, or at TMDB's first `quota_exceeded` (nothing recorded, the rest stays due), so the purge always runs; `cut` says which (`time`, `quota` or `null`). The works due (`catalog_due_works`, 5 months after their fetch; works with an open issue last) are imported again, one after the other.
 - **A refresh that stops** writes nothing and is recorded in `catalog_refresh_issues`: by the SQL function itself for `renumbered` (also when a member opens the title) and `locked_difference`, by a second call (`catalog_record_issue`) for `not_found` (TMDB 404) and `upstream`. A work has one open issue at most. Only an import that wrote the payload closes it. Philippe reads that table in Supabase Studio.
 - **Purge second:** `catalog_purge_expired()` removes what is past `fetched_at` + 6 months − 3 days. A purged work keeps its Tied id, numbers and progress, and shows « Titre inconnu · Unknown title ».
-- **Answer:** `{ "data": { "refreshed": n, "stopped": [{ "work_id", "reason" }], "purged": n, "issues": [...] } }`. `stopped` is this run's; `issues` is every open issue (`catalog_open_issues()`), those recorded by a member's opening included. The log holds counts only, never a TMDB value.
+- **Answer:** `{ "data": { "refreshed": n, "stopped": [{ "work_id", "reason" }], "cut": "time" | "quota" | null, "purged": n, "issues": [...] } }`. `stopped` is this run's; `issues` is every open issue (`catalog_open_issues()`), those recorded by a member's opening included. The log holds counts only, never a TMDB value.
 
 Operator command, until a schedule is set at deployment (question 3 of the plan, Philippe's decision). The secret is read from a file, never typed:
 

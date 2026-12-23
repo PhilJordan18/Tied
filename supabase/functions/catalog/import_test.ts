@@ -538,3 +538,46 @@ Deno.test("a renumbered known work opens as stored (plan revision 7)", async () 
   eq(res.status, 200);
   eq(await read(res), { data: { work_id: WORK, created: false } });
 });
+
+Deno.test("a season without its episode list is read alone, then fails the import", async () => {
+  // Appended season 1 comes back as an error object: read on its own.
+  const w = eightySix();
+  const good = w["season/1"];
+  w["season/1"] = { success: false, status_code: 34 };
+  const t = setup({
+    works: { "100001": { ...w } },
+    honoursAppend: true,
+  });
+  const fixed = setup({
+    works: { "100001": w },
+    fail: (p) =>
+      p.startsWith("/tv/100001/season/1")
+        ? new Response(JSON.stringify(good), { status: 200 })
+        : null,
+  });
+  eq((await fixed.post(tv("100001"))).status, 200);
+  eq(fixed.calls.includes("/tv/100001/season/1?language=en-US"), true);
+  eq(
+    payloadOf(fixed).episodes.filter((e: Json) => e.kind === "regular").length,
+    23,
+  );
+
+  // Still without episodes on its own: nothing is written.
+  const res = await t.post(tv("100001"));
+  eq(res.status, 503);
+  eq(t.sql.length, 0);
+});
+
+Deno.test("an episode numbered 0 is left out", () => {
+  const w = eightySix();
+  w["season/1"].episodes.unshift(ep(309999, 0, "2021-04-01"));
+  w["season/0"].episodes.push(ep(309998, 0, "2021-04-01"));
+  const p = toPayload(
+    { kind: "tv", id: "100001" },
+    w,
+    new Map([[0, w["season/0"]], [1, w["season/1"]]]),
+    NOW,
+  );
+  eq(p.episodes.some((e: Json) => e.episode_number === 0), false);
+  eq(p.episodes.length, 24);
+});

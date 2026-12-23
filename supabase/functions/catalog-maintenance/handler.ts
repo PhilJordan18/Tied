@@ -12,7 +12,12 @@ export type Deps = Upstream & {
   secret: string | undefined;
   log?: (line: string) => void;
   now?: () => Date;
+  /** Tests only; the default leaves the purge time to run. */
+  refreshBudgetMs?: number;
 };
+
+/** Refreshes stop after this, so the purge always runs (QA on #170). */
+export const REFRESH_BUDGET_MS = 60_000;
 
 export const HEADER = "x-tied-maintenance";
 const MIN_SECRET = 32;
@@ -86,10 +91,18 @@ export function createMaintenance(deps: Deps) {
     }
 
     let refreshed = 0;
+    // Why refreshes stopped before the end of the list, if they did.
+    let cut: "time" | "quota" | null = null;
+    const started = Date.now();
+    const budget = deps.refreshBudgetMs ?? REFRESH_BUDGET_MS;
     // This run's stops; the answer lists every open issue (QA, revision 7).
     const stopped: Issue[] = [];
     // One after the other: a schedule has time, TMDB's quota does not.
     for (const row of due) {
+      if (Date.now() - started >= budget) {
+        cut = "time";
+        break;
+      }
       const workId = String(row.work_id);
       const kind = row.external_kind ?? row.kind;
       if (kind !== "tv" && kind !== "movie") continue;
@@ -105,6 +118,11 @@ export function createMaintenance(deps: Deps) {
           stopped.push({ work_id: workId, reason: "locked_difference" });
         }
       } catch (e) {
+        // TMDB's quota is everyone's: stop, record nothing, the rest stays due.
+        if (e instanceof Failure && e.code === "quota_exceeded") {
+          cut = "quota";
+          break;
+        }
         const why = reason(e);
         stopped.push({ work_id: workId, reason: why });
         // The refusal rolled the import back; the issue is its own call.
@@ -138,8 +156,8 @@ export function createMaintenance(deps: Deps) {
     }
     // Counts and Tied ids only: no TMDB value in the log.
     log(
-      `catalog-maintenance due=${due.length} refreshed=${refreshed} stopped=${stopped.length} purged=${purged} open=${issues.length}`,
+      `catalog-maintenance due=${due.length} refreshed=${refreshed} stopped=${stopped.length} cut=${cut} purged=${purged} open=${issues.length}`,
     );
-    return json({ data: { refreshed, stopped, purged, issues } }, 200);
+    return json({ data: { refreshed, stopped, cut, purged, issues } }, 200);
   };
 }

@@ -15,6 +15,7 @@ export const MAX_SEASONS = 60;
 export const MAX_EPISODES = 3000;
 
 const seasonKey = (n: number) => `season/${n}`;
+const hasEpisodes = (s: Json) => Array.isArray(s?.episodes);
 const str = (v: unknown) => (typeof v === "string" && v ? v : null);
 const int = (v: unknown) => (Number.isInteger(v) ? v as number : null);
 
@@ -45,13 +46,18 @@ export async function read(get: (path: string) => Promise<Json>, ref: Ref) {
   }
 
   const seasons = new Map<number, Json>();
+  // A season without its episode list (an error object, say) is not taken:
+  // it is read on its own, and the import fails if it is still not there.
   const take = (b: Json) => {
     for (const n of listed) {
-      if (b?.[seasonKey(n)]) seasons.set(n, b[seasonKey(n)]);
+      if (hasEpisodes(b?.[seasonKey(n)])) seasons.set(n, b[seasonKey(n)]);
     }
   };
-  const one = async (n: number) =>
-    seasons.set(n, await get(`/tv/${ref.id}/season/${n}?language=en-US`));
+  const one = async (n: number) => {
+    const s = await get(`/tv/${ref.id}/season/${n}?language=en-US`);
+    if (!hasEpisodes(s)) throw new Failure("upstream_unavailable");
+    seasons.set(n, s);
+  };
   take(work);
 
   // Seasons the first request did not ask for go 20 per request, together.
@@ -88,7 +94,9 @@ function frenchTitle(work: Json, field: "name" | "title") {
 
 const byNumber = (season: Json): Json[] =>
   [...(season?.episodes ?? [])]
-    .filter((e) => Number.isInteger(e?.episode_number))
+    // TMDB sometimes numbers an extra 0; Tied numbers start at 1, so it is
+    // left out, like an unaired episode (agreed with Infrastructure, #32).
+    .filter((e) => Number.isInteger(e?.episode_number) && e.episode_number >= 1)
     .sort((a, b) => a.episode_number - b.episode_number);
 
 /** The payload `catalog_import_work` takes (plan, "Contract"). Only aired
