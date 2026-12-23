@@ -274,8 +274,8 @@ void main() {
 
   for (final (count, line) in [
     (0, null),
-    (1, '1 demande en attente se fermera aussi.'),
-    (2, '2 demandes en attente se fermeront aussi.'),
+    (1, '1\u00a0demande en attente se fermera aussi.'),
+    (2, '2\u00a0demandes en attente se fermeront aussi.'),
   ]) {
     testWidgets('ending or replacing a link with $count waiting', (
       tester,
@@ -311,7 +311,9 @@ void main() {
     await _press(tester, _create);
     expect(find.text('CRÉER UN NOUVEAU LIEN\u202f?'), findsOneWidget);
     expect(
-      find.text('Les membres restent. 2 demandes en attente se fermeront.'),
+      find.text(
+        'Les membres restent. 2\u00a0demandes en attente se fermeront.',
+      ),
       findsOneWidget,
     );
     expect(find.text('Garder les demandes'), findsOneWidget);

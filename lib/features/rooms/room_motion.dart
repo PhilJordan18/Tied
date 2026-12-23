@@ -144,7 +144,7 @@ class RoomMotion extends _RibbonMotion {
     _to(_open, open, 900);
     if (_tying) return;
     if (asker != null) _asker = asker;
-    _to(_asking, asker == null ? 0 : 0.3, 900);
+    _to(_asking, asker == null ? 0 : KnotPose.askingRest, 900);
   }
 
   /// The person called [asker] is accepted. Ends when their strand is tied; it

@@ -978,7 +978,7 @@
       }
     }
   },
-  "requestsCloseToo": "{count, plural, one{{count} pending request will also close.} other{{count} pending requests will also close.}}",
+  "requestsCloseToo": "{count, plural, one{{count} pending request will also close.} other{{count} pending requests will also close.}}",
   "@requestsCloseToo": {
     "description": "After linkEndBody or linkReplaceBody: ending the link closes the requests made with it.",
     "placeholders": {
@@ -987,7 +987,7 @@
       }
     }
   },
-  "requestsClose": "{count, plural, one{{count} pending request will close.} other{{count} pending requests will close.}}",
+  "requestsClose": "{count, plural, one{{count} pending request will close.} other{{count} pending requests will close.}}",
   "@requestsClose": {
     "description": "After linkNewBody, when the link had already stopped working.",
     "placeholders": {

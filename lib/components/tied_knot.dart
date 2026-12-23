@@ -64,9 +64,11 @@ class KnotPose {
   final double open;
 
   /// Someone asks for the open place (#17): how far their strand reaches, and
-  /// the letter in the disc at its end until they are being tied.
+  /// the letter in the disc at its end until they are being tied. At
+  /// [askingRest] the disc is between the two arms of the other ribbon.
   final double asking;
   final String asker;
+  static const double askingRest = 0.3;
 }
 
 /// The colour of the ribbon from the top.
@@ -194,8 +196,21 @@ class _KnotPainter extends CustomPainter {
     // Several strands follow one another; the first one leads.
     final late = now.people > 1 ? 0.5 : 0.0;
     final lead = now.vertical * (1 + late);
-    final down =
-        vertical.length * math.max(math.min(1, lead), now.asking).clamp(0, 1);
+    // How far the strand of the person who asks goes, out of [length].
+    double asked(double length) {
+      const rest = KnotPose.askingRest;
+      final middle = _middle.dy - top;
+      return now.asking <= rest
+          ? middle * now.asking / rest
+          : middle +
+                (length - middle) *
+                    math.min(1, (now.asking - rest) / (1 - rest));
+    }
+
+    final down = math.max(
+      vertical.length * math.min(1.0, lead),
+      asked(vertical.length),
+    );
 
     final word = _word(now.word ?? '', from: _inset(size, scale));
     var across = horizontal.length * now.horizontal;
@@ -300,7 +315,7 @@ class _KnotPainter extends CustomPainter {
     }
     if (now.asking > 0) {
       final path = strand(now.people);
-      final reach = path.length * math.min(1.0, now.asking);
+      final reach = asked(path.length);
       _drawRibbon(canvas, path, reach, second, now, 0.5, under, width: width);
       final end = path.getTangentForOffset(reach)?.position;
       if (end != null && now.asking < 0.42) {
