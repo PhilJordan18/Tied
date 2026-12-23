@@ -299,9 +299,13 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen>
     final invitation = _signedIn ? _invitation : null;
     final asks = !_closed && invitation != null && !_waits;
     // An expired link leaves its request open, and a new link would close it.
+    // Once the invitation was read, nothing waits for its room here.
+    // shortcut: never read, any request counts, until the server says for
+    // which room a dead link was.
     final pending =
         _closed &&
         _signedIn &&
+        _invitation == null &&
         (ref.watch(myJoinRequestsProvider).value?.isNotEmpty ?? false);
     if (_closed || _leaving) {
       _motion.show(0, place: false);

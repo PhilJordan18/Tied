@@ -383,6 +383,20 @@ void main() {
       expect(find.text(fr.roomsWaiting), findsOneWidget);
     });
 
+    testWidgets('refused, and a request to another room waits: a new link', (
+      tester,
+    ) async {
+      await wait(tester);
+      server.sent
+        ..clear()
+        ..add(const MyJoinRequest(id: 'other', roomName: 'Les Corbeaux'));
+      await _press(tester, _refresh);
+      expect(heading(tester), fr.inviteClosedTitle);
+      expect(find.text(fr.inviteClosedBody), findsOneWidget);
+      await _press(tester, _action);
+      expect(location(tester), '/');
+    });
+
     testWidgets('refused, the link is dead', (tester) async {
       await wait(tester);
       server.sent.clear();

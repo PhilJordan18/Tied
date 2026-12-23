@@ -161,6 +161,9 @@ mixin MemberRemoval<T extends ConsumerStatefulWidget> on RoomLinkActions<T> {
     try {
       final view = await _readRoom();
       if (!mounted || view == null) return; // The page says it is closed.
+      // The page may still say that the link could not be checked.
+      final link = newestInvitationProvider(roomId);
+      if (ref.read(link).hasError) ref.invalidate(link);
       final there = view.members.any(
         (one) => one.membershipId == member.membershipId,
       );
