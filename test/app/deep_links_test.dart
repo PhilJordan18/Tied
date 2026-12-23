@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/screens/link_pages.dart';
 import 'package:tied/app/screens/not_found_screen.dart';
@@ -85,10 +86,10 @@ void main() {
     await pumpApp(
       tester,
       language: AppLanguage.fr,
-      location: '/invite/$token',
+      location: '/invite#$token',
       session: MemorySessionGate(),
     );
-    expect(location(tester), '/invite/$token');
+    expect(location(tester), '/invite#$token');
     expect(heading(tester), 'Invitation');
     expect(find.textContaining('commençant par Zx9-.'), findsOneWidget);
     await tester.tap(find.text('Aller à l’accueil'));
@@ -99,17 +100,31 @@ void main() {
     expect(shortToken('a'), '');
   });
 
+  testWidgets('a second invitation replaces the first, and home drops the '
+      'token', (tester) async {
+    await pumpApp(tester, language: AppLanguage.fr, location: '/invite#first');
+    expect(find.textContaining('commençant par fi.'), findsOneWidget);
+    GoRouter.of(tester.element(find.byType(InvitationPage)))
+        .go('/invite#other');
+    await tester.pumpAndSettle();
+    expect(location(tester), '/invite#other');
+    expect(find.textContaining('commençant par ot.'), findsOneWidget);
+    await tester.tap(find.text('Aller à l’accueil'));
+    await tester.pumpAndSettle();
+    expect(location(tester), '/');
+  });
+
   testWidgets('the way back also works for an invitation', (tester) async {
     final session = MemorySessionGate();
     await pumpApp(
       tester,
       language: AppLanguage.fr,
-      location: '/sign-in?from=%2Finvite%2Fk1',
+      location: '/sign-in?from=%2Finvite#k1',
       session: session,
     );
     session.signIn(Fx.noah);
     await tester.pumpAndSettle();
-    expect(location(tester), '/invite/k1');
+    expect(location(tester), '/invite#k1');
   });
 
   testWidgets('a hostile way back leads home', (tester) async {
@@ -192,7 +207,7 @@ void main() {
   testWidgets('an unknown address or a malformed identifier shows the '
       'not-found page, signed in or not', (tester) async {
     for (final session in [MemorySessionGate(Fx.phil), MemorySessionGate()]) {
-      for (final path in ['/nowhere', '/rooms/a.b', '/invite/a%20b']) {
+      for (final path in ['/nowhere', '/rooms/a.b', '/invite#a%20b']) {
         await pumpApp(
           tester,
           language: AppLanguage.fr,
@@ -259,7 +274,7 @@ void main() {
   for (final language in AppLanguage.values) {
     testWidgets('no overflow at 320 wide with text twice as large '
         '(${language.name})', (tester) async {
-      for (final path in [_room, '/rooms/none', '/invite/k1', '/titles/t1']) {
+      for (final path in [_room, '/rooms/none', '/invite#k1', '/titles/t1']) {
         await pumpApp(
           tester,
           language: language,
