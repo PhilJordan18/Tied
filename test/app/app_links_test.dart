@@ -21,6 +21,8 @@ void main() {
     });
 
     test('room, title and invitation carry their identifier', () {
+      expect(parse('/rooms/new'), (kind: AppLinkKind.newRoom, id: null));
+      expect(parse('/rooms/r1/members'), (kind: AppLinkKind.members, id: 'r1'));
       expect(parse('/rooms/fx-room-nous-deux'), (
         kind: AppLinkKind.room,
         id: 'fx-room-nous-deux',

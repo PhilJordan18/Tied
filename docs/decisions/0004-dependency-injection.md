@@ -26,6 +26,7 @@
 | `SUPABASE_URL` | Supabase API origin | #71 |
 | `SUPABASE_PUBLISHABLE_KEY` | Public key (locally, the public anon equivalent) | #71 |
 | `TIED_DATA_SOURCE` | `fixtures` or `supabase`. Whether it may be absent depends on the build: see below. | #7 |
+| `TIED_PUBLIC_ADDRESS` | Origin of the web app, the start of an invitation link. Used on phones only; without it no link is created. | #16 |
 
 Rules:
 

@@ -17,7 +17,12 @@ abstract final class AppPaths {
   static const String signIn = '/sign-in';
   static const String name = '/name';
 
+  static const String newRoomSegment = 'new';
+  static const String newRoom = '$rooms/$newRoomSegment';
+  static const String membersSegment = 'members';
+
   static String room(String roomId) => '$rooms/$roomId';
+  static String members(String roomId) => '${room(roomId)}/$membersSegment';
   static String title(String titleId) => '$titles/$titleId';
   static String invitation(String token) => '$invite/$token';
 

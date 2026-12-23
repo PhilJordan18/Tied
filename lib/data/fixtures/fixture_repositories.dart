@@ -1,4 +1,5 @@
 import '../catalog_repository.dart';
+import '../invitations_repository.dart';
 import '../library_repository.dart';
 import '../playlist_repository.dart';
 import '../profile_repository.dart';
@@ -103,8 +104,8 @@ class FixtureRoomsRepository implements RoomsRepository {
   @override
   Future<List<Room>> rooms(String memberId) => _store.answer(
     () => [
-      for (final room in Fx.rooms)
-        if (room.memberIds.contains(memberId)) room,
+      for (final entry in _store.rooms)
+        if (entry.memberIds.contains(memberId)) entry.room,
     ],
   );
 
@@ -112,10 +113,32 @@ class FixtureRoomsRepository implements RoomsRepository {
   Future<Room> room(String roomId) => _store.answer(() => _store.room(roomId));
 
   @override
-  Future<List<Member>> members(String roomId) => _store.answer(() {
-    final ids = _store.room(roomId).memberIds;
-    return [for (final id in ids) _store.member(id)];
-  });
+  Future<List<Member>> members(String roomId) =>
+      _store.answer(() => _store.members(roomId));
+
+  @override
+  Future<Room> createRoom({required String name, required String requestKey}) =>
+      _store.answer(
+        () => _store.createRoom(name: name, requestKey: requestKey),
+      );
+}
+
+class FixtureInvitationsRepository implements InvitationsRepository {
+  const FixtureInvitationsRepository(this._store);
+
+  final FixtureStore _store;
+
+  @override
+  Future<NewInvitation> create(String roomId) =>
+      _store.answer(() => _store.createInvitation(roomId));
+
+  @override
+  Future<Invitation?> newest(String roomId) =>
+      _store.answer(() => _store.newestInvitation(roomId));
+
+  @override
+  Future<Invitation> revoke(String invitationId) =>
+      _store.answer(() => _store.revokeInvitation(invitationId));
 }
 
 class FixturePlaylistRepository implements PlaylistRepository {
@@ -165,8 +188,8 @@ class FixtureSessionsRepository implements SessionsRepository {
   @override
   Future<List<CatchUp>> catchUps(String memberId) => _store.answer(() {
     final found = <CatchUp>[];
-    for (final room in Fx.rooms) {
-      if (!room.memberIds.contains(memberId)) continue;
+    for (final (:room, :memberIds, since: _) in _store.rooms) {
+      if (!memberIds.contains(memberId)) continue;
       final titleIds = {
         for (final session in _store.sessions)
           if (session.roomId == room.id) session.titleId,

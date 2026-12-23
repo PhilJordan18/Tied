@@ -72,8 +72,11 @@ class BackLink extends StatelessWidget {
     required this.label,
     required this.semanticsLabel,
     required this.onTap,
+    this.color,
   });
 
+  /// The colour of the text of the page when null.
+  final Color? color;
   final String label;
   final String semanticsLabel;
   final VoidCallback onTap;
@@ -81,9 +84,39 @@ class BackLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return TiedFocusRing(
+      color: color,
       child: TextButton(
+        style: color == null
+            ? null
+            : TextButton.styleFrom(foregroundColor: color),
         onPressed: onTap,
-        child: Text(label, semanticsLabel: semanticsLabel),
+        child: Text(
+          label,
+          semanticsLabel: semanticsLabel,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
+}
+
+/// The main action of such a page.
+class PageAction extends StatelessWidget {
+  const PageAction({super.key, required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(top: TiedSpacing.xs),
+        child: TiedFocusRing(
+          child: FilledButton(onPressed: onPressed, child: Text(label)),
+        ),
       ),
     );
   }

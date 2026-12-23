@@ -91,6 +91,7 @@ void main() {
 
   for (final (start, parent) in [
     (_room, '/rooms'),
+    ('/rooms/new', '/rooms'),
     ('/me/appearance', '/me'),
     ('/me/language', '/me'),
     (_title, '/discover'),
@@ -183,6 +184,34 @@ void main() {
     await _back(tester);
     expect(_left, isTrue);
     expect(location(tester), '/', reason: 'neither Rooms nor Discover');
+  }, variant: _android);
+
+  testWidgets('from the members, back goes to the room, then to the list', (
+    tester,
+  ) async {
+    await _open(tester, location: '$_room/members');
+    await _back(tester);
+    expect(location(tester), _room);
+    await _back(tester);
+    expect(location(tester), '/rooms');
+    expect(_left, isFalse);
+  }, variant: _android);
+
+  testWidgets('back closes the invitation link first, then leaves the room a '
+      'link opened', (tester) async {
+    await _open(tester, location: '/discover');
+    await _link(tester, _room);
+    final create = find.byKey(const ValueKey('link-create'));
+    await tester.ensureVisible(create);
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('link-copy')), findsOneWidget);
+    await _back(tester);
+    expect(location(tester), _room);
+    expect(find.byKey(const ValueKey('link-copy')), findsNothing);
+    await _back(tester);
+    expect(location(tester), '/discover');
+    expect(_left, isFalse);
   }, variant: _android);
 
   testWidgets('a dialog closes before the page is left', (tester) async {

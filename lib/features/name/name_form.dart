@@ -92,7 +92,11 @@ class _NameFormState extends ConsumerState<NameForm> {
       _busy = problem == null;
     });
     if (problem != null) {
-      _focus.requestFocus();
+      // Once the error is drawn: on the web, with the accessibility tree on,
+      // a field taken back in the same frame can stop receiving the typing.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
       return;
     }
     widget.onBusy?.call(true);

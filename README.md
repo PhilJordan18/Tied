@@ -94,9 +94,17 @@ server) or `supabase`. A debug run or a test may leave it out and gets
 or with `--dart-define=TIED_DATA_SOURCE=fixtures`: without it, with an unknown
 value, or with `supabase` and no valid Supabase values, the app stops at
 start-up and shows why. There is no fallback to fixtures. With `supabase` the
-app starts, and sign-in and the display name
-([#15](https://github.com/PhilJordan18/Tied/issues/15)) are real; rooms, titles
-and lists have no Supabase-backed data yet, so their pages show an error.
+app starts, and sign-in, the display name
+([#15](https://github.com/PhilJordan18/Tied/issues/15)), the rooms, their
+members and their links
+([#16](https://github.com/PhilJordan18/Tied/issues/16)) are real; titles,
+playlists and lists have no Supabase-backed data yet, so their pages show an
+error and a room shows no title.
+
+`TIED_PUBLIC_ADDRESS` is where people open Tied in a browser, for example
+`https://tied.example`: the start of an invitation link made on a phone.
+HTTPS, or plain HTTP on this machine only. Without it a phone creates no link
+and says so; the web app uses its own address and ignores the value.
 
 Sign-in is a code sent by e-mail and typed in the app. On the local stack no
 e-mail leaves the machine: read the code in the mail catcher at

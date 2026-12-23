@@ -10,12 +10,20 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 
-/// Places the sign-in [form] next to Tied's knot (#14): on its right with
-/// room for two panes, under it otherwise.
+/// Places a [form] next to Tied's knot (#14): on its right with room for two
+/// panes, under it otherwise.
 ///
-/// Fills the window, status bar included: the page must not add a SafeArea.
+/// Fills its page, status bar included: the page must not add a SafeArea.
 class SignInLayout extends StatelessWidget {
-  const SignInLayout({super.key, required this.form, required this.knot});
+  const SignInLayout({
+    super.key,
+    required this.form,
+    required this.knot,
+    this.back,
+  });
+
+  /// In the corner of the knot instead of the name of the app.
+  final Widget? back;
 
   final Widget form;
   final ValueListenable<KnotPose> knot;
@@ -42,6 +50,7 @@ class SignInLayout extends StatelessWidget {
                 Expanded(
                   child: _Brand(
                     knot: knot,
+                    back: back,
                     left: math.max(TiedSpacing.xl * 2, safe.left),
                     top: TiedSpacing.xl * 2,
                   ),
@@ -78,6 +87,7 @@ class SignInLayout extends StatelessWidget {
                     value: SystemUiOverlayStyle.dark,
                     child: _Brand(
                       knot: knot,
+                      back: back,
                       left: math.max(TiedSpacing.xl, safe.left),
                       top: TiedSpacing.xl,
                       statusBar: safe.top,
@@ -131,12 +141,14 @@ class _FillScroll extends StatelessWidget {
 class _Brand extends StatelessWidget {
   const _Brand({
     required this.knot,
+    required this.back,
     required this.left,
     required this.top,
     this.statusBar = 0,
   });
 
   final ValueListenable<KnotPose> knot;
+  final Widget? back;
   final double left;
   final double top;
 
@@ -151,17 +163,25 @@ class _Brand extends StatelessWidget {
         Positioned.fill(
           child: TiedKnot(topInset: statusBar, pose: knot),
         ),
-        Padding(
-          padding: EdgeInsets.only(left: left, top: top + statusBar),
-          child: Text(
-            name.toUpperCase(),
-            semanticsLabel: name,
-            // Part of the logo: it keeps its size, clear of the ribbons.
-            textScaler: TextScaler.noScaling,
-            style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(color: TiedTheme.of(context).palette.onAccent),
+        if (back case final back?)
+          Positioned(
+            left: left - TiedSpacing.md,
+            top: TiedSpacing.lg + statusBar,
+            right: TiedSpacing.lg,
+            child: Align(alignment: Alignment.centerLeft, child: back),
+          )
+        else
+          Padding(
+            padding: EdgeInsets.only(left: left, top: top + statusBar),
+            child: Text(
+              name.toUpperCase(),
+              semanticsLabel: name,
+              // Part of the logo: it keeps its size, clear of the ribbons.
+              textScaler: TextScaler.noScaling,
+              style: Theme.of(context).textTheme.headlineMedium
+                  ?.copyWith(color: TiedTheme.of(context).palette.onAccent),
+            ),
           ),
-        ),
       ],
     );
   }

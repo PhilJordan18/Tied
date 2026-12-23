@@ -141,6 +141,25 @@ void main() {
     expect(location(tester), '/');
   });
 
+  testWidgets('the field takes the focus back once its error is drawn', (
+    tester,
+  ) async {
+    await _open(tester, FakeProfiles());
+    final focus = tester.widget<TextField>(_field).focusNode!..unfocus();
+    await tester.pump();
+    bool? drawn;
+    focus.addListener(() {
+      if (focus.hasFocus) {
+        drawn ??= find.text('Écris ton nom.').evaluate().isNotEmpty;
+      }
+    });
+    await tester.tap(_save);
+    await tester.pumpAndSettle();
+    // Earlier, the web engine takes the focus away again.
+    expect(drawn, isTrue);
+    expect(focus.hasFocus, isTrue);
+  });
+
   testWidgets('nothing visible, or too much, is said under the field and not '
       'sent', (tester) async {
     final profiles = FakeProfiles();

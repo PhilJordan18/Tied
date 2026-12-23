@@ -337,15 +337,6 @@
   "@shellBackToDiscover": {
     "description": "Screen-reader label of the back control on a title page. \"Discover\" is the name of the page."
   },
-  "linkRoomBody": "You are in the room “{room}”. Its screen is coming soon.",
-  "@linkRoomBody": {
-    "description": "Body of the provisional page of a room opened from a link. {room} is the name of the room; in French the guillemets take a narrow no-break space (U+202F) inside. Informal address in French (tu).",
-    "placeholders": {
-      "room": {
-        "type": "String"
-      }
-    }
-  },
   "linkTitleHeading": "Title",
   "@linkTitleHeading": {
     "description": "Heading of the provisional page of a title (a film or a series), opened from a link."
@@ -677,5 +668,230 @@
   "profileInterfaceLanguage": "Interface language",
   "@profileInterfaceLanguage": {
     "description": "Setting on the profile that opens the language page."
+  },
+  "roomCreate": "Create a room",
+  "@roomCreate": {
+    "description": "Button that opens the page to create a room."
+  },
+  "roomNewTitle": "New room",
+  "@roomNewTitle": {
+    "description": "Title of the page that creates a room, and its name in the browser tab."
+  },
+  "roomNameLabel": "Room name",
+  "@roomNameLabel": {
+    "description": "Label of the field for the name of a new room."
+  },
+  "roomCreateAction": "Create the room",
+  "@roomCreateAction": {
+    "description": "Button that creates the room with the name typed."
+  },
+  "roomCreating": "Creating…",
+  "@roomCreating": {
+    "description": "On the button while the room is being created."
+  },
+  "roomCreated": "Room created",
+  "@roomCreated": {
+    "description": "On the button, and said by a screen reader, once the room exists."
+  },
+  "roomNameEmpty": "Give the room a name.",
+  "@roomNameEmpty": {
+    "description": "Under the field when nothing visible was typed. Informal address in French (tu)."
+  },
+  "roomExistsTitle": "Your room is already created",
+  "@roomExistsTitle": {
+    "description": "Heading shown when an earlier attempt had in fact created the room, under the name typed then. Informal address in French (tu)."
+  },
+  "roomExistsBody": "It has the name you wrote first.",
+  "@roomExistsBody": {
+    "description": "Body under roomExistsTitle. Informal address in French (tu)."
+  },
+  "roomAlone": "Nobody else for now.",
+  "@roomAlone": {
+    "description": "On the page of a room whose only member is its creator."
+  },
+  "roomInvite": "Invite someone",
+  "@roomInvite": {
+    "description": "Button of the room's creator: creates the invitation link of the room."
+  },
+  "roomSeeMembers": "See the members",
+  "@roomSeeMembers": {
+    "description": "Screen-reader label of the avatars that open the list of members."
+  },
+  "roomBack": "Back to the room {name}",
+  "@roomBack": {
+    "description": "Screen-reader label of the back control of a page under a room.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "membersTitle": "Members",
+  "@membersTitle": {
+    "description": "Title of the page that lists the members of a room, and its name in the browser tab."
+  },
+  "memberCreated": "Created the room",
+  "@memberCreated": {
+    "description": "Under the name of the member who created the room."
+  },
+  "memberSince": "Member since {date}",
+  "@memberSince": {
+    "description": "Under the name of a member. {date} is a month and a year.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "linkOpenUntil": "Link open until {date}",
+  "@linkOpenUntil": {
+    "description": "On the room page, for its creator, while the invitation link works. {date} is a day and a short month.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "linkCreating": "Creating the link…",
+  "@linkCreating": {
+    "description": "On the button while the invitation link is being created."
+  },
+  "linkNotCreatedTitle": "Link not created yet",
+  "@linkNotCreatedTitle": {
+    "description": "Heading shown when no invitation link could be created. The cause follows."
+  },
+  "linkLostTitle": "Link created, but not received",
+  "@linkLostTitle": {
+    "description": "Heading shown when the server created a link whose answer never came back: the app cannot show it."
+  },
+  "linkLostBody": "Create a new link to be able to copy it.",
+  "@linkLostBody": {
+    "description": "Body under linkLostTitle. Informal address in French (tu)."
+  },
+  "linkReadyTitle": "Your link is ready",
+  "@linkReadyTitle": {
+    "description": "Title once the invitation link exists. Informal address in French (tu)."
+  },
+  "linkReadyBody": "One link for everyone, until {date}",
+  "@linkReadyBody": {
+    "description": "Under linkReadyTitle. {date} is a day and a short month, which can end with a full stop: none is added.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "linkReadyOnce": "Copy it now: it won’t be shown again.",
+  "@linkReadyOnce": {
+    "description": "Under linkReadyBody. The server gives the link once. Informal address in French (tu)."
+  },
+  "linkShare": "Share",
+  "@linkShare": {
+    "description": "Button that opens the share sheet of the phone with the invitation link."
+  },
+  "linkCopy": "Copy the link",
+  "@linkCopy": {
+    "description": "Button that copies the invitation link."
+  },
+  "linkCopied": "Link copied",
+  "@linkCopied": {
+    "description": "On the button once the link is in the clipboard."
+  },
+  "linkNotCopiedTitle": "Link not copied",
+  "@linkNotCopiedTitle": {
+    "description": "Heading shown when the device or the browser refused to copy."
+  },
+  "linkNotCopiedBody": "Allow copying, then try again.",
+  "@linkNotCopiedBody": {
+    "description": "Body under linkNotCopiedTitle. Informal address in French (tu)."
+  },
+  "linkEndedTitle": "This link no longer works",
+  "@linkEndedTitle": {
+    "description": "Title that replaces linkReadyTitle when the link on screen was ended or replaced."
+  },
+  "linkEndedBody": "It was replaced or ended.",
+  "@linkEndedBody": {
+    "description": "Body under linkEndedTitle."
+  },
+  "linkActive": "Invitation link active",
+  "@linkActive": {
+    "description": "On the members page, for the creator: the room has a link that works."
+  },
+  "linkNone": "No active link",
+  "@linkNone": {
+    "description": "On the members page, for the creator: the room has no link that works."
+  },
+  "linkUntil": "Until {date}",
+  "@linkUntil": {
+    "description": "Under linkActive. {date} is a day and a short month.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "linkEndLong": "End the link",
+  "@linkEndLong": {
+    "description": "Button that confirms ending the link, and screen-reader label of linkEnd."
+  },
+  "linkEnding": "Ending the link…",
+  "@linkEnding": {
+    "description": "On the button while the link is being ended."
+  },
+  "linkCreate": "Create a link",
+  "@linkCreate": {
+    "description": "Button on the members page when the room has no link that works."
+  },
+  "linkCreateNew": "Create a new link",
+  "@linkCreateNew": {
+    "description": "Button that creates another link, which ends the present one."
+  },
+  "linkEndTitle": "End the link?",
+  "@linkEndTitle": {
+    "description": "Question asked before the link is ended."
+  },
+  "linkEndBody": "Nobody will be able to ask to join with it. The members stay.",
+  "@linkEndBody": {
+    "description": "Consequence, under linkEndTitle."
+  },
+  "linkReplaceTitle": "Replace the link?",
+  "@linkReplaceTitle": {
+    "description": "Question asked before a new link ends the present one."
+  },
+  "linkReplaceBody": "The old link will no longer work. The members stay.",
+  "@linkReplaceBody": {
+    "description": "Consequence, under linkReplaceTitle."
+  },
+  "linkKeep": "Keep the link",
+  "@linkKeep": {
+    "description": "Button that closes the question and changes nothing."
+  },
+  "membersBack": "Back to the members",
+  "@membersBack": {
+    "description": "Screen-reader label of the back control of the link, when it was created from the members page."
+  },
+  "linkUnknownTitle": "The link could not be checked",
+  "@linkUnknownTitle": {
+    "description": "Heading shown when the state of the invitation link could not be read."
+  },
+  "linkEnd": "End",
+  "@linkEnd": {
+    "description": "Short button next to linkActive that ends the invitation link."
+  },
+  "linkNotEndedTitle": "The link could not be ended",
+  "@linkNotEndedTitle": {
+    "description": "Heading shown when ending the invitation link failed. linkNotEndedBody and the cause follow."
+  },
+  "linkNotEndedBody": "It may still be open.",
+  "@linkNotEndedBody": {
+    "description": "First sentence under linkNotEndedTitle; the cause follows on the same line."
+  },
+  "linkOtherTitle": "Another link is still active",
+  "@linkOtherTitle": {
+    "description": "Heading shown when a link was ended but another one, created meanwhile, works."
+  },
+  "linkOtherBody": "It was created in the meantime. End it too if nobody else should join.",
+  "@linkOtherBody": {
+    "description": "Body under linkOtherTitle. Informal address in French (tu)."
   }
 }

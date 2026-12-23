@@ -13,7 +13,11 @@ class TiedFocusRingBox extends StatelessWidget {
     required this.child,
     this.radius = TiedRadii.control,
     this.inside = false,
+    this.color,
   });
+
+  /// The accent when null. For a control that sits on the accent.
+  final Color? color;
 
   final bool visible;
   final double radius;
@@ -27,7 +31,11 @@ class TiedFocusRingBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomPaint(
       foregroundPainter: visible
-          ? _RingPainter(TiedTheme.of(context).palette.accent, radius, inside)
+          ? _RingPainter(
+              color ?? TiedTheme.of(context).palette.accent,
+              radius,
+              inside,
+            )
           : null,
       child: child,
     );
@@ -41,9 +49,13 @@ class TiedFocusRing extends StatefulWidget {
     super.key,
     required this.child,
     this.radius = TiedRadii.control,
+    this.color,
   });
 
   final double radius;
+
+  /// The accent when null. For a control that sits on the accent.
+  final Color? color;
   final Widget child;
 
   @override
@@ -80,6 +92,7 @@ class _TiedFocusRingState extends State<TiedFocusRing> {
       child: TiedFocusRingBox(
         visible: _focused && keyboard,
         radius: widget.radius,
+        color: widget.color,
         child: widget.child,
       ),
     );

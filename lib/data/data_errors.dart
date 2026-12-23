@@ -49,6 +49,11 @@ DataFailure failureFrom(Object error) => switch (error) {
   DataFailure() => error,
   TimeoutException() => DataFailure(FailureKind.timeout, error),
   ClientException() => DataFailure(FailureKind.offline, error),
+  // A success nobody could read: the SDK puts the whole answer in the message,
+  // and that of `create_invitation` holds a working link.
+  PostgrestException(:final code?)
+      when code.length == 3 && code.startsWith('2') =>
+    const DataFailure(FailureKind.unexpected),
   PostgrestException() => DataFailure(_postgrestKind(error), error),
   // The SDK refreshes an expired session before it sends a request.
   AuthRetryableFetchException() => DataFailure(FailureKind.offline, error),
@@ -131,4 +136,14 @@ class InvalidDataRequestError extends DataFailure {
 
   @override
   String toString() => 'InvalidDataRequestError: $message';
+}
+
+/// The build does not say where a link would lead.
+class PublicAddressMissingError extends DataFailure {
+  const PublicAddressMissingError() : super(FailureKind.unexpected);
+
+  @override
+  String toString() =>
+      'PublicAddressMissingError: TIED_PUBLIC_ADDRESS is missing or is not '
+      'an https origin. No invitation link was created.';
 }

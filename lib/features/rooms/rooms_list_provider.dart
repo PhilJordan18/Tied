@@ -4,6 +4,7 @@ import '../../components/member_avatars.dart';
 import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
 import '../../data/retry.dart' show operationBudget;
+import '../../data/rooms_repository.dart' show Member;
 
 /// What the Rooms tab shows of one room.
 typedef RoomSummary = ({
@@ -11,8 +12,10 @@ typedef RoomSummary = ({
   String name,
   List<AvatarMember> members,
 
-  /// The first title of the room's playlist, or null when it is empty.
+  /// The first title of the room's playlist, or null when it is empty or when
+  /// titles cannot be read yet ([titlesKnown]).
   String? currentTitle,
+  bool titlesKnown,
 
   /// Where the room resumes that title, or null when the room has not
   /// started it, has finished it, or it is a single film.
@@ -22,7 +25,7 @@ typedef RoomSummary = ({
   Set<int> catchUp,
 });
 
-/// The rooms of the signed-in member, read-only (#6).
+/// The rooms of the signed-in member (#6).
 final roomsListProvider = FutureProvider.autoDispose<List<RoomSummary>>(
   // The limit is for the whole list, which takes several calls.
   (ref) => _load(ref).timeout(
@@ -37,6 +40,29 @@ Future<List<RoomSummary>> _load(Ref ref) async {
   final viewer = ref.watch(sessionGateProvider).currentMemberId;
   if (viewer == null) return const [];
   final roomsRepository = ref.watch(roomsRepositoryProvider);
+  List<AvatarMember> avatars(List<Member> members) => [
+    for (final member in members)
+      (
+        name: member.displayName,
+        kind: member.id == viewer ? AvatarKind.viewer : AvatarKind.member,
+      ),
+  ];
+  if (!ref.watch(roomTitlesAvailableProvider)) {
+    return Future.wait([
+      for (final room in await roomsRepository.rooms(viewer))
+        () async {
+          return (
+            id: room.id,
+            name: room.name,
+            members: avatars(await roomsRepository.members(room.id)),
+            currentTitle: null,
+            titlesKnown: false,
+            resumeEpisode: null,
+            catchUp: const <int>{},
+          );
+        }(),
+    ]);
+  }
   final playlists = ref.watch(playlistRepositoryProvider);
   final sessions = ref.watch(sessionsRepositoryProvider);
   final catalog = ref.watch(catalogRepositoryProvider);
@@ -64,16 +90,9 @@ Future<List<RoomSummary>> _load(Ref ref) async {
         return (
           id: room.id,
           name: room.name,
-          members: [
-            for (final member in members)
-              (
-                name: member.displayName,
-                kind: member.id == viewer
-                    ? AvatarKind.viewer
-                    : AvatarKind.member,
-              ),
-          ],
+          members: avatars(members),
           currentTitle: title?.name,
+          titlesKnown: true,
           // 1 means that the room has watched nothing yet.
           resumeEpisode: resume == 1 ? null : resume,
           catchUp: {

@@ -7,6 +7,7 @@ import 'package:tied/config/data_source.dart';
 import 'package:tied/data/fixtures/fixture_auth_client.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/rooms/room_screen.dart';
 import 'package:tied/session/session_gate.dart';
 
 import '../support/fonts.dart';
@@ -65,10 +66,7 @@ void main() {
     );
     expect(location(tester), _room);
     expect(heading(tester), 'Nous deux');
-    expect(
-      find.text('You are in the room “Nous deux”. Its screen is coming soon.'),
-      findsOneWidget,
-    );
+    expect(find.text('Invite someone'), findsOneWidget);
 
     session.signOut();
     await tester.pumpAndSettle();
@@ -142,7 +140,7 @@ void main() {
       final texts = [
         for (final text in tester.widgetList<Text>(
           find.descendant(
-            of: find.byType(RoomPage),
+            of: find.byType(RoomScreen),
             matching: find.byType(Text),
           ),
         ))

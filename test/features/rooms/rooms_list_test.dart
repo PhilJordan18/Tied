@@ -66,7 +66,7 @@ void main() {
       session: MemorySessionGate('member-without-room'),
     );
     expect(find.text('Aucun salon pour l’instant'), findsOneWidget);
-    expect(find.byType(FilledButton), findsNothing);
+    expect(find.widgetWithText(FilledButton, fr.roomCreate), findsOneWidget);
   });
 
   testWidgets('rooms list shows the error then the list after retry', (

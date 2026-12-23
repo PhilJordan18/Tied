@@ -25,7 +25,7 @@ After a failed read, `AsyncStateView` and `failureAction` (`lib/components/state
 
 - **8 seconds** for the whole operation, retries included. The screen then shows the error.
 - `idempotent: true` only for a read, or a write that carries an idempotency key. It is retried at most twice, after 0.5 s and 2 s, and only for `offline`, `timeout` and `server`.
-- **Any other write is attempted once.** If it ends in `offline` or `timeout`, it may still have reached the server.
+- **Any other write is attempted once.** If it ends in `offline` or `timeout`, it may still have reached the server. `create_invitation` is one: the page reads the newest link again after a failure, and after each creation, copy or share, because a call that was given up can land later and end the link on screen (#16).
 - `tooManyRequests`, `authExpired`, `notFound`, `refused` and `unexpected` are never retried automatically.
 - Riverpod's own retry of failed providers is off at the root `ProviderScope` (`noProviderRetry`).
 
