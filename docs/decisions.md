@@ -14,6 +14,7 @@ Recorded decisions are in [decisions/](decisions/README.md), one record each. Th
 | Regional availability | TMDB `watch/providers` with JustWatch credited; per season or film; available, confirmed unavailable, unknown; languages only at the verified level; no new provider account in M1 | [0006](decisions/0006-regional-availability.md) |
 | Catalog model | Ten invariants of `catalog/model.md` plus: separate attached solo catch-up, one active collective cycle per room and work, no retroactive catch-up, relations owned by Philippe, TMDB structure refreshed within 6 months | [0007](decisions/0007-catalog-model.md) |
 | Sign-in method | One-time code sent by e-mail and typed in the app; signing up and signing in are the same step. No return link, so no session is ever read from an address. The session is kept on the device until sign-out or until the server ends it; secure native storage comes before any public distribution ([#128](https://github.com/PhilJordan18/Tied/issues/128)) | [investigation](auth/sign-in-investigation.md), [#14](https://github.com/PhilJordan18/Tied/issues/14#issuecomment-7856472217) |
+| Flutter Web hosting | Railway, static website, for a trial with friends on `tied-dev`; only a build accepted by `tool/ci/web_publication.py` is published | [web-hosting.md](web-hosting.md), [#77](https://github.com/PhilJordan18/Tied/issues/77) |
 
 Source layout and ownership of shared files: [decisions/README.md](decisions/README.md#shared-conventions).
 
@@ -26,7 +27,6 @@ Nothing below is decided.
 | Topic | Proposed | Decide before | Issue |
 |---|---|---|---|
 | Private catalog calls | Supabase Edge Function in TypeScript | Catalog access layer | [#32](https://github.com/PhilJordan18/Tied/issues/32) |
-| Flutter Web hosting | Railway | Distribution preparation | [#77](https://github.com/PhilJordan18/Tied/issues/77) |
 | Database host | Supabase CLI with Docker for local and disposable test. Shared development uses `tied-dev`. Neon is considered only if a concrete Supabase constraint is written down | — | [#71](https://github.com/PhilJordan18/Tied/issues/71) |
 
 ### Product arbitrations (owner: Philippe)
