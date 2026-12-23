@@ -46,6 +46,7 @@ function setup(
     secret?: string;
     importReply?: (payload: Json) => Promise<Json>;
     tmdb404?: string;
+    openIssues?: Json[];
   } = {},
 ) {
   const order: string[] = [];
@@ -63,6 +64,8 @@ function setup(
           Promise.resolve({ work_id: "w", created: false });
       case "catalog_purge_expired":
         return Promise.resolve(2);
+      case "catalog_open_issues":
+        return Promise.resolve(opts.openIssues ?? []);
       default:
         return Promise.resolve(null);
     }
@@ -122,13 +125,16 @@ Deno.test("refresh first, then purge; answers counts and Tied ids only", async (
   const t = setup();
   const res = await t.call({ [HEADER]: SECRET });
   eq(res.status, 200);
-  eq(await res.json(), { data: { refreshed: 3, issues: [], purged: 2 } });
+  eq(await res.json(), {
+    data: { refreshed: 3, stopped: [], purged: 2, issues: [] },
+  });
   eq(t.order, [
     "catalog_due_works",
     "catalog_import_work",
     "catalog_import_work",
     "catalog_import_work",
     "catalog_purge_expired",
+    "catalog_open_issues",
   ]);
   eq(t.sql[0].args, { limit: 25 });
   eq(t.tmdbCalls.length, 3);
@@ -145,7 +151,7 @@ Deno.test("a stopped refresh is recorded in a second call, and the others go on"
   const res = await t.call({ [HEADER]: SECRET });
   const body = await res.json();
   eq(body.data.refreshed, 1);
-  eq(body.data.issues, [
+  eq(body.data.stopped, [
     { work_id: due(2).work_id, reason: "not_found" },
     { work_id: due(3).work_id, reason: "renumbered" },
   ]);
@@ -164,7 +170,7 @@ Deno.test("a stopped refresh is recorded in a second call, and the others go on"
       },
     ],
   );
-  eq(t.order.at(-1), "catalog_purge_expired", "the purge still runs");
+  eq(t.order.at(-2), "catalog_purge_expired", "the purge still runs");
 });
 
 Deno.test("a locked work with a different structure is reported", async () => {
@@ -177,8 +183,8 @@ Deno.test("a locked work with a different structure is reported", async () => {
       }),
   });
   const body = await (await t.call({ [HEADER]: SECRET })).json();
-  eq(body.data.issues.length, 3);
-  eq(body.data.issues[0].reason, "locked_difference");
+  eq(body.data.stopped.length, 3);
+  eq(body.data.stopped[0].reason, "locked_difference");
   eq(t.sql.some((c) => c.fn === "catalog_record_issue"), false);
 });
 
@@ -189,7 +195,9 @@ Deno.test("no secret, token or TMDB value in the answer or the log", async () =>
   for (const s of [SECRET, TOKEN, "400001", "Film 400001"]) {
     eq(all.includes(s), false, s);
   }
-  eq(t.logs, ["catalog-maintenance due=3 refreshed=3 issues=0 purged=2"]);
+  eq(t.logs, [
+    "catalog-maintenance due=3 refreshed=3 stopped=0 purged=2 open=0",
+  ]);
 });
 
 Deno.test("a renumbering the SQL function recorded needs no second call", async () => {
@@ -203,7 +211,7 @@ Deno.test("a renumbering the SQL function recorded needs no second call", async 
   });
   const body = await (await t.call({ [HEADER]: SECRET })).json();
   eq(body.data.refreshed, 2);
-  eq(body.data.issues, [{ work_id: due(1).work_id, reason: "renumbered" }]);
+  eq(body.data.stopped, [{ work_id: due(1).work_id, reason: "renumbered" }]);
   eq(t.sql.some((c) => c.fn === "catalog_record_issue"), false);
 });
 
@@ -218,4 +226,18 @@ Deno.test("catalog_record_issue answers 204 with no body", async () => {
       )) as unknown as typeof fetch,
   );
   eq(await rpc("catalog_record_issue", {}), null);
+});
+
+Deno.test("the answer lists every open issue, those of members' openings too", async () => {
+  const member = {
+    work_id: "00000000-0000-4000-8000-000000000009",
+    reason: "renumbered",
+    refresh_due_at: "2027-05-01T00:00:00Z",
+    purge_at: "2027-05-28T00:00:00Z",
+    detected_at: "2026-12-20T10:00:00Z",
+  };
+  const t = setup({ openIssues: [member] });
+  const body = await (await t.call({ [HEADER]: SECRET })).json();
+  eq(body.data.stopped, []);
+  eq(body.data.issues, [member], "not refreshed by this run, still listed");
 });

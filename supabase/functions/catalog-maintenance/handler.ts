@@ -86,7 +86,8 @@ export function createMaintenance(deps: Deps) {
     }
 
     let refreshed = 0;
-    const issues: Issue[] = [];
+    // This run's stops; the answer lists every open issue (QA, revision 7).
+    const stopped: Issue[] = [];
     // One after the other: a schedule has time, TMDB's quota does not.
     for (const row of due) {
       const workId = String(row.work_id);
@@ -99,13 +100,13 @@ export function createMaintenance(deps: Deps) {
         if (r.renumbered) {
           // Already recorded in the same transaction: no second call.
           refreshed--;
-          issues.push({ work_id: workId, reason: "renumbered" });
+          stopped.push({ work_id: workId, reason: "renumbered" });
         } else if (r.locked_difference) {
-          issues.push({ work_id: workId, reason: "locked_difference" });
+          stopped.push({ work_id: workId, reason: "locked_difference" });
         }
       } catch (e) {
         const why = reason(e);
-        issues.push({ work_id: workId, reason: why });
+        stopped.push({ work_id: workId, reason: why });
         // The refusal rolled the import back; the issue is its own call.
         try {
           await rpc("catalog_record_issue", {
@@ -126,10 +127,19 @@ export function createMaintenance(deps: Deps) {
       log("catalog-maintenance purge 503");
       return json({ error: { code: "upstream_unavailable" } }, 503);
     }
+    // Every open issue, including those a member's opening recorded: an
+    // airing work renumbered long before its 5 months shows only here.
+    let issues: unknown[];
+    try {
+      issues = (await rpc("catalog_open_issues", {})) ?? [];
+    } catch {
+      log("catalog-maintenance open_issues 503");
+      return json({ error: { code: "upstream_unavailable" } }, 503);
+    }
     // Counts and Tied ids only: no TMDB value in the log.
     log(
-      `catalog-maintenance due=${due.length} refreshed=${refreshed} issues=${issues.length} purged=${purged}`,
+      `catalog-maintenance due=${due.length} refreshed=${refreshed} stopped=${stopped.length} purged=${purged} open=${issues.length}`,
     );
-    return json({ data: { refreshed, issues, purged } }, 200);
+    return json({ data: { refreshed, stopped, purged, issues } }, 200);
   };
 }

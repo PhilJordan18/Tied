@@ -79,7 +79,7 @@ Every field is in `source-evaluation.md` §4.3 (*allowed to store*, 6 months at 
 | `invalid_request` | 400 | Bad or missing parameter, wrong method | `refused` |
 | `unauthenticated` | 401 | No user session: missing token, the anonymous key, an anonymous sign-in or an expired token | `authExpired` |
 | `not_found` | 404 | TMDB has no such id; for `import`, also an adult title or a film not yet released | `notFound` |
-| `under_review` | 409 | `import`: TMDB renumbered a known work in a way Tied must review (`catalog_renumbered`); the stored work is unchanged | `refused` |
+| `under_review` | 409 | `import`: a `catalog_renumbered` refusal reached the function. Since plan revision 7 the SQL function returns the stored work instead, so this is a fallback | `refused` |
 | `too_large` | 422 | `import`: more than 60 seasons or 3,000 episodes | `refused` |
 | `quota_exceeded` | 429 | TMDB rate limit. `Retry-After` is passed on when it is a number of seconds. | `tooManyRequests`, never retried automatically |
 | `misconfigured` | 500 | The function has no TMDB token; for `import`, no service role in its environment, or a payload the database refuses (a defect here) | `server` |
@@ -105,9 +105,9 @@ Keeps every TMDB-derived row within 6 months of its fetch (`model.md` §6). Not 
 - **Who may call it:** the gateway's JWT check is **off** for this function only (`supabase/config.jsonc`). The function requires the header `x-tied-maintenance` equal to the secret `CATALOG_MAINTENANCE_SECRET` (its own random value, 32 bytes or more), compared in constant time. Anything else gets 401 before any work: a user's JWT, the anonymous key, the service role, a forged token, a missing or wrong header. A missing or short secret on the server refuses everyone.
 - **Call:** `POST …/functions/v1/catalog-maintenance?limit=25` (1 to 100).
 - **Refresh first:** the works due (`catalog_due_works`, 5 months after their fetch; works with an open issue last) are imported again, one after the other.
-- **A refresh that stops** writes nothing and is recorded in `catalog_refresh_issues` by a second call (`catalog_record_issue`), with reason `renumbered`, `not_found` (TMDB 404) or `upstream`. A locked work Philippe corrected reports `locked_difference`. Philippe reads that table in Supabase Studio; a later successful import closes the issue.
+- **A refresh that stops** writes nothing and is recorded in `catalog_refresh_issues`: by the SQL function itself for `renumbered` (also when a member opens the title) and `locked_difference`, by a second call (`catalog_record_issue`) for `not_found` (TMDB 404) and `upstream`. A work has one open issue at most. Only an import that wrote the payload closes it. Philippe reads that table in Supabase Studio.
 - **Purge second:** `catalog_purge_expired()` removes what is past `fetched_at` + 6 months − 3 days. A purged work keeps its Tied id, numbers and progress, and shows « Titre inconnu · Unknown title ».
-- **Answer:** `{ "data": { "refreshed": n, "issues": [{ "work_id", "reason" }], "purged": n } }`. The log holds counts only, never a TMDB value.
+- **Answer:** `{ "data": { "refreshed": n, "stopped": [{ "work_id", "reason" }], "purged": n, "issues": [...] } }`. `stopped` is this run's; `issues` is every open issue (`catalog_open_issues()`), those recorded by a member's opening included. The log holds counts only, never a TMDB value.
 
 Operator command, until a schedule is set at deployment (question 3 of the plan, Philippe's decision). The secret is read from a file, never typed:
 
@@ -143,6 +143,6 @@ The same image runs `fmt --check .`, `lint .` and `check catalog/index.ts catalo
 - **No per-user rate limit.** Every signed-in account shares the one TMDB token. If one account loops, every user gets `quota_exceeded`. To be set before sign-up opens beyond the test group: a limit per user, or a cache that serves repeated searches (slice 2).
 
 - **Any signed-in user can trigger an import**, which costs one to a few TMDB requests. Accepted for the test group (#32 plan); a per-user limit is required before sign-up opens.
-- **A renumbered work** answers `under_review` to a user who opens it from search, until Philippe resolves it; opened from Tied, the stored work still shows.
+- **A renumbered work** opens as stored, and its new episodes stop arriving until Philippe resolves the issue. If it is airing, each opening reads TMDB again meanwhile (accepted; to take with the per-user limit).
 
-**Not deployed.** Slices 1 and 2 are local only. Philippe sets the secret and deploys the function on `tied-dev` himself, after the merge.
+**Not deployed.** Slices 1 and 2 are local only. `import` and `catalog-maintenance` work only once the slice 2 migration is in place: both are deployed together, migration first. Philippe sets the secret and deploys the function on `tied-dev` himself, after the merge.
