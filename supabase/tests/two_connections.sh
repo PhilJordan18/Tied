@@ -22,12 +22,17 @@
 # 9. remove_member() (#58) against a confirmation, an approval, a new link and
 #    itself, in both orders: nobody removed is recorded, no link outlives a
 #    removal it did not wait for, and none ends in a deadlock.
+# 10. The same evening confirmed twice at once (#46): with one key, with two keys,
+#    and as the first evening of a series and of a film. One cycle, one session.
+#    One key for two titles is a conflict. Someone outside the room never waits
+#    for its lock, and someone removed while waiting is not told what is saved.
 # A refusal counts only with the message it should have, and a concurrent call
 # only if it really waited for the other one.
 set -euo pipefail
 
 container="${1:-supabase_db_tied-test}"
 run_id="$(date +%s)-$$"
+answers=$(mktemp)
 
 psql_exec() {
   docker exec -i "$container" psql -U postgres -v ON_ERROR_STOP=1 -At "$@"
@@ -36,6 +41,7 @@ psql_exec() {
 cleanup() {
   # After a failure, a transaction may still be open in the background.
   wait || true
+  rm -f "$answers"
   docker exec -i "$container" psql -U postgres -At <<SQL >/dev/null 2>&1 || true
 DELETE FROM public.viewing_episode_coverage WHERE viewing_id IN (
   SELECT id FROM public.viewings WHERE member_id IN (
@@ -72,8 +78,10 @@ DELETE FROM public.invitations WHERE room_id IN (
   SELECT id FROM public.rooms WHERE creator_id = '90000000-0000-4000-8000-000000000001'
 );
 DELETE FROM public.rooms WHERE creator_id = '90000000-0000-4000-8000-000000000001';
-DELETE FROM public.episodes WHERE work_id = '91000000-0000-4000-8000-000000000001';
-DELETE FROM public.works WHERE id = '91000000-0000-4000-8000-000000000001';
+BEGIN;
+DELETE FROM public.episodes WHERE work_id::text LIKE '91000000-0000-4000-8000-%';
+DELETE FROM public.works WHERE id::text LIKE '91000000-0000-4000-8000-%';
+COMMIT;
 DELETE FROM public.profiles WHERE id IN (
   '90000000-0000-4000-8000-000000000001',
   '90000000-0000-4000-8000-000000000002',
@@ -134,7 +142,7 @@ cleanup
 # These operations read the caller from Auth.
 as_creator="SET request.jwt.claims = '{\"sub\":\"90000000-0000-4000-8000-000000000001\"}'; SET request.jwt.claim.sub = '90000000-0000-4000-8000-000000000001';"
 
-echo "[1/9] Seeding synthetic records on $container..."
+echo "[1/10] Seeding synthetic records on $container..."
 psql_exec <<'SQL' >/dev/null
 INSERT INTO auth.users (id, email, raw_user_meta_data)
 VALUES
@@ -147,7 +155,17 @@ INSERT INTO public.works (id, kind, title)
 VALUES ('91000000-0000-4000-8000-000000000001', 'series', 'Concurrency Series');
 
 INSERT INTO public.episodes (id, work_id, kind, season_number, episode_number, ordinal)
-VALUES ('92000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', 'regular', 1, 1, 1);
+VALUES
+  ('92000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', 'regular', 1, 1, 1),
+  ('92000000-0000-4000-8000-000000000002', '91000000-0000-4000-8000-000000000001', 'regular', 1, 2, 2);
+
+-- A film and its unit, checked together at commit.
+BEGIN;
+INSERT INTO public.works (id, kind, title)
+VALUES ('91000000-0000-4000-8000-000000000002', 'film', 'Concurrency Film');
+INSERT INTO public.episodes (id, work_id, kind, ordinal)
+VALUES ('92000000-0000-4000-8000-000000000003', '91000000-0000-4000-8000-000000000002', 'film', 1);
+COMMIT;
 
 INSERT INTO public.rooms (id, name, creator_id)
 VALUES ('94000000-0000-4000-8000-000000000001', 'Concurrency Room', '90000000-0000-4000-8000-000000000001');
@@ -158,7 +176,7 @@ VALUES
   ('95000000-0000-4000-8000-000000000002', '94000000-0000-4000-8000-000000000001', '90000000-0000-4000-8000-000000000002', 'member', 'Member');
 SQL
 
-echo "[2/9] Test: concurrent start_next_cycle() calls serialize cleanly..."
+echo "[2/10] Test: concurrent start_next_cycle() calls serialize cleanly..."
 psql_exec <<'SQL' >/dev/null &
 BEGIN;
 SELECT public.start_next_cycle('94000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', '90000000-0000-4000-8000-000000000001');
@@ -182,7 +200,7 @@ if [ "$active_cycles" != "1" ] || [ "$total_cycles" != "2" ]; then
 fi
 echo "PASS: concurrent cycle starts serialized (1 active, 2 total)."
 
-echo "[3/9] Test: confirmation racing cycle closure..."
+echo "[3/10] Test: confirmation racing cycle closure..."
 cycle_id=$(psql_exec -c "SELECT id FROM public.collective_cycles WHERE room_id = '94000000-0000-4000-8000-000000000001' AND closed_at IS NULL;")
 psql_exec <<SQL >/dev/null &
 BEGIN;
@@ -192,22 +210,22 @@ COMMIT;
 SQL
 p1=$!
 sleep 1
-expect_refused "cycle_closed: cycle $cycle_id is closed" \
-  "SELECT public.confirm_watch_session('94000000-0000-4000-8000-000000000001', '$cycle_id', '90000000-0000-4000-8000-000000000001', 'race-close-$run_id', ARRAY['92000000-0000-4000-8000-000000000001'::uuid], ARRAY['95000000-0000-4000-8000-000000000001'::uuid]);"
+expect_refused "cycle_closed" \
+  "$as_creator SELECT public.confirm_watch_session('94000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', '$cycle_id', 'race-close-$run_id', ARRAY['92000000-0000-4000-8000-000000000001'::uuid], ARRAY['95000000-0000-4000-8000-000000000001'::uuid], 1);"
 wait "$p1"
 echo "PASS: confirm_watch_session blocked behind closure and rejected closed cycle."
 
-echo "[4/9] Test: confirmation racing member removal..."
+echo "[4/10] Test: confirmation racing member removal..."
 cycle_id_2=$(psql_exec -c "SELECT id FROM public.collective_cycles WHERE room_id = '94000000-0000-4000-8000-000000000001' AND closed_at IS NULL;")
 hold "$as_creator" "SELECT * FROM public.remove_member('94000000-0000-4000-8000-000000000001', '95000000-0000-4000-8000-000000000002');" &
 p1=$!
 sleep 1
-expect_refused "invalid_attendee_admission: every attendee must have an open admission" \
-  "SELECT public.confirm_watch_session('94000000-0000-4000-8000-000000000001', '$cycle_id_2', '90000000-0000-4000-8000-000000000001', 'race-remove-$run_id', ARRAY['92000000-0000-4000-8000-000000000001'::uuid], ARRAY['95000000-0000-4000-8000-000000000002'::uuid]);"
+expect_refused "invalid_attendee_admission" \
+  "$as_creator SELECT public.confirm_watch_session('94000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', '$cycle_id_2', 'race-remove-$run_id', ARRAY['92000000-0000-4000-8000-000000000001'::uuid], ARRAY['95000000-0000-4000-8000-000000000002'::uuid], 1);"
 wait "$p1"
 echo "PASS: confirm_watch_session blocked behind member removal and rejected closed admission."
 
-echo "[5/9] Test: the same solo catch-up sent twice at once..."
+echo "[5/10] Test: the same solo catch-up sent twice at once..."
 solo="SELECT public.record_solo_viewing('90000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', ARRAY['92000000-0000-4000-8000-000000000001'::uuid], 'race-solo-$run_id', '$cycle_id_2');"
 psql_exec <<SQL >/dev/null &
 BEGIN;
@@ -226,7 +244,7 @@ if [ "$found" != "room: solo:$second" ]; then
 fi
 echo "PASS: both calls returned the same viewing, with one room viewing."
 
-echo "[6/9] Test: the same room creation twice, and two links for one room, at once..."
+echo "[6/10] Test: the same room creation twice, and two links for one room, at once..."
 room="SELECT id FROM public.create_room('race-room-$run_id', 'Raced Room');"
 link="SELECT id FROM public.create_invitation('94000000-0000-4000-8000-000000000001');"
 # Two independent races, so they run side by side: they take different locks.
@@ -254,7 +272,7 @@ if [ "$links" != "2 created, 1 live" ]; then
 fi
 echo "PASS: two links created at once, one stays live."
 
-echo "[7/9] Test: a link racing the archive of the room, and the end of the creator's admission..."
+echo "[7/10] Test: a link racing the archive of the room, and the end of the creator's admission..."
 # On two rooms, side by side. Whoever ends an admission locks the room first.
 hold "" "UPDATE public.rooms SET archived_at = clock_timestamp() WHERE id = '94000000-0000-4000-8000-000000000001';" &
 p1=$!
@@ -275,7 +293,7 @@ if [ "$links" != "2" ]; then
 fi
 echo "PASS: both calls waited, were refused, and created nothing."
 
-echo "[8/9] Test: requests to join, seven races on seven rooms, side by side..."
+echo "[8/10] Test: requests to join, seven races on seven rooms, side by side..."
 as_guest="SET request.jwt.claims = '{\"sub\":\"90000000-0000-4000-8000-000000000003\"}'; SET request.jwt.claim.sub = '90000000-0000-4000-8000-000000000003';"
 as_nameless="SET request.jwt.claims = '{\"sub\":\"90000000-0000-4000-8000-000000000004\"}'; SET request.jwt.claim.sub = '90000000-0000-4000-8000-000000000004';"
 for race in accept refuse archive unlink ask unlink_ask accept_unlink; do
@@ -346,7 +364,7 @@ case "$at_once" in
 esac
 echo "PASS: one request, one arrival per approval, and nothing accepted once closed."
 
-echo "[9/9] Test: removals, five races on five rooms, side by side..."
+echo "[9/10] Test: removals, five races on five rooms, side by side..."
 for race in confirmed approve approved relink linked; do
   declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('rm-$race-$run_id', 'rm-$race');")"
   room_id="room_$race"
@@ -359,7 +377,7 @@ remove() { echo "SELECT ended_at FROM public.remove_member('$1', '$2');"; }
 new_link() { echo "SELECT id FROM public.create_invitation('$1');"; }
 
 pids=()
-hold "$as_creator" "SELECT public.confirm_watch_session('$room_confirmed', '$cycle_id_3', 'rm-$run_id', ARRAY['92000000-0000-4000-8000-000000000001'::uuid], ARRAY['$member_confirmed'::uuid]);" & pids+=($!)
+hold "$as_creator" "SELECT public.confirm_watch_session('$room_confirmed', '91000000-0000-4000-8000-000000000001', '$cycle_id_3', 'rm-$run_id', ARRAY['92000000-0000-4000-8000-000000000001'::uuid], ARRAY['$member_confirmed'::uuid], 1);" & pids+=($!)
 hold "$as_creator" "$(remove "$room_approve" "$member_approve")" & pids+=($!)
 hold "$as_creator" "$(answer "$request_approved" true)" & pids+=($!)
 hold "$as_creator" "$(remove "$room_relink" "$member_relink")" & pids+=($!)
@@ -384,5 +402,57 @@ if [ "$found" != "$second 1" ]; then
   exit 1
 fi
 echo "PASS: every call waited, and each room ends in one consistent state."
+
+echo "[10/10] Test: one evening confirmed twice at once, six races on six rooms, side by side..."
+series=91000000-0000-4000-8000-000000000001
+film=91000000-0000-4000-8000-000000000002
+# evening <race> <key> [work]
+evening() {
+  local room="room_$1" me="me_$1" work=$series episode=92000000-0000-4000-8000-000000000001 cycle=NULL
+  if [ "$1" = film ] || [ "${3:-}" = "$film" ]; then work=$film episode=92000000-0000-4000-8000-000000000003; fi
+  if [ "$1" = keys ]; then cycle="'$cycle_id_4'"; fi
+  echo "SELECT session_id, already_recorded FROM public.confirm_watch_session('${!room}', '$work', $cycle, '$2', ARRAY['$episode'::uuid], ARRAY['${!me}'::uuid], 1);"
+}
+for race in same keys first film titles gone; do
+  declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('ev-$race-$run_id', 'ev-$race');")"
+  room_id="room_$race"
+  declare "me_$race=$(psql_exec -q -c "SELECT id FROM public.memberships WHERE room_id = '${!room_id}';")"
+done
+member_gone=$(psql_exec -q -c "INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES ('$room_gone', '90000000-0000-4000-8000-000000000002', 'Member') RETURNING id;")
+as_member="SET request.jwt.claims = '{\"sub\":\"90000000-0000-4000-8000-000000000002\"}'; SET request.jwt.claim.sub = '90000000-0000-4000-8000-000000000002';"
+psql_exec -q -c "$as_member $(evening gone one)" >/dev/null
+cycle_id_4=$(psql_exec -q -c "$as_creator SELECT public.start_next_cycle('$room_keys', '$series');")
+
+pids=()
+for race in same keys first film titles; do
+  hold "$as_creator" "$(evening $race one)" & pids+=($!)
+done
+hold "$as_creator" "$(remove "$room_gone" "$member_gone")" & pids+=($!)
+sleep 1
+expect_refused "room_progress_changed" "$as_creator $(evening keys two)" & pids+=($!)
+expect_refused "room_progress_changed" "$as_creator $(evening first two)" & pids+=($!)
+expect_refused "room_progress_changed" "$as_creator $(evening film two)" & pids+=($!)
+expect_refused "confirmation_key_conflict" "$as_creator $(evening titles one "$film")" & pids+=($!)
+expect_refused "room_unavailable" "$as_member $(evening gone one)" & pids+=($!)
+expect_waited "$as_creator $(evening same one)" > "$answers" & pids+=($!)
+# Without the early check, it would end with "canceling statement due to lock timeout".
+outside=$(psql_exec -c "SET lock_timeout = '200ms'; $as_guest $(evening same guest)" 2>&1 || true)
+case "$outside" in
+  *room_unavailable*) ;;
+  *) echo "FAIL: someone outside should be refused, got: $outside"; exit 1 ;;
+esac
+for pid in "${pids[@]}"; do wait "$pid"; done
+# Per room: cycles, then sessions.
+found=$(psql_exec -c "SELECT string_agg(r.name || ':' || (SELECT count(*) FROM public.collective_cycles c WHERE c.room_id = r.id) || ':' || (SELECT count(*) FROM public.watch_sessions s WHERE s.room_id = r.id), ' ' ORDER BY r.name COLLATE \"C\") FROM public.rooms r WHERE r.create_request_key LIKE 'ev-%-$run_id';")
+if [ "$found" != "ev-film:1:1 ev-first:1:1 ev-gone:1:1 ev-keys:1:1 ev-same:1:1 ev-titles:1:1" ]; then
+  echo "FAIL: expected one cycle and one session per room, got: $found"
+  exit 1
+fi
+session=$(psql_exec -c "SELECT id FROM public.watch_sessions WHERE room_id = '$room_same';")
+if [ "$(cat "$answers")" != "$session|t" ]; then
+  echo "FAIL: the second call should return $session as already recorded, got: $(cat "$answers")"
+  exit 1
+fi
+echo "PASS: one cycle and one session per evening, and the second call is told."
 
 echo "ALL TWO-CONNECTION TESTS PASSED."
