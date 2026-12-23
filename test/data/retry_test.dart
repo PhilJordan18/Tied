@@ -116,6 +116,42 @@ void main() {
     expect(calls, 2);
   });
 
+  /// #33: a search the person replaced makes no further call.
+  testWidgets('no longer wanted during the pause: one call, and the error '
+      'is a DataFailure', (tester) async {
+    var wanted = true;
+    withRetry(
+      () {
+        calls++;
+        throw const DataFailure(FailureKind.server);
+      },
+      idempotent: true,
+      stillWanted: () => wanted,
+    ).then<void>((_) {}, onError: (Object error) => outcome = error);
+    await tester.pump();
+    expect(calls, 1);
+    wanted = false;
+    await tester.pump(operationBudget);
+    expect(calls, 1);
+    expect(outcome, failsAs(FailureKind.server));
+  });
+
+  testWidgets('still wanted: the same attempts as without the check', (
+    tester,
+  ) async {
+    withRetry(
+      () {
+        calls++;
+        throw const DataFailure(FailureKind.server);
+      },
+      idempotent: true,
+      stillWanted: () => true,
+    ).then<void>((_) {}, onError: (Object error) => outcome = error);
+    await tester.pump(operationBudget);
+    expect(calls, 3);
+    expect(outcome, failsAs(FailureKind.server));
+  });
+
   testWidgets('worked example: a transport error through a fixture '
       'repository reaches the caller typed, after the retries', (tester) async {
     final container = containerOn(
