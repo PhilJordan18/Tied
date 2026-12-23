@@ -125,7 +125,7 @@ An **external reference** links a Tied work, segment or episode to a provider id
 | AniList, Jikan | Never stored (#29). |
 | Renumbering | When a provider renumbers or re-identifies an episode, only the reference changes. The Tied id, number, ordinal and every recorded progress stay as they are. A change the mapping cannot place is flagged for review, never applied silently. |
 | Disappearance | When a provider drops an episode or a work, the reference is deleted. The Tied entity and its progress remain. |
-| Segments | A Tied segment maps to a TMDB season plus an episode range. *86* part 2 = TMDB season `145370`, episodes 12–23. A TMDB episode group may help find a part's boundary, together with `episode_type: mid_season` (#29 §2.1). |
+| Segments | A Tied segment maps to a TMDB season plus an episode range. *86* part 2 = TMDB season `145370`, episodes 12–23. **Only part 1 carries the season's mapping**, since a provider id maps to one Tied entity; later parts are found by (work, season, part) and dated by that mapping (#32 slice 2). A TMDB episode group may help find a part's boundary, together with `episode_type: mid_season` (#29 §2.1). |
 
 Checked by the `external mapping` tests.
 
@@ -138,11 +138,11 @@ Observed through the TMDB API on 2026-12-16 (#29 §2.1).
 | Work *Haikyu!!* | tv `60863` | `Q67144604` |
 | Segment S1 | season `60937` | `Q97182002` |
 | Segment S4 part 1 | season `120031`, episodes 1–13 | `Q97304396` (both parts) |
-| Segment S4 part 2 | season `120031`, episodes 14–25 | `Q97304396` (both parts) |
+| Segment S4 part 2 | (found through part 1: same season, episodes 14–25) | `Q97304396` (both parts) |
 | Episodes S1E5 → S1E10 | `986236`, `986234`, `986235`, `986233`, `986232`, `986230` | — |
 | Work *86* | tv `100565` | — (not queried) |
 | Segment part 1 | season `145370`, episodes 1–11 | — |
-| Segment part 2 | season `145370`, episodes 12–23 | — |
+| Segment part 2 | (found through part 1: same season, episodes 12–23) | — |
 | Work *I Want to Eat Your Pancreas* (anime) | movie `504253` | `Q56421709` |
 | Work *Let Me Eat Your Pancreas* (live action) | movie `449132` | — |
 | Work *Haikyu!! The Dumpster Battle* | movie `1012201` | — |

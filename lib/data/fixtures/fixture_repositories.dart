@@ -5,7 +5,9 @@ import '../library_repository.dart';
 import '../playlist_repository.dart';
 import '../profile_repository.dart';
 import '../rooms_repository.dart';
+import '../data_errors.dart';
 import '../sessions_repository.dart';
+import '../title_import_repository.dart';
 import '../title_search_repository.dart';
 import 'fixture_data.dart';
 import 'fixture_store.dart';
@@ -68,6 +70,24 @@ class FixtureTitleSearchRepository implements TitleSearchRepository {
           entry.byLanguage[languageCode] ?? entry.byLanguage['en']!,
     ];
   });
+}
+
+/// A fixture search key is already a fixture title id (#32 slice 2).
+class FixtureTitleImportRepository implements TitleImportRepository {
+  const FixtureTitleImportRepository(this._store);
+
+  final FixtureStore _store;
+
+  @override
+  Future<String> open(String key) => _store.answer(() {
+    if (!Fx.searchEntries.any((e) => e.byLanguage.values.first.key == key)) {
+      throw DataNotFoundError('search result', key);
+    }
+    return key;
+  });
+
+  @override
+  Future<void> refresh(String workId) => _store.answer(() {});
 }
 
 class FixtureLibraryRepository implements LibraryRepository {

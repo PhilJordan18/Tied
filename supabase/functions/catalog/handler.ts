@@ -1,18 +1,34 @@
-// Catalog access layer, slice 1 of #32: a server-side proxy to TMDB that
-// stores nothing. Contract: docs/catalog/access-layer.md.
+// Catalog access layer of #32. Slice 1: a server-side proxy to TMDB that
+// stores nothing. Slice 2: `import`, which turns a title into Tied rows.
+// Contract: docs/catalog/access-layer.md.
 
-export type Deps = {
-  fetch: typeof fetch;
-  token: string | undefined;
+import {
+  type Code,
+  Failure,
+  STATUS,
+  type Upstream,
+  upstream,
+} from "../_catalog/tmdb.ts";
+import { importRef, type Ref, type Rpc } from "../_catalog/import.ts";
+export { UPSTREAM_TIMEOUT_MS } from "../_catalog/tmdb.ts";
+
+export type Deps = Upstream & {
   log?: (line: string) => void;
-  /** Tests only; the default is the budget agreed on #76. */
-  timeoutMs?: number;
+  /** SQL calls with the service role; `import` is refused without it. */
+  rpc?: Rpc;
+  /** Tests only. */
+  now?: () => Date;
+  importBudgetMs?: number;
 };
 
-const TMDB = "https://api.themoviedb.org/3";
+/** The whole `import` answers within 5 s on the server, so the client's 8 s
+ * still leaves room for one retry (plan §2). */
+export const IMPORT_BUDGET_MS = 5000;
+/** An airing work opened from Tied is read again after a day (plan §4). */
+const AIRING_REFRESH_MS = 24 * 3600 * 1000;
+const MAX_BODY = 1024;
+
 const IMAGES = "https://image.tmdb.org/t/p/w342";
-// Agreed with #76: one attempt, the client owns retries within its 8 s budget.
-export const UPSTREAM_TIMEOUT_MS = 2500;
 // Title languages, not countries: TMDB has no fr-CA titles and falls back to
 // the original (observed 2026-12-22). Country belongs to availability (#35).
 const LANGUAGES = new Set(["en-US", "fr-FR"]);
@@ -29,36 +45,11 @@ export const ATTRIBUTION = {
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type",
   "Access-Control-Expose-Headers": "retry-after",
 };
-
-type Code =
-  | "invalid_request"
-  | "unauthenticated"
-  | "not_found"
-  | "quota_exceeded"
-  | "upstream_unavailable"
-  | "upstream_timeout"
-  | "misconfigured";
-
-const STATUS: Record<Code, number> = {
-  invalid_request: 400,
-  unauthenticated: 401,
-  not_found: 404,
-  quota_exceeded: 429,
-  upstream_unavailable: 503,
-  upstream_timeout: 504,
-  misconfigured: 500,
-};
-
-class Failure extends Error {
-  constructor(readonly code: Code, readonly retryAfter?: string) {
-    super(code);
-  }
-}
 
 function json(body: unknown, status: number, extra: HeadersInit = {}) {
   return new Response(JSON.stringify(body), {
@@ -147,43 +138,6 @@ function upstreamPath(o: Op): string {
   }
 }
 
-async function upstream(deps: Deps, path: string) {
-  // One deadline for the headers and the body (#76 budget).
-  const signal = AbortSignal.timeout(deps.timeoutMs ?? UPSTREAM_TIMEOUT_MS);
-  try {
-    const res = await deps.fetch(TMDB + path, {
-      headers: {
-        Authorization: `Bearer ${deps.token}`,
-        Accept: "application/json",
-      },
-      signal,
-      // Never let the bearer token follow a redirect.
-      redirect: "error",
-    });
-    if (res.status === 404) throw new Failure("not_found");
-    if (res.status === 429) {
-      const after = res.headers.get("retry-after") ?? "";
-      throw new Failure(
-        "quota_exceeded",
-        /^\d{1,6}$/.test(after) ? after : undefined,
-      );
-    }
-    if (!res.ok) throw new Failure("upstream_unavailable");
-    const maxAge = Number(
-      /max-age=(\d+)/.exec(res.headers.get("cache-control") ?? "")?.[1] ?? 0,
-    );
-    return { body: await res.json(), maxAge };
-  } catch (e) {
-    if (e instanceof Failure) throw e;
-    const name = (e as Error)?.name;
-    throw new Failure(
-      name === "TimeoutError" || name === "AbortError" || signal.aborted
-        ? "upstream_timeout"
-        : "upstream_unavailable",
-    );
-  }
-}
-
 // TMDB ids are opaque and provisional (QA condition 5): never a Tied id.
 const ref = (kind: string, id: unknown) => ({
   provider: "tmdb",
@@ -264,6 +218,73 @@ export function project(o: Op, b: Json) {
   }
 }
 
+type Import = { by: "ref"; ref: Ref } | { by: "work"; workId: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** `{ "ref": { "provider": "tmdb", "kind", "id" } }` or `{ "work_id" }`,
+ * nothing else. */
+export function parseImport(text: string): Import {
+  if (text.length > MAX_BODY) throw new Failure("invalid_request");
+  let b: Record<string, unknown>;
+  try {
+    b = JSON.parse(text);
+  } catch {
+    throw new Failure("invalid_request");
+  }
+  const keys = b && typeof b === "object" ? Object.keys(b) : [];
+  if (keys.length !== 1) throw new Failure("invalid_request");
+  if (keys[0] === "work_id") {
+    if (typeof b.work_id !== "string" || !UUID.test(b.work_id)) {
+      throw new Failure("invalid_request");
+    }
+    return { by: "work", workId: b.work_id };
+  }
+  // deno-lint-ignore no-explicit-any
+  const r = b.ref as any;
+  if (
+    keys[0] !== "ref" || !r || typeof r !== "object" ||
+    Object.keys(r).length !== 3 || r.provider !== "tmdb" ||
+    (r.kind !== "tv" && r.kind !== "movie") ||
+    typeof r.id !== "string" || !/^[1-9][0-9]{0,9}$/.test(r.id)
+  ) {
+    throw new Failure("invalid_request");
+  }
+  return { by: "ref", ref: { kind: r.kind, id: r.id } };
+}
+
+async function runImport(deps: Deps & { rpc: Rpc }, o: Import) {
+  const now = deps.now?.() ?? new Date();
+  if (o.by === "ref") return await importRef(deps, o.ref, now);
+  // By Tied work id: the reference is read on the server, since clients
+  // cannot read mappings (plan §6.1).
+  let row;
+  try {
+    const r = await deps.rpc("catalog_work_ref", { work_id: o.workId });
+    row = Array.isArray(r) ? r[0] : r;
+  } catch {
+    throw new Failure("upstream_unavailable");
+  }
+  const kind = row?.external_kind ?? row?.kind;
+  const fresh = Date.parse(row?.fetched_at) > now.getTime() - AIRING_REFRESH_MS;
+  // Purged, finished or read today: the stored work is what there is.
+  if (
+    !row || row.airing !== true || fresh ||
+    (kind !== "tv" && kind !== "movie") || typeof row.external_id !== "string"
+  ) {
+    return { work_id: o.workId, created: false };
+  }
+  return await importRef(deps, { kind, id: row.external_id }, now);
+}
+
+function withinBudget<T>(ms: number, work: Promise<T>): Promise<T> {
+  let timer: number | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Failure("upstream_timeout")), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 export function createHandler(deps: Deps) {
   const log = deps.log ?? ((line: string) => console.log(line));
   return async (req: Request): Promise<Response> => {
@@ -272,8 +293,27 @@ export function createHandler(deps: Deps) {
     }
     let op = "-";
     try {
-      if (req.method !== "GET") throw new Failure("invalid_request");
+      if (req.method !== "GET" && req.method !== "POST") {
+        throw new Failure("invalid_request");
+      }
       if (!isAuthenticated(req)) throw new Failure("unauthenticated");
+      if (req.method === "POST") {
+        op = "import";
+        if (new URL(req.url).searchParams.get("op") !== "import") {
+          throw new Failure("invalid_request");
+        }
+        const o = parseImport(await req.text());
+        if (!deps.token || !deps.rpc) throw new Failure("misconfigured");
+        const rpc = deps.rpc;
+        const r = await withinBudget(
+          deps.importBudgetMs ?? IMPORT_BUDGET_MS,
+          runImport({ ...deps, rpc }, o),
+        );
+        log(`catalog import 200`);
+        return json({ data: { work_id: r.work_id, created: r.created } }, 200, {
+          "Cache-Control": "no-store",
+        });
+      }
       const o = parse(new URL(req.url));
       op = o.op;
       if (!deps.token) throw new Failure("misconfigured");

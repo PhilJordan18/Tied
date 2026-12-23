@@ -1,0 +1,190 @@
+// `catalog-maintenance` (#32 slice 2): mocked TMDB and SQL, counted. No
+// network, no real secret.
+import { createMaintenance, HEADER } from "./handler.ts";
+import { DbRefusal, type Rpc } from "../_catalog/import.ts";
+
+const TOKEN = "test-token-6f1d2c9a";
+const SECRET = "s".repeat(16) + "-maintenance-secret-test-0123456789";
+const NOW = new Date("2026-12-23T16:00:00Z");
+
+function eq(actual: unknown, expected: unknown, what = "") {
+  const a = JSON.stringify(actual), e = JSON.stringify(expected);
+  if (a !== e) throw new Error(`${what}\n  actual:   ${a}\n  expected: ${e}`);
+}
+
+function jwt(claims: Record<string, unknown>) {
+  const b64 = (o: unknown) =>
+    btoa(JSON.stringify(o)).replace(/=+$/, "").replace(/\+/g, "-").replace(
+      /\//g,
+      "_",
+    );
+  return `Bearer ${b64({ alg: "HS256" })}.${b64(claims)}.c2ln`;
+}
+const EXP = Math.floor(Date.now() / 1000) + 3600;
+
+// deno-lint-ignore no-explicit-any
+type Json = any;
+
+const film = (id: number) => ({
+  id,
+  title: `Film ${id}`,
+  release_date: "2018-09-01",
+  runtime: 100,
+  translations: { translations: [] },
+});
+
+const due = (n: number) => ({
+  work_id: `00000000-0000-4000-8000-00000000000${n}`,
+  provider: "tmdb",
+  external_kind: "movie",
+  external_id: String(400000 + n),
+  refresh_due_at: "2026-12-01T00:00:00Z",
+});
+
+function setup(
+  opts: {
+    secret?: string;
+    importReply?: (payload: Json) => Promise<Json>;
+    tmdb404?: string;
+  } = {},
+) {
+  const order: string[] = [];
+  const sql: Array<{ fn: string; args: Json }> = [];
+  const tmdbCalls: string[] = [];
+  const logs: string[] = [];
+  const rpc: Rpc = (fn, args) => {
+    order.push(fn);
+    sql.push({ fn, args });
+    switch (fn) {
+      case "catalog_due_works":
+        return Promise.resolve([due(1), due(2), due(3)]);
+      case "catalog_import_work":
+        return opts.importReply?.(args.payload) ??
+          Promise.resolve({ work_id: "w", created: false });
+      case "catalog_purge_expired":
+        return Promise.resolve(2);
+      default:
+        return Promise.resolve(null);
+    }
+  };
+  const handler = createMaintenance({
+    token: TOKEN,
+    secret: opts.secret ?? SECRET,
+    rpc,
+    log: (l) => logs.push(l),
+    now: () => NOW,
+    fetch: ((input: string) => {
+      tmdbCalls.push(input);
+      const id = /\/movie\/(\d+)/.exec(input)?.[1] ?? "";
+      return Promise.resolve(
+        id === opts.tmdb404
+          ? new Response("{}", { status: 404 })
+          : new Response(JSON.stringify(film(Number(id))), { status: 200 }),
+      );
+    }) as unknown as typeof fetch,
+  });
+  const call = (headers: Record<string, string>, method = "POST") =>
+    handler(
+      new Request("http://local/catalog-maintenance", { method, headers }),
+    );
+  return { order, sql, tmdbCalls, logs, call };
+}
+
+Deno.test("refused before any work without the exact secret header", async () => {
+  const t = setup();
+  for (
+    const headers of [
+      {},
+      { authorization: jwt({ role: "authenticated", sub: "u1", exp: EXP }) },
+      { authorization: jwt({ role: "anon", exp: EXP }) },
+      { authorization: jwt({ role: "service_role", exp: EXP }) },
+      { [HEADER]: "" },
+      { [HEADER]: SECRET.slice(0, -1) },
+      { [HEADER]: SECRET + "x" },
+    ]
+  ) {
+    const res = await t.call(headers);
+    eq(res.status, 401, JSON.stringify(headers).slice(0, 40));
+    eq(await res.json(), { error: { code: "unauthenticated" } });
+  }
+  eq(t.sql.length + t.tmdbCalls.length, 0, "no work done");
+});
+
+Deno.test("a short or missing configured secret refuses everyone", async () => {
+  for (const secret of ["", "too-short"]) {
+    const t = setup({ secret });
+    eq((await t.call({ [HEADER]: secret })).status, 401);
+    eq(t.sql.length, 0);
+    eq(t.logs, ["catalog-maintenance misconfigured"]);
+  }
+});
+
+Deno.test("refresh first, then purge; answers counts and Tied ids only", async () => {
+  const t = setup();
+  const res = await t.call({ [HEADER]: SECRET });
+  eq(res.status, 200);
+  eq(await res.json(), { data: { refreshed: 3, issues: [], purged: 2 } });
+  eq(t.order, [
+    "catalog_due_works",
+    "catalog_import_work",
+    "catalog_import_work",
+    "catalog_import_work",
+    "catalog_purge_expired",
+  ]);
+  eq(t.sql[0].args, { limit: 25 });
+  eq(t.tmdbCalls.length, 3);
+});
+
+Deno.test("a stopped refresh is recorded in a second call, and the others go on", async () => {
+  const t = setup({
+    tmdb404: "400002",
+    importReply: (p) =>
+      p.external_id === "400003"
+        ? Promise.reject(new DbRefusal("catalog_renumbered"))
+        : Promise.resolve({ work_id: "w", created: false }),
+  });
+  const res = await t.call({ [HEADER]: SECRET });
+  const body = await res.json();
+  eq(body.data.refreshed, 1);
+  eq(body.data.issues, [
+    { work_id: due(2).work_id, reason: "not_found" },
+    { work_id: due(3).work_id, reason: "renumbered" },
+  ]);
+  eq(
+    t.sql.filter((c) => c.fn === "catalog_record_issue").map((c) => c.args),
+    [
+      {
+        work_id: due(2).work_id,
+        reason: "not_found",
+        refresh_due_at: "2026-12-01T00:00:00Z",
+      },
+      {
+        work_id: due(3).work_id,
+        reason: "renumbered",
+        refresh_due_at: "2026-12-01T00:00:00Z",
+      },
+    ],
+  );
+  eq(t.order.at(-1), "catalog_purge_expired", "the purge still runs");
+});
+
+Deno.test("a locked work with a different structure is reported", async () => {
+  const t = setup({
+    importReply: () =>
+      Promise.resolve({ work_id: "w", created: false, locked_difference: true }),
+  });
+  const body = await (await t.call({ [HEADER]: SECRET })).json();
+  eq(body.data.issues.length, 3);
+  eq(body.data.issues[0].reason, "locked_difference");
+  eq(t.sql.some((c) => c.fn === "catalog_record_issue"), false);
+});
+
+Deno.test("no secret, token or TMDB value in the answer or the log", async () => {
+  const t = setup();
+  const text = await (await t.call({ [HEADER]: SECRET })).text();
+  const all = text + t.logs.join("\n");
+  for (const s of [SECRET, TOKEN, "400001", "Film 400001"]) {
+    eq(all.includes(s), false, s);
+  }
+  eq(t.logs, ["catalog-maintenance due=3 refreshed=3 issues=0 purged=2"]);
+});
