@@ -24,6 +24,11 @@ const title = (v: unknown) => {
   const t = str(v)?.trim();
   return t && t.length <= MAX_TITLE ? t : null;
 };
+/** Same pattern as the SQL check: a poster is a file name, never an address. */
+const poster = (v: unknown) => {
+  const p = str(v);
+  return p && /^\/[A-Za-z0-9._-]{1,100}$/.test(p) ? p : null;
+};
 const int = (v: unknown) => (Number.isInteger(v) ? v as number : null);
 
 /** Reads a title in as few requests as possible (plan §2). */
@@ -135,7 +140,7 @@ export function toPayload(
         title_fr: frenchTitle(work, "title"),
         original_title: title(work?.original_title),
         first_date: work.release_date,
-        poster_path: str(work?.poster_path),
+        poster_path: poster(work?.poster_path),
         airing: false,
       },
       segments: [],
@@ -231,7 +236,7 @@ export function toPayload(
       title_fr: frenchTitle(work, "name"),
       original_title: title(work?.original_name),
       first_date: str(work?.first_air_date),
-      poster_path: str(work?.poster_path),
+      poster_path: poster(work?.poster_path),
       airing: work?.in_production === true ||
         !["Ended", "Canceled"].includes(work?.status),
     },

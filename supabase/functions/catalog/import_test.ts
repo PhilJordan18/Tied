@@ -633,3 +633,28 @@ Deno.test("titles are trimmed; a blank or over-long one is no title", () => {
   eq(p.work.original_title, "86 original");
   eq(p.work.title_fr, null, "an over-long French title is no title");
 });
+
+Deno.test("a poster path outside the SQL pattern is no poster", () => {
+  const p = (path: unknown) => {
+    const w = eightySix();
+    w.poster_path = path;
+    return toPayload(
+      { kind: "tv", id: "100001" },
+      w,
+      new Map([[1, w["season/1"]]]),
+      NOW,
+    ).work.poster_path;
+  };
+  eq(p("/abc_D-1.jpg"), "/abc_D-1.jpg");
+  for (
+    const bad of [
+      "https://x.test/a.jpg",
+      "/a/b.jpg",
+      "/a b.jpg",
+      "/" + "x".repeat(101),
+      7,
+    ]
+  ) {
+    eq(p(bad), null, String(bad));
+  }
+});
