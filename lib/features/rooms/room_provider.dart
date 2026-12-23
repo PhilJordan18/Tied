@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/data_errors.dart';
 import '../../data/invitations_repository.dart';
+import '../../data/join_requests_repository.dart';
 import '../../data/repository_providers.dart';
 import '../../data/rooms_repository.dart';
 
@@ -44,6 +45,15 @@ final roomProvider = FutureProvider.autoDispose.family<RoomView?, String>(
   // No hidden retry: the page shows the error and its own Retry button.
   retry: (_, _) => null,
 );
+
+/// Who asks to join a room, for its creator (#17). After a failed read it keeps
+/// its last answer.
+final joinRequestsProvider = FutureProvider.autoDispose
+    .family<List<JoinRequest>, String>(
+      (ref, roomId) =>
+          ref.watch(joinRequestsRepositoryProvider).waiting(roomId),
+      retry: (_, _) => null,
+    );
 
 /// The newest link of a room, for its creator. After a failed read it keeps its
 /// last answer, which may be wrong by then: check `hasError` before `value`.

@@ -1,6 +1,7 @@
 import '../catalog_repository.dart';
 import '../data_errors.dart';
 import '../invitations_repository.dart';
+import '../join_requests_repository.dart';
 import '../library_repository.dart';
 import '../rooms_repository.dart';
 import '../sessions_repository.dart';
@@ -29,6 +30,7 @@ class FixtureStore {
   final List<FixtureRoom> rooms = [...Fx.rooms];
   final Map<String, Room> _roomsByKey = {};
   final List<({String roomId, Invitation invitation})> _invitations = [];
+  final List<({String id, String roomId, String memberId})> _joinRequests = [];
   final List<WatchSession> sessions = [...Fx.sessions];
   final List<Viewing> viewings = [...Fx.viewings];
   final Map<String, WatchSession> _sessionsByKey = {};
@@ -98,6 +100,7 @@ class FixtureStore {
     room(roomId);
     final last = newestInvitation(roomId);
     if (last != null) revokeInvitation(last.id);
+    _joinRequests.removeWhere((request) => request.roomId == roomId);
     final number = _invitations.length + 1;
     final invitation = Invitation(
       id: 'fx-invitation-$number',
@@ -105,6 +108,15 @@ class FixtureStore {
       state: InvitationState.live,
     );
     _invitations.add((roomId: roomId, invitation: invitation));
+    // Nobody else uses the sample data: these two ask at once.
+    for (final id in const [Fx.noah, Fx.sami]) {
+      if (memberIds(roomId).contains(id)) continue;
+      _joinRequests.add((
+        id: 'fx-request-$number-$id',
+        roomId: roomId,
+        memberId: id,
+      ));
+    }
     return NewInvitation(
       id: invitation.id,
       token: 'fx-token-$number',
@@ -122,6 +134,7 @@ class FixtureStore {
     if (at < 0) throw DataNotFoundError('invitation', id);
     final (:roomId, :invitation) = _invitations[at];
     if (!invitation.live) return invitation;
+    _joinRequests.removeWhere((request) => request.roomId == roomId);
     final ended = Invitation(
       id: id,
       expiresAt: invitation.expiresAt,
@@ -129,6 +142,29 @@ class FixtureStore {
     );
     _invitations[at] = (roomId: roomId, invitation: ended);
     return ended;
+  }
+
+  List<JoinRequest> joinRequests(String roomId) {
+    room(roomId);
+    return [
+      for (final request in _joinRequests)
+        if (request.roomId == roomId)
+          JoinRequest(id: request.id, displayName: Fx.names[request.memberId]!),
+    ];
+  }
+
+  void answerJoin(String id, {required bool accept}) {
+    final at = _joinRequests.indexWhere((request) => request.id == id);
+    if (at < 0) throw const JoinAnswerRefused(JoinRefusal.closed);
+    final (id: _, :roomId, :memberId) = _joinRequests.removeAt(at);
+    if (!accept) return;
+    final entry = _entry(roomId);
+    // A new list: the sample one is shared.
+    rooms[rooms.indexOf(entry)] = (
+      room: entry.room,
+      memberIds: [...entry.memberIds, memberId],
+      since: entry.since,
+    );
   }
 
   Iterable<WatchSession> sessionsOf(String roomId, String titleId) =>

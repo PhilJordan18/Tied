@@ -1,5 +1,6 @@
 import '../catalog_repository.dart';
 import '../invitations_repository.dart';
+import '../join_requests_repository.dart';
 import '../library_repository.dart';
 import '../playlist_repository.dart';
 import '../profile_repository.dart';
@@ -139,6 +140,20 @@ class FixtureInvitationsRepository implements InvitationsRepository {
   @override
   Future<Invitation> revoke(String invitationId) =>
       _store.answer(() => _store.revokeInvitation(invitationId));
+}
+
+class FixtureJoinRequestsRepository implements JoinRequestsRepository {
+  const FixtureJoinRequestsRepository(this._store);
+
+  final FixtureStore _store;
+
+  @override
+  Future<List<JoinRequest>> waiting(String roomId) =>
+      _store.answer(() => _store.joinRequests(roomId));
+
+  @override
+  Future<void> answer(JoinRequest request, {required bool accept}) =>
+      _store.answer(() => _store.answerJoin(request.id, accept: accept));
 }
 
 class FixturePlaylistRepository implements PlaylistRepository {

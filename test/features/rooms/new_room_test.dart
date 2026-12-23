@@ -43,6 +43,7 @@ Future<MemorySessionGate> _open(
     overrides: [
       roomsRepositoryProvider.overrideWithValue(server),
       invitationsRepositoryProvider.overrideWithValue(server),
+      joinRequestsRepositoryProvider.overrideWithValue(server),
       roomTitlesAvailableProvider.overrideWithValue(false),
     ],
   );

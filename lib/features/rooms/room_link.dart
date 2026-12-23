@@ -16,7 +16,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
-import 'link_sheet.dart';
+import 'confirm_sheet.dart';
 import 'room_provider.dart';
 
 /// Opens the share sheet of the phone. Null where there is none: the page
@@ -73,7 +73,12 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: checkLink);
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        checkLink();
+        readRequests();
+      },
+    );
   }
 
   @override
@@ -109,6 +114,21 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   Future<Invitation?> _readNewest() =>
       ref.refresh(newestInvitationProvider(roomId).future);
 
+  /// Reads again who asks to join: a link takes its requests with it.
+  void readRequests() => ref.invalidate(joinRequestsProvider(roomId));
+
+  /// How many requests would close, or null when nobody knows.
+  Future<int?> _countWaiting() async {
+    try {
+      final waiting = await ref
+          .read(joinRequestsRepositoryProvider)
+          .waiting(roomId);
+      return waiting.length;
+    } on Object {
+      return null; // The sheet says so; the person decides.
+    }
+  }
+
   Future<void> createLink() async {
     if (_busy) return;
     _busy = true;
@@ -126,12 +146,19 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         debugPrint('$error');
         throw error;
       }
+      final count = _countWaiting();
       final newest = await _readNewest();
+      final waiting = await count;
       if (!mounted) return;
       before = newest?.id;
-      if (works(newest)) {
+      if (works(newest) || waiting != 0) {
         setState(() => creatingLink = false);
-        final sure = await askToEndLink(context, replace: true);
+        final sure = await askToEndLink(
+          context,
+          replace: true,
+          live: works(newest),
+          waiting: waiting,
+        );
         if (!sure || !mounted) return;
         setState(() => creatingLink = true);
       }
@@ -152,6 +179,7 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     } finally {
       _busy = false;
       if (mounted) {
+        readRequests();
         setState(() => creatingLink = false);
         // Working, the button could not keep the focus.
         if (link == null || linkEnded) _focus(createLinkFocus);
@@ -224,6 +252,7 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       link = null;
       linkProblem = null;
     });
+    readRequests();
     _focus(createLinkFocus);
   }
 
@@ -237,11 +266,18 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     });
     try {
       // Another device may have replaced the link of the page.
+      final count = _countWaiting();
       final newest = await _readNewest();
+      final waiting = await count;
       if (!mounted) return;
       setState(() => checkingLink = false);
       if (!works(newest)) return _focus(createLinkFocus);
-      final sure = await askToEndLink(context, replace: false);
+      final sure = await askToEndLink(
+        context,
+        replace: false,
+        live: true,
+        waiting: waiting,
+      );
       if (!mounted) return;
       if (!sure) return _focus(endLinkFocus);
       setState(() => endingLink = true);
@@ -271,7 +307,10 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       _lookIfEnded(_turn).ignore();
     } finally {
       _busy = false;
-      if (mounted) setState(() => checkingLink = endingLink = false);
+      if (mounted) {
+        readRequests();
+        setState(() => checkingLink = endingLink = false);
+      }
     }
   }
 

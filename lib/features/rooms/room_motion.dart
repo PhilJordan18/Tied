@@ -108,7 +108,8 @@ class NewRoomMotion extends _RibbonMotion {
 }
 
 /// The knot of a room: the ribbon of its creator, and one strand for each
-/// other member. While its link is live, one more place lies open (#16).
+/// other member. While its link is live, one more place lies open (#16);
+/// someone who asks holds it by a strand that is not tied yet (#17).
 class RoomMotion extends _RibbonMotion {
   RoomMotion(super.vsync);
 
@@ -117,24 +118,51 @@ class RoomMotion extends _RibbonMotion {
 
   late final AnimationController _tied = _number();
   late final AnimationController _open = _number();
+  late final AnimationController _asking = _number();
+  late final AnimationController _slots = _number();
+  int? _count;
   int _others = 0;
+  String _asker = '';
+  bool _tying = false;
 
   /// [open] is how far the free place reaches: all the way for a live link.
-  void show({required int others, required double open}) {
+  /// [asker] is the initial of the first person who asks, or null.
+  void show({required int others, required double open, String? asker}) {
+    final before = _count;
+    _count = others;
     _others = math.min(others, mostStrands);
+    // The strand that was tied is now the one of a member.
+    if (before != null && others > before) _asking.value = _goals[_asking] = 0;
+    if (others != before) _tying = false;
+    final slots = math.max(1, _others + (asker != null || open > 0 ? 1 : 0));
+    if (before == null) {
+      _slots.value = _goals[_slots] = slots.toDouble();
+    } else if (!_tying) {
+      _to(_slots, slots.toDouble(), 900);
+    }
     _to(_tied, _others == 0 ? 0 : 1, 1400);
     _to(_open, open, 900);
+    if (_tying) return;
+    if (asker != null) _asker = asker;
+    _to(_asking, asker == null ? 0 : 0.3, 900);
+  }
+
+  /// The person called [asker] is accepted. Ends when their strand is tied; it
+  /// stays so until the room has one more member.
+  Future<void> tie(String asker) {
+    _tying = true;
+    _asker = asker;
+    return _to(_asking, 1, 900);
   }
 
   @override
-  KnotPose get value {
-    final open = _open.value.clamp(0.0, 1.0);
-    return KnotPose(
-      vertical: _tied.value.clamp(0, 1),
-      people: _others,
-      slots: math.max(1, _others + open),
-      open: open,
-      shift: _shift,
-    );
-  }
+  KnotPose get value => KnotPose(
+    vertical: _tied.value.clamp(0, 1),
+    people: _others,
+    slots: math.max(1, _slots.value),
+    open: _open.value.clamp(0, 1),
+    asking: _asking.value.clamp(0, 1),
+    asker: _asker,
+    shift: _shift,
+  );
 }

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/config/data_source.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
+import 'package:tied/data/join_requests_repository.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/rooms_repository.dart';
 
@@ -48,5 +49,32 @@ void main() {
       playlists.playlist('fx-room-none'),
       throwsA(isA<DataNotFoundError>()),
     );
+  });
+
+  test('a new link brings requests; answering and ending close them', () async {
+    final container = containerOn(DataSource.fixtures);
+    final rooms = container.read(roomsRepositoryProvider);
+    final links = container.read(invitationsRepositoryProvider);
+    final requests = container.read(joinRequestsRepositoryProvider);
+    Future<List<String>> names() async => [
+      for (final request in await requests.waiting(Fx.nousDeux))
+        request.displayName,
+    ];
+    expect(await names(), isEmpty);
+    await links.create(Fx.nousDeux);
+    expect(await names(), ['Noah', 'Sami']);
+    final noah = (await requests.waiting(Fx.nousDeux)).first;
+    await requests.answer(noah, accept: true);
+    expect((await rooms.members(Fx.nousDeux)).last.displayName, 'Noah');
+    expect(await names(), ['Sami']);
+    await expectLater(
+      requests.answer(noah, accept: true),
+      throwsA(isA<JoinAnswerRefused>()),
+    );
+    final link = await links.create(Fx.nousDeux);
+    expect(await names(), ['Sami'], reason: 'Noah is a member');
+    await links.revoke(link.id);
+    expect(await names(), isEmpty);
+    expect(Fx.rooms.last.memberIds, hasLength(2), reason: 'the sample stays');
   });
 }
