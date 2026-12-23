@@ -148,6 +148,17 @@ class FixtureJoinRequestsRepository implements JoinRequestsRepository {
   final FixtureStore _store;
 
   @override
+  Future<InvitationPreview> preview(String token) =>
+      _store.answer(() => _store.previewInvitation(token));
+
+  @override
+  Future<String?> ask(String token) =>
+      _store.answer(() => _store.askToJoin(token));
+
+  @override
+  Future<List<MyJoinRequest>> mine() => _store.answer(_store.myJoinRequests);
+
+  @override
   Future<List<JoinRequest>> waiting(String roomId) =>
       _store.answer(() => _store.joinRequests(roomId));
 

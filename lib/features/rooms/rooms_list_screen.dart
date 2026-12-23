@@ -1,13 +1,18 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/app_links.dart' show invitationTokenIn;
 import '../../app/screens/placeholder_screen.dart' show PageHeading;
+import '../../components/dashed_border.dart';
 import '../../components/episode_range_label.dart';
 import '../../components/member_avatars.dart';
 import '../../components/state_views.dart';
 import '../../components/title_row.dart';
+import '../../data/join_requests_repository.dart';
 import '../../data/repository_providers.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
 import 'room_provider.dart';
@@ -20,11 +25,19 @@ class RoomsListScreen extends ConsumerStatefulWidget {
     required this.onHome,
     required this.onRoom,
     required this.onCreate,
+    required this.onRequest,
+    required this.onInvitation,
   });
 
   final VoidCallback onHome;
   final ValueChanged<String> onRoom;
   final VoidCallback onCreate;
+
+  /// Opens a request that waits (#17).
+  final ValueChanged<String> onRequest;
+
+  /// Opens the invitation of the link that was pasted, by its token.
+  final ValueChanged<String> onInvitation;
 
   @override
   ConsumerState<RoomsListScreen> createState() => _RoomsListScreenState();
@@ -32,12 +45,15 @@ class RoomsListScreen extends ConsumerStatefulWidget {
 
 class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
   late final AppLifecycleListener _lifecycle;
+  bool _nothingToPaste = false;
 
   @override
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
-      onResume: () => ref.invalidate(joinRequestsProvider),
+      onResume: () => ref
+        ..invalidate(joinRequestsProvider)
+        ..invalidate(myJoinRequestsProvider),
     );
   }
 
@@ -50,6 +66,7 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
   Future<void> _refresh() async {
     ref
       ..invalidate(joinRequestsProvider)
+      ..invalidate(myJoinRequestsProvider)
       ..invalidate(roomsListProvider);
     try {
       await ref.read(roomsListProvider.future);
@@ -58,9 +75,32 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
     }
   }
 
+  Future<void> _paste() async {
+    String? token;
+    try {
+      final copied = await Clipboard.getData(Clipboard.kTextPlain);
+      token = invitationTokenIn(copied?.text ?? '');
+    } on Object {
+      // Refused by the person or the browser: the same as nothing copied.
+    }
+    if (!mounted) return;
+    setState(() => _nothingToPaste = token == null);
+    if (token != null) widget.onInvitation(token);
+  }
+
   @override
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context);
+    final mine = ref.watch(myJoinRequestsProvider);
+    final waiting = mine.value ?? const <MyJoinRequest>[];
+    // One that no longer waits may have become a room.
+    ref.listen(myJoinRequestsProvider, (before, now) {
+      if (now.isLoading || now.hasError) return;
+      final still = {for (final request in now.requireValue) request.id};
+      if ((before?.value ?? const []).any((one) => !still.contains(one.id))) {
+        ref.invalidate(roomsListProvider);
+      }
+    });
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
@@ -76,15 +116,26 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
             leaveLabel: labels.shellNotFoundAction,
             onLeave: widget.onHome,
             errorTitle: labels.roomsLoadError,
-            isEmpty: (rooms) => rooms.isEmpty,
-            empty: StateCard.empty(
-              title: labels.roomsEmptyTitle,
-              message: labels.roomsEmptyBody,
-              actionLabel: labels.roomCreate,
-              onAction: widget.onCreate,
-            ),
             builder: (rooms) => Column(
               children: [
+                if (mine.hasError)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: TiedSpacing.md),
+                    child: StateCard(
+                      title: labels.waitLoadError,
+                      message: failureText(labels, mine.error!),
+                      actionLabel: labels.loadErrorRetry,
+                      onAction: () => ref.invalidate(myJoinRequestsProvider),
+                    ),
+                  ),
+                for (final request in waiting)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: TiedSpacing.md),
+                    child: _WaitingCard(
+                      request: request,
+                      onTap: () => widget.onRequest(request.id),
+                    ),
+                  ),
                 for (final room in rooms)
                   Padding(
                     padding: const EdgeInsets.only(bottom: TiedSpacing.md),
@@ -93,20 +144,93 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
                       onTap: () => widget.onRoom(room.id),
                     ),
                   ),
+                if (rooms.isEmpty && waiting.isEmpty && mine.hasValue)
+                  StateCard.empty(
+                    title: labels.roomsEmptyTitle,
+                    message: labels.roomsEmptyBody,
+                    actionLabel: labels.roomCreate,
+                    onAction: widget.onCreate,
+                  )
+                else
+                  SizedBox(
+                    width: double.infinity,
+                    child: TiedFocusRing(
+                      child: OutlinedButton(
+                        key: const ValueKey('rooms-create'),
+                        onPressed: widget.onCreate,
+                        child: Text(labels.roomCreate),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: TiedSpacing.md),
                 SizedBox(
                   width: double.infinity,
                   child: TiedFocusRing(
                     child: OutlinedButton(
-                      key: const ValueKey('rooms-create'),
-                      onPressed: widget.onCreate,
-                      child: Text(labels.roomCreate),
+                      key: const ValueKey('rooms-paste'),
+                      onPressed: _paste,
+                      child: Text(labels.pasteLink),
                     ),
                   ),
                 ),
+                if (_nothingToPaste) ...[
+                  const SizedBox(height: TiedSpacing.md),
+                  StateCard(title: labels.pasteLinkNone),
+                ],
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A room the person asked to join: not theirs yet, so only an outline.
+class _WaitingCard extends StatelessWidget {
+  const _WaitingCard({required this.request, required this.onTap});
+
+  final MyJoinRequest request;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return TiedFocusRing(
+      radius: TiedRadii.card,
+      child: MergeSemantics(
+        key: ValueKey('request-card-${request.id}'),
+        child: DashedBorder(
+          color: theme.colorScheme.onSurfaceVariant,
+          radius: TiedRadii.card,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(TiedRadii.card),
+              onTap: onTap,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(TiedSpacing.lg),
+                child: Semantics(
+                  button: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(request.roomName, style: theme.textTheme.titleLarge),
+                      const SizedBox(height: TiedSpacing.xs),
+                      Text(
+                        AppLocalizations.of(context).roomsWaiting,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

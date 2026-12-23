@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +10,9 @@ import '../../components/tied_knot.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
+
+/// Pulling the knot down: by which share of its height, then letting go.
+typedef KnotPull = ({ValueChanged<double> onMove, VoidCallback onEnd});
 
 /// Places a [form] next to Tied's knot (#14): on its right with room for two
 /// panes, under it otherwise.
@@ -20,10 +24,14 @@ class SignInLayout extends StatelessWidget {
     required this.form,
     required this.knot,
     this.back,
+    this.pull,
   });
 
   /// In the corner of the knot instead of the name of the app.
   final Widget? back;
+
+  /// A second way to do what a button of the [form] does, never the only one.
+  final KnotPull? pull;
 
   final Widget form;
   final ValueListenable<KnotPose> knot;
@@ -51,6 +59,7 @@ class SignInLayout extends StatelessWidget {
                   child: _Brand(
                     knot: knot,
                     back: back,
+                    pull: pull,
                     left: math.max(TiedSpacing.xl * 2, safe.left),
                     top: TiedSpacing.xl * 2,
                   ),
@@ -73,38 +82,52 @@ class SignInLayout extends StatelessWidget {
         return _FillScroll(
           height: constraints.maxHeight,
           padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              // Takes what the form leaves: it shrinks for the keyboard.
-              Expanded(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: 160 + safe.top,
-                    minWidth: double.infinity,
-                  ),
-                  // Under the status bar, and light in every mode.
-                  child: AnnotatedRegion<SystemUiOverlayStyle>(
-                    value: SystemUiOverlayStyle.dark,
-                    child: _Brand(
-                      knot: knot,
-                      back: back,
-                      left: math.max(TiedSpacing.xl, safe.left),
-                      top: TiedSpacing.xl,
-                      statusBar: safe.top,
+          // For the `Expanded`. It measures the form at the width of its
+          // parent, so the form must fill it: a `SizedBox` would not do.
+          child: IntrinsicHeight(
+            child: Column(
+              children: [
+                // Takes what the form leaves: it shrinks for the keyboard.
+                Expanded(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: 160 + safe.top,
+                      minWidth: double.infinity,
+                    ),
+                    // Under the status bar, and light in every mode.
+                    child: AnnotatedRegion<SystemUiOverlayStyle>(
+                      value: SystemUiOverlayStyle.dark,
+                      child: _Brand(
+                        knot: knot,
+                        back: back,
+                        pull: pull,
+                        left: math.max(TiedSpacing.xl, safe.left),
+                        top: TiedSpacing.xl,
+                        statusBar: safe.top,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(
-                      horizontal: TiedSpacing.xl,
-                      vertical: TiedSpacing.xl + TiedSpacing.sm,
-                    ) +
-                    EdgeInsets.fromLTRB(safe.left, 0, safe.right, safe.bottom),
-                child: SizedBox(width: formWidth, child: form),
-              ),
-            ],
+                Padding(
+                  padding:
+                      EdgeInsets.symmetric(
+                        horizontal: math.max(
+                          TiedSpacing.xl,
+                          (constraints.maxWidth - safe.horizontal - formWidth) /
+                              2,
+                        ),
+                        vertical: TiedSpacing.xl + TiedSpacing.sm,
+                      ) +
+                      EdgeInsets.fromLTRB(
+                        safe.left,
+                        0,
+                        safe.right,
+                        safe.bottom,
+                      ),
+                  child: SizedBox(width: double.infinity, child: form),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -132,7 +155,7 @@ class _FillScroll extends StatelessWidget {
       constraints: BoxConstraints(
         minHeight: math.max(0, height - padding.vertical),
       ),
-      child: IntrinsicHeight(child: child),
+      child: child,
     ),
   );
 }
@@ -142,6 +165,7 @@ class _Brand extends StatelessWidget {
   const _Brand({
     required this.knot,
     required this.back,
+    required this.pull,
     required this.left,
     required this.top,
     this.statusBar = 0,
@@ -149,6 +173,7 @@ class _Brand extends StatelessWidget {
 
   final ValueListenable<KnotPose> knot;
   final Widget? back;
+  final KnotPull? pull;
   final double left;
   final double top;
 
@@ -161,7 +186,13 @@ class _Brand extends StatelessWidget {
     return Stack(
       children: [
         Positioned.fill(
-          child: TiedKnot(topInset: statusBar, pose: knot),
+          child: switch (pull) {
+            null => TiedKnot(topInset: statusBar, pose: knot),
+            final pull => _Pulled(
+              pull: pull,
+              child: TiedKnot(topInset: statusBar, pose: knot),
+            ),
+          },
         ),
         if (back case final back?)
           Positioned(
@@ -185,4 +216,54 @@ class _Brand extends StatelessWidget {
       ],
     );
   }
+}
+
+class _Pulled extends StatelessWidget {
+  const _Pulled({required this.pull, required this.child});
+
+  final KnotPull pull;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    cursor: SystemMouseCursors.grab,
+    child: RawGestureDetector(
+      excludeFromSemantics: true,
+      behavior: HitTestBehavior.opaque,
+      gestures: {
+        _PullRecognizer: GestureRecognizerFactoryWithHandlers<_PullRecognizer>(
+          () => _PullRecognizer(
+            () =>
+                (Scrollable.maybeOf(context)?.position.maxScrollExtent ?? 0) >
+                0,
+          ),
+          (recognizer) => recognizer
+            ..onUpdate = (details) {
+              pull.onMove(details.delta.dy / context.size!.height);
+            }
+            ..onEnd = ((_) => pull.onEnd())
+            ..onCancel = pull.onEnd,
+        ),
+      },
+      child: child,
+    ),
+  );
+}
+
+/// Leaves the gesture to a page that scrolls.
+class _PullRecognizer extends VerticalDragGestureRecognizer {
+  _PullRecognizer(this._scrolls)
+    : super(
+        supportedDevices: const {
+          PointerDeviceKind.touch,
+          PointerDeviceKind.mouse,
+          PointerDeviceKind.stylus,
+        },
+      );
+
+  final bool Function() _scrolls;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      !_scrolls() && super.isPointerAllowed(event);
 }

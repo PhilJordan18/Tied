@@ -20,9 +20,14 @@ abstract final class AppPaths {
   static const String newRoomSegment = 'new';
   static const String newRoom = '$rooms/$newRoomSegment';
   static const String membersSegment = 'members';
+  static const String requestsSegment = 'requests';
 
   static String room(String roomId) => '$rooms/$roomId';
   static String members(String roomId) => '${room(roomId)}/$membersSegment';
+
+  /// A request of the signed-in person to join a room (#17).
+  static String request(String requestId) =>
+      '$rooms/$requestsSegment/$requestId';
   static String title(String titleId) => '$titles/$titleId';
 
   /// The token comes after a `#` (#77): a browser sends that part to no

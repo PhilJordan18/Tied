@@ -48,9 +48,12 @@ class PlaceholderScreen extends StatelessWidget {
 /// The title of a page: uppercase on screen, sentence case for a screen
 /// reader, and exposed as a heading.
 class PageHeading extends StatelessWidget {
-  const PageHeading({super.key, required this.title});
+  const PageHeading({super.key, required this.title, this.poster = false});
 
   final String title;
+
+  /// Larger, for a page that says one thing.
+  final bool poster;
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +62,9 @@ class PageHeading extends StatelessWidget {
       child: Text(
         title.toUpperCase(),
         semanticsLabel: title,
-        style: Theme.of(context).textTheme.headlineLarge,
+        style: poster
+            ? Theme.of(context).textTheme.displayMedium
+            : Theme.of(context).textTheme.headlineLarge,
       ),
     );
   }

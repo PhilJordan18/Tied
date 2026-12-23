@@ -56,6 +56,31 @@ final joinRequestsProvider = FutureProvider.autoDispose
       retry: (_, _) => null,
     );
 
+/// The requests of the signed-in person that wait (#17). After a failed read it
+/// keeps its last answer.
+final myJoinRequestsProvider = FutureProvider.autoDispose<List<MyJoinRequest>>(
+  (ref) => ref.watch(joinRequestsRepositoryProvider).mine(),
+  retry: (_, _) => null,
+);
+
+/// Reads the Rooms tab again, also for an answer that comes once the page is
+/// gone.
+final readRoomsAgainProvider = Provider<void Function()>(
+  (ref) => () {
+    if (!ref.mounted) return;
+    ref
+      ..invalidate(myJoinRequestsProvider)
+      ..invalidate(roomsListProvider);
+  },
+);
+
+/// The room the person has just been let into, until its page welcomes them.
+class Arrival {
+  String? roomId;
+}
+
+final arrivalProvider = Provider((_) => Arrival());
+
 /// Reads a room and its requests again, also for an answer that comes once the
 /// page is gone.
 final readRoomAgainProvider = Provider<void Function(String roomId)>(

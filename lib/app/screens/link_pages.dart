@@ -1,9 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/auth/sign_in_screen.dart';
 import '../../features/name/name_screen.dart';
+import '../../features/rooms/invitation_screen.dart';
+import '../../features/rooms/join_request_screen.dart';
 import '../../features/rooms/new_room_screen.dart';
 import '../../l10n/app_localizations.dart';
 import '../shell_strings.dart';
@@ -33,32 +33,57 @@ class TitlePage extends StatelessWidget {
   }
 }
 
-/// The start of an invitation token. The token lets its holder join a room,
-/// so the whole of it is never drawn.
-String shortToken(String token) =>
-    token.substring(0, math.min(4, token.length ~/ 2));
-
+/// What an invitation link opens (#17), signed in or not.
 class InvitationPage extends StatelessWidget {
-  const InvitationPage({super.key, required this.token, required this.onHome});
+  const InvitationPage({
+    super.key,
+    required this.token,
+    required this.onHome,
+    required this.onSignIn,
+    required this.onNameNeeded,
+    required this.onRooms,
+    required this.onRoom,
+  });
 
-  final String token;
+  final String? token;
   final VoidCallback onHome;
+  final VoidCallback onSignIn;
+  final VoidCallback onNameNeeded;
+  final VoidCallback onRooms;
+  final ValueChanged<String> onRoom;
 
   @override
-  Widget build(BuildContext context) {
-    final labels = AppLocalizations.of(context);
-    return _StandalonePage(
-      name: labels.linkInviteHeading,
-      child: PlaceholderScreen(
-        title: labels.linkInviteHeading,
-        body: labels.linkInviteBody(shortToken(token)),
-        // The page is outside the shell: without this it has no way out.
-        children: [
-          PageAction(label: labels.shellNotFoundAction, onPressed: onHome),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _StandalonePage(
+    name: AppLocalizations.of(context).linkInviteHeading,
+    safeArea: false,
+    child: InvitationScreen(
+      token: token,
+      onHome: onHome,
+      onSignIn: onSignIn,
+      onNameNeeded: onNameNeeded,
+      onRooms: onRooms,
+      onRoom: onRoom,
+    ),
+  );
+}
+
+/// The page of a request that waits (#17), on the whole window.
+class JoinRequestPage extends StatelessWidget {
+  const JoinRequestPage({
+    super.key,
+    required this.requestId,
+    required this.onRooms,
+  });
+
+  final String requestId;
+  final VoidCallback onRooms;
+
+  @override
+  Widget build(BuildContext context) => _StandalonePage(
+    name: AppLocalizations.of(context).waitTitle,
+    safeArea: false,
+    child: JoinRequestScreen(requestId: requestId, onRooms: onRooms),
+  );
 }
 
 /// The sign-in page (#14), outside the shell. It does not navigate: signing

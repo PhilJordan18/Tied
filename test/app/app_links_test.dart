@@ -82,6 +82,34 @@ void main() {
     });
   });
 
+  test('a request of the person is a page, never taken for a room', () {
+    final link = parseAppLink(Uri.parse('/rooms/requests/r1'));
+    expect(link, (kind: AppLinkKind.request, id: 'r1'));
+    expect(parseAppLink(Uri.parse('/rooms/requests/a.b')), isNull);
+    expect(AppPaths.request('r1'), '/rooms/requests/r1');
+  });
+
+  test('a copied text gives the token of its invitation', () {
+    for (final text in [
+      'https://tied.example/invite#k1',
+      ' Viens !\nhttps://tied.example/invite#k1 \n',
+      'tied://invite#k1',
+      'tied:///invite#k1',
+    ]) {
+      expect(invitationTokenIn(text), 'k1', reason: text);
+    }
+    for (final text in [
+      '',
+      'invite k1',
+      'https://tied.example/invite',
+      'https://tied.example/rooms/k1',
+      'https://tied.example/invite#a%20b',
+      'http://[',
+    ]) {
+      expect(invitationTokenIn(text), isNull, reason: text);
+    }
+  });
+
   group('the return path after sign-in', () {
     test('a page of the app is kept', () {
       expect(safeFrom('/'), '/');

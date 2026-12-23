@@ -354,15 +354,6 @@
   "@linkInviteHeading": {
     "description": "Heading of the provisional page of an invitation to a room."
   },
-  "linkInviteBody": "Invitation starting with {token}. You will soon be able to join a room.",
-  "@linkInviteBody": {
-    "description": "Body of the provisional invitation page. {token} is the start of the invitation code, never the whole code. Informal address in French (tu).",
-    "placeholders": {
-      "token": {
-        "type": "String"
-      }
-    }
-  },
   "noAccessTitle": "You can’t open this room",
   "@noAccessTitle": {
     "description": "Heading shown for a room that does not exist or that the person is not a member of. Must not say which. Informal address in French (tu)."
@@ -1047,5 +1038,132 @@
   "requestsLoadError": "The requests could not be read",
   "@requestsLoadError": {
     "description": "Heading shown on the page of a room when its requests could not be loaded. The cause follows."
+  },
+  "inviteOutTitle": "A place is waiting for you",
+  "@inviteOutTitle": {
+    "description": "Title of an invitation opened by someone who is not signed in. It names neither the room nor a person."
+  },
+  "inviteOutBody": "Sign in to see the room and who invited you.",
+  "@inviteOutBody": {
+    "description": "Under inviteOutTitle."
+  },
+  "inviteSignIn": "Sign in",
+  "@inviteSignIn": {
+    "description": "Button of an invitation opened while signed out. The invitation opens again afterwards."
+  },
+  "inviteTitle": "{name} invited you to “{room}”",
+  "@inviteTitle": {
+    "description": "Title of an invitation. The name of its sender and of the room.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteAsk": "Ask to join",
+  "@inviteAsk": {
+    "description": "Button of an invitation: the creator of the room then answers."
+  },
+  "inviteNotForMe": "Not for me",
+  "@inviteNotForMe": {
+    "description": "Leaves an invitation for Home. Records nothing."
+  },
+  "inviteNotAskedTitle": "Request not sent yet",
+  "@inviteNotAskedTitle": {
+    "description": "Heading shown when asking to join failed. The cause follows."
+  },
+  "inviteLoadError": "The invitation could not be read",
+  "@inviteLoadError": {
+    "description": "Heading shown when an invitation could not be loaded. The cause follows."
+  },
+  "inviteClosedTitle": "This link does not work",
+  "@inviteClosedTitle": {
+    "description": "Title of the page of an invitation that opens nothing, whatever the reason."
+  },
+  "inviteClosedBody": "Ask the person who sent it for a new one.",
+  "@inviteClosedBody": {
+    "description": "Under inviteClosedTitle."
+  },
+  "waitTitle": "Request sent",
+  "@waitTitle": {
+    "description": "Title of the page of a request to join that waits for its answer."
+  },
+  "waitBody": "{name} has to open Tied to let you into “{room}”.",
+  "@waitBody": {
+    "description": "Under waitTitle: the creator of the room answers by hand.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "waitBodyCreator": "The person who created “{room}” has to open Tied to let you in.",
+  "@waitBodyCreator": {
+    "description": "In place of waitBody where the name of the creator is not known.",
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "waitRefresh": "Refresh",
+  "@waitRefresh": {
+    "description": "Button that reads again whether the request was accepted."
+  },
+  "waitRefreshing": "Refreshing…",
+  "@waitRefreshing": {
+    "description": "On waitRefresh while it reads."
+  },
+  "waitStill": "Still waiting",
+  "@waitStill": {
+    "description": "Read by a screen reader after waitRefresh, when nothing changed."
+  },
+  "waitAccepted": "{name} accepted",
+  "@waitAccepted": {
+    "description": "On the button of waitRefresh once the request is accepted. The room opens next.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitRooms": "My rooms",
+  "@waitRooms": {
+    "description": "Leaves the page of a waiting request for the Rooms tab."
+  },
+  "waitLoadError": "The request could not be checked",
+  "@waitLoadError": {
+    "description": "Heading shown when the state of a request to join could not be read. The cause follows."
+  },
+  "roomsWaiting": "Request sent, waiting",
+  "@roomsWaiting": {
+    "description": "Under the name of a room in the Rooms tab that the person asked to join."
+  },
+  "pasteLink": "Paste a link",
+  "@pasteLink": {
+    "description": "Button of the Rooms tab: opens the invitation link that was copied."
+  },
+  "pasteLinkNone": "No invitation link copied",
+  "@pasteLinkNone": {
+    "description": "Shown after pasteLink when the clipboard holds no invitation link, or cannot be read."
+  },
+  "roomWelcomeTitle": "Welcome, {name}",
+  "@roomWelcomeTitle": {
+    "description": "On the page of a room that the person has just been let into.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "roomWelcomeBody": "You are now a member.",
+  "@roomWelcomeBody": {
+    "description": "Under roomWelcomeTitle."
   }
 }

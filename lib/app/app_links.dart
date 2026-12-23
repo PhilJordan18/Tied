@@ -8,6 +8,7 @@ enum AppLinkKind {
   newRoom,
   room,
   members,
+  request,
   discover,
   title,
   myList,
@@ -41,6 +42,10 @@ AppLink? parseAppLink(Uri uri) {
     ['rooms'] => page(AppLinkKind.rooms),
     ['rooms', AppPaths.newRoomSegment] => page(AppLinkKind.newRoom),
     ['rooms', _] => withId(AppLinkKind.room),
+    ['rooms', AppPaths.requestsSegment, final id] => identified(
+      AppLinkKind.request,
+      id,
+    ),
     ['rooms', _, AppPaths.membersSegment] => withId(AppLinkKind.members),
     ['discover'] => page(AppLinkKind.discover),
     ['titles', _] => withId(AppLinkKind.title),
@@ -92,6 +97,20 @@ String inAppLocation(Uri uri) {
   final path = _pathOf([uri.host, ...uri.pathSegments]);
   if (path == AppPaths.invite) return AppPaths.invitation(uri.fragment);
   return uri.hasQuery ? '$path?${uri.query}' : path;
+}
+
+/// The token of the first invitation in [text], which a person copied. Whatever
+/// its address: only the token is used, and only Tied's server reads it.
+String? invitationTokenIn(String text) {
+  for (final word in text.split(RegExp(r'\s+'))) {
+    final uri = Uri.tryParse(word);
+    if (uri == null) continue;
+    final link = parseAppLink(
+      uri.isScheme('tied') ? Uri.parse(inAppLocation(uri)) : uri,
+    );
+    if (link?.kind == AppLinkKind.invitation) return link!.id;
+  }
+  return null;
 }
 
 /// Where to go instead of [uri], or null to stay. The single place for
