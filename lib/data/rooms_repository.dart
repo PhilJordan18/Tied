@@ -6,12 +6,16 @@ enum MemberRole { creator, member }
 class Member {
   const Member({
     required this.id,
+    required this.membershipId,
     required this.displayName,
     required this.role,
     required this.since,
   });
 
   final String id;
+
+  /// Their admission. Someone let in again has another one.
+  final String membershipId;
   final String displayName;
 
   /// From the server. It decides which actions are shown, never which are
@@ -56,6 +60,11 @@ abstract interface class RoomsRepository {
   Future<Room> room(String roomId);
 
   Future<List<Member>> members(String roomId);
+
+  /// Ends one admission, for the creator of the room; its link and the requests
+  /// that wait end with it. Ending it again changes nothing. Never tried again
+  /// by itself: after a failure, read [members] to know.
+  Future<void> remove(String roomId, String membershipId);
 
   /// Creates a room whose creator is the signed-in person. The same
   /// [requestKey] and [name] return the same room; another name throws

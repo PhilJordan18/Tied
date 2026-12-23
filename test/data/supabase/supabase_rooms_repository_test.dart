@@ -115,6 +115,7 @@ void main() {
       () => _rows([
         {
           'member_id': 'm1',
+          'membership_id': _id,
           'display_name': 'Zoé',
           'role': 'owner',
           'started_at': '2026-12-22T08:00:00+00:00',
@@ -249,4 +250,39 @@ void main() {
     expect((await ended.revoke(_id)).live, isFalse);
     expect(jsonDecode(sent.single.body), {'p_invitation_id': _id});
   });
+
+  test('removes one admission of one room', () async {
+    final (rooms, _, sent) = _on(
+      () => _rows([
+        {'membership_id': _id, 'ended_at': '2026-12-23T12:00:00Z'},
+      ]),
+    );
+    await rooms.remove(_id, _id);
+    expect(sent.single.url.path, '/rest/v1/rpc/remove_member');
+    expect(jsonDecode(sent.single.body), {
+      'p_room_id': _id,
+      'p_membership_id': _id,
+    });
+    await expectLater(rooms.remove(_id, 'x'), _fails(FailureKind.notFound));
+    expect(sent, hasLength(1));
+  });
+
+  for (final (status, code, message, kind) in [
+    (403, '42501', 'room_unavailable', FailureKind.notFound),
+    (400, '23514', 'room_archived', FailureKind.refused),
+    (400, '22023', 'member_unavailable', FailureKind.refused),
+    (400, '23514', 'creator_not_removable', FailureKind.refused),
+    (503, '503', 'down', FailureKind.server),
+  ]) {
+    test(
+      'a removal answered $message is ${kind.name}, and sent once',
+      () async {
+        final (rooms, _, sent) = _on(
+          () => json(status, {'code': code, 'message': message}),
+        );
+        await expectLater(rooms.remove(_id, _id), _fails(kind));
+        expect(sent, hasLength(1));
+      },
+    );
+  }
 }

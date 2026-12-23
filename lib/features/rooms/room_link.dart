@@ -39,6 +39,13 @@ final shareLinkProvider =
 String shortDay(BuildContext context, DateTime date) =>
     MaterialLocalizations.of(context).formatShortMonthDay(date.toLocal());
 
+/// Whether nothing is open over the page of [context]. Sheets open over the
+/// tabs: each navigator above has its say.
+bool onTop(BuildContext context) {
+  final route = ModalRoute.of(context);
+  return route == null || route.isCurrent && onTop(route.navigator!.context);
+}
+
 /// Creating, checking and ending the link of a room (#16), for the two pages
 /// that do it. The link stays in the memory of the page that created it.
 mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
@@ -54,6 +61,9 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   bool linkEnded = false;
   bool creatingLink = false;
   bool endingLink = false;
+
+  /// Whether the page is doing something else that ends the link.
+  bool get otherwiseBusy => false;
 
   /// Reading the link again before asking whether to end it.
   bool checkingLink = false;
@@ -77,6 +87,8 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       onResume: () {
         checkLink();
         readRequests();
+        // The person may not be in it any more.
+        ref.invalidate(roomProvider(roomId));
       },
     );
   }
@@ -108,17 +120,17 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     if (newest?.id == shown.id && works(newest)) return;
     setState(() => linkEnded = true);
     // The button that had the focus is gone.
-    _focus(createLinkFocus);
+    focusOn(createLinkFocus);
   }
 
-  Future<Invitation?> _readNewest() =>
+  Future<Invitation?> readNewest() =>
       ref.refresh(newestInvitationProvider(roomId).future);
 
   /// Reads again who asks to join: a link takes its requests with it.
   void readRequests() => ref.invalidate(joinRequestsProvider(roomId));
 
   /// How many requests would close, or null when nobody knows.
-  Future<int?> _countWaiting() async {
+  Future<int?> countWaiting() async {
     try {
       final waiting = await ref
           .read(joinRequestsRepositoryProvider)
@@ -138,13 +150,13 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       waiting: waiting,
     );
     if (!sure || waiting == null) return sure;
-    final now = await _countWaiting();
+    final now = await countWaiting();
     if (!mounted) return false;
     return now == null || now <= waiting || await _sure(replace, live, now);
   }
 
   Future<void> createLink() async {
-    if (_busy) return;
+    if (_busy || otherwiseBusy) return;
     _busy = true;
     _turn++;
     setState(() {
@@ -160,8 +172,8 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         debugPrint('$error');
         throw error;
       }
-      final count = _countWaiting();
-      final newest = await _readNewest();
+      final count = countWaiting();
+      final newest = await readNewest();
       final waiting = await count;
       if (!mounted) return;
       before = newest?.id;
@@ -191,7 +203,7 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         readRequests();
         setState(() => creatingLink = false);
         // Working, the button could not keep the focus.
-        if (link == null || linkEnded) _focus(createLinkFocus);
+        if (link == null || linkEnded) focusOn(createLinkFocus);
       }
     }
   }
@@ -200,7 +212,7 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   Future<void> _lookForLost(String? before, int turn) async {
     final Invitation? newest;
     try {
-      newest = await _readNewest();
+      newest = await readNewest();
     } on Object {
       return;
     }
@@ -248,7 +260,7 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     }
     final Invitation? newest;
     try {
-      newest = await _readNewest();
+      newest = await readNewest();
     } on Object {
       return;
     }
@@ -262,11 +274,11 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       linkProblem = null;
     });
     readRequests();
-    _focus(createLinkFocus);
+    focusOn(createLinkFocus);
   }
 
   Future<void> endLink() async {
-    if (_busy) return;
+    if (_busy || otherwiseBusy) return;
     _busy = true;
     _turn++;
     setState(() {
@@ -275,20 +287,20 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     });
     try {
       // Another device may have replaced the link of the page.
-      final count = _countWaiting();
-      final newest = await _readNewest();
+      final count = countWaiting();
+      final newest = await readNewest();
       final waiting = await count;
       if (!mounted) return;
       setState(() => checkingLink = false);
-      if (!works(newest)) return _focus(createLinkFocus);
+      if (!works(newest)) return focusOn(createLinkFocus);
       final sure = await _sure(false, true, waiting);
       if (!mounted) return;
-      if (!sure) return _focus(endLinkFocus);
+      if (!sure) return focusOn(endLinkFocus);
       setState(() => endingLink = true);
       await ref.read(invitationsRepositoryProvider).revoke(newest!.id);
       if (!mounted) return;
       try {
-        final other = await _readNewest();
+        final other = await readNewest();
         if (mounted && works(other)) {
           setState(
             () => linkProblem = (
@@ -298,16 +310,16 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
               retry: false,
             ),
           );
-          return _focus(endLinkFocus);
+          return focusOn(endLinkFocus);
         }
       } on Object {
         // The page then says that it does not know.
       }
-      if (mounted) _focus(createLinkFocus);
+      if (mounted) focusOn(createLinkFocus);
     } on Object catch (error) {
       if (!mounted) return;
       _fail(_labels.linkNotEndedTitle, error, before: _labels.linkNotEndedBody);
-      _focus(endLinkFocus);
+      focusOn(endLinkFocus);
       _lookIfEnded(_turn).ignore();
     } finally {
       _busy = false;
@@ -322,13 +334,13 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   Future<void> _lookIfEnded(int turn) async {
     final Invitation? newest;
     try {
-      newest = await _readNewest();
+      newest = await readNewest();
     } on Object {
       return;
     }
     if (!mounted || turn != _turn || works(newest)) return;
     setState(() => linkProblem = null);
-    _focus(createLinkFocus);
+    focusOn(createLinkFocus);
   }
 
   /// Reads the link again after a read that failed.
@@ -337,9 +349,10 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     ref.invalidate(newestInvitationProvider(roomId));
   }
 
-  void _focus(FocusNode node) =>
+  void focusOn(FocusNode node) =>
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) node.requestFocus();
+        // Not from under a sheet or a page opened meanwhile.
+        if (mounted && onTop(context)) node.requestFocus();
       });
 
   /// The last problem, or nothing.
@@ -365,7 +378,8 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     final child = creatingLink
         ? ButtonStatus(_labels.linkCreating)
         : Text(linkProblem?.retry ?? false ? _labels.loadErrorRetry : label);
-    final onPressed = creatingLink || endingLink || checkingLink
+    final onPressed =
+        creatingLink || endingLink || checkingLink || otherwiseBusy
         ? null
         : createLink;
     const key = ValueKey('link-create');
