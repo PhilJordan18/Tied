@@ -25,9 +25,61 @@ class JoinAnswerRefused extends DataFailure {
   final JoinRefusal refusal;
 }
 
-/// The requests to join a room. For the creator of the room only.
+/// Where the person stands with the room of an invitation.
+enum InvitationStanding { none, waiting, member }
+
+/// What a link shows to someone who is signed in, and nothing else of the room.
+class InvitationPreview {
+  const InvitationPreview({
+    required this.roomName,
+    required this.inviterName,
+    required this.standing,
+    this.roomId,
+  });
+
+  final String roomName;
+  final String inviterName;
+  final InvitationStanding standing;
+
+  /// Null unless they are a member.
+  final String? roomId;
+}
+
+/// A request of the person that still waits for its answer.
+class MyJoinRequest {
+  const MyJoinRequest({required this.id, required this.roomName});
+
+  final String id;
+  final String roomName;
+}
+
+/// The link opens nothing: unknown, expired, ended, or not for this person any
+/// more. The server never says which.
+class InvitationUnavailable extends DataFailure {
+  const InvitationUnavailable([Object? cause])
+    : super(FailureKind.notFound, cause);
+}
+
+/// Asking needs a display name first.
+class JoinNameRequired extends DataFailure {
+  const JoinNameRequired([Object? cause]) : super(FailureKind.refused, cause);
+}
+
+/// The requests to join a room.
 abstract interface class JoinRequestsRepository {
-  /// Those that wait for an answer, the oldest first.
+  /// Reads the invitation that [token] opens. Throws [InvitationUnavailable].
+  Future<InvitationPreview> preview(String token);
+
+  /// Asks to join. Asking twice has the effect of asking once. Gives the room
+  /// if the person is already in it, otherwise null: the request waits. Throws
+  /// [InvitationUnavailable] and [JoinNameRequired].
+  Future<String?> ask(String token);
+
+  /// Those of the signed-in person that wait, the newest first.
+  Future<List<MyJoinRequest>> mine();
+
+  /// Those that wait for an answer, the oldest first. For the creator of the
+  /// room only, like [answer].
   Future<List<JoinRequest>> waiting(String roomId);
 
   /// The same answer sent twice has the effect of one. Throws

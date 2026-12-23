@@ -20,6 +20,12 @@ class FakeServer
   /// Who asks to join, by room.
   final Map<String, List<JoinRequest>> asks = {};
 
+  /// What a token opens for the viewer. Any other one opens nothing.
+  final Map<String, InvitationPreview> invites = {};
+
+  /// The requests of the viewer that wait.
+  final List<MyJoinRequest> sent = [];
+
   /// Every answer that was sent.
   final List<({String id, bool accept, String name})> answers = [];
 
@@ -139,7 +145,7 @@ class FakeServer
     throw const DataFailure(FailureKind.notFound);
   });
 
-  void ask(String roomId, List<String> names) => asks[roomId] = [
+  void asked(String roomId, List<String> names) => asks[roomId] = [
     for (final name in names) JoinRequest(id: 'ask-$name', displayName: name),
   ];
 
@@ -171,6 +177,53 @@ class FakeServer
     }
     throw const JoinAnswerRefused(JoinRefusal.closed);
   }
+
+  void invite(String token, {String room = 'Ciné', String by = 'Lina'}) =>
+      invites[token] = InvitationPreview(
+        roomName: room,
+        inviterName: by,
+        standing: InvitationStanding.none,
+      );
+
+  /// The creator lets the viewer in, by [token].
+  void letIn(String token, {String roomId = 'cine'}) {
+    final InvitationPreview(:roomName, :inviterName) = invites[token]!;
+    sent.clear();
+    addRoom(roomId, roomName, role: MemberRole.member, others: 1);
+    invites[token] = InvitationPreview(
+      roomName: roomName,
+      inviterName: inviterName,
+      standing: InvitationStanding.member,
+      roomId: roomId,
+    );
+  }
+
+  @override
+  Future<InvitationPreview> preview(String token) => _answer(
+    'preview',
+    () => invites[token] ?? (throw const InvitationUnavailable()),
+  );
+
+  @override
+  Future<String?> ask(String token) => _answer('ask', () => askFor(token));
+
+  /// Also what a request whose reply was lost does.
+  String? askFor(String token) {
+    final invite = invites[token] ?? (throw const InvitationUnavailable());
+    if (invite.roomId != null) return invite.roomId;
+    if (invite.standing == InvitationStanding.none) {
+      sent.add(MyJoinRequest(id: 'req1', roomName: invite.roomName));
+    }
+    invites[token] = InvitationPreview(
+      roomName: invite.roomName,
+      inviterName: invite.inviterName,
+      standing: InvitationStanding.waiting,
+    );
+    return null;
+  }
+
+  @override
+  Future<List<MyJoinRequest>> mine() => _answer('mine', () => [...sent]);
 
   static Invitation _ended(Invitation link) => link.live
       ? Invitation(

@@ -27,7 +27,7 @@ class KnotPose {
     this.slots = 1,
     this.open = 0,
     this.asking = 0,
-    this.asker = '',
+    this.asker,
   });
 
   /// How much of each ribbon is drawn, from 0 to 1.
@@ -64,10 +64,11 @@ class KnotPose {
   final double open;
 
   /// Someone asks for the open place (#17): how far their strand reaches, and
-  /// the letter in the disc at its end until they are being tied. At
-  /// [askingRest] the disc is between the two arms of the other ribbon.
+  /// the letter in the disc at its end until they are being tied: an arrow
+  /// down when it is empty, and no disc when it is null. At [askingRest] the
+  /// disc is between the two arms of the other ribbon.
   final double asking;
-  final String asker;
+  final String? asker;
   static const double askingRest = 0.3;
 }
 
@@ -318,8 +319,10 @@ class _KnotPainter extends CustomPainter {
       final reach = asked(path.length);
       _drawRibbon(canvas, path, reach, second, now, 0.5, under, width: width);
       final end = path.getTangentForOffset(reach)?.position;
-      if (end != null && now.asking < 0.42) {
-        _drawTip(canvas, end, now.asker, size: 0.44);
+      final asker = now.asker;
+      if (end != null && asker != null && now.asking < 0.42) {
+        _drawTip(canvas, end, asker, size: 0.44);
+        if (asker.isEmpty) _drawArrow(canvas, end);
       }
     }
     if (tip != null) _drawTip(canvas, tip, now.tip!);
@@ -357,6 +360,17 @@ class _KnotPainter extends CustomPainter {
     }
     return (painter: painter, at: Offset(from, 620 - painter.height / 2));
   }
+
+  void _drawArrow(Canvas canvas, Offset at) => canvas.drawPath(
+    Path()
+      ..moveTo(at.dx - 22, at.dy - 8)
+      ..lineTo(at.dx, at.dy + 16)
+      ..lineTo(at.dx + 22, at.dy - 8),
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 12
+      ..color = first,
+  );
 
   void _drawTip(Canvas canvas, Offset at, String text, {double size = 1}) {
     final radius = 120 * size, line = 24 * size;

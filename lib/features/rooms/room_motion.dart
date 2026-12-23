@@ -166,3 +166,51 @@ class RoomMotion extends _RibbonMotion {
     shift: _shift,
   );
 }
+
+/// The knot of someone at the door of a room (#17): their ribbon comes down
+/// into the place kept for them, waits there, and is tied once they are in.
+class DoorMotion extends _RibbonMotion {
+  DoorMotion(super.vsync);
+
+  static const double outside = 0.13;
+  static const double invited = 0.2;
+  static const double asking = 0.28;
+  static const double waiting = KnotPose.askingRest;
+
+  /// Beyond this, letting go of the ribbon asks to join.
+  static const double _far = 0.35;
+
+  late final AnimationController _reach = _number();
+  late final AnimationController _open = _number();
+  String? _end;
+
+  /// How far the ribbon goes, and what is at its end: see [KnotPose.asker].
+  /// With no [place] kept, only the ribbon of the room is left. Ends when the
+  /// ribbon is there.
+  Future<void> show(double reach, {String? end, bool place = true}) {
+    if (end != _end) {
+      _end = end;
+      notifyListeners();
+    }
+    _to(_open, place ? 1 : 0, 900);
+    return _to(_reach, reach, 900);
+  }
+
+  /// The ribbon follows the finger, by a share of the height of the knot.
+  void pull(double by) {
+    _goals.remove(_reach);
+    _reach.value = (_reach.value + by).clamp(0, 0.4);
+  }
+
+  bool get pulledFar => _reach.value > _far;
+
+  @override
+  KnotPose get value => KnotPose(
+    vertical: 0,
+    people: 0,
+    open: _open.value.clamp(0, 1),
+    asking: _reach.value.clamp(0, 1),
+    asker: _end,
+    shift: _shift,
+  );
+}

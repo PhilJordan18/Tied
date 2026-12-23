@@ -75,16 +75,23 @@ GoRouter createAppRouter({
       GoRoute(path: AppPaths.name, builder: (_, _) => const NamePage()),
       GoRoute(
         path: AppPaths.invite,
-        builder: (context, state) => checked(
-          context,
-          state,
-          (token) => InvitationPage(
-            // Two invitations share one path: another token, another page.
-            key: ValueKey(token),
-            token: token,
-            onHome: () => context.go(AppPaths.home),
-          ),
-        ),
+        builder: (context, state) {
+          final token = parseAppLink(state.uri)?.id;
+          void leaveFor(String Function(String from) page) =>
+              context.go(page(AppPaths.invitation(token!)));
+          return scoped(
+            InvitationPage(
+              // Two invitations share one path: another token, another page.
+              key: ValueKey(token),
+              token: token,
+              onHome: () => context.go(AppPaths.home),
+              onSignIn: () => leaveFor(AppPaths.signInFrom),
+              onNameNeeded: () => leaveFor(AppPaths.nameFrom),
+              onRooms: () => context.go(AppPaths.rooms),
+              onRoom: (id) => context.go(AppPaths.room(id)),
+            ),
+          );
+        },
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -126,6 +133,9 @@ GoRouter createAppRouter({
                           onHome: () => context.go(AppPaths.home),
                           onRoom: (id) => context.go(AppPaths.room(id)),
                           onCreate: () => context.go(AppPaths.newRoom),
+                          onRequest: (id) => context.go(AppPaths.request(id)),
+                          onInvitation: (token) =>
+                              context.go(AppPaths.invitation(token)),
                         ),
                       );
                     }
@@ -155,6 +165,19 @@ GoRouter createAppRouter({
                           leaveNewRoom(context);
                           return true;
                         },
+                      ),
+                      GoRoute(
+                        path: '${AppPaths.requestsSegment}/:requestId',
+                        parentNavigatorKey: root,
+                        builder: (context, state) => checked(
+                          context,
+                          state,
+                          (id) => JoinRequestPage(
+                            key: ValueKey(id),
+                            requestId: id,
+                            onRooms: () => context.go(AppPaths.rooms),
+                          ),
+                        ),
                       ),
                       GoRoute(
                         path: ':roomId',
@@ -267,6 +290,7 @@ String pageName(AppLocalizations labels, String path) =>
       AppLinkKind.rooms || AppLinkKind.room => labels.shellRooms,
       AppLinkKind.newRoom => labels.roomNewTitle,
       AppLinkKind.members => labels.membersTitle,
+      AppLinkKind.request => labels.waitTitle,
       AppLinkKind.discover || AppLinkKind.title => labels.shellDiscover,
       AppLinkKind.myList => labels.shellMyList,
       AppLinkKind.profile => labels.shellProfile,

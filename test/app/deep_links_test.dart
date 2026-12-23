@@ -7,6 +7,7 @@ import 'package:tied/app/screens/not_found_screen.dart';
 import 'package:tied/config/data_source.dart';
 import 'package:tied/data/fixtures/fixture_auth_client.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
+import 'package:tied/data/fixtures/fixture_store.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/features/rooms/room_screen.dart';
 import 'package:tied/session/session_gate.dart';
@@ -90,26 +91,27 @@ void main() {
       session: MemorySessionGate(),
     );
     expect(location(tester), '/invite#$token');
-    expect(heading(tester), 'Invitation');
-    expect(find.textContaining('commençant par Zx9-.'), findsOneWidget);
-    await tester.tap(find.text('Aller à l’accueil'));
+    expect(heading(tester), 'Une place t’attend');
+    expect(find.textContaining('Zx9-'), findsNothing, reason: 'never drawn');
+    await tester.tap(find.text('Se connecter'));
     await tester.pumpAndSettle();
-    expect(location(tester), '/sign-in?from=%2F', reason: 'a way out');
-    expect(find.textContaining('Zx9-s'), findsNothing);
-    expect(shortToken('ab'), 'a');
-    expect(shortToken('a'), '');
+    expect(location(tester), '/sign-in?from=%2Finvite#$token');
+    expect(find.textContaining('Zx9-'), findsNothing);
   });
 
   testWidgets('a second invitation replaces the first, and home drops the '
       'token', (tester) async {
     await pumpApp(tester, language: AppLanguage.fr, location: '/invite#first');
-    expect(find.textContaining('commençant par fi.'), findsOneWidget);
+    expect(heading(tester), 'Ce lien ne marche pas');
     GoRouter.of(tester.element(find.byType(InvitationPage)))
-        .go('/invite#other');
+        .go('/invite#${FixtureStore.linasToken}');
     await tester.pumpAndSettle();
-    expect(location(tester), '/invite#other');
-    expect(find.textContaining('commençant par ot.'), findsOneWidget);
-    await tester.tap(find.text('Aller à l’accueil'));
+    expect(location(tester), '/invite#fx-lina');
+    expect(
+      heading(tester),
+      'Lina t’invite dans «\u00a0Ciné du dimanche\u00a0»',
+    );
+    await tester.tap(find.text('Ce n’est pas pour moi'));
     await tester.pumpAndSettle();
     expect(location(tester), '/');
   });
@@ -207,7 +209,7 @@ void main() {
   testWidgets('an unknown address or a malformed identifier shows the '
       'not-found page, signed in or not', (tester) async {
     for (final session in [MemorySessionGate(Fx.phil), MemorySessionGate()]) {
-      for (final path in ['/nowhere', '/rooms/a.b', '/invite#a%20b']) {
+      for (final path in ['/nowhere', '/rooms/a.b']) {
         await pumpApp(
           tester,
           language: AppLanguage.fr,
