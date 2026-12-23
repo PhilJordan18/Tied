@@ -220,7 +220,7 @@
   "waitStill": "Toujours en attente",
   "waitAccepted": "{name} a accepté",
   "waitRooms": "Mes salons",
-  "waitLoadError": "La demande n’a pas pu être relue",
+  "waitLoadError": "La demande n’a pas pu être vérifiée",
   "roomsWaiting": "Demande envoyée, en attente",
   "pasteLink": "Coller un lien",
   "pasteLinkNone": "Aucun lien d’invitation copié",

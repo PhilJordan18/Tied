@@ -46,6 +46,7 @@ class RoomsListScreen extends ConsumerStatefulWidget {
 class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
   late final AppLifecycleListener _lifecycle;
   bool _nothingToPaste = false;
+  final _pasteProblem = GlobalKey();
 
   @override
   void initState() {
@@ -76,6 +77,8 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
   }
 
   Future<void> _paste() async {
+    // Said again if it happens again.
+    setState(() => _nothingToPaste = false);
     String? token;
     try {
       final copied = await Clipboard.getData(Clipboard.kTextPlain);
@@ -85,7 +88,12 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
     }
     if (!mounted) return;
     setState(() => _nothingToPaste = token == null);
-    if (token != null) widget.onInvitation(token);
+    if (token != null) return widget.onInvitation(token);
+    // The button may be the last thing on screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final problem = _pasteProblem.currentContext;
+      if (problem != null) Scrollable.ensureVisible(problem, alignment: 1);
+    });
   }
 
   @override
@@ -111,14 +119,15 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
           const SizedBox(height: TiedSpacing.lg),
           AsyncStateView(
             value: ref.watch(roomsListProvider),
-            onRetry: () => ref.invalidate(roomsListProvider),
+            onRetry: ref.read(readRoomsAgainProvider),
             onSignIn: () => ref.read(authClientProvider).signOut(),
             leaveLabel: labels.shellNotFoundAction,
             onLeave: widget.onHome,
             errorTitle: labels.roomsLoadError,
             builder: (rooms) => Column(
               children: [
-                if (mine.hasError)
+                // Reading again takes it away, so the press has an effect.
+                if (mine.hasError && !mine.isLoading)
                   Padding(
                     padding: const EdgeInsets.only(bottom: TiedSpacing.md),
                     child: StateCard(
@@ -175,7 +184,7 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
                 ),
                 if (_nothingToPaste) ...[
                   const SizedBox(height: TiedSpacing.md),
-                  StateCard(title: labels.pasteLinkNone),
+                  StateCard(key: _pasteProblem, title: labels.pasteLinkNone),
                 ],
               ],
             ),

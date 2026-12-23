@@ -18,8 +18,8 @@ import 'room_motion.dart';
 import 'room_provider.dart';
 
 /// A request of the person that waits, opened from the Rooms tab (#17). The
-/// link is not needed any more. Once it no longer waits, the Rooms tab says
-/// what came of it.
+/// link is not needed any more. Once it no longer waits, this leads to the
+/// Rooms tab, which has the room if the request was accepted.
 class JoinRequestScreen extends ConsumerStatefulWidget {
   const JoinRequestScreen({
     super.key,
@@ -91,7 +91,10 @@ class _JoinRequestScreenState extends ConsumerState<JoinRequestScreen>
         return widget.onRooms();
       }
       if (_busy && known) announceStillWaiting(context);
-      setState(() => _request = request);
+      setState(() {
+        _request = request;
+        _error = null;
+      });
     } on Object catch (error) {
       if (!mounted) return;
       if (_busy) {
@@ -137,11 +140,7 @@ class _JoinRequestScreenState extends ConsumerState<JoinRequestScreen>
                 onSignIn: _signInAgain,
               )
             : error == null
-            ? Center(
-                child: CircularProgressIndicator(
-                  semanticsLabel: labels.loadingLabel,
-                ),
-              )
+            ? const DoorLoading()
             : _unread(labels, error),
       ),
     );
@@ -252,6 +251,21 @@ class WaitingForm extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Read out: it takes the place of an error, or comes before anything else.
+class DoorLoading extends StatelessWidget {
+  const DoorLoading({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Semantics(
+      liveRegion: true,
+      child: CircularProgressIndicator(
+        semanticsLabel: AppLocalizations.of(context).loadingLabel,
+      ),
+    ),
+  );
 }
 
 /// A page that says one thing in large, then what can be done.

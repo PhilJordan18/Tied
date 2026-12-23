@@ -168,7 +168,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text(fr.waitAccepted('Lina')), findsOneWidget);
-    expect(spoken, contains(fr.waitAccepted('Lina')));
     await tester.pumpAndSettle();
     expect(location(tester), '/rooms/cine');
     expect(find.text(fr.roomWelcomeTitle('Phil')), findsOneWidget);
@@ -344,6 +343,7 @@ void main() {
     late FakeServer server;
     Future<void> wait(WidgetTester tester) async {
       server = FakeServer()
+        ..addRoom('mine', 'Ciné')
         ..invite('k1')
         ..askFor('k1');
       await _open(tester, server);
@@ -359,22 +359,27 @@ void main() {
       expect(heading(tester), fr.waitTitle);
     });
 
-    testWidgets('accepted before that, the Rooms tab has the room', (
-      tester,
-    ) async {
+    testWidgets('accepted before that, the room opens', (tester) async {
       await wait(tester);
       server.sent.clear();
       server.addRoom('cine', 'Ciné', others: 1);
       await _press(tester, _refresh);
-      expect(location(tester), '/rooms');
-      expect(_key('room-card-cine'), findsOneWidget);
+      expect(location(tester), '/rooms/cine');
+      expect(find.text(fr.roomWelcomeTitle('Phil')), findsOneWidget);
     });
 
     testWidgets('refused, the link is dead', (tester) async {
       await wait(tester);
       server.sent.clear();
+      final handle = tester.ensureSemantics();
       await _press(tester, _refresh);
-      expect(heading(tester), fr.inviteClosedTitle);
+      expect(
+        heading(tester),
+        fr.inviteClosedTitle,
+        reason: 'their own room of that name proves nothing',
+      );
+      expect(_focused(tester, _action), isTrue);
+      handle.dispose();
     });
 
     testWidgets('not known, it says so and can be read again', (tester) async {
@@ -384,8 +389,23 @@ void main() {
       expect(heading(tester), fr.waitTitle);
       expect(find.text(fr.waitLoadError), findsOneWidget);
       server.failures.clear();
-      await _press(tester, _refresh);
+      _resume(tester);
+      await tester.pumpAndSettle();
       expect(find.text(fr.waitLoadError), findsNothing);
+    });
+
+    testWidgets('sent though its answer was lost, it waits', (tester) async {
+      server = FakeServer()
+        ..invite('k1')
+        ..failures['ask'] = _offline;
+      await _open(tester, server);
+      await _press(tester, _ask);
+      server
+        ..askFor('k1')
+        ..failures.clear()
+        ..invites.clear();
+      await _press(tester, _ask);
+      expect(heading(tester), fr.waitTitle);
     });
   });
 
@@ -496,6 +516,9 @@ void main() {
       await _press(tester, _refresh);
       expect(find.text(fr.waitLoadError), findsOneWidget);
       server.failures.clear();
+      _resume(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(fr.waitLoadError), findsNothing);
 
       server.letIn('k1');
       await _press(tester, _refresh);

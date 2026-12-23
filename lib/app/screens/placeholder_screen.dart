@@ -62,6 +62,10 @@ class PageHeading extends StatelessWidget {
       child: Text(
         title.toUpperCase(),
         semanticsLabel: title,
+        // Beyond this a word would be cut in two on a small phone.
+        textScaler: poster
+            ? MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5)
+            : null,
         style: poster
             ? Theme.of(context).textTheme.displayMedium
             : Theme.of(context).textTheme.headlineLarge,

@@ -1,4 +1,3 @@
-import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -59,6 +58,10 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen>
 
   InvitationPreview? _invitation;
 
+  /// The rooms of the person before the invitation was read: another one is
+  /// where they were let in.
+  Set<String>? _known;
+
   /// Why the last read or the last request failed.
   Object? _error;
   late bool _closed = widget.token == null;
@@ -101,7 +104,7 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen>
   void _onSession() {
     _turn++;
     setState(() {
-      _invitation = _error = null;
+      _invitation = _error = _known = null;
       _busy = false;
     });
     if (_signedIn) _read();
@@ -122,9 +125,16 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen>
     }
     bool gone() => !mounted || turn != _turn;
     try {
-      final now = await ref
-          .read(joinRequestsRepositoryProvider)
-          .preview(widget.token!);
+      final requests = ref.read(joinRequestsRepositoryProvider);
+      _known ??= {
+        for (final room
+            in await ref
+                .read(roomsRepositoryProvider)
+                .rooms(_session.currentMemberId!))
+          room.id,
+      };
+      if (gone()) return;
+      final now = await requests.preview(widget.token!);
       if (gone()) return;
       if (now.roomId case final roomId?) {
         ref.read(readRoomsAgainProvider)();
@@ -138,7 +148,7 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen>
       if (mounted && !quiet && waited && _waits) announceStillWaiting(context);
     } on InvitationUnavailable {
       if (gone()) return;
-      if (waited) return _afterTheLink(before!.roomName, turn, quiet: quiet);
+      if (waited) return _afterTheLink(before!, turn, quiet: quiet);
       _close();
     } on Object catch (error) {
       if (gone() || (quiet && before != null)) return;
@@ -147,19 +157,25 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen>
     if (!quiet && before != null) _focusButton();
   }
 
-  /// The link stopped working while the request waited. The request may still
+  /// The link stopped working, and a request may have been sent. It may still
   /// wait, or have been accepted before that.
   Future<void> _afterTheLink(
-    String roomName,
+    InvitationPreview before,
     int turn, {
-    required bool quiet,
+    bool quiet = false,
   }) async {
     try {
       final requests = await ref.read(joinRequestsRepositoryProvider).mine();
       if (!mounted || turn != _turn) return;
-      if (requests.any((request) => request.roomName == roomName)) {
+      // shortcut: two requests to rooms of one name are taken for each other,
+      // until the server gives the request of an invitation.
+      if (requests.any((request) => request.roomName == before.roomName)) {
+        setState(() {
+          _invitation = _waiting(before);
+          _error = null;
+          _busy = false;
+        });
         if (quiet) return;
-        setState(() => _busy = false);
         announceStillWaiting(context);
         return _focusButton();
       }
@@ -168,15 +184,26 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen>
           .rooms(_session.currentMemberId!);
       if (!mounted || turn != _turn) return;
       ref.read(readRoomsAgainProvider)();
-      // Only its name is known: the list shows it, and the person opens it.
-      if (rooms.any((room) => room.name == roomName)) return widget.onRooms();
+      final entered = rooms
+          .where((room) => room.name == before.roomName)
+          .where((room) => !_known!.contains(room.id))
+          .firstOrNull;
+      if (entered != null) return await _enter(before, entered.id);
       _close();
+      if (!quiet) _focusButton();
     } on Object catch (error) {
       if (!mounted || turn != _turn || quiet) return;
       _fail(error);
       _focusButton();
     }
   }
+
+  static InvitationPreview _waiting(InvitationPreview invitation) =>
+      InvitationPreview(
+        roomName: invitation.roomName,
+        inviterName: invitation.inviterName,
+        standing: InvitationStanding.waiting,
+      );
 
   void _close() => setState(() {
     _closed = true;
@@ -196,12 +223,6 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen>
       _busy = false;
       _accepted = true;
     });
-    // The page is left at once: the button alone might not be read.
-    SemanticsService.sendAnnouncement(
-      View.of(context),
-      AppLocalizations.of(context).waitAccepted(now.inviterName),
-      Directionality.of(context),
-    ).ignore();
     await _motion.show(1);
     if (!mounted) return;
     ref.read(arrivalProvider).roomId = roomId;
@@ -211,7 +232,7 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen>
   Future<void> _ask() async {
     final invitation = _invitation;
     if (invitation == null || _busy || _leaving) return;
-    _turn++;
+    final turn = ++_turn;
     setState(() {
       _busy = true;
       _error = null;
@@ -226,14 +247,11 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen>
       if (roomId != null) return widget.onRoom(roomId);
       setState(() {
         _busy = false;
-        _invitation = InvitationPreview(
-          roomName: invitation.roomName,
-          inviterName: invitation.inviterName,
-          standing: InvitationStanding.waiting,
-        );
+        _invitation = _waiting(invitation);
       });
     } on InvitationUnavailable {
-      if (mounted) _close();
+      // An earlier attempt may have reached the server.
+      if (mounted) await _afterTheLink(invitation, turn);
       return;
     } on Object catch (error) {
       // The server may have taken the request all the same.
@@ -337,6 +355,7 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen>
     child: TiedFocusRing(
       child: FilledButton(
         key: const ValueKey('invite-action'),
+        focusNode: _button,
         style: bigButtonStyle(Theme.of(context)),
         onPressed: onPressed,
         child: Text(label),
@@ -347,9 +366,7 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen>
   Widget _buildUnread(AppLocalizations labels) {
     final error = _error;
     if (error == null) {
-      return Center(
-        child: CircularProgressIndicator(semanticsLabel: labels.loadingLabel),
-      );
+      return const DoorLoading();
     }
     final (label, onAction) = switch (failureAction(error)) {
       FailureAction.retry => (labels.loadErrorRetry, _read),

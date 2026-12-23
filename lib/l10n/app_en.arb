@@ -1039,7 +1039,7 @@
   "@requestsLoadError": {
     "description": "Heading shown on the page of a room when its requests could not be loaded. The cause follows."
   },
-  "inviteOutTitle": "A place is waiting for you",
+  "inviteOutTitle": "A place awaits you",
   "@inviteOutTitle": {
     "description": "Title of an invitation opened by someone who is not signed in. It names neither the room nor a person."
   },
