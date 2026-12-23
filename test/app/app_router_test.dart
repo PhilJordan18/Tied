@@ -47,7 +47,8 @@ void main() {
   for (final (path, fr, en) in [
     ('/', 'Accueil', 'Home'),
     ('/rooms', 'Salons', 'Rooms'),
-    ('/discover', 'Découvrir', 'Discover'),
+    // The Discover tab opens on title search (#33).
+    ('/discover', 'Chercher un titre', 'Search for a title'),
     ('/my-list', 'Ma liste', 'My list'),
     ('/me', 'Phil', 'Phil'), // The display name of the sample viewer (#15).
   ]) {

@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,7 +13,10 @@ import '../features/name/rename_screen.dart';
 import '../features/rooms/new_room_screen.dart' show leaveNewRoom;
 import '../features/rooms/room_members_screen.dart';
 import '../features/rooms/room_screen.dart';
+import '../data/repository_providers.dart';
 import '../features/rooms/rooms_list_screen.dart';
+import '../features/search/search_result_page.dart';
+import '../features/search/title_search_screen.dart';
 import '../l10n/app_localizations.dart';
 import 'screens/link_pages.dart';
 import 'screens/not_found_screen.dart';
@@ -127,6 +131,17 @@ GoRouter createAppRouter({
                         ),
                       );
                     }
+                    if (destination == AppDestination.discover) {
+                      return scoped(
+                        TitleSearchScreen(
+                          onOpen: () => context.go(AppPaths.searchResult),
+                          onSignIn: () =>
+                              ProviderScope.containerOf(context)
+                                  .read(authClientProvider)
+                                  .signOut(),
+                        ),
+                      );
+                    }
                     final labels = AppLocalizations.of(context);
                     return scoped(
                       PlaceholderScreen(
@@ -136,6 +151,15 @@ GoRouter createAppRouter({
                     );
                   },
                   routes: [
+                    if (destination == AppDestination.discover)
+                      GoRoute(
+                        path: AppPaths.searchResultSegment,
+                        builder: (context, state) => scoped(
+                          SearchResultPage(
+                            onDiscover: () => context.go(AppPaths.discover),
+                          ),
+                        ),
+                      ),
                     if (destination == AppDestination.rooms) ...[
                       // Before `:roomId`, which would take it.
                       GoRoute(
