@@ -587,6 +587,10 @@
   "@authErrorInvalidEmail": {
     "description": "Error under the address field."
   },
+  "authErrorNoAccess": "This address doesn’t have access to Tied for now. Check it, or contact the person who told you about it.",
+  "@authErrorNoAccess": {
+    "description": "Error under the address field while sign-up is closed: an unknown address, a mistyped one, or an account not confirmed. Avoid the word invitation, which means a link to a room."
+  },
   "authErrorWrongCode": "This code is wrong or has expired. Check it, or ask for a new one.",
   "@authErrorWrongCode": {
     "description": "Error under the code field. One message for a wrong and an expired code."

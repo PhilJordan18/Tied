@@ -114,6 +114,7 @@
   "authResendInSpoken": "{seconds, plural, one{Renvoyer le code dans 1 seconde} other{Renvoyer le code dans {seconds} secondes}}",
   "authChangeAddress": "Changer d’adresse",
   "authErrorInvalidEmail": "Cela ne ressemble pas à une adresse e-mail. Vérifie-la et réessaie.",
+  "authErrorNoAccess": "Cette adresse n’a pas accès à Tied pour l’instant. Vérifie-la ou contacte la personne qui t’en a parlé.",
   "authErrorWrongCode": "Ce code est incorrect ou a expiré. Vérifie-le ou demandes-en un nouveau.",
   "authErrorTooManyRequests": "Trop de tentatives. Attends un moment avant de réessayer.",
   "authErrorUnreachable": "Impossible de joindre Tied pour le moment. Vérifie ta connexion et réessaie.",

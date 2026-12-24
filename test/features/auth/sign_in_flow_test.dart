@@ -66,6 +66,7 @@ void main() {
   }
 
   for (final kind in [
+    AuthFailureKind.noAccess,
     AuthFailureKind.tooManyRequests,
     AuthFailureKind.unreachable,
     AuthFailureKind.unexpected,

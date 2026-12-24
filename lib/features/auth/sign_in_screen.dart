@@ -97,6 +97,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
     final error = switch (state.failure) {
       null => null,
       AuthFailureKind.invalidEmail => labels.authErrorInvalidEmail,
+      AuthFailureKind.noAccess => labels.authErrorNoAccess,
       AuthFailureKind.wrongOrExpiredCode => labels.authErrorWrongCode,
       AuthFailureKind.tooManyRequests => labels.authErrorTooManyRequests,
       AuthFailureKind.unreachable => labels.authErrorUnreachable,

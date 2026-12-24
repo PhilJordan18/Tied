@@ -110,6 +110,7 @@ AuthFailureKind authFailureKind(Object error, {required bool verifying}) {
         ? AuthFailureKind.wrongOrExpiredCode
         : AuthFailureKind.unexpected;
   }
+  if (code == 'signup_disabled') return AuthFailureKind.noAccess;
   return code == 'email_address_invalid' || code == 'validation_failed'
       ? AuthFailureKind.invalidEmail
       : AuthFailureKind.unexpected;
