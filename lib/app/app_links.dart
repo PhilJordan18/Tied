@@ -20,6 +20,7 @@ enum AppLinkKind {
   invitation,
   signIn,
   name,
+  privacy,
 }
 
 /// A location the app knows, with the identifier it carries, if any.
@@ -61,6 +62,7 @@ AppLink? parseAppLink(Uri uri) {
     ['invite'] => identified(AppLinkKind.invitation, uri.fragment),
     ['sign-in'] => page(AppLinkKind.signIn),
     ['name'] => page(AppLinkKind.name),
+    ['privacy'] => page(AppLinkKind.privacy),
     _ => null,
   };
 }
@@ -79,11 +81,28 @@ String? safeFrom(String? from, {String token = ''}) {
   final link = parseAppLink(uri);
   if (link == null ||
       link.kind == AppLinkKind.signIn ||
-      link.kind == AppLinkKind.name) {
+      link.kind == AppLinkKind.name ||
+      link.kind == AppLinkKind.privacy) {
     return null;
   }
   return _locationOf(link, uri);
 }
+
+/// The page asked for before [uri], which carries it: home when none is.
+String fromOf(Uri uri) =>
+    safeFrom(uri.queryParameters['from'], token: uri.fragment) ?? AppPaths.home;
+
+/// Where the privacy page at [uri] leads back to: the page the person comes
+/// from, still on its way to what they asked for, or the profile.
+String privacyWayOut(
+  Uri uri, {
+  required bool signedIn,
+  required NameState name,
+}) => !signedIn
+    ? AppPaths.signInFrom(fromOf(uri))
+    : name == NameState.absent
+    ? AppPaths.nameFrom(fromOf(uri))
+    : AppPaths.profile;
 
 /// Where [link], read from [uri], is: its path, and the token of an
 /// invitation. Any other `#` is dropped.
@@ -131,9 +150,9 @@ String? appRedirect(
   final link = parseAppLink(uri);
   // An unknown address shows the not-found page, signed in or not.
   if (link == null) return null;
-  String from() =>
-      safeFrom(uri.queryParameters['from'], token: uri.fragment) ??
-      AppPaths.home;
+  // Public, and read before there is an account or a name.
+  if (link.kind == AppLinkKind.privacy) return null;
+  String from() => fromOf(uri);
   if (link.kind == AppLinkKind.signIn) {
     return signedIn && name != NameState.awaited ? from() : null;
   }

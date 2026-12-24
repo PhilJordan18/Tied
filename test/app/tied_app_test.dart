@@ -131,8 +131,11 @@ void main() {
       final third = await press(LogicalKeyboardKey.tab);
       expect(third, isNot(startsWith('nav-')), reason: 'the appearance');
       final fourth = await press(LogicalKeyboardKey.tab);
-      expect(fourth, isNot(startsWith('nav-')), reason: 'Se déconnecter (#14)');
+      expect(fourth, isNot(startsWith('nav-')), reason: 'the data (#175)');
+      final fifth = await press(LogicalKeyboardKey.tab);
+      expect(fifth, isNot(startsWith('nav-')), reason: 'Se déconnecter (#14)');
       expect(await press(LogicalKeyboardKey.tab), 'nav-rooms');
+      expect(await press(LogicalKeyboardKey.tab, shift: true), fifth);
       expect(await press(LogicalKeyboardKey.tab, shift: true), fourth);
       expect(await press(LogicalKeyboardKey.tab, shift: true), third);
       expect(await press(LogicalKeyboardKey.tab, shift: true), second);

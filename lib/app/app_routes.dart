@@ -18,6 +18,7 @@ abstract final class AppPaths {
   static const String invite = '/invite';
   static const String signIn = '/sign-in';
   static const String name = '/name';
+  static const String privacy = '/privacy';
 
   static const String newRoomSegment = 'new';
   static const String newRoom = '$rooms/$newRoomSegment';
@@ -42,6 +43,10 @@ abstract final class AppPaths {
   /// The page that asks for a display name, which returns to [from] once
   /// there is one.
   static String nameFrom(String from) => _withFrom(name, from);
+
+  /// The public page about a person's data (#175), which returns to the
+  /// sign-in on its way to [from].
+  static String privacyFrom(String from) => _withFrom(privacy, from);
 
   /// What follows the `#` in [from] stays after the `#`, never in the query.
   static String _withFrom(String page, String from) {

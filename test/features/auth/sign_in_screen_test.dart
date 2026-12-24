@@ -45,7 +45,7 @@ Future<FixtureAuthClient> _pump(
         supportedLocales: AppLanguage.supportedLocales,
         localizationsDelegates: TiedApp.localizationsDelegates,
         theme: tiedTheme(mode),
-        home: const Scaffold(body: SignInScreen()),
+        home: Scaffold(body: SignInScreen(onPrivacy: () {})),
       ),
     ),
   );

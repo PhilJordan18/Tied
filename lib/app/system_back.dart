@@ -20,6 +20,7 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
   final List<AppDestination> destinations;
   late final GoRouter _router;
   late final SessionGate _session;
+  late final NameGate _name;
   String? _from;
   Object? _arrival;
 
@@ -33,6 +34,11 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
             switch (parseAppLink(_current)?.kind) {
               AppLinkKind.title => AppPaths.discover,
               AppLinkKind.invitation || null => AppPaths.home,
+              AppLinkKind.privacy => privacyWayOut(
+                _current,
+                signedIn: _session.currentMemberId != null,
+                name: _name.state,
+              ),
               _ => null,
             };
 
@@ -40,9 +46,10 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Call before the router is on screen: observers are told in the order
   /// they came, and this one reads the current page before the link opens.
-  void start(GoRouter router, SessionGate session) {
+  void start(GoRouter router, SessionGate session, NameGate name) {
     _router = router;
     _session = session;
+    _name = name;
     WidgetsBinding.instance.addObserver(this);
     router.routerDelegate.addListener(_onNavigation);
     session.addListener(_onSession);

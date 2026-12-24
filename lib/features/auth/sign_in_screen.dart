@@ -15,7 +15,10 @@ import 'sign_in_motion.dart';
 /// Sign-up and sign-in on one page (#14): an e-mail address, then the code
 /// received at it. No password and no return link.
 class SignInScreen extends ConsumerStatefulWidget {
-  const SignInScreen({super.key});
+  const SignInScreen({super.key, required this.onPrivacy});
+
+  /// Opens what Tied keeps (#175), before an address is given.
+  final VoidCallback onPrivacy;
 
   @override
   ConsumerState<SignInScreen> createState() => _SignInScreenState();
@@ -164,6 +167,25 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
             child: state.busy
                 ? ButtonStatus(labels.authRequestingCode)
                 : Text(labels.authRequestCode),
+          ),
+        ),
+        const SizedBox(height: TiedSpacing.sm),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TiedFocusRing(
+            child: TextButton(
+              key: const ValueKey('auth-privacy'),
+              style: link,
+              onPressed: state.busy ? null : widget.onPrivacy,
+              child: Text(
+                labels.privacyTitle,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  decoration: TextDecoration.underline,
+                  decorationColor: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           ),
         ),
       ];

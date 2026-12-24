@@ -22,12 +22,14 @@ class ProfileScreen extends ConsumerStatefulWidget {
     required this.onName,
     required this.onAppearance,
     required this.onLanguage,
+    required this.onPrivacy,
   });
 
   final AppLocalizations labels;
   final VoidCallback onName;
   final VoidCallback onAppearance;
   final VoidCallback onLanguage;
+  final VoidCallback onPrivacy;
 
   @override
   ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
@@ -108,6 +110,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               label: labels.shellAppearance,
               value: labels.modeName(TiedTheme.of(context).mode),
               onTap: widget.onAppearance,
+            ),
+            const SizedBox(height: TiedSpacing.xl),
+            _Setting(
+              key: const ValueKey('profile-privacy'),
+              label: labels.privacyTitle,
+              value: null,
+              onTap: widget.onPrivacy,
             ),
             const SizedBox(height: TiedSpacing.xl),
             const SignOutButton(),

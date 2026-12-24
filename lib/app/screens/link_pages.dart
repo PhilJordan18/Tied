@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../features/auth/sign_in_screen.dart';
 import '../../features/name/name_screen.dart';
+import '../../features/privacy/privacy_screen.dart';
 import '../../features/rooms/invitation_screen.dart';
 import '../../features/rooms/join_request_screen.dart';
 import '../../features/rooms/new_room_screen.dart';
 import '../../l10n/app_localizations.dart';
+import '../app_links.dart';
 import '../shell_strings.dart';
 import 'placeholder_screen.dart';
 
@@ -92,14 +94,16 @@ class JoinRequestPage extends StatelessWidget {
 /// The sign-in page (#14), outside the shell. It does not navigate: signing
 /// in changes the session gate and the redirect leaves the page.
 class SignInPage extends StatelessWidget {
-  const SignInPage({super.key});
+  const SignInPage({super.key, required this.onPrivacy});
+
+  final VoidCallback onPrivacy;
 
   @override
   Widget build(BuildContext context) => _StandalonePage(
     name: AppLocalizations.of(context).signInTitle,
     // The page colours the status bar and keeps its content clear of it.
     safeArea: false,
-    child: const SignInScreen(),
+    child: SignInScreen(onPrivacy: onPrivacy),
   );
 }
 
@@ -114,6 +118,35 @@ class NamePage extends StatelessWidget {
     safeArea: false,
     child: const NameScreen(),
   );
+}
+
+/// What Tied keeps (#175), on the whole window, signed in or not.
+class PrivacyPage extends StatelessWidget {
+  const PrivacyPage({super.key, required this.wayOut, required this.onBack});
+
+  /// See [privacyWayOut].
+  final String wayOut;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = AppLocalizations.of(context);
+    final (page, spoken) = switch (parseAppLink(Uri.parse(wayOut))?.kind) {
+      AppLinkKind.signIn => (labels.signInTitle, labels.privacyBackToSignIn),
+      AppLinkKind.name => (labels.nameTitle, labels.privacyBackToName),
+      _ => (labels.shellProfile, labels.shellBackToProfile),
+    };
+    return _StandalonePage(
+      name: labels.privacyTitle,
+      child: PrivacyScreen(
+        back: BackLink(
+          label: labels.shellBackLink(page),
+          semanticsLabel: spoken,
+          onTap: onBack,
+        ),
+      ),
+    );
+  }
 }
 
 /// The page that creates a room (#16), on the whole window.

@@ -45,6 +45,7 @@ void main() {
     expect(pageName(en, '/me/language'), 'Language');
     expect(pageName(en, '/'), 'Home');
     expect(pageName(en, '/my-list'), 'My list');
+    expect(pageName(fr, '/privacy'), 'Tes données');
     expect(pageName(en, '/nowhere'), 'Page not found');
     expect(fr.pageTitle('Salons'), 'Salons · Tied');
   });
