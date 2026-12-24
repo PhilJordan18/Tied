@@ -58,6 +58,18 @@ DataSource resolveDataSource({
   }
 }
 
+/// False in a release build that does not ask for the fixtures. A constant,
+/// so that the compiler leaves the sample data out of the published app;
+/// `tool/ci/web_publication.py` checks that it did.
+const fixturesInBuild =
+    !kReleaseMode || String.fromEnvironment(dataSourceVariable) == 'fixtures';
+
+/// What stands in for a fixture where [fixturesInBuild] is false. Not
+/// reached: such a build is on Supabase, or does not start.
+Never noFixtures() => throw const DataSourceConfigurationError(
+  'This build contains no fixtures.',
+);
+
 /// The data source of this build. The only place that reads the value.
 DataSource dataSourceFromEnvironment() => resolveDataSource(
   rawValue: const String.fromEnvironment(dataSourceVariable),

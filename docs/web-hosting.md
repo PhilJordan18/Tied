@@ -16,7 +16,7 @@ The study first leaned towards Cloudflare Workers, for its price and because it 
 | Path that is not a file | [`web/_redirects`](../web/_redirects), status 200 (**trial**) | [`index.html`, status 200](https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/) |
 | Cache by default | Everything is checked again at each visit (**trial**), `assets/` included | Everything is checked again at each visit |
 | Going back | Previous deployment, from the dashboard (**trial**) | Previous version, from the dashboard |
-| Upload of a folder built here | [`railway up <folder>`](https://docs.railway.com/cli/up); that it is served as it is remains **to be proved** | Yes |
+| Upload of a folder built here | [`railway up <folder>`](https://docs.railway.com/cli/up); served as it is (**trial**) | Yes |
 
 ## What is ready
 
@@ -33,7 +33,7 @@ python3 tool/ci/web_publication.py config/supabase.<name>.json
 ### What the command refuses
 
 - **Values**: `TIED_DATA_SOURCE` is not `supabase`; `SUPABASE_URL` is not the `https` address of a public host; the key is not a public one; `TIED_PUBLIC_ADDRESS`, if given, is not a public `https` address; a name it does not know is present. This is the control that [record 0004](decisions/0004-dependency-injection.md) asked of #77.
-- **Result**: no `SUPABASE_URL` in it; an `sb_secret_` key; a signed token whose role is not `anon`, which covers older `service_role` keys and the TMDB read token; `_headers` or `_redirects` missing.
+- **Result**: no `SUPABASE_URL` in it; an `sb_secret_` key; a signed token whose role is not `anon`, which covers older `service_role` keys and the TMDB read token; `_headers` or `_redirects` missing; the sample data of `lib/data/fixtures/`, which only a build on `fixtures` keeps.
 
 It starts by deleting the earlier `build/web` and always makes a new release build, so after a refusal there is nothing left to publish. It names the problem, never the value.
 
