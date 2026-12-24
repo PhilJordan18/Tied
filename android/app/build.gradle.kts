@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.philjordan18.tied"
+    namespace = "dev.nexusvault.tied"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,8 +15,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.philjordan18.tied"
+        // Permanent from the first upload to the Play Store.
+        applicationId = "dev.nexusvault.tied"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

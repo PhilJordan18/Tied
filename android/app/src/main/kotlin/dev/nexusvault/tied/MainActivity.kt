@@ -1,4 +1,4 @@
-package com.philjordan18.tied
+package dev.nexusvault.tied
 
 import io.flutter.embedding.android.FlutterActivity
 
