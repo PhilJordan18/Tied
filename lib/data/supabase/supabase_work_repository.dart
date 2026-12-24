@@ -13,6 +13,8 @@ class SupabaseWorkRepository implements WorkRepository {
 
   final SupabaseClient _client;
 
+  // postgrest-dart sorts in descending order unless told otherwise.
+
   /// The API's default limit. A page shorter than this is the last one; a
   /// server that sends fewer per page is caught by the total check.
   static const _page = 1000;
@@ -20,25 +22,45 @@ class SupabaseWorkRepository implements WorkRepository {
   @override
   Future<Work> work(String workId) => withRetry(() async {
     final id = checkedUuid(workId);
-    final (works, segments, relations) = await (
+    final worksCall = Future.value(
       _client
           .from('works')
           .select('id,kind,title,title_fr,original_title,first_date')
           .eq('id', id)
           .retry(enabled: false),
+    );
+    final segmentsCall = Future.value(
       _client
           .from('segments')
-          .select('id,season_number,part_number,episodes(count)')
+          .select('id,season_number,part_number')
           .eq('work_id', id)
-          .order('season_number')
-          .order('part_number', nullsFirst: true)
+          .order('season_number', ascending: true)
+          .order('part_number', ascending: true, nullsFirst: true)
           .retry(enabled: false),
+    );
+    final relationsCall = Future.value(
       _client
           .from('editorial_relations')
           .select('from_work_id,to_work_id,relation_type')
           .or('from_work_id.eq.$id,to_work_id.eq.$id')
           .retry(enabled: false),
-    ).wait;
+    );
+    final countsCall = _episodeCounts(id);
+    // Each builder is wrapped once: awaiting a builder sends it again.
+    // `Future.wait` lets the first error through for `withRetry` to read;
+    // `.wait` on a record would hide it in a ParallelWaitError.
+    await Future.wait(<Future<Object?>>[
+      worksCall,
+      segmentsCall,
+      relationsCall,
+      countsCall,
+    ]);
+    final (works, segments, relations, counts) = (
+      await worksCall,
+      await segmentsCall,
+      await relationsCall,
+      await countsCall,
+    );
     if (works.isEmpty) throw const DataFailure(FailureKind.notFound);
     final others = {
       for (final row in relations)
@@ -72,7 +94,23 @@ class SupabaseWorkRepository implements WorkRepository {
         final String date => DateTime.tryParse(date)?.year,
         _ => null,
       },
-      segments: rowsOf(segments, _segment),
+      segments: rowsOf(
+        segments,
+        (row) => switch (row) {
+          {
+            'id': final String segment,
+            'season_number': final int season,
+            'part_number': final int? part,
+          } =>
+            WorkSegment(
+              id: segment,
+              seasonNumber: season,
+              partNumber: part,
+              episodeCount: counts[segment] ?? 0,
+            ),
+          _ => null,
+        },
+      ),
       relations: rowsOf(
         relations,
         (row) => switch (row) {
@@ -109,8 +147,8 @@ class SupabaseWorkRepository implements WorkRepository {
           .select('episode_number')
           .eq('segment_id', checkedUuid(segment.id))
           // Specials have no ordinal: they follow their own numbers.
-          .order('ordinal', nullsFirst: false)
-          .order('episode_number')
+          .order('ordinal', ascending: true)
+          .order('episode_number', ascending: true)
           .range(from, from + _page - 1)
           .retry(enabled: false);
       numbers.addAll(
@@ -131,6 +169,36 @@ class SupabaseWorkRepository implements WorkRepository {
     return numbers;
   }, idempotent: true);
 
+  /// How many episodes each segment of [workId] holds. A signed-in person
+  /// may read named columns only, so an embedded `count` is refused: the
+  /// segment of every episode is read in pages and checked against the
+  /// server's exact count.
+  Future<Map<String, int>> _episodeCounts(String workId) async {
+    final counts = <String, int>{};
+    var read = 0;
+    for (var from = 0; ; from += _page) {
+      final page = await _client
+          .from('episodes')
+          .select('segment_id')
+          .eq('work_id', workId)
+          .order('id', ascending: true)
+          .range(from, from + _page - 1)
+          .count(CountOption.exact)
+          .retry(enabled: false);
+      for (final row in page.data) {
+        read++;
+        // A film's episode belongs to no segment.
+        if (row case {'segment_id': final String segment}) {
+          counts.update(segment, (n) => n + 1, ifAbsent: () => 1);
+        }
+      }
+      if (read >= page.count || page.data.isEmpty) {
+        if (read != page.count) throw const DataFailure(FailureKind.unexpected);
+        return counts;
+      }
+    }
+  }
+
   /// The purge (#32) leaves `?` as the title: that is no title.
   static WorkTitles _titles(Map<String, dynamic> row) => WorkTitles(
     title: switch (row['title']) {
@@ -146,20 +214,4 @@ class SupabaseWorkRepository implements WorkRepository {
       _ => null,
     },
   );
-
-  static WorkSegment? _segment(Object? row) => switch (row) {
-    {
-      'id': final String id,
-      'season_number': final int season,
-      'part_number': final int? part,
-      'episodes': [{'count': final int count}],
-    } =>
-      WorkSegment(
-        id: id,
-        seasonNumber: season,
-        partNumber: part,
-        episodeCount: count,
-      ),
-    _ => null,
-  };
 }

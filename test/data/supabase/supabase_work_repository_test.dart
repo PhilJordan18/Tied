@@ -41,23 +41,36 @@ const _segment = '11111111-2222-4333-8444-555555555555';
   return (SupabaseWorkRepository(client), sent);
 }
 
-http.Response _rows(List<Object?> rows) => http.Response(
+/// [rows], with the exact count PostgREST adds when asked: [total], else
+/// as many as sent.
+http.Response _rows(List<Object?> rows, {int? total}) => http.Response(
   jsonEncode(rows),
   200,
-  headers: {'content-type': 'application/json; charset=utf-8'},
+  headers: {
+    'content-type': 'application/json; charset=utf-8',
+    'content-range':
+        '${rows.isEmpty ? '*' : '0-${rows.length - 1}'}'
+        '/${total ?? rows.length}',
+  },
 );
 
 Matcher _fails(FailureKind kind) =>
     throwsA(isA<DataFailure>().having((failure) => failure.kind, 'kind', kind));
 
-Map<String, Object?> _segmentRow(int season, int? part, int count) => {
-  'id': _segment.replaceFirst('5555', '${season}0${part ?? 0}0'),
+String _segmentId(int season, int? part) =>
+    _segment.replaceFirst('5555', '${season}0${part ?? 0}0');
+
+Map<String, Object?> _segmentRow(int season, int? part) => {
+  'id': _segmentId(season, part),
   'season_number': season,
   'part_number': part,
-  'episodes': [
-    {'count': count},
-  ],
 };
+
+/// The segment of each episode, as the count read gets them.
+List<Map<String, Object?>> _episodesOf(Map<(int, int?), int> counts) => [
+  for (final MapEntry(key: (season, part), value: n) in counts.entries)
+    for (var i = 0; i < n; i++) {'segment_id': _segmentId(season, part)},
+];
 
 void main() {
   test('86: the work, its segments with their counts, and an unknown '
@@ -73,11 +86,10 @@ void main() {
           'first_date': '2021-04-11',
         },
       ]),
-      'segments': (_) => _rows([
-        _segmentRow(0, null, 5),
-        _segmentRow(1, 1, 11),
-        _segmentRow(1, 2, 12),
-      ]),
+      'segments': (_) =>
+          _rows([_segmentRow(0, null), _segmentRow(1, 1), _segmentRow(1, 2)]),
+      'episodes': (_) =>
+          _rows(_episodesOf({(0, null): 5, (1, 1): 11, (1, 2): 12})),
     });
     final work = await works.work(_work);
     expect(work.kind, TitleKind.series);
@@ -89,15 +101,33 @@ void main() {
     );
     expect(work.numberedEpisodes, 23);
     expect(work.relations, isEmpty);
+    final segments = sent.firstWhere(
+      (request) => request.url.path.endsWith('/segments'),
+    );
+    expect(
+      segments.url.queryParameters['order'],
+      'season_number.asc.nullslast,part_number.asc.nullsfirst',
+    );
     final asked = {
       for (final request in sent)
         request.url.pathSegments.last: request.url.queryParameters['select'],
     };
     expect(asked, {
       'works': 'id,kind,title,title_fr,original_title,first_date',
-      'segments': 'id,season_number,part_number,episodes(count)',
+      'segments': 'id,season_number,part_number',
+      'episodes': 'segment_id',
       'editorial_relations': 'from_work_id,to_work_id,relation_type',
     });
+  });
+
+  test('a network cut on one of the parallel reads is offline, not '
+      'unexpected; each table is asked once', () async {
+    final (works, sent) = _on({
+      'segments': (_) => throw http.ClientException('connection refused'),
+    });
+    await expectLater(works.work(_work), _fails(FailureKind.offline));
+    final first = sent.takeWhile((r) => !r.url.path.endsWith('/segments'));
+    expect(first.where((r) => r.url.path.endsWith('/works')), hasLength(1));
   });
 
   test('a work no row describes is not found; an id that is not a UUID '
@@ -193,6 +223,28 @@ void main() {
     await expectLater(works.work(_work), _fails(FailureKind.unexpected));
   });
 
+  test('segment counts: a count read cut short fails, never looks '
+      'complete', () async {
+    final (works, _) = _on({
+      'works': (_) => _rows([
+        {
+          'id': _work,
+          'kind': 'series',
+          'title': 'A',
+          'title_fr': null,
+          'original_title': null,
+          'first_date': null,
+        },
+      ]),
+      'segments': (_) => _rows([_segmentRow(1, null)]),
+      'episodes': (request) =>
+          (request.url.queryParameters['offset'] ?? '0') == '0'
+          ? _rows(_episodesOf({(1, null): 500}), total: 1219)
+          : _rows([], total: 1219),
+    });
+    await expectLater(works.work(_work), _fails(FailureKind.unexpected));
+  });
+
   group('episode numbers (QA condition 1: 1,000 rows at most per answer)', () {
     /// A server that holds [total] episodes and sends at most [cap] a page.
     (SupabaseWorkRepository, List<http.Request>) server(
@@ -220,7 +272,11 @@ void main() {
       );
       expect(numbers, [for (var n = 1; n <= 1219; n++) n]);
       expect(sent, hasLength(2));
-      expect(sent.first.url.queryParameters['order'], contains('ordinal'));
+      // Ascending: postgrest-dart sorts in descending order by default.
+      expect(
+        sent.first.url.queryParameters['order'],
+        'ordinal.asc.nullslast,episode_number.asc.nullslast',
+      );
     });
 
     test(
