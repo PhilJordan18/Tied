@@ -75,6 +75,8 @@ def build_problems(folder, supabase_url):
             found.append('%s: contains a signed token that is not the public key' % name)
     if any(sample in text for text in texts.values() for sample in SAMPLES):
         found.append('the build contains the sample data')
+    if any('A new Flutter project' in text for text in texts.values()):
+        found.append('the build still has the description of the Flutter template')
     if not any(supabase_url in text for name, text in texts.items() if name.endswith('.js')):
         found.append('the build does not contain SUPABASE_URL')
     if 'index.html' not in texts:
