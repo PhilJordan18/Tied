@@ -54,8 +54,9 @@ abstract final class AppPaths {
   }
 }
 
-/// The four destinations of the bar and the rail, in the validated order.
-/// The profile is not one of them: it opens from the avatar.
+/// The four destinations, in the validated order; [shownDestinations] says
+/// which ones the bar and the rail show. The profile is not one of them: it
+/// opens from the avatar.
 enum AppDestination {
   home(AppPaths.home),
   rooms(AppPaths.rooms),
@@ -66,6 +67,15 @@ enum AppDestination {
 
   final String path;
 }
+
+/// The destinations on screen. The first one is where the app opens, and where
+/// the address of a hidden one leads. Home and My list are hidden during the
+/// trial (#175), as their pages are not built; `AppDestination.values` here
+/// brings them back.
+const List<AppDestination> shownDestinations = [
+  AppDestination.rooms,
+  AppDestination.discover,
+];
 
 /// Index of the profile branch in the shell, after the four destinations.
 const int profileBranchIndex = 4;

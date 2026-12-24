@@ -18,6 +18,7 @@ class AdaptiveShell extends StatefulWidget {
   const AdaptiveShell({
     super.key,
     required this.labels,
+    this.destinations = shownDestinations,
     required this.current,
     required this.profileCurrent,
     required this.onDestination,
@@ -26,6 +27,7 @@ class AdaptiveShell extends StatefulWidget {
   });
 
   final AppLocalizations labels;
+  final List<AppDestination> destinations;
 
   /// The destination being shown, or null on the profile pages.
   final AppDestination? current;
@@ -46,8 +48,8 @@ class AdaptiveShell extends StatefulWidget {
 class _AdaptiveShellState extends State<AdaptiveShell> {
   // The focus nodes outlive the bar and the rail, so keyboard focus can be
   // given back to the same destination when the layout switches.
-  final Map<AppDestination, FocusNode> _destinationNodes = {
-    for (final destination in AppDestination.values)
+  late final Map<AppDestination, FocusNode> _destinationNodes = {
+    for (final destination in widget.destinations)
       destination: FocusNode(debugLabel: 'nav-${destination.name}'),
   };
   final FocusNode _profileNode = FocusNode(debugLabel: 'nav-profile');
@@ -305,7 +307,7 @@ class _BottomBar extends StatelessWidget {
     final style = _navStyle(context, Theme.of(context).colorScheme.primary);
     final scaler = MediaQuery.textScalerOf(context);
     return [
-      for (final destination in AppDestination.values)
+      for (final destination in nodes.keys)
         _lineWidth(
               labels.destination(destination).toUpperCase(),
               style,
@@ -347,11 +349,12 @@ class _BottomBar extends StatelessWidget {
         onTap: () => onDestination(destination),
       ),
     );
+    final destinations = nodes.keys.toList();
     Widget row(Iterable<AppDestination> destinations, [List<int>? flex]) => Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final destination in destinations)
-          item(destination, flex?[destination.index] ?? 1),
+        for (final (i, destination) in destinations.indexed)
+          item(destination, flex?[i] ?? 1),
       ],
     );
 
@@ -367,16 +370,16 @@ class _BottomBar extends StatelessWidget {
           top: false,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              // Labels are never cut. Four equal cells when every label fits
-              // in a quarter; cells as wide as their labels when only the sum
+              // Labels are never cut. Equal cells when every label fits in
+              // one; cells as wide as their labels when only the sum
               // fits; two rows of two, then one destination per row.
               final cells = _cellWidths(context);
               final width = constraints.maxWidth;
               if (cells.every((cell) => cell <= width / cells.length)) {
-                return row(AppDestination.values);
+                return row(destinations);
               }
               if (cells.fold(0.0, (sum, cell) => sum + cell) <= width) {
-                return row(AppDestination.values, [
+                return row(destinations, [
                   for (final cell in cells) cell.round(),
                 ]);
               }
@@ -384,8 +387,8 @@ class _BottomBar extends StatelessWidget {
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    row(AppDestination.values.take(2)),
-                    row(AppDestination.values.skip(2)),
+                    row(destinations.take(2)),
+                    row(destinations.skip(2)),
                   ],
                 );
               }
@@ -394,7 +397,7 @@ class _BottomBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final destination in AppDestination.values)
+                  for (final destination in destinations)
                     _NavItem(
                       id: destination.name,
                       label: labels.destination(destination),
@@ -460,7 +463,7 @@ class _Rail extends StatelessWidget {
                         child: _Wordmark(labels: labels),
                       ),
                       const SizedBox(height: TiedSpacing.lg),
-                      for (final destination in AppDestination.values) ...[
+                      for (final destination in nodes.keys) ...[
                         _NavItem(
                           id: destination.name,
                           label: labels.destination(destination),

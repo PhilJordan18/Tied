@@ -119,11 +119,13 @@ String? invitationTokenIn(String text) {
 
 /// Where to go instead of [uri], or null to stay. The single place for
 /// "sign in, then come back" (decision record 0001), and for the display name
-/// asked in between (#15): only when the server said there is none.
+/// asked in between (#15): only when the server said there is none. A hidden
+/// destination leads to the first of [destinations].
 String? appRedirect(
   Uri uri, {
   required bool signedIn,
   required NameState name,
+  List<AppDestination> destinations = shownDestinations,
 }) {
   if (uri.hasScheme) return inAppLocation(uri);
   final link = parseAppLink(uri);
@@ -140,9 +142,17 @@ String? appRedirect(
     return name == NameState.present ? from() : null;
   }
   if (signedIn) {
-    return name == NameState.absent
-        ? AppPaths.nameFrom(_locationOf(link, uri))
-        : null;
+    if (name == NameState.absent) {
+      return AppPaths.nameFrom(_locationOf(link, uri));
+    }
+    final destination = switch (link.kind) {
+      AppLinkKind.home => AppDestination.home,
+      AppLinkKind.myList => AppDestination.myList,
+      _ => null,
+    };
+    return destination == null || destinations.contains(destination)
+        ? null
+        : destinations.first.path;
   }
   // An invitation is public: it is read before signing in.
   if (link.kind == AppLinkKind.invitation) return null;

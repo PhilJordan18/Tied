@@ -6,6 +6,7 @@ import 'package:tied/app/app_routes.dart';
 import 'package:tied/app/screens/not_found_screen.dart';
 import 'package:tied/app/shell_strings.dart';
 import 'package:tied/features/appearance/appearance_screen.dart';
+import 'package:tied/session/session_gate.dart';
 
 import '../support/fonts.dart';
 import '../support/l10n.dart';
@@ -25,6 +26,8 @@ void main() {
     expect(AppPaths.appearance, '/me/appearance');
     expect(AppPaths.language, '/me/language');
     expect(profileBranchIndex, AppDestination.values.length);
+    // During the trial (#175).
+    expect(shownDestinations.map((d) => d.path), ['/rooms', '/discover']);
   });
 
   test('every page has a name for the browser tab, in both languages', () {
@@ -57,11 +60,22 @@ void main() {
     testWidgets('$path opens its page directly, as a reload would', (
       tester,
     ) async {
-      await pumpApp(tester, language: AppLanguage.fr, location: path);
+      const all = AppDestination.values;
+      await pumpApp(
+        tester,
+        language: AppLanguage.fr,
+        location: path,
+        destinations: all,
+      );
       expect(location(tester), path);
       expect(heading(tester), fr);
 
-      await pumpApp(tester, language: AppLanguage.en, location: path);
+      await pumpApp(
+        tester,
+        language: AppLanguage.en,
+        location: path,
+        destinations: all,
+      );
       expect(heading(tester), en);
     });
   }
@@ -94,13 +108,46 @@ void main() {
   testWidgets('an unknown address shows a clear page with a way home', (
     tester,
   ) async {
-    await pumpApp(tester, language: AppLanguage.fr, location: '/nowhere');
-    expect(find.byType(NotFoundScreen), findsOneWidget);
-    expect(heading(tester), 'Page introuvable');
+    for (final (destinations, action, path, title) in [
+      (shownDestinations, 'Aller aux salons', '/rooms', 'Salons'),
+      (AppDestination.values, 'Aller à l’accueil', '/', 'Accueil'),
+    ]) {
+      await pumpApp(
+        tester,
+        language: AppLanguage.fr,
+        location: '/nowhere',
+        destinations: destinations,
+      );
+      expect(find.byType(NotFoundScreen), findsOneWidget);
+      expect(heading(tester), 'Page introuvable');
 
-    await tester.tap(find.text('Aller à l’accueil'));
-    await tester.pumpAndSettle();
-    expect(location(tester), '/');
-    expect(heading(tester), 'Accueil');
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+      expect(location(tester), path);
+      expect(heading(tester), title);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
+
+  for (final path in ['/', '/my-list']) {
+    testWidgets('$path is hidden during the trial and opens Rooms, signed in '
+        'or after signing in (#175)', (tester) async {
+      await pumpApp(tester, language: AppLanguage.fr, location: path);
+      expect(location(tester), '/rooms');
+      expect(heading(tester), 'Salons');
+      await tester.pumpWidget(const SizedBox());
+
+      final session = MemorySessionGate();
+      await pumpApp(
+        tester,
+        language: AppLanguage.fr,
+        location: path,
+        session: session,
+      );
+      expect(location(tester), startsWith('/sign-in'));
+      session.signIn('phil');
+      await tester.pumpAndSettle();
+      expect(location(tester), '/rooms');
+    });
+  }
 }

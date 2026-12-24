@@ -29,6 +29,7 @@ class TiedApp extends ConsumerStatefulWidget {
     super.key,
     this.initialLocation = AppPaths.home,
     this.restarted = false,
+    this.destinations = shownDestinations,
   });
 
   final String initialLocation;
@@ -36,6 +37,8 @@ class TiedApp extends ConsumerStatefulWidget {
   /// The pages of a previous member were just discarded (#14): open on the
   /// home, never on the address that member launched the app with.
   final bool restarted;
+
+  final List<AppDestination> destinations;
 
   /// Listed by hand: the list generated with `AppLocalizations` refers to
   /// deprecated delegates (decision 0002).
@@ -51,7 +54,7 @@ class TiedApp extends ConsumerStatefulWidget {
 }
 
 class _TiedAppState extends ConsumerState<TiedApp> {
-  final _back = SystemBack();
+  late final _back = SystemBack(destinations: widget.destinations);
   late final GoRouter _router = createAppRouter(
     initialLocation: widget.restarted ? AppPaths.home : widget.initialLocation,
     ignoreLaunchAddress: widget.restarted,
@@ -59,6 +62,7 @@ class _TiedAppState extends ConsumerState<TiedApp> {
     // Created here, before the router follows the session.
     name: ref.read(nameGateProvider),
     back: _back,
+    destinations: widget.destinations,
   );
 
   @override

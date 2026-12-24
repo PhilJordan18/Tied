@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/adaptive_shell.dart';
+import 'package:tied/app/app_routes.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/theme/appearance_mode.dart';
 import 'package:tied/theme/tied_tokens.dart';
@@ -64,14 +65,14 @@ void main() {
       tester.platformDispatcher.localesTestValue = const [Locale('fr', 'CA')];
       addTearDown(tester.platformDispatcher.clearLocalesTestValue);
       await pumpApp(tester, language: AppLanguage.en);
-      expect(heading(tester), 'Home');
+      expect(heading(tester), 'Rooms');
     });
 
     for (final (locale, title) in [
-      (const Locale('fr', 'CA'), 'Accueil'),
-      (const Locale('fr', 'FR'), 'Accueil'),
-      (const Locale('en', 'CA'), 'Home'),
-      (const Locale('es', 'MX'), 'Home'),
+      (const Locale('fr', 'CA'), 'Salons'),
+      (const Locale('fr', 'FR'), 'Salons'),
+      (const Locale('en', 'CA'), 'Rooms'),
+      (const Locale('es', 'MX'), 'Rooms'),
     ]) {
       testWidgets('with nothing saved, a device in $locale shows "$title"', (
         tester,
@@ -131,7 +132,7 @@ void main() {
       expect(third, isNot(startsWith('nav-')), reason: 'the appearance');
       final fourth = await press(LogicalKeyboardKey.tab);
       expect(fourth, isNot(startsWith('nav-')), reason: 'Se déconnecter (#14)');
-      expect(await press(LogicalKeyboardKey.tab), 'nav-home');
+      expect(await press(LogicalKeyboardKey.tab), 'nav-rooms');
       expect(await press(LogicalKeyboardKey.tab, shift: true), fourth);
       expect(await press(LogicalKeyboardKey.tab, shift: true), third);
       expect(await press(LogicalKeyboardKey.tab, shift: true), second);
@@ -139,7 +140,7 @@ void main() {
       expect(await press(LogicalKeyboardKey.tab, shift: true), 'nav-profile');
       expect(
         await press(LogicalKeyboardKey.tab, shift: true),
-        'nav-myList',
+        'nav-discover',
         reason: 'wraps round',
       );
 
@@ -167,7 +168,11 @@ void main() {
           stops.add(focusedLabel());
         }
         expect(stops.first, 'nav-profile');
-        expect(stops.last, 'nav-home', reason: 'back link, selector, then bar');
+        expect(
+          stops.last,
+          'nav-rooms',
+          reason: 'back link, selector, then bar',
+        );
 
         await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -182,7 +187,12 @@ void main() {
     testWidgets('pages of the other branches are not tab stops', (
       tester,
     ) async {
-      await pumpApp(tester, language: AppLanguage.fr, location: '/me');
+      await pumpApp(
+        tester,
+        language: AppLanguage.fr,
+        location: '/me',
+        destinations: AppDestination.values,
+      );
       await tester.tap(nav('home'));
       await tester.pumpAndSettle();
       final stops = <String?>[];
@@ -219,10 +229,10 @@ void main() {
       ),
     );
     await pumpApp(tester, language: AppLanguage.fr);
-    expect(titles.last, 'Accueil · Tied');
-    await tester.tap(nav('rooms'));
-    await tester.pumpAndSettle();
     expect(titles.last, 'Salons · Tied');
+    await tester.tap(nav('discover'));
+    await tester.pumpAndSettle();
+    expect(titles.last, 'Découvrir · Tied');
     await tester.tap(nav('profile'));
     await tester.pumpAndSettle();
     expect(titles.last, 'Profil · Tied');

@@ -10,6 +10,10 @@ extension ShellStrings on AppLocalizations {
     AppDestination.myList => shellMyList,
   };
 
+  /// The button that leads to [destination] when a page has nothing to show.
+  String goTo(AppDestination destination) =>
+      destination == AppDestination.home ? shellNotFoundAction : noAccessAction;
+
   /// Browser tab title: "Salons · Tied".
   String pageTitle(String page) => shellPageTitle(page, appName);
 }

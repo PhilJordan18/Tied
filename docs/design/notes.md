@@ -379,6 +379,7 @@ Canvas board `HF-Composants` — « L2 · Composants ».
 
 ![12 · Navigation · Navigation](screens/components-12.png)
 
+- **Destinations.** Hidden during the trial ([#175](https://github.com/PhilJordan18/Tied/issues/175)): Home and My list; the app opens on Rooms (`shownDestinations` in `lib/app/app_routes.dart`).
 - **Four destinations,** always with a text label: Accueil · Home, Salons · Rooms, Découvrir · Discover, Ma liste · My list. The profile opens from the avatar and is titled with the person's display name.
 - **Adapts.** Bottom bar under 600 px; labelled rail from 840 px, with the room playlist in a right pane on Home. Between the two, the bar stays and content is centred.
 - **Current place** is marked by colour and by a bar (bottom nav) or a filled row (rail), and exposed as selected to assistive tech.

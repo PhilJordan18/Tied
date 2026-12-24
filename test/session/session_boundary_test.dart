@@ -108,7 +108,7 @@ void main() {
     // not from the address the previous member came by.
     expect(location(tester), '/sign-in?from=%2F');
     await signInOnScreen(tester, email: _noah);
-    expect(location(tester), '/');
+    expect(location(tester), '/rooms');
     expect(find.textContaining('Nous deux'), findsNothing);
     expect(find.textContaining('NOUS DEUX'), findsNothing);
   });

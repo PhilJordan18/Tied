@@ -113,7 +113,7 @@ void main() {
     );
     await tester.tap(find.text('Ce n’est pas pour moi'));
     await tester.pumpAndSettle();
-    expect(location(tester), '/');
+    expect(location(tester), '/rooms');
   });
 
   testWidgets('the way back also works for an invitation', (tester) async {
@@ -139,8 +139,8 @@ void main() {
     );
     session.signIn(Fx.phil);
     await tester.pumpAndSettle();
-    expect(location(tester), '/');
-    expect(heading(tester), 'Accueil');
+    expect(location(tester), '/rooms');
+    expect(heading(tester), 'Salons');
   });
 
   testWidgets('a room of other people and a room that does not exist give '

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/app/app_routes.dart';
 import 'package:tied/app/screens/placeholder_screen.dart';
 import 'package:tied/app/tied_app.dart';
 import 'package:tied/data/auth_client.dart';
@@ -43,6 +44,7 @@ Future<MemoryAppearanceStore> pumpApp(
   String publicAddress = 'https://tied.example',
   List<Override> overrides = const [],
   bool settle = true,
+  List<AppDestination> destinations = shownDestinations,
 }) async {
   setWindow(tester, size, textScale: textScale);
   final store = MemoryAppearanceStore(stored);
@@ -69,7 +71,7 @@ Future<MemoryAppearanceStore> pumpApp(
         ),
         ...overrides,
       ],
-      child: TiedApp(initialLocation: location),
+      child: TiedApp(initialLocation: location, destinations: destinations),
     ),
   );
   settle ? await tester.pumpAndSettle() : await tester.pump();

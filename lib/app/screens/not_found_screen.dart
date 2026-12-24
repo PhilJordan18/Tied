@@ -8,9 +8,15 @@ import 'placeholder_screen.dart';
 
 /// Shown for an address that leads nowhere, instead of a blank page.
 class NotFoundScreen extends StatelessWidget {
-  const NotFoundScreen({super.key, required this.labels, required this.onHome});
+  const NotFoundScreen({
+    super.key,
+    required this.labels,
+    required this.homeLabel,
+    required this.onHome,
+  });
 
   final AppLocalizations labels;
+  final String homeLabel;
   final VoidCallback onHome;
 
   @override
@@ -38,7 +44,7 @@ class NotFoundScreen extends StatelessWidget {
                 child: TiedFocusRing(
                   child: FilledButton(
                     onPressed: onHome,
-                    child: Text(labels.shellNotFoundAction),
+                    child: Text(homeLabel),
                   ),
                 ),
               ),

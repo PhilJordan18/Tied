@@ -192,8 +192,29 @@ void main() {
     }) => appRedirect(Uri.parse(location), signedIn: signedIn, name: name);
 
     test('signed in: every page opens', () {
-      for (final location in ['/', '/rooms/r1', '/titles/t1', '/invite#k1']) {
+      for (final location in [
+        '/rooms',
+        '/rooms/r1',
+        '/titles/t1',
+        '/invite#k1',
+      ]) {
         expect(go(location, signedIn: true), isNull, reason: location);
+      }
+    });
+
+    test('a hidden destination leads to the first one shown (#175)', () {
+      for (final path in ['/', '/my-list']) {
+        expect(go(path, signedIn: true), '/rooms');
+        expect(
+          appRedirect(
+            Uri.parse(path),
+            signedIn: true,
+            name: NameState.present,
+            destinations: AppDestination.values,
+          ),
+          isNull,
+          reason: 'all shown, $path opens',
+        );
       }
     });
 
