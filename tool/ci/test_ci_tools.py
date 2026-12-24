@@ -371,6 +371,11 @@ class WebPublication(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(len(self.build(**{'part.js': 'a="%s"' % name})), 1)
 
+    def test_a_build_with_the_text_of_the_flutter_template_is_refused(self):
+        for name in ('index.html', 'manifest.json'):
+            with self.subTest(name=name):
+                self.assertEqual(len(self.build(**{name: 'a="A new Flutter project."'})), 1)
+
     def test_the_sample_names_looked_for_still_exist(self):
         # A renamed fixture would leave the check above looking for nothing.
         folder = web_publication.ROOT / 'lib' / 'data' / 'fixtures'

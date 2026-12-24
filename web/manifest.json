@@ -1,11 +1,11 @@
 {
-    "name": "tied",
-    "short_name": "tied",
+    "name": "Tied",
+    "short_name": "Tied",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0B0B0C",
+    "theme_color": "#0B0B0C",
+    "description": "Suivez vos animes ensemble. · Follow your anime together.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

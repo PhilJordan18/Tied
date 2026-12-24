@@ -33,7 +33,7 @@ python3 tool/ci/web_publication.py config/supabase.<name>.json
 ### What the command refuses
 
 - **Values**: `TIED_DATA_SOURCE` is not `supabase`; `SUPABASE_URL` is not the `https` address of a public host; the key is not a public one; `TIED_PUBLIC_ADDRESS`, if given, is not a public `https` address; a name it does not know is present. This is the control that [record 0004](decisions/0004-dependency-injection.md) asked of #77.
-- **Result**: no `SUPABASE_URL` in it; an `sb_secret_` key; a signed token whose role is not `anon`, which covers older `service_role` keys and the TMDB read token; `_headers` or `_redirects` missing; the sample data of `lib/data/fixtures/`, which only a build on `fixtures` keeps.
+- **Result**: no `SUPABASE_URL` in it; an `sb_secret_` key; a signed token whose role is not `anon`, which covers older `service_role` keys and the TMDB read token; `_headers` or `_redirects` missing; the sample data of `lib/data/fixtures/`, which only a build on `fixtures` keeps; the description of the Flutter template.
 
 It starts by deleting the earlier `build/web` and always makes a new release build, so after a refusal there is nothing left to publish. It names the problem, never the value.
 
