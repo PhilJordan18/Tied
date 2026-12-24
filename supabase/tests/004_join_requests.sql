@@ -151,6 +151,9 @@ CREATE FUNCTION pg_temp.seen(p_who text, p_room text, p_cycle text) RETURNS json
       ('progress()', format('SELECT * FROM public.get_cycle_progress(%L)', p_cycle)),
       ('resume()', format('SELECT public.get_cycle_resume(%L)', p_cycle)),
       ('last()', format('SELECT * FROM public.get_last_attendees(%L)', p_room)),
+      ('playlist()', format('SELECT * FROM public.list_playlist(%L)', p_room)),
+      ('propose()', format('SELECT * FROM public.propose_title(%L, %L)', p_room, '99999999-0000-4000-8000-000000000000')),
+      ('withdraw()', format('SELECT public.withdraw_title(%L, %L)', p_room, '99999999-0000-4000-8000-000000000000')),
       ('links()', format('SELECT * FROM public.list_invitations(%L)', p_room)),
       ('new link()', format('SELECT * FROM public.create_invitation(%L)', p_room)),
       ('requests()', format('SELECT * FROM public.list_join_requests(%L)', p_room)),
@@ -169,13 +172,13 @@ SELECT is(
 );
 SELECT is(
   pg_temp.seen('54', :'ra', :'cycle'),
-  '{"rooms": 0, "memberships": 0, "playlist_entries": 0, "collective_cycles": 0, "watch_sessions": 0, "watch_session_episodes": 0, "watch_session_attendees": 0, "viewings": 0, "viewing_episode_coverage": 0, "profiles": 1, "invitations": "permission denied for table invitations", "join_requests": "permission denied for table join_requests", "external_mappings": "permission denied for table external_mappings", "catalog_refresh_issues": "permission denied for table catalog_refresh_issues", "members()": "room_unavailable", "progress()": "room_unavailable", "resume()": "room_unavailable", "last()": "room_unavailable", "links()": "room_unavailable", "new link()": "room_unavailable", "requests()": "room_unavailable", "cycle()": "room_unavailable", "confirm()": "room_unavailable", "catch-up()": "room_unavailable"}'::jsonb,
+  '{"rooms": 0, "memberships": 0, "playlist_entries": 0, "collective_cycles": 0, "watch_sessions": 0, "watch_session_episodes": 0, "watch_session_attendees": 0, "viewings": 0, "viewing_episode_coverage": 0, "profiles": 1, "invitations": "permission denied for table invitations", "join_requests": "permission denied for table join_requests", "external_mappings": "permission denied for table external_mappings", "catalog_refresh_issues": "permission denied for table catalog_refresh_issues", "members()": "room_unavailable", "progress()": "room_unavailable", "resume()": "room_unavailable", "last()": "room_unavailable", "playlist()": "room_unavailable", "propose()": "room_unavailable", "withdraw()": "room_unavailable", "links()": "room_unavailable", "new link()": "room_unavailable", "requests()": "room_unavailable", "cycle()": "room_unavailable", "confirm()": "room_unavailable", "catch-up()": "room_unavailable"}'::jsonb,
   'someone who waits reads nothing of the room, table by table and function by function'
 );
 SELECT is(
   (SELECT count(*) FROM jsonb_each(pg_temp.seen('52', :'ra', :'cycle')) e WHERE jsonb_typeof(e.value) = 'number' AND e.value > '0')::integer,
-  15,
-  'while a member gets something from 15 of them: the check above does see'
+  17,
+  'while a member gets something from 17 of them: the check above does see'
 );
 SELECT is(
   pg_temp.ask('54', :'la') -> 0,
