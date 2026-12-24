@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(40);
+SELECT plan(41);
 
 -- Lina created room A; Noah and Phil are members. Omar created room B. Zoe is in no
 -- room. Ann signed in anonymously, and is a member of room A on purpose.
@@ -257,6 +257,11 @@ SELECT is(
   ARRAY[pg_temp.list('93', :'ra'), pg_temp.start('93', :'ra', pg_temp.entry(:'ra', 2)) ->> 'already_started', pg_temp.current('93', :'ra'), pg_temp.over(:'ra', 3)],
   ARRAY['2 ready stop, 1 ready, 4 up_to_date, 5 ready, 6 ready', 'false', '2 watching 4', 'finished'],
   'with a new episode the series starts again where it was, and the finished film leaves'
+);
+SELECT is(
+  ARRAY[pg_temp.stop('92', :'ra', :'e3')::text, pg_temp.current('92', :'ra')],
+  ARRAY['false', '2 watching 4'],
+  'a late stop of the film, from a screen that had not moved, does not touch the series'
 );
 
 -- ---------------------------------------------------------------------------

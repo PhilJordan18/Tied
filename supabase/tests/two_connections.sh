@@ -582,13 +582,13 @@ case "$late" in
 esac
 echo "PASS: one entry per title, one position per entry, and every call saw what came before it."
 
-echo "[13/13] Test: the title in progress, fifteen races on fifteen rooms, side by side..."
+echo "[13/13] Test: the title in progress, sixteen races on sixteen rooms, side by side..."
 start() { local room="room_$1" entry="$2_$1"; echo "SELECT already_started FROM public.start_title('${!room}', '${!entry}');"; }
 stop() { local room="room_$1" entry="$2_$1"; echo "SELECT public.stop_title('${!room}', '${!entry}', true);"; }
 # Each room has the series, then the film, both waiting; <race>: the first call, then
 # the second. The film is started beforehand where a race needs a title in progress.
 for race in two_starts same_start session_start start_session start_other session_stop stop_session \
-  session_other start_withdraw withdraw_start front removed_start archived_stop cycle_start two_stops; do
+  session_other start_withdraw withdraw_start front removed_start archived_stop cycle_start two_stops session_stop_series; do
   declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('ct-$race-$run_id', 'ct-$race');")"
   room_id="room_$race"
   row=$(psql_exec -q <<SQL
@@ -603,6 +603,8 @@ SQL
   case $race in
     session_start|session_stop|stop_session|session_other|front|archived_stop)
       psql_exec -q -c "$as_member $(start $race film)" >/dev/null ;;
+    session_stop_series)
+      psql_exec -q -c "$as_member $(start $race series)" >/dev/null ;;
     two_stops)
       psql_exec -q -c "$as_creator $(evening two_stops before)" >/dev/null
       psql_exec -q -c "$as_member $(start two_stops series)" >/dev/null ;;
@@ -621,6 +623,7 @@ hold "$as_creator" "$(evening session_start ct "$film")" & pids+=($!)
 hold "$as_member" "$(start start_session film)" & pids+=($!)
 hold "$as_member" "$(start start_other film)" & pids+=($!)
 hold "$as_creator" "$(evening session_stop ct "$film")" & pids+=($!)
+hold "$as_creator" "$(evening session_stop_series ct)" & pids+=($!)
 hold "$as_member" "$(stop stop_session film)" & pids+=($!)
 hold "$as_creator" "$(evening session_other ct)" & pids+=($!)
 hold "$as_creator" "$(start start_withdraw film)" & pids+=($!)
@@ -637,6 +640,7 @@ expect_waited "$as_member $(start session_start series)" >/dev/null & pids+=($!)
 expect_waited "$as_creator $(evening start_session ct "$film")" >/dev/null & pids+=($!)
 expect_waited "$as_creator $(evening start_other ct)" >/dev/null & pids+=($!)
 expect_waited "$as_member $(stop session_stop film)" >/dev/null & pids+=($!)
+expect_waited "$as_member $(stop session_stop_series series)" >/dev/null & pids+=($!)
 expect_waited "$as_creator $(evening stop_session ct "$film")" >/dev/null & pids+=($!)
 expect_waited "$as_member $(stop session_other film)" >/dev/null & pids+=($!)
 expect_refused "title_already_started" "$as_member $(withdraw start_withdraw)" & pids+=($!)
@@ -661,7 +665,7 @@ esac
 # Per room: the titles (1 the series, 2 and 3 the films) and what became of them, in
 # order, then the sessions.
 found=$(psql_exec -c "SELECT string_agg(substr(r.name, 4) || ':' || (SELECT string_agg(right(e.work_id::text, 1) || COALESCE(e.outcome, CASE WHEN e.position IS NULL THEN 'now' ELSE 'wait' END), ',' ORDER BY e.ended_at NULLS FIRST, e.position NULLS FIRST) FROM public.playlist_entries e WHERE e.room_id = r.id) || ':' || (SELECT count(*) FROM public.watch_sessions s WHERE s.room_id = r.id), ' ' ORDER BY r.name COLLATE \"C\") FROM public.rooms r WHERE r.create_request_key LIKE 'ct-%-$run_id';")
-if [ "$found" != "archived_stop:2now,1wait:0 cycle_start:2now,1wait:1 front:1now,2wait,3wait:0 removed_start:1wait,2wait:0 same_start:2now,1wait:0 session_other:2wait,1wait:1 session_start:1now,2finished:1 session_stop:1wait,2finished:1 start_other:2now,1wait:1 start_session:2now,1wait:1 start_withdraw:2now,1wait:0 stop_session:2wait,1wait:1 two_starts:1now,2wait:0 two_stops:1wait,2wait:1 withdraw_start:1wait:0" ]; then
+if [ "$found" != "archived_stop:2now,1wait:0 cycle_start:2now,1wait:1 front:1now,2wait,3wait:0 removed_start:1wait,2wait:0 same_start:2now,1wait:0 session_other:2wait,1wait:1 session_start:1now,2finished:1 session_stop:1wait,2finished:1 session_stop_series:2wait,1stopped:1 start_other:2now,1wait:1 start_session:2now,1wait:1 start_withdraw:2now,1wait:0 stop_session:2wait,1wait:1 two_starts:1now,2wait:0 two_stops:1wait,2wait:1 withdraw_start:1wait:0" ]; then
   echo "FAIL: unexpected titles: $found"
   exit 1
 fi
