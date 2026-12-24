@@ -75,6 +75,8 @@ def build_problems(folder, supabase_url):
         found.append('the build does not contain SUPABASE_URL')
     if 'index.html' not in texts:
         found.append('index.html is missing')
+    if '_redirects' not in texts:
+        found.append('_redirects is missing')
     if PLACEHOLDER in texts.get('_headers', PLACEHOLDER):
         found.append('_headers is missing or not filled in')
     return found
