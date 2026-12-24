@@ -110,10 +110,10 @@ Keeps every TMDB-derived row within 6 months of its fetch (`model.md` §6). Not 
 - **Purge second:** `catalog_purge_expired()` removes what is past `fetched_at` + 6 months − 3 days. A purged work keeps its Tied id, numbers and progress, and shows « Titre inconnu · Unknown title ».
 - **Answer:** `{ "data": { "refreshed": n, "stopped": [{ "work_id", "reason" }], "cut": "time" | "quota" | null, "purged": n, "issues": [...] } }`. `stopped` is this run's; `issues` is every open issue (`catalog_open_issues()`), those recorded by a member's opening included. The log holds counts only, never a TMDB value.
 
-Operator command, until a schedule is set at deployment (question 3 of the plan, Philippe's decision). The secret is read from a file, never typed:
+Operator command, until a schedule is set at deployment (question 3 of the plan, Philippe's decision). The header is kept in a file outside the repository, mode 600, holding one line `x-tied-maintenance: <secret>`. It is never typed, and never passed in curl's arguments, which other processes on the machine can read:
 
 ```bash
-curl -sS -X POST "$SUPABASE_URL/functions/v1/catalog-maintenance" -H "x-tied-maintenance: $(cat <file outside the repo>)"
+curl -sS -X POST "$SUPABASE_URL/functions/v1/catalog-maintenance" -H @"<header file outside the repo>"
 ```
 
 **Re-attaching a purged work by hand:** `catalog_relink_work(work_id, payload)`, `service_role` only, in the SQL editor. It works only while nobody has searched and opened the same title again: after that, the TMDB id belongs to the new work and the function refuses. Nothing merges two works.
