@@ -117,6 +117,12 @@ void main() {
             AuthFailureKind.wrongOrExpiredCode,
           ),
           (
+            'a blocked account, whatever the code',
+            () => refusal(403, 'user_banned'),
+            true,
+            AuthFailureKind.noAccess,
+          ),
+          (
             'a server error',
             () => refusal(503, 'unexpected_failure'),
             false,
