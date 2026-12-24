@@ -1,4 +1,4 @@
-# Read by the static host (Cloudflare, Railway), see docs/web-hosting.md.
+# Read by the static host (Railway), see docs/web-hosting.md.
 # {SUPABASE_ORIGIN} is filled in by tool/ci/web_publication.py.
 /*
   Referrer-Policy: no-referrer

@@ -23,7 +23,7 @@ The repository contains the Flutter skeleton only. No product feature is impleme
 | **Present in the repository** | Flutter for iOS, Android and web (Dart `^3.14.0`); Material 3 theme and preview; Riverpod 3; Supabase Flutter SDK with sign-in by e-mail code and a persistent session; local Supabase CLI configuration, baseline migration and connectivity probe | Theme selector persists the appearance locally. Offline Flutter tests and local Supabase configuration are available. |
 | **Planned** | Product schema, row-level security and transactional writes | Tracked in their own issues |
 | **Decided, not in the repository yet** | `go_router`; `flutter_localizations` / `gen_l10n` / ARB files | See [docs/decisions/](docs/decisions/README.md) |
-| **Proposed, to confirm** | TMDB as first catalog candidate; TypeScript Edge Functions for private calls; Railway for Flutter Web (Neon only if a concrete Supabase constraint justifies it) | See [docs/decisions.md](docs/decisions.md) |
+| **Proposed, to confirm** | TMDB as first catalog candidate; TypeScript Edge Functions for private calls | See [docs/decisions.md](docs/decisions.md) |
 
 ## Layout
 

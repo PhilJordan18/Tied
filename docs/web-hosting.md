@@ -2,22 +2,21 @@
 
 Study of [#77](https://github.com/PhilJordan18/Tied/issues/77). Vendor pages read on 2026-12-22 and 2026-12-23; prices and features change, read them again before paying. **Nothing is deployed**: no account was opened, no service created.
 
-**Recommendation: Cloudflare Workers, static files only.** Railway is the alternative, and works with the same build. The decision is Philippe's.
+**Decision by Philippe, 2026-12-23** ([#77](https://github.com/PhilJordan18/Tied/issues/77#issuecomment-8007502358)): the site on **Railway**, as a static website, with **`tied-dev`** as its database for the trial with friends, at `tied.nexusvault.dev`.
 
-## Why Cloudflare
+## Why Railway
 
-| | Cloudflare Workers, static files | Railway, static website |
+The study first leaned towards Cloudflare Workers, for its price and because it keeps no log of static files. Philippe already pays for Railway Pro, which removes the price difference, and the invitation token no longer reaches any host. Cloudflare stays the alternative: the same build and the same `_headers` work there.
+
+| | Railway, static website | Cloudflare Workers, static files |
 |---|---|---|
-| Price of the site | [$0, static requests free and unlimited](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) | [$0](https://docs.railway.com/pricing/plans) |
-| Custom domain | Included. The domain must [be on Cloudflare](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/); `nexusvault.dev` is (public DNS lookup) | Free plan: 0 in the [price table](https://railway.com/pricing), 1 in the [guide](https://docs.railway.com/websites). Hobby, $5 a month: 2 |
-| Log of the paths asked | [No Worker log](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) for static files. Traffic by path is for [paid plans](https://developers.cloudflare.com/analytics/account-and-zone-analytics/zone-analytics/) | [HTTP log with path and IP address](https://docs.railway.com/observability/railql/data-sources), 3 to 30 days by plan. Not stated for static websites; no way found to turn it off |
-| Path that is not a file | [`index.html`, status 200](https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/) | [Setting "Fallback file"](https://docs.railway.com/websites) = `index.html` |
-| Response headers | [`_headers`](https://developers.cloudflare.com/workers/static-assets/headers/) | `_headers`, same form for our single rule |
-| Cache by default | Everything is checked again at each visit | One year for files in `assets/`, checked again for the rest |
-| Going back | [Previous version, from the dashboard or `wrangler rollback`](https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks/) | Previous deployment, from the dashboard |
-| Upload of a folder built here | `wrangler deploy` | Not described: `railway up --website` builds the project itself, which would go round our check |
-
-The two points that decide: the path log, and publishing exactly the folder that was checked. Cloudflare itself [advises Workers rather than Pages](https://developers.cloudflare.com/pages/) for new sites.
+| Price of the site | [$0](https://docs.railway.com/pricing/plans) on top of the plan | [$0, static requests free and unlimited](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) |
+| Custom domain | Included in Pro. A CNAME and a TXT record, [wherever the DNS is](https://docs.railway.com/networking/domains/working-with-domains) | Included; the domain must [be on Cloudflare](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) |
+| Log of the paths asked | [HTTP log with path and IP address](https://docs.railway.com/observability/railql/data-sources), [30 days on Pro](https://docs.railway.com/observability/logs). Not stated for static websites; no way found to turn it off | [No Worker log](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) for static files |
+| Path that is not a file | [Setting "Fallback file"](https://docs.railway.com/websites) = `index.html` | [`index.html`, status 200](https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/) |
+| Cache by default | [One year for files in `assets/`, checked again for the rest](https://docs.railway.com/websites) | Everything is checked again at each visit |
+| Going back | Previous deployment, from the dashboard | Previous version, from the dashboard |
+| Upload of a folder built here | [`railway up <folder>`](https://docs.railway.com/cli/up); that it is served as it is remains **to be proved** | Yes |
 
 ## What is ready
 
@@ -25,7 +24,6 @@ The two points that decide: the path log, and publishing exactly the folder that
 |---|---|
 | [`tool/ci/web_publication.py`](../tool/ci/web_publication.py) | Checks the values, builds, checks the result. Publishes nothing |
 | [`web/_headers`](../web/_headers) | Security headers, copied into the build. The command fills in the Supabase address |
-| [`wrangler.jsonc`](../wrangler.jsonc) | Cloudflare: which folder, and `index.html` for any path that is not a file |
 
 ```bash
 python3 tool/ci/web_publication.py config/supabase.<name>.json
@@ -75,14 +73,14 @@ On the web, a link starts with the address the site is served from. A phone uses
 ## Supabase
 
 - Sign-in uses a code typed in the app, so it needs no redirect address. `Site URL` should still be the public address, since Supabase offers it to e-mail templates; the redirect list can stay empty.
-- **Recommendation: a separate project for the public site**, not `tied-dev`: test data and real people do not mix, and a migration can be tried before it reaches them. The free plan allows [two active projects](https://supabase.com/pricing). It needs its own migrations, functions, e-mail templates and sending key.
+- **`tied-dev` serves the trial.** Both free places of Philippe's account are taken, so there is no separate project for now. Its test data is removed before friends come, development stays on the local stacks and in CI, and a migration reaches it only once tested, after an export by hand.
+- Before opening Tied to more people: a paid Supabase plan, for its backups and because it is never paused.
 
 ## Cost
 
 | | At rest | A few friends | First thing to pay |
 |---|---|---|---|
-| Site, Cloudflare | $0 | $0 | None at our size |
-| Site, Railway | $0 | $0, or $5 a month for the domain | Hobby |
+| Site, on the Railway Pro plan already paid | $0 more | $0 more | None at our size |
 | [Supabase](https://supabase.com/pricing) | $0 | $0: 500 MB of database, 5 GB of traffic a month | Pro, from $25 a month, about $10 more for a second project |
 | [Resend](https://resend.com/docs/knowledge-base/account-quotas-and-limits), sign-in codes | $0 | $0: 100 e-mails a day, 3,000 a month | $20 a month |
 
@@ -106,13 +104,49 @@ A first visit downloads about 3.5 MB compressed, of which 2.1 MB is the drawing 
 
 ## Going online, step by step
 
-Draft of a card that does not exist yet: #85 excludes a public deployment. **Every step is Philippe's.** He creates the accounts and enters the keys himself.
+Followed in [#175](https://github.com/PhilJordan18/Tied/issues/175). **Every step is Philippe's**: he signs in and enters the keys himself. Each part needs its own GO.
 
-1. Decide: the host, the address (for example `tied.nexusvault.dev`), and the Supabase project.
-2. Supabase: create the project, apply the migrations and the `catalog` function, set the TMDB token as a function secret, the sender and the e-mail templates, and `Site URL`.
-3. Write `config/supabase.<name>.json` with the project's address, its public key, `"TIED_DATA_SOURCE": "supabase"` and the public address. Git ignores this file.
-4. Run `python3 tool/ci/web_publication.py config/supabase.<name>.json` and read "Ready in build/web".
-5. Sign in to Cloudflare with `npx wrangler login`. In `wrangler.jsonc`, add `"routes": [{ "pattern": "<address>", "custom_domain": true }]`: the address and its certificate are created by the publication. Without this line the site has no public address: the `workers.dev` one is closed on purpose.
-6. Publish: `npx wrangler deploy`.
-7. Check: the site opens; reload `/me/appearance`; `curl -sI https://<address>/rooms/x` shows the four headers; sign in; open an invitation from another device; look at the Cloudflare dashboard for any path log.
-8. To go back: Workers & Pages → `tied` → Deployments → Rollback. The database does not go back with it.
+### 1. Try the upload, at Railway's own address
+
+Railway may give a public address [as soon as the first upload](https://docs.railway.com/websites). Nobody signs in there before part 3: the database has no tables yet.
+
+1. Write `config/supabase.trial.json` with the address of `tied-dev`, its public key and `"TIED_DATA_SOURCE": "supabase"`. Git ignores this file.
+2. `python3 tool/ci/web_publication.py config/supabase.trial.json`, and read "Ready in build/web".
+3. In Railway, create an empty project `tied`. Do not connect the GitHub repository: Railway would build the site itself, without our check.
+4. `railway login`, `railway link`, then:
+
+   ```bash
+   railway up build/web --path-as-root --no-gitignore --website --environment production
+   ```
+
+5. In the service settings: *Website type* = Static site, *Fallback file* = `index.html`. Run the command of step 4 again, as settings apply to the next deployment.
+6. Settings → Networking → *Generate Domain*, then check the address:
+   - `curl -sI https://<address>/rooms/x` answers 200 with the four headers;
+   - the `main.dart.<hash>.js` it serves has the same name as in `build/web`: nothing was built again;
+   - a file of `assets/` has a hash in its name if its `Cache-Control` lasts a year. `--web-content-hash` puts one in all of them today; a file without it would stay old after an update;
+   - `/me/appearance` opens after a reload.
+
+**If Railway builds something or drops a header, stop here.** The other way is to run our command inside Railway's build. No invitation is sent from this address: links stop working when it changes.
+
+### 2. The final address
+
+1. Service → Settings → Networking → *+ Custom Domain*, and type `tied.nexusvault.dev`. Railway shows two records: a CNAME and a TXT.
+2. In Cloudflare, `nexusvault.dev` → DNS → Records, add both exactly as shown, with the CNAME on **DNS only** (grey cloud). Railway then makes the certificate itself, and the encryption mode of the whole domain is left alone. Turning the proxy on needs the mode [Full for the domain](https://docs.railway.com/networking/domains/working-with-domains).
+3. Wait for the green check: often minutes, up to 72 hours.
+4. In Supabase, set `Site URL` to this address. In the builds made for phones, set `TIED_PUBLIC_ADDRESS`.
+5. Remove the address generated in part 1.
+
+### 3. `tied-dev`
+
+Prepared with Infrastructure and Catalogue, in its own GO. In this order:
+
+1. **Read its state**: applied migrations, accounts, GitHub integration. *Deploy to production* was [off](https://github.com/PhilJordan18/Tied/issues/71#issuecomment-7322013393); turned on, it would apply migrations by itself at each merge into `main`.
+2. **Export**, kept outside the repository since it holds personal data, and restored once in a disposable local database: an export nobody has restored is not a backup.
+3. **Remove the test data**, from a list of accounts and rows that Philippe has read and accepted.
+4. **Migrations** of `dev`, the one of [#172](https://github.com/PhilJordan18/Tied/pull/172) included.
+5. **Functions**, only after the migrations: `catalog` and `catalog-maintenance` together, with the secrets `TMDB_READ_TOKEN` and `CATALOG_MAINTENANCE_SECRET`, and **a daily call of `catalog-maintenance` set up at the same time**. `import` may not go online without it: see the [conditions](catalog/access-layer.md).
+6. **Checks**: `catalog` refuses a forged token, the public key alone and a call without a session; `catalog-maintenance` refuses a wrong secret and answers 200 once with the right one; a removed member reads nothing.
+
+### 4. Check, and go back
+
+Sign in, create a room, open its invitation from another device, look at Railway's log for the paths it keeps. Tell the friends that Railway keeps paths and IP addresses for 30 days. To go back: Deployments → the previous one → *Rollback*. The database does not go back with it.
