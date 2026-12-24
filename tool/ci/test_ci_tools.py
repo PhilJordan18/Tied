@@ -348,7 +348,7 @@ class WebPublication(unittest.TestCase):
 
     def build(self, **files):
         folder = pathlib.Path(tempfile.mkdtemp())
-        good = {'index.html': '<html>', '_headers': 'connect-src %s' % self.URL,
+        good = {'index.html': '<html>', '_redirects': '/* /index.html 200', '_headers': 'connect-src %s' % self.URL,
                 'main.dart.js': 'a="%s";b="%s"' % (self.URL, self.token(role='anon'))}
         for name, text in {**good, **files}.items():
             if text is not None:
@@ -357,7 +357,7 @@ class WebPublication(unittest.TestCase):
 
     def test_result_of_the_build(self):
         self.assertEqual(self.build(), [])
-        for files in ({'main.dart.js': 'nothing'}, {'index.html': None}, {'_headers': None},
+        for files in ({'main.dart.js': 'nothing'}, {'index.html': None}, {'_headers': None}, {'_redirects': None},
                       {'_headers': 'connect-src {SUPABASE_ORIGIN}'},
                       {'x.json': 'k="sb_' + 'secret_' + 'y' * 20 + '"'},
                       {'x.js': self.token(role='service_role')},
@@ -396,12 +396,14 @@ class WebPublication(unittest.TestCase):
 
     def test_a_good_build_is_kept_with_its_header_filled_in(self):
         code, _, folder = self.run_command(self.values(), {
-            'index.html': '<html>', 'main.dart.js': self.URL, '_headers': 'connect-src {SUPABASE_ORIGIN};'})
+            'index.html': '<html>', 'main.dart.js': self.URL, '_redirects': '/* /index.html 200',
+            '_headers': 'connect-src {SUPABASE_ORIGIN};'})
         self.assertEqual(code, 0)
         self.assertEqual((folder / '_headers').read_text(encoding='utf-8'), 'connect-src %s;' % self.URL)
 
     def test_a_refused_build_is_deleted(self):
-        good = {'index.html': '<html>', 'main.dart.js': self.URL, '_headers': '{SUPABASE_ORIGIN}'}
+        good = {'index.html': '<html>', 'main.dart.js': self.URL, '_redirects': '/* /index.html 200',
+                '_headers': '{SUPABASE_ORIGIN}'}
         for built in ({**good, 'x.js': self.token(role='service_role')},
                       {name: text for name, text in good.items() if name != '_headers'}):
             code, _, folder = self.run_command(self.values(), built)
