@@ -98,6 +98,16 @@ abstract final class Fx {
     ),
   ];
 
+  /// The structure of #31 for the title page (#34), beside [titles] so that
+  /// nothing they hold changes: for each series, the season whose parts end
+  /// after the given episode numbers, and its aired specials. Illustrative.
+  static const partBreaks = {
+    eightySix: {
+      1: [11],
+    },
+  };
+  static const specials = {eightySix: 5, haikyu: 2};
+
   /// Illustrative, like [titles]. The two Pancreas films reproduce the
   /// homonyms TMDB returns for the investigation titles of #29; "K" is a
   /// one-letter title (#33, QA point 1).

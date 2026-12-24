@@ -27,8 +27,10 @@ import 'supabase/supabase_profile_repository.dart';
 import 'supabase/supabase_rooms_repository.dart';
 import 'supabase/supabase_title_import_repository.dart';
 import 'supabase/supabase_title_search_repository.dart';
+import 'supabase/supabase_work_repository.dart';
 import 'title_import_repository.dart';
 import 'title_search_repository.dart';
+import 'work_repository.dart';
 
 /// The single switch between fixtures and real sources (decision record
 /// 0004). This is the only file outside `lib/data/fixtures/` allowed to
@@ -103,6 +105,17 @@ final titleImportRepositoryProvider = Provider<TitleImportRepository>(
     DataSource.supabase => SupabaseTitleImportRepository(
       Supabase.instance.client,
     ),
+  },
+);
+
+/// A work, its segments and relations, for the title page (#34).
+final workRepositoryProvider = Provider<WorkRepository>(
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureWorkRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
+    DataSource.supabase => SupabaseWorkRepository(Supabase.instance.client),
   },
 );
 

@@ -38,6 +38,10 @@ void main() {
       container.read(sessionsRepositoryProvider),
       isA<FixtureSessionsRepository>(),
     );
+    expect(
+      container.read(workRepositoryProvider),
+      isA<FixtureWorkRepository>(),
+    );
   });
 
   test('supabase: each provider throws the typed error and names the '
