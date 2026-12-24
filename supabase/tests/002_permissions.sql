@@ -116,7 +116,10 @@ SELECT set_eq(
     'call record_solo_viewing(uuid,uuid[],text,uuid) -> uuid',
     'call propose_title(uuid,uuid) -> TABLE(entry_id uuid, "position" integer, created_at timestamp with time zone, already_proposed boolean)',
     'call withdraw_title(uuid,uuid) -> boolean',
-    'call list_playlist(uuid) -> TABLE(entry_id uuid, work_id uuid, proposer_display_name text, created_at timestamp with time zone, proposed_by_me boolean, can_withdraw boolean)'
+    'call list_playlist(uuid) -> TABLE(entry_id uuid, work_id uuid, proposer_display_name text, created_at timestamp with time zone, proposed_by_me boolean, can_withdraw boolean, can_stop boolean, state text)',
+    'call start_title(uuid,uuid) -> TABLE(entry_id uuid, started_at timestamp with time zone, already_started boolean)',
+    'call stop_title(uuid,uuid,boolean) -> boolean',
+    'call get_current_title(uuid) -> TABLE(entry_id uuid, work_id uuid, proposer_display_name text, started_at timestamp with time zone, cycle_id uuid, resume_ordinal integer, state text)'
   ],
   'client roles hold exactly the reviewed columns and functions, with what they return'
 );
@@ -273,7 +276,10 @@ CREATE FUNCTION pg_temp.seen_by(p_person uuid) RETURNS jsonb LANGUAGE sql AS $$
     ('playlist()', $q$ SELECT * FROM public.list_playlist('40000000-0000-4000-8000-000000000031') $q$),
     -- Without effect for a member either: an unknown title, an unknown entry.
     ('propose()', $q$ SELECT * FROM public.propose_title('40000000-0000-4000-8000-000000000031', '99999999-0000-4000-8000-000000000000') $q$),
-    ('withdraw()', $q$ SELECT public.withdraw_title('40000000-0000-4000-8000-000000000031', '99999999-0000-4000-8000-000000000000') $q$)
+    ('withdraw()', $q$ SELECT public.withdraw_title('40000000-0000-4000-8000-000000000031', '99999999-0000-4000-8000-000000000000') $q$),
+    ('current()', $q$ SELECT * FROM public.get_current_title('40000000-0000-4000-8000-000000000031') $q$),
+    ('start()', $q$ SELECT * FROM public.start_title('40000000-0000-4000-8000-000000000031', '99999999-0000-4000-8000-000000000000') $q$),
+    ('stop()', $q$ SELECT public.stop_title('40000000-0000-4000-8000-000000000031', '99999999-0000-4000-8000-000000000000', true) $q$)
   ) s(name, sql), LATERAL pg_temp.run_as(p_person, s.sql) r
 $$;
 
@@ -304,37 +310,37 @@ SELECT is(
 
 SELECT is(
   pg_temp.seen_by('00000000-0000-4000-8000-000000000031'),
-  '{"profiles": 1, "rooms": 1, "memberships": 1, "playlist": 1, "cycles": 1, "sessions": 2, "session episodes": 5, "attendees": 5, "viewings": 1, "coverage": 5, "works": 1, "segments": 1, "episodes": 9, "relations": 1, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": 4, "progress()": 4, "resume()": 1, "playlist()": 1, "propose()": "22023 work_unavailable", "withdraw()": 1}'::jsonb,
+  '{"profiles": 1, "rooms": 1, "memberships": 1, "playlist": 1, "cycles": 1, "sessions": 2, "session episodes": 5, "attendees": 5, "viewings": 1, "coverage": 5, "works": 1, "segments": 1, "episodes": 9, "relations": 1, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": 4, "progress()": 4, "resume()": 1, "playlist()": 1, "propose()": "22023 work_unavailable", "withdraw()": 1, "current()": 0, "start()": "22023 proposal_unavailable", "stop()": 1}'::jsonb,
   'creator: her room, her own history, the catalog'
 );
 SELECT is(
   pg_temp.seen_by('00000000-0000-4000-8000-000000000032'),
-  '{"profiles": 1, "rooms": 1, "memberships": 1, "playlist": 1, "cycles": 1, "sessions": 2, "session episodes": 5, "attendees": 5, "viewings": 1, "coverage": 5, "works": 1, "segments": 1, "episodes": 9, "relations": 1, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": 4, "progress()": 4, "resume()": 1, "playlist()": 1, "propose()": "22023 work_unavailable", "withdraw()": 1}'::jsonb,
+  '{"profiles": 1, "rooms": 1, "memberships": 1, "playlist": 1, "cycles": 1, "sessions": 2, "session episodes": 5, "attendees": 5, "viewings": 1, "coverage": 5, "works": 1, "segments": 1, "episodes": 9, "relations": 1, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": 4, "progress()": 4, "resume()": 1, "playlist()": 1, "propose()": "22023 work_unavailable", "withdraw()": 1, "current()": 0, "start()": "22023 proposal_unavailable", "stop()": 1}'::jsonb,
   'member: the same surfaces as the creator'
 );
 SELECT is(
   pg_temp.seen_by('00000000-0000-4000-8000-000000000033'),
-  '{"profiles": 1, "rooms": 1, "memberships": 1, "playlist": 1, "cycles": 1, "sessions": 2, "session episodes": 5, "attendees": 5, "viewings": 3, "coverage": 7, "works": 1, "segments": 1, "episodes": 9, "relations": 1, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": 4, "progress()": 4, "resume()": 1, "playlist()": 1, "propose()": "22023 work_unavailable", "withdraw()": 1}'::jsonb,
+  '{"profiles": 1, "rooms": 1, "memberships": 1, "playlist": 1, "cycles": 1, "sessions": 2, "session episodes": 5, "attendees": 5, "viewings": 3, "coverage": 7, "works": 1, "segments": 1, "episodes": 9, "relations": 1, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": 4, "progress()": 4, "resume()": 1, "playlist()": 1, "propose()": "22023 work_unavailable", "withdraw()": 1, "current()": 0, "start()": "22023 proposal_unavailable", "stop()": 1}'::jsonb,
   'member: only his own viewings, solo ones included'
 );
 SELECT is(
   pg_temp.seen_by('00000000-0000-4000-8000-000000000034'),
-  '{"profiles": 1, "rooms": 0, "memberships": 0, "playlist": 0, "cycles": 0, "sessions": 0, "session episodes": 0, "attendees": 0, "viewings": 1, "coverage": 1, "works": 1, "segments": 1, "episodes": 9, "relations": 1, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": "42501 room_unavailable", "progress()": "42501 room_unavailable", "resume()": "42501 room_unavailable", "playlist()": "42501 room_unavailable", "propose()": "42501 room_unavailable", "withdraw()": "42501 room_unavailable"}'::jsonb,
+  '{"profiles": 1, "rooms": 0, "memberships": 0, "playlist": 0, "cycles": 0, "sessions": 0, "session episodes": 0, "attendees": 0, "viewings": 1, "coverage": 1, "works": 1, "segments": 1, "episodes": 9, "relations": 1, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": "42501 room_unavailable", "progress()": "42501 room_unavailable", "resume()": "42501 room_unavailable", "playlist()": "42501 room_unavailable", "propose()": "42501 room_unavailable", "withdraw()": "42501 room_unavailable", "current()": "42501 room_unavailable", "start()": "42501 room_unavailable", "stop()": "42501 room_unavailable"}'::jsonb,
   'non-member: nothing of any room'
 );
 SELECT is(
   pg_temp.seen_by('00000000-0000-4000-8000-000000000035'),
-  '{"profiles": 1, "rooms": 1, "memberships": 1, "playlist": 0, "cycles": 1, "sessions": 1, "session episodes": 1, "attendees": 1, "viewings": 1, "coverage": 1, "works": 1, "segments": 1, "episodes": 9, "relations": 1, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": "42501 room_unavailable", "progress()": "42501 room_unavailable", "resume()": "42501 room_unavailable", "playlist()": "42501 room_unavailable", "propose()": "42501 room_unavailable", "withdraw()": "42501 room_unavailable"}'::jsonb,
+  '{"profiles": 1, "rooms": 1, "memberships": 1, "playlist": 0, "cycles": 1, "sessions": 1, "session episodes": 1, "attendees": 1, "viewings": 1, "coverage": 1, "works": 1, "segments": 1, "episodes": 9, "relations": 1, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": "42501 room_unavailable", "progress()": "42501 room_unavailable", "resume()": "42501 room_unavailable", "playlist()": "42501 room_unavailable", "propose()": "42501 room_unavailable", "withdraw()": "42501 room_unavailable", "current()": "42501 room_unavailable", "start()": "42501 room_unavailable", "stop()": "42501 room_unavailable"}'::jsonb,
   'creator of another room: his room only'
 );
 SELECT is(
   pg_temp.seen_by('00000000-0000-4000-8000-000000000036'),
-  '{"profiles": 0, "rooms": 0, "memberships": 0, "playlist": 0, "cycles": 0, "sessions": 0, "session episodes": 0, "attendees": 0, "viewings": 0, "coverage": 0, "works": 0, "segments": 0, "episodes": 0, "relations": 0, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": "42501 not_authenticated", "progress()": "42501 not_authenticated", "resume()": "42501 not_authenticated", "playlist()": "42501 not_authenticated", "propose()": "42501 not_authenticated", "withdraw()": "42501 not_authenticated"}'::jsonb,
+  '{"profiles": 0, "rooms": 0, "memberships": 0, "playlist": 0, "cycles": 0, "sessions": 0, "session episodes": 0, "attendees": 0, "viewings": 0, "coverage": 0, "works": 0, "segments": 0, "episodes": 0, "relations": 0, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": "42501 not_authenticated", "progress()": "42501 not_authenticated", "resume()": "42501 not_authenticated", "playlist()": "42501 not_authenticated", "propose()": "42501 not_authenticated", "withdraw()": "42501 not_authenticated", "current()": "42501 not_authenticated", "start()": "42501 not_authenticated", "stop()": "42501 not_authenticated"}'::jsonb,
   'anonymous sign-in: nothing, although she is a member'
 );
 SELECT is(
   pg_temp.seen_by(NULL),
-  '{"profiles": "42501 permission denied for table profiles", "rooms": "42501 permission denied for table rooms", "memberships": "42501 permission denied for table memberships", "playlist": "42501 permission denied for table playlist_entries", "cycles": "42501 permission denied for table collective_cycles", "sessions": "42501 permission denied for table watch_sessions", "session episodes": "42501 permission denied for table watch_session_episodes", "attendees": "42501 permission denied for table watch_session_attendees", "viewings": "42501 permission denied for table viewings", "coverage": "42501 permission denied for table viewing_episode_coverage", "works": "42501 permission denied for table works", "segments": "42501 permission denied for table segments", "episodes": "42501 permission denied for table episodes", "relations": "42501 permission denied for table editorial_relations", "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": "42501 permission denied for function list_room_members", "progress()": "42501 permission denied for function get_cycle_progress", "resume()": "42501 permission denied for function get_cycle_resume", "playlist()": "42501 permission denied for function list_playlist", "propose()": "42501 permission denied for function propose_title", "withdraw()": "42501 permission denied for function withdraw_title"}'::jsonb,
+  '{"profiles": "42501 permission denied for table profiles", "rooms": "42501 permission denied for table rooms", "memberships": "42501 permission denied for table memberships", "playlist": "42501 permission denied for table playlist_entries", "cycles": "42501 permission denied for table collective_cycles", "sessions": "42501 permission denied for table watch_sessions", "session episodes": "42501 permission denied for table watch_session_episodes", "attendees": "42501 permission denied for table watch_session_attendees", "viewings": "42501 permission denied for table viewings", "coverage": "42501 permission denied for table viewing_episode_coverage", "works": "42501 permission denied for table works", "segments": "42501 permission denied for table segments", "episodes": "42501 permission denied for table episodes", "relations": "42501 permission denied for table editorial_relations", "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": "42501 permission denied for function list_room_members", "progress()": "42501 permission denied for function get_cycle_progress", "resume()": "42501 permission denied for function get_cycle_resume", "playlist()": "42501 permission denied for function list_playlist", "propose()": "42501 permission denied for function propose_title", "withdraw()": "42501 permission denied for function withdraw_title", "current()": "42501 permission denied for function get_current_title", "start()": "42501 permission denied for function start_title", "stop()": "42501 permission denied for function stop_title"}'::jsonb,
   'without a session: refused everywhere'
 );
 
@@ -599,7 +605,7 @@ SELECT is(
 UPDATE public.memberships SET ended_at = clock_timestamp(), end_reason = 'removed' WHERE id = '50000000-0000-4000-8000-000000000033';
 SELECT is(
   pg_temp.seen_by('00000000-0000-4000-8000-000000000033'),
-  '{"profiles": 1, "rooms": 0, "memberships": 1, "playlist": 0, "cycles": 0, "sessions": 0, "session episodes": 0, "attendees": 0, "viewings": 3, "coverage": 7, "works": 1, "segments": 1, "episodes": 9, "relations": 1, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": "42501 room_unavailable", "progress()": "42501 room_unavailable", "resume()": "42501 room_unavailable", "playlist()": "42501 room_unavailable", "propose()": "42501 room_unavailable", "withdraw()": "42501 room_unavailable"}'::jsonb,
+  '{"profiles": 1, "rooms": 0, "memberships": 1, "playlist": 0, "cycles": 0, "sessions": 0, "session episodes": 0, "attendees": 0, "viewings": 3, "coverage": 7, "works": 1, "segments": 1, "episodes": 9, "relations": 1, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": "42501 room_unavailable", "progress()": "42501 room_unavailable", "resume()": "42501 room_unavailable", "playlist()": "42501 room_unavailable", "propose()": "42501 room_unavailable", "withdraw()": "42501 room_unavailable", "current()": "42501 room_unavailable", "start()": "42501 room_unavailable", "stop()": "42501 room_unavailable"}'::jsonb,
   'removed member: no room surface left; his own admission and history remain'
 );
 SELECT is(
@@ -642,7 +648,7 @@ SELECT is(
 UPDATE public.rooms SET archived_at = now() WHERE id = '40000000-0000-4000-8000-000000000031';
 SELECT is(
   pg_temp.seen_by('00000000-0000-4000-8000-000000000031'),
-  '{"profiles": 1, "rooms": 1, "memberships": 1, "playlist": 1, "cycles": 1, "sessions": 3, "session episodes": 6, "attendees": 6, "viewings": 1, "coverage": 5, "works": 1, "segments": 1, "episodes": 9, "relations": 1, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": 3, "progress()": 3, "resume()": 1, "playlist()": 1, "propose()": "23514 room_archived", "withdraw()": "23514 room_archived"}'::jsonb,
+  '{"profiles": 1, "rooms": 1, "memberships": 1, "playlist": 1, "cycles": 1, "sessions": 3, "session episodes": 6, "attendees": 6, "viewings": 1, "coverage": 5, "works": 1, "segments": 1, "episodes": 9, "relations": 1, "invitations": "42501 permission denied for table invitations", "mappings": "42501 permission denied for table external_mappings", "members()": 3, "progress()": 3, "resume()": 1, "playlist()": 1, "propose()": "23514 room_archived", "withdraw()": "23514 room_archived", "current()": 0, "start()": "23514 room_archived", "stop()": "23514 room_archived"}'::jsonb,
   'every read still answers'
 );
 SELECT is(
