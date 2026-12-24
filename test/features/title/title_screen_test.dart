@@ -140,6 +140,9 @@ void main() {
     expect(location(tester), '/titles/${Fx.haikyuFilm}');
     expect(find.text(fr.searchFilm.toUpperCase()), findsOneWidget);
     expect(find.text(fr.titleRelationPrequel), findsOneWidget);
+    // Only "Avant" is known: the sequel is still unknown, never "none".
+    expect(find.text(fr.titleRelationSequel), findsOneWidget);
+    expect(find.text(fr.titleSequelUnknown), findsOneWidget);
     expect(find.text(fr.titleSpecials), findsNothing, reason: 'a film');
     await tester.tap(find.text(fr.shellBackLink(fr.titleBack)));
     await tester.pumpAndSettle();
@@ -279,4 +282,60 @@ void main() {
       expect(find.text('12 à 23'), findsOneWidget);
     });
   }
+
+  testWidgets('a screen reader can open a fold and a relation', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester, Fx.haikyu);
+    final season = fr.titleFoldSpoken(fr.titleSeason(1), '1 à 25');
+    tester.semantics.tap(find.semantics.byLabel(season));
+    await tester.pumpAndSettle();
+    expect(find.text('17'), findsOneWidget);
+    tester.semantics.tap(
+      find.semantics.byLabel(
+        '${fr.titleRelationSequel}, Haikyu!! The Dumpster Battle',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(location(tester), '/titles/${Fx.haikyuFilm}');
+    semantics.dispose();
+  });
+
+  testWidgets('the heading and a single fold are separate elements', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final works = _Works(
+      (_) async => const Work(
+        id: 'w1',
+        kind: TitleKind.series,
+        titles: WorkTitles(title: 'Show'),
+        segments: [WorkSegment(id: 's1', seasonNumber: 1, episodeCount: 12)],
+      ),
+    );
+    await open(tester, 'w1', works: works);
+    expect(
+      tester.getSemantics(fold('s1')).label,
+      fr.titleFoldSpoken(fr.titleSeason(1), '1 à 12'),
+    );
+    // The heading is its own element, apart from the fold.
+    expect(
+      find.semantics.byPredicate(
+        (node) =>
+            node.label.startsWith('Show') && !node.label.contains('Saison'),
+      ),
+      findsOne,
+    );
+    semantics.dispose();
+  });
+
+  test('a segment read again is the same segment', () {
+    const a = WorkSegment(id: 's', seasonNumber: 1, episodeCount: 3);
+    const b = WorkSegment(id: 's', seasonNumber: 1, episodeCount: 3);
+    expect(a, b);
+    expect(a.hashCode, b.hashCode);
+    expect(
+      a == const WorkSegment(id: 's', seasonNumber: 1, episodeCount: 4),
+      isFalse,
+    );
+  });
 }

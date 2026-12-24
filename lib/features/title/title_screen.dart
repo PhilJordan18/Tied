@@ -361,33 +361,36 @@ class _Heading extends StatelessWidget {
         ? labels.searchFilm
         : labels.searchSeries;
     final year = work.year;
-    final text = Padding(
-      padding: EdgeInsets.fromLTRB(
-        _edge,
-        TiedSpacing.lg,
-        strip ? TiedSpacing.lg : _edge,
-        TiedSpacing.lg,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          PageHeading(
-            title: work.titles.shown(language) ?? labels.titleUnknown,
-          ),
-          if (original != null)
+    final text = Semantics(
+      container: true,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          _edge,
+          TiedSpacing.lg,
+          strip ? TiedSpacing.lg : _edge,
+          TiedSpacing.lg,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            PageHeading(
+              title: work.titles.shown(language) ?? labels.titleUnknown,
+            ),
+            if (original != null)
+              Text(
+                original,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: palette.onSurfaceMuted,
+                ),
+              ),
             Text(
-              original,
+              year == null ? kind : labels.searchRowLine(kind, '$year'),
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: palette.onSurfaceMuted,
+                fontWeight: FontWeight.w700,
               ),
             ),
-          Text(
-            year == null ? kind : labels.searchRowLine(kind, '$year'),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
     if (!strip) return text;
@@ -663,19 +666,38 @@ class _FoldState extends State<_Fold> {
               labels.episodeRangeSpoken(widget.first, last),
             ),
           );
+    void toggle() => setState(() => _open = !_open);
+    final rangeText = Text(
+      range,
+      style: Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(fontWeight: FontWeight.w700, color: palette.onAccent),
+    );
     final band = _Band(
       label: name,
       top: widget.top,
       bottom: widget.bottom,
       flushLeft: widget.flushLeft,
-      trailing: Text(
-        range,
-        style: Theme.of(context).textTheme.bodyMedium
-            ?.copyWith(fontWeight: FontWeight.w700, color: palette.onAccent),
-      ),
+      // A fold that opens says so by its chevron; one that cannot has none.
+      trailing: count == 0
+          ? rangeText
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                rangeText,
+                Icon(
+                  _open ? Icons.expand_less : Icons.expand_more,
+                  color: palette.onAccent,
+                ),
+              ],
+            ),
     );
     if (count == 0) {
-      return Semantics(label: spoken, excludeSemantics: true, child: band);
+      return Semantics(
+        container: true,
+        label: spoken,
+        excludeSemantics: true,
+        child: band,
+      );
     }
     final next = widget.top;
     return Column(
@@ -684,15 +706,18 @@ class _FoldState extends State<_Fold> {
         TiedFocusRing(
           radius: _band / 2,
           child: Semantics(
+            container: true,
             button: true,
             expanded: _open,
             label: spoken,
+            // excludeSemantics drops the InkWell's own tap: give it back.
+            onTap: toggle,
             excludeSemantics: true,
             child: Material(
               type: MaterialType.transparency,
               child: InkWell(
                 key: ValueKey('fold-${segment.id}'),
-                onTap: () => setState(() => _open = !_open),
+                onTap: toggle,
                 child: band,
               ),
             ),
@@ -807,8 +832,10 @@ class _RelationCard extends StatelessWidget {
     final name = relation.titles.shown(language) ?? labels.titleUnknown;
     final card = TiedFocusRing(
       child: Semantics(
+        container: true,
         button: true,
         label: '$type, $name',
+        onTap: () => onWork(relation.workId),
         excludeSemantics: true,
         child: Material(
           color: palette.onSurfaceMuted,
@@ -865,29 +892,32 @@ class _Unknown extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = TiedTheme.of(context).palette;
     final theme = Theme.of(context);
-    return MergeSemantics(
-      child: DashedBorder(
-        color: palette.onSurfaceMuted,
-        radius: TiedRadii.control,
-        child: Padding(
-          padding: const EdgeInsets.all(TiedSpacing.lg),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: TiedSpacing.md,
-            children: [
-              Text(
-                label,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+    return Semantics(
+      container: true,
+      child: MergeSemantics(
+        child: DashedBorder(
+          color: palette.onSurfaceMuted,
+          radius: TiedRadii.control,
+          child: Padding(
+            padding: const EdgeInsets.all(TiedSpacing.lg),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: TiedSpacing.md,
+              children: [
+                Text(
+                  label,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              Text(
-                value,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: palette.onSurfaceMuted,
+                Text(
+                  value,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: palette.onSurfaceMuted,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -227,6 +227,45 @@ void main() {
     imports.calls.single.answer.complete(Fx.eightySix);
     await tester.pumpAndSettle();
     expect(location(tester), '/discover');
+    // The page is not stuck: the new person can open a result.
+    // The search was emptied with the session: the new person searches.
+    await search(tester, 'pancréas');
+    source.answer(1, [_animated]);
+    await tester.pumpAndSettle();
+    await tester.tap(row(_animated));
+    await tester.pump();
+    expect(imports.calls, hasLength(2));
+  });
+
+  testWidgets('a failure that arrives for the person before is neither '
+      'shown nor sends anyone to sign in', (tester) async {
+    final gate = MemorySessionGate(Fx.phil);
+    await open(tester, session: gate);
+    await answered(tester);
+    await tester.tap(row(_animated));
+    await tester.pump();
+    gate.signIn(Fx.lina);
+    await tester.pumpAndSettle();
+    imports.calls.single.answer.completeError(
+      const DataFailure(FailureKind.authExpired),
+    );
+    await tester.pumpAndSettle();
+    expect(location(tester), '/discover');
+    expect(gate.currentMemberId, Fx.lina);
+  });
+
+  testWidgets('a screen reader can open a result', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester);
+    await answered(tester);
+    tester.semantics.tap(
+      find.semantics.byLabel(
+        'Je veux manger ton pancréas, Kimi no suizō o tabetai, film, 2018',
+      ),
+    );
+    await tester.pump();
+    expect(imports.calls.single.key, _animated.key);
+    semantics.dispose();
   });
 
   testWidgets('back from a title finds the list where it was', (tester) async {

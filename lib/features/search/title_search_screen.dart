@@ -130,6 +130,15 @@ class _TitleSearchScreenState extends ConsumerState<TitleSearchScreen> {
   String? _opening;
   ({String key, DataFailure failure})? _failed;
 
+  /// Whether the page is still there for [member]. Otherwise the answer is
+  /// dropped, and the next result can be opened.
+  bool _stillFor(String? member) {
+    if (!mounted) return false;
+    if (ref.read(sessionGateProvider).currentMemberId == member) return true;
+    setState(() => _opening = null);
+    return false;
+  }
+
   /// Adds the work to Tied, then opens it. Its answer opens nothing once the
   /// page is gone or someone else is signed in (QA condition 6).
   Future<void> _open(TitleSearchResult result) async {
@@ -141,15 +150,14 @@ class _TitleSearchScreenState extends ConsumerState<TitleSearchScreen> {
     });
     try {
       final id = await ref.read(titleImportRepositoryProvider).open(result.key);
-      if (!mounted || ref.read(sessionGateProvider).currentMemberId != member) {
-        return;
-      }
+      if (!mounted || !_stillFor(member)) return;
       _search.leave();
       ref.read(searchOffsetProvider.notifier).keep(_scroll.offset);
       setState(() => _opening = null);
       widget.onOpen(id);
     } on DataFailure catch (failure) {
-      if (!mounted) return;
+      // The failure of the person before is neither shown nor said.
+      if (!mounted || !_stillFor(member)) return;
       setState(() {
         _opening = null;
         _failed = (key: result.key, failure: failure);
@@ -385,8 +393,11 @@ class _ResultRow extends StatelessWidget {
     final row = TiedFocusRing(
       radius: TiedRadii.card,
       child: Semantics(
+        container: true,
         button: true,
         label: spoken,
+        // excludeSemantics drops the InkWell's own tap: give it back.
+        onTap: () => onOpen(result),
         excludeSemantics: true,
         child: InkWell(
           key: ObjectKey(result),
@@ -415,9 +426,9 @@ class _ResultRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           row,
+          // Announced once by the page when it fails, not as a live region too.
           if (problem != null)
             Semantics(
-              liveRegion: true,
               child: Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: TiedSpacing.sm,
