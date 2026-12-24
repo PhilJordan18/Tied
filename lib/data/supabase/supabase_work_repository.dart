@@ -162,8 +162,9 @@ class SupabaseWorkRepository implements WorkRepository {
       );
       if (rows.length < _page) break;
     }
-    // A cut answer must never look complete (#34, QA condition 1).
-    if (numbers.length != segment.episodeCount) {
+    // A cut answer must never look complete (#34, QA condition 1). More is
+    // fine: the daily refresh may add an episode while the page is open.
+    if (numbers.length < segment.episodeCount) {
       throw const DataFailure(FailureKind.unexpected);
     }
     return numbers;

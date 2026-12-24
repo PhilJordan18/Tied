@@ -296,6 +296,17 @@ void main() {
       },
     );
 
+    test('an episode added since the work was read is kept, not '
+        'refused', () async {
+      final (works, _) = server(13, 1000);
+      expect(
+        await works.episodeNumbers(
+          const WorkSegment(id: _segment, seasonNumber: 1, episodeCount: 12),
+        ),
+        [for (var n = 1; n <= 13; n++) n],
+      );
+    });
+
     test('a special may have no number', () async {
       final (works, _) = _on({
         'episodes': (_) => _rows([
