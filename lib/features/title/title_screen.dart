@@ -144,12 +144,30 @@ class _Page extends StatelessWidget {
             constraints.maxWidth / (scale < 1 ? 1 : scale) >= _twoColumns;
         // Phone: the ribbon comes down on the right and turns into the first
         // fold. Wide: it leaves the tile on the left and enters straight.
+        // Wide: the band behind the tile is drawn by the first fold, to its
+        // left, so it keeps the fold's height when the fold opens.
+        final leadWidth = constraints.maxWidth / 3;
+        final lead = Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(child: ColoredBox(color: palette.background)),
+            Positioned.fill(
+              child: OverflowBox(
+                minWidth: 0,
+                minHeight: 0,
+                maxHeight: _tileHeight,
+                child: Center(child: _PosterTile(work: work)),
+              ),
+            ),
+          ],
+        );
         final (first, rest) = _ribbon(
           context,
           work: work,
           onWork: onWork,
           entry: wide ? _Side.left : _Side.right,
           entryTurns: !wide,
+          lead: wide ? (widget: lead, width: leadWidth) : null,
         );
         if (!wide) {
           return ListView(
@@ -161,10 +179,6 @@ class _Page extends StatelessWidget {
             ],
           );
         }
-        final tile = OverflowBox(
-          maxHeight: _tileHeight,
-          child: Center(child: _PosterTile(work: work)),
-        );
         return Stack(
           children: [
             Row(
@@ -188,28 +202,11 @@ class _Page extends StatelessWidget {
                   ),
                   right: _Heading(work: work, strip: false),
                 ),
-                // The band crosses the tile, then becomes the first fold.
-                IntrinsicHeight(
-                  child: _Columns(
-                    stretch: true,
-                    // Positioned only: the tile gives the row no height.
-                    left: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Positioned.fill(
-                          child: ColoredBox(color: palette.background),
-                        ),
-                        Positioned.fill(child: tile),
-                      ],
-                    ),
-                    right: first,
-                  ),
-                ),
                 _Columns(
                   left: const SizedBox.shrink(),
                   right: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: rest,
+                    children: [first, ...rest],
                   ),
                 ),
               ],
@@ -223,23 +220,14 @@ class _Page extends StatelessWidget {
 
 /// One third, two thirds: the wide layout.
 class _Columns extends StatelessWidget {
-  const _Columns({
-    required this.left,
-    required this.right,
-    this.stretch = false,
-  });
+  const _Columns({required this.left, required this.right});
 
   final Widget left;
   final Widget right;
 
-  /// Only inside an `IntrinsicHeight`: a list gives no height to stretch to.
-  final bool stretch;
-
   @override
   Widget build(BuildContext context) => Row(
-    crossAxisAlignment: stretch
-        ? CrossAxisAlignment.stretch
-        : CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Expanded(child: left),
       Expanded(flex: 2, child: right),
@@ -285,7 +273,7 @@ class _Header extends StatelessWidget {
                 Positioned(
                   right: _edge,
                   width: _band,
-                  top: bandTop + _band / 2,
+                  top: bandTop + _band,
                   bottom: 0,
                   child: ColoredBox(color: palette.background),
                 ),
@@ -316,8 +304,28 @@ class _PosterTile extends StatelessWidget {
     final name =
         work.titles.shown(language) ??
         AppLocalizations.of(context).titleUnknown;
-    // A steady colour per work, dark enough for light text.
-    final hue = (work.id.hashCode % 360).abs().toDouble();
+    // A steady colour per work, dark enough for light text. Not hashCode:
+    // Dart does not promise it is the same on the web and on a phone.
+    final hue = (work.id.codeUnits.fold(0, (sum, c) => sum + c) % 360)
+        .toDouble();
+    // Written smaller until the longest word fits: never cut inside a word.
+    final upper = name.toUpperCase();
+    final style = Theme.of(context).textTheme.headlineSmall
+        ?.copyWith(color: TiedTheme.of(context).palette.onSurface, height: 1);
+    const room = _tileWidth - 2 * TiedSpacing.sm;
+    final base = style?.fontSize ?? 24;
+    var size = base;
+    for (final word in upper.split(RegExp(r'\s+'))) {
+      final painter = TextPainter(
+        text: TextSpan(text: word, style: style),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      // Floored: a word exactly as wide as the room still wraps.
+      final fits = (base * room / painter.width).floorToDouble();
+      if (fits < size) size = fits;
+      painter.dispose();
+    }
     return ExcludeSemantics(
       child: Container(
         width: _tileWidth,
@@ -328,14 +336,11 @@ class _PosterTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(TiedRadii.control),
         ),
         child: Text(
-          name.toUpperCase(),
+          upper,
           maxLines: 5,
           overflow: TextOverflow.ellipsis,
           textScaler: TextScaler.noScaling,
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            color: TiedTheme.of(context).palette.onSurface,
-            height: 1,
-          ),
+          style: style?.copyWith(fontSize: size),
         ),
       ),
     );
@@ -418,6 +423,7 @@ class _Heading extends StatelessWidget {
   required ValueChanged<String> onWork,
   required _Side entry,
   required bool entryTurns,
+  _Lead? lead,
 }) {
   final labels = AppLocalizations.of(context);
   final numbered = [
@@ -435,12 +441,14 @@ class _Heading extends StatelessWidget {
 
   Widget fold(int i) {
     final flush = i == 0 && !entryTurns;
+    final lead_ = i == 0 ? lead : null;
     if (work.kind == TitleKind.film) {
       return _Band(
         label: labels.searchFilm,
         top: turnAfter(0),
         bottom: turnBefore(0),
         flushLeft: flush,
+        lead: lead_,
       );
     }
     final segment = numbered[i];
@@ -450,6 +458,7 @@ class _Heading extends StatelessWidget {
       top: turnAfter(i),
       bottom: turnBefore(i),
       flushLeft: flush,
+      lead: lead_,
     );
   }
 
@@ -491,6 +500,10 @@ class _Heading extends StatelessWidget {
   return (count == 0 ? const SizedBox.shrink() : fold(0), rest);
 }
 
+/// What the wide layout draws to the left of the first fold: the band behind
+/// the tile, [width] wide.
+typedef _Lead = ({Widget widget, double width});
+
 /// Numbers run on across the parts of a season (#31): part 2 of a season
 /// starts after the episodes of part 1.
 int _firstNumber(List<WorkSegment> segments, WorkSegment segment) =>
@@ -520,6 +533,7 @@ class _Band extends StatelessWidget {
     this.top,
     this.bottom,
     this.flushLeft = false,
+    this.lead,
   });
 
   final String label;
@@ -527,14 +541,16 @@ class _Band extends StatelessWidget {
   final _Side? top;
   final _Side? bottom;
 
-  /// The wide layout's first fold starts at the edge of its column.
+  /// The wide layout's first fold starts at the edge of its column; its text
+  /// still lines up with the other folds.
   final bool flushLeft;
+  final _Lead? lead;
 
   @override
   Widget build(BuildContext context) {
     final palette = TiedTheme.of(context).palette;
     final theme = Theme.of(context);
-    return Container(
+    final band = Container(
       constraints: const BoxConstraints(minHeight: _band),
       margin: EdgeInsets.only(left: flushLeft ? 0 : _edge, right: _edge),
       alignment: Alignment.centerLeft,
@@ -548,9 +564,11 @@ class _Band extends StatelessWidget {
           bottomRight: bottom == _Side.right ? _turn : Radius.zero,
         ),
       ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: TiedSpacing.xl,
-        vertical: TiedSpacing.sm,
+      padding: EdgeInsets.fromLTRB(
+        TiedSpacing.xl + (flushLeft ? _edge : 0),
+        TiedSpacing.sm,
+        TiedSpacing.xl,
+        TiedSpacing.sm,
       ),
       child: DefaultTextStyle.merge(
         style: theme.textTheme.bodyMedium?.copyWith(color: palette.onAccent),
@@ -575,6 +593,21 @@ class _Band extends StatelessWidget {
         ),
       ),
     );
+    final lead = this.lead;
+    if (lead == null) return band;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: -lead.width,
+          width: lead.width,
+          top: 0,
+          bottom: 0,
+          child: ExcludeSemantics(child: lead.widget),
+        ),
+        band,
+      ],
+    );
   }
 }
 
@@ -588,18 +621,31 @@ class _Connector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = TiedTheme.of(context).palette;
+    // The ribbon's colour only on the turn's side, under the bar's rounded
+    // end: painted under the whole bar, it shows as a thin line at
+    // fractional widths.
     return Container(
       height: _gap,
       margin: const EdgeInsets.symmetric(horizontal: _edge),
-      color: palette.accent,
-      padding: side.inset(_band),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: palette.background,
-          borderRadius: side == _Side.left
-              ? const BorderRadius.horizontal(left: _barEnd)
-              : const BorderRadius.horizontal(right: _barEnd),
-        ),
+      child: Stack(
+        children: [
+          Align(
+            alignment: side.alignment,
+            child: Container(width: _band + _barEnd.x, color: palette.accent),
+          ),
+          Padding(
+            padding: side.inset(_band),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: palette.background,
+                borderRadius: side == _Side.left
+                    ? const BorderRadius.horizontal(left: _barEnd)
+                    : const BorderRadius.horizontal(right: _barEnd),
+              ),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -607,18 +653,35 @@ class _Connector extends StatelessWidget {
 
 /// The ribbon going straight down on one [side].
 class _Strip extends StatelessWidget {
-  const _Strip({required this.side, this.height});
+  const _Strip({required this.side, this.height, this.outlined = false});
 
   final _Side side;
   final double? height;
 
+  /// Over a relation card: a margin of background around it, as drawn.
+  final bool outlined;
+
   @override
-  Widget build(BuildContext context) => Container(
-    height: height,
-    margin: const EdgeInsets.symmetric(horizontal: _edge),
-    alignment: side.alignment,
-    child: Container(width: _band, color: TiedTheme.of(context).palette.accent),
-  );
+  Widget build(BuildContext context) {
+    final palette = TiedTheme.of(context).palette;
+    const outline = 6.0;
+    return Container(
+      height: height,
+      margin: EdgeInsets.symmetric(
+        horizontal: outlined ? _edge - outline : _edge,
+      ),
+      alignment: side.alignment,
+      child: Container(
+        width: _band + (outlined ? 2 * outline : 0),
+        color: palette.background,
+        padding: EdgeInsets.symmetric(horizontal: outlined ? outline : 0),
+        child: ColoredBox(
+          color: palette.accent,
+          child: const SizedBox.expand(),
+        ),
+      ),
+    );
+  }
 }
 
 /// A season or a part: a button that opens on its episode numbers. Open, the
@@ -630,6 +693,7 @@ class _Fold extends StatefulWidget {
     this.top,
     this.bottom,
     this.flushLeft = false,
+    this.lead,
   });
 
   final WorkSegment segment;
@@ -637,6 +701,7 @@ class _Fold extends StatefulWidget {
   final _Side? top;
   final _Side? bottom;
   final bool flushLeft;
+  final _Lead? lead;
 
   @override
   State<_Fold> createState() => _FoldState();
@@ -677,6 +742,7 @@ class _FoldState extends State<_Fold> {
       top: widget.top,
       bottom: widget.bottom,
       flushLeft: widget.flushLeft,
+      lead: widget.lead,
       // A fold that opens says so by its chevron; one that cannot has none.
       trailing: count == 0
           ? rangeText
@@ -874,7 +940,7 @@ class _RelationCard extends StatelessWidget {
           child: SizedBox(width: double.infinity, child: card),
         ),
         Positioned.fill(
-          child: IgnorePointer(child: _Strip(side: crossing)),
+          child: IgnorePointer(child: _Strip(side: crossing, outlined: true)),
         ),
       ],
     );
