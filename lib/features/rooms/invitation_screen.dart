@@ -299,10 +299,14 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen>
     final invitation = _signedIn ? _invitation : null;
     final asks = !_closed && invitation != null && !_waits;
     // An expired link leaves its request open, and a new link would close it.
+    // shortcut: rooms are told apart by their name, and any request counts when
+    // the invitation was never read, until the server says which one it is.
     final pending =
         _closed &&
         _signedIn &&
-        (ref.watch(myJoinRequestsProvider).value?.isNotEmpty ?? false);
+        (ref.watch(myJoinRequestsProvider).value ?? const []).any(
+          (one) => _invitation == null || one.roomName == _invitation!.roomName,
+        );
     if (_closed || _leaving) {
       _motion.show(0, place: false);
     } else if (_accepted) {

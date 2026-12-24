@@ -395,6 +395,25 @@ void main() {
       expect(_focused(tester, find.text(fr.memberYou('Phil'))), isTrue);
     });
 
+    testWidgets('in doubt, then still there: the link is read again too', (
+      tester,
+    ) async {
+      final server = _server();
+      await _open(tester, server);
+      await _press(tester, _remove(0));
+      server.failures
+        ..['remove'] = _offline
+        ..['members'] = _offline
+        ..['newest'] = _offline;
+      await _press(tester, _confirm);
+      expect(find.text(fr.linkUnknownTitle), findsOneWidget);
+      server.failures.clear();
+      await _press(tester, _again);
+      expect(find.text(fr.removeFailedTitle('Ami 0')), findsOneWidget);
+      expect(find.text(fr.linkUnknownTitle), findsNothing);
+      expect(server.removals, hasLength(1));
+    });
+
     testWidgets('then a new link: Try again asks before ending it', (
       tester,
     ) async {
