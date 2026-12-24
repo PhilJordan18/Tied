@@ -25,7 +25,7 @@ def values_problems(values):
 def signer(bundle):
     """The owner written in the signing certificate, or None when nothing signed it."""
     shown = subprocess.run(['keytool', '-J-Duser.language=en', '-printcert', '-jarfile', str(bundle)],
-                           capture_output=True, text=True).stdout
+                           stdout=subprocess.PIPE, text=True, check=True).stdout
     return next((line[len('Owner: '):] for line in shown.splitlines() if line.startswith('Owner: ')), None)
 
 
@@ -73,11 +73,16 @@ def main(argv):
     if found:
         return web_publication.refuse(found)
 
-    subprocess.run(['flutter', 'build', 'appbundle', '--release', '--dart-define-from-file=%s' % values_file],
-                   cwd=ROOT, check=True)
-    found = bundle_problems(BUNDLE, values['SUPABASE_URL'])
+    found = ['the build or its checks did not finish']
+    try:
+        subprocess.run(['flutter', 'build', 'appbundle', '--release', '--dart-define-from-file=%s' % values_file],
+                       cwd=ROOT, check=True)
+        found = bundle_problems(BUNDLE, values['SUPABASE_URL'])
+    finally:
+        # Also when the build fails after writing it: only a checked bundle stays.
+        if found:
+            BUNDLE.unlink(missing_ok=True)
     if found:
-        BUNDLE.unlink()
         return web_publication.refuse(found)
     print('Ready: %s. Nothing was uploaded.' % BUNDLE.relative_to(ROOT))
     return 0

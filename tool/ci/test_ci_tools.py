@@ -471,7 +471,13 @@ class AndroidPublication(unittest.TestCase):
             with self.subTest(owner=owner):
                 self.assertEqual(len(self.bundle(owner=owner)), 1)
 
-    def run_command(self, values, key=True, owner='CN=Philippe'):
+    def test_the_owner_is_read_from_keytool(self):
+        for shown, owner in (('Signer #1:\n\nOwner: CN=Android Debug, O=Android\nIssuer: CN=x\n', 'CN=Android Debug, O=Android'),
+                             ('Not a signed jar file\n', None)):
+            with mock.patch.object(subprocess, 'run', return_value=mock.Mock(stdout=shown)):
+                self.assertEqual(android_publication.signer('app.aab'), owner)
+
+    def run_command(self, values, key=True, owner='CN=Philippe', late_failure=False):
         """Runs the command with a false `flutter`; an earlier bundle is already there."""
         root = pathlib.Path(tempfile.mkdtemp())
         bundle = root / 'app.aab'
@@ -486,12 +492,18 @@ class AndroidPublication(unittest.TestCase):
             self.assertFalse(bundle.exists(), 'the earlier bundle is gone before the new build starts')
             with zipfile.ZipFile(bundle, 'w') as archive:
                 archive.writestr(self.APP, self.library(self.URL))
+            if late_failure:
+                raise subprocess.CalledProcessError(1, 'flutter')
 
         with mock.patch.object(android_publication, 'ROOT', root), mock.patch.object(android_publication, 'BUNDLE', bundle), \
                 mock.patch.object(android_publication, 'signer', return_value=owner), \
                 mock.patch.object(subprocess, 'run', side_effect=flutter) as run, \
                 contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
-            return android_publication.main([str(path)]), run.called, bundle.exists()
+            try:
+                code = android_publication.main([str(path)])
+            except subprocess.CalledProcessError:
+                code = 'raised'
+            return code, run.called, bundle.exists()
 
     def test_the_command(self):
         good = self.values(TIED_PUBLIC_ADDRESS='https://tied.example')
@@ -499,6 +511,7 @@ class AndroidPublication(unittest.TestCase):
         self.assertEqual(self.run_command(self.values()), (1, False, False))
         self.assertEqual(self.run_command(good, key=False), (1, False, False))
         self.assertEqual(self.run_command(good, owner='CN=Android Debug'), (1, True, False))
+        self.assertEqual(self.run_command(good, late_failure=True), ('raised', True, False), 'nothing unchecked is left')
 
     def test_the_session_stays_out_of_phone_backups(self):
         # The sign-in session is in the default preferences until #128.
