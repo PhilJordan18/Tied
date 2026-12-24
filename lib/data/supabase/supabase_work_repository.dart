@@ -70,17 +70,7 @@ class SupabaseWorkRepository implements WorkRepository {
         })
           from == id ? to : from,
     };
-    final titles = <String, WorkTitles>{};
-    if (others.isNotEmpty) {
-      final rows = await _client
-          .from('works')
-          .select('id,title,title_fr,original_title')
-          .inFilter('id', others.toList())
-          .retry(enabled: false);
-      for (final row in rows) {
-        if (row case {'id': final String other}) titles[other] = _titles(row);
-      }
-    }
+    final titles = await _titlesOf(others);
     final row = rowOf(works, (row) => row is Map<String, dynamic> ? row : null);
     return Work(
       id: id,
@@ -137,6 +127,30 @@ class SupabaseWorkRepository implements WorkRepository {
       ),
     );
   }, idempotent: true);
+
+  @override
+  Future<Map<String, WorkTitles>> titles(Set<String> workIds) =>
+      withRetry(() => _titlesOf(workIds), idempotent: true);
+
+  /// 100 at a time: the ids are part of the address.
+  Future<Map<String, WorkTitles>> _titlesOf(Set<String> workIds) async {
+    final ids = [for (final id in workIds) checkedUuid(id)];
+    final answers = await Future.wait([
+      for (var from = 0; from < ids.length; from += 100)
+        Future.value(
+          _client
+              .from('works')
+              .select('id,title,title_fr,original_title')
+              .inFilter('id', ids.skip(from).take(100).toList())
+              .retry(enabled: false),
+        ),
+    ]);
+    return {
+      for (final rows in answers)
+        for (final row in rows)
+          if (row case {'id': final String id}) id: _titles(row),
+    };
+  }
 
   @override
   Future<List<int?>> episodeNumbers(WorkSegment segment) => withRetry(() async {

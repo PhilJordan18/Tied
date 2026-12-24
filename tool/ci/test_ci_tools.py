@@ -334,7 +334,8 @@ class WebPublication(unittest.TestCase):
                 ('SUPABASE_PUBLISHABLE_KEY', None), ('SUPABASE_PUBLISHABLE_KEY', ''),
                 ('SUPABASE_PUBLISHABLE_KEY', 'sb_' + 'secret_' + 'y' * 20),
                 ('SUPABASE_PUBLISHABLE_KEY', self.token(role='service_role')),
-                ('TMDB_READ_TOKEN', 'zzzzzzzz'), ('TIED_START_SIGNED_OUT', 'true')):
+                ('TMDB_READ_TOKEN', 'zzzzzzzz'), ('TIED_START_SIGNED_OUT', 'true'),
+                ('TIED_PLAYLIST', 'true')):
             with self.subTest(name=name, value=value):
                 found = web_publication.values_problems(self.values(**{name: value}))
                 self.assertEqual(len(found), 1, found)

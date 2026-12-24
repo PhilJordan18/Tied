@@ -90,7 +90,7 @@ Future<List<RoomSummary>> _load(Ref ref) async {
         await Future.wait([membersCall, playlistCall]);
         final members = await membersCall;
         final playlist = await playlistCall;
-        final titleId = playlist.firstOrNull?.titleId;
+        final titleId = playlist.firstOrNull?.workId;
         final title = titleId == null ? null : await catalog.title(titleId);
         final resume = title == null || title.episodeCount == 1
             ? null

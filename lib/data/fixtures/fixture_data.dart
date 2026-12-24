@@ -1,6 +1,5 @@
 import '../catalog_repository.dart';
 import '../library_repository.dart';
-import '../playlist_repository.dart';
 import '../rooms_repository.dart';
 import '../sessions_repository.dart';
 import '../title_search_repository.dart';
@@ -15,6 +14,14 @@ typedef FixtureSearchEntry = ({
 
 /// A room with its members; the first one created it.
 typedef FixtureRoom = ({Room room, List<String> memberIds, DateTime since});
+
+/// A title in the playlist of a room, and the member who proposed it.
+typedef FixtureProposal = ({
+  String id,
+  String roomId,
+  String titleId,
+  String by,
+});
 
 /// Invented data, taken from the design hand-off (`docs/design/`). People,
 /// rooms, dates and ratings are made up; titles and episode counts are
@@ -183,10 +190,10 @@ abstract final class Fx {
     return (byLanguage: {'en': result(en), 'fr': result(fr)}, aliases: aliases);
   }
 
-  static const playlist = [
-    PlaylistEntry(roomId: lesCorbeaux, titleId: haikyu, proposedBy: lina),
-    PlaylistEntry(roomId: lesCorbeaux, titleId: pancreas, proposedBy: noah),
-    PlaylistEntry(roomId: nousDeux, titleId: eightySix, proposedBy: phil),
+  static const playlist = <FixtureProposal>[
+    (id: 'fx-entry-1', roomId: lesCorbeaux, titleId: haikyu, by: lina),
+    (id: 'fx-entry-2', roomId: lesCorbeaux, titleId: pancreas, by: noah),
+    (id: 'fx-entry-3', roomId: nousDeux, titleId: eightySix, by: phil),
   ];
 
   /// S1 of #1: the room watched 1–5 together.

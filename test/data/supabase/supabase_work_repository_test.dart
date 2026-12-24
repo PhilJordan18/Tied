@@ -322,4 +322,34 @@ void main() {
       );
     });
   });
+
+  test('the titles of several works: none asked for nothing, no entry for an '
+      'unknown one, at most 100 at a time', () async {
+    final (works, sent) = _on({
+      'works': (request) => _rows([
+        if (request.url.query.contains(_work))
+          {
+            'id': _work,
+            'title': 'Haikyu!!',
+            'title_fr': null,
+            'original_title': null,
+          },
+      ]),
+    });
+    expect(await works.titles({}), isEmpty);
+    expect(sent, isEmpty);
+    final ids = {
+      _work,
+      for (var i = 0; i < 100; i++)
+        _film.replaceRange(33, 36, '$i'.padLeft(3, '0')),
+    };
+    final titles = await works.titles(ids);
+    expect(titles.keys, [_work]);
+    expect(titles[_work]!.shown('fr'), 'Haikyu!!');
+    expect(sent, hasLength(2));
+    expect(
+      sent.first.url.queryParameters['select'],
+      'id,title,title_fr,original_title',
+    );
+  });
 }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../config/data_source.dart';
+import '../config/playlist.dart';
 import '../config/public_address.dart';
 import '../config/session_start.dart';
 import '../session/auth_session_gate.dart';
@@ -23,6 +24,7 @@ import 'sessions_repository.dart';
 import 'supabase/supabase_auth_client.dart';
 import 'supabase/supabase_invitations_repository.dart';
 import 'supabase/supabase_join_requests_repository.dart';
+import 'supabase/supabase_playlist_repository.dart';
 import 'supabase/supabase_profile_repository.dart';
 import 'supabase/supabase_rooms_repository.dart';
 import 'supabase/supabase_title_import_repository.dart';
@@ -185,13 +187,16 @@ final publicAddressProvider = Provider<Uri?>(
   (ref) => publicAddressFromEnvironment(),
 );
 
+/// Whether the playlist is shown (#38). Off, nothing of it is read either.
+final playlistShownProvider = Provider<bool>((_) => playlistFromEnvironment());
+
 final playlistRepositoryProvider = Provider<PlaylistRepository>(
   (ref) => switch (ref.watch(dataSourceProvider)) {
     DataSource.fixtures =>
       fixturesInBuild
           ? FixturePlaylistRepository(ref.watch(fixtureStoreProvider))
           : noFixtures(),
-    DataSource.supabase => _notAvailable('playlist'),
+    DataSource.supabase => SupabasePlaylistRepository(Supabase.instance.client),
   },
 );
 

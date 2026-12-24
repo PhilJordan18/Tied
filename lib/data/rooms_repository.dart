@@ -26,10 +26,13 @@ class Member {
 
 /// A group of members who watch together.
 class Room {
-  const Room({required this.id, required this.name});
+  const Room({required this.id, required this.name, this.archived = false});
 
   final String id;
   final String name;
+
+  /// Only [RoomsRepository.rooms] says so.
+  final bool archived;
 }
 
 /// Why a room was not created, when the page has something of its own to do.

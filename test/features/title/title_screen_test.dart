@@ -30,6 +30,10 @@ class _Works implements WorkRepository {
   }
 
   @override
+  Future<Map<String, WorkTitles>> titles(Set<String> workIds) =>
+      throw UnimplementedError();
+
+  @override
   Future<List<int?>> episodeNumbers(WorkSegment segment) =>
       onNumbers?.call(segment) ??
       Future.value([for (var i = 1; i <= segment.episodeCount; i++) i]);

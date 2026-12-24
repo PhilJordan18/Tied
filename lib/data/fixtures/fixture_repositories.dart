@@ -56,6 +56,15 @@ class FixtureWorkRepository implements WorkRepository {
   Future<Work> work(String workId) => _store.answer(() => _work(workId));
 
   @override
+  Future<Map<String, WorkTitles>> titles(Set<String> workIds) => _store.answer(
+    () => {
+      for (final title in Fx.titles)
+        if (workIds.contains(title.id) && title.kind != TitleKind.special)
+          title.id: _work(title.id).titles,
+    },
+  );
+
+  @override
   Future<List<int?>> episodeNumbers(WorkSegment segment) => _store.answer(() {
     final work = _work(segment.id.split('/').first);
     final found = work.segments.firstWhere(
@@ -317,13 +326,26 @@ class FixturePlaylistRepository implements PlaylistRepository {
   final FixtureStore _store;
 
   @override
-  Future<List<PlaylistEntry>> playlist(String roomId) => _store.answer(() {
-    _store.room(roomId);
-    return [
-      for (final entry in Fx.playlist)
-        if (entry.roomId == roomId) entry,
-    ];
-  });
+  Future<List<PlaylistEntry>> playlist(String roomId) =>
+      _store.answer(() => _store.playlistOf(roomId));
+
+  @override
+  Future<void> propose(String roomId, String workId) =>
+      _store.answer(() => _store.propose(roomId, workId));
+
+  @override
+  Future<void> withdraw(String roomId, String entryId) =>
+      _store.answer(() => _store.withdraw(roomId, entryId));
+
+  @override
+  Future<Map<String, String>> proposedIn(String workId) => _store.answer(
+    () => {
+      for (final entry in _store.playlist)
+        if (entry.titleId == workId &&
+            _store.memberIds(entry.roomId).contains(Fx.phil))
+          entry.roomId: _store.nameOf(entry.by),
+    },
+  );
 }
 
 class FixtureSessionsRepository implements SessionsRepository {
