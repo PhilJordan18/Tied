@@ -5,11 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/data/catalog_repository.dart';
 import 'package:tied/data/data_errors.dart';
+import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/repository_providers.dart';
+import 'package:tied/data/title_import_repository.dart';
 import 'package:tied/data/title_search_repository.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/features/language/interface_language_provider.dart';
 import 'package:tied/features/search/title_search_screen.dart';
+import 'package:tied/session/session_gate.dart';
 
 import '../../app/support.dart';
 import '../../support/fonts.dart';
@@ -44,6 +47,21 @@ class _Source implements TitleSearchRepository {
       calls[call].answer.completeError(DataFailure(kind));
 }
 
+/// An import whose answers the test releases one by one.
+class _Imports implements TitleImportRepository {
+  final calls = <({String key, Completer<String> answer})>[];
+
+  @override
+  Future<String> open(String key) {
+    final answer = Completer<String>();
+    calls.add((key: key, answer: answer));
+    return answer.future;
+  }
+
+  @override
+  Future<void> refresh(String workId) async {}
+}
+
 const _animated = TitleSearchResult(
   key: 'opaque-key-1',
   title: 'Je veux manger ton pancréas',
@@ -68,16 +86,24 @@ void main() {
   setUpAll(loadTiedFonts);
 
   late _Source source;
+  late _Imports imports;
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {SessionGate? session}) async {
     source = _Source();
+    imports = _Imports();
     await pumpApp(
       tester,
       language: AppLanguage.fr,
       location: '/discover',
-      overrides: [titleSearchRepositoryProvider.overrideWithValue(source)],
+      session: session,
+      overrides: [
+        titleSearchRepositoryProvider.overrideWithValue(source),
+        titleImportRepositoryProvider.overrideWithValue(imports),
+      ],
     );
   }
+
+  Finder row(TitleSearchResult result) => find.byKey(ObjectKey(result));
 
   ProviderContainer container(WidgetTester tester) =>
       ProviderScope.containerOf(tester.element(find.byType(TitleSearchScreen)));
@@ -85,6 +111,12 @@ void main() {
   Future<void> search(WidgetTester tester, String text) async {
     await tester.enterText(_field, text);
     await tester.pump(_pause);
+  }
+
+  Future<void> answered(WidgetTester tester) async {
+    await search(tester, 'pancreas');
+    source.answer(0, [_live, _animated]);
+    await tester.pumpAndSettle();
   }
 
   testWidgets('the Discover tab is the search page', (tester) async {
@@ -117,10 +149,137 @@ void main() {
     source.answer(0, [_live, _animated]);
     await tester.pumpAndSettle();
     await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(imports.calls.single.key, _animated.key);
+    imports.calls.single.answer.complete(Fx.eightySix);
     await tester.pumpAndSettle();
-    expect(heading(tester), _animated.title);
-    expect(find.text(fr.searchOpenedSoon), findsOneWidget);
+    expect(location(tester), '/titles/${Fx.eightySix}');
     expect(find.textContaining('opaque-key'), findsNothing);
+  });
+
+  testWidgets('a result shows that it opens, and a second tap does nothing', (
+    tester,
+  ) async {
+    await open(tester);
+    await answered(tester);
+    await tester.tap(row(_animated));
+    await tester.pump();
+    expect(find.text(fr.searchOpening), findsOneWidget);
+    await tester.tap(row(_animated));
+    await tester.tap(row(_live));
+    await tester.pump();
+    expect(imports.calls, hasLength(1));
+    imports.calls.single.answer.complete(Fx.eightySix);
+    await tester.pumpAndSettle();
+    expect(location(tester), '/titles/${Fx.eightySix}');
+  });
+
+  for (final (kind, line, retry) in [
+    (FailureKind.notFound, fr.searchUnavailable, false),
+    (FailureKind.refused, fr.searchRefused, false),
+    (FailureKind.offline, fr.errorOffline, true),
+    (FailureKind.tooManyRequests, fr.errorTooManyRequests, true),
+  ]) {
+    testWidgets('a ${kind.name} import stays on the search with one line', (
+      tester,
+    ) async {
+      await open(tester);
+      await answered(tester);
+      await tester.tap(row(_animated));
+      await tester.pump();
+      imports.calls.single.answer.completeError(DataFailure(kind));
+      await tester.pumpAndSettle();
+      expect(location(tester), '/discover');
+      expect(find.text(line), findsOneWidget);
+      final again = find.widgetWithText(TextButton, fr.searchRetry);
+      expect(again, retry ? findsOneWidget : findsNothing);
+      if (retry) {
+        await tester.tap(again);
+        await tester.pump();
+        expect(imports.calls, hasLength(2));
+      }
+    });
+  }
+
+  testWidgets('an import that ends after leaving the search opens nothing', (
+    tester,
+  ) async {
+    await open(tester);
+    await answered(tester);
+    await tester.tap(row(_animated));
+    await tester.pump();
+    await tester.tap(nav('rooms'));
+    await tester.pumpAndSettle();
+    imports.calls.single.answer.complete(Fx.eightySix);
+    await tester.pumpAndSettle();
+    expect(location(tester), '/rooms');
+  });
+
+  testWidgets('an import that ends after another person signed in opens '
+      'nothing', (tester) async {
+    final gate = MemorySessionGate(Fx.phil);
+    await open(tester, session: gate);
+    await answered(tester);
+    await tester.tap(row(_animated));
+    await tester.pump();
+    gate.signIn(Fx.lina);
+    await tester.pumpAndSettle();
+    imports.calls.single.answer.complete(Fx.eightySix);
+    await tester.pumpAndSettle();
+    expect(location(tester), '/discover');
+  });
+
+  testWidgets('back from a title finds the list where it was', (tester) async {
+    await open(tester);
+    final many = [
+      for (var i = 0; i < 15; i++)
+        TitleSearchResult(
+          key: 'k$i',
+          title: 'Title $i',
+          kind: TitleKind.series,
+          animation: true,
+        ),
+    ];
+    await search(tester, 'title');
+    source.answer(0, many);
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find
+          .descendant(
+            of: find.byType(TitleSearchScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+      const Offset(0, -400),
+    );
+    await tester.pumpAndSettle();
+    final chosen = row(many[8]);
+    final before = tester.getTopLeft(chosen).dy;
+    expect(before, lessThan(600), reason: 'scrolled, and on screen');
+    await tester.tap(chosen);
+    await tester.pump();
+    imports.calls.single.answer.complete(Fx.eightySix);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(fr.shellBackLink(fr.titleBack)));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(chosen).dy, before);
+  });
+
+  testWidgets('back from a title finds the search as it was left', (
+    tester,
+  ) async {
+    await open(tester);
+    await answered(tester);
+    await tester.tap(row(_animated));
+    await tester.pump();
+    imports.calls.single.answer.complete(Fx.eightySix);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(fr.shellBackLink(fr.titleBack)));
+    await tester.pumpAndSettle();
+    expect(location(tester), '/discover');
+    expect(tester.widget<TextField>(_field).controller!.text, 'pancreas');
+    expect(row(_animated), findsOneWidget);
+    expect(source.calls, hasLength(1), reason: 'no new search');
   });
 
   testWidgets('a single letter is sent by Enter, and a cursor move keeps '
@@ -239,7 +398,7 @@ void main() {
     expect(find.text('Kimi no suizō o tabetai'), findsOneWidget);
   });
 
-  testWidgets('the result page goes back to Discover when nothing was chosen '
+  testWidgets('the old result address leads to the search '
       '(after a reload)', (tester) async {
     source = _Source();
     await pumpApp(
@@ -249,6 +408,7 @@ void main() {
       overrides: [titleSearchRepositoryProvider.overrideWithValue(source)],
     );
     await tester.pumpAndSettle();
+    expect(location(tester), '/discover');
     expect(heading(tester), fr.searchTitle);
   });
 

@@ -15,8 +15,8 @@ import '../features/rooms/room_members_screen.dart';
 import '../features/rooms/room_screen.dart';
 import '../data/repository_providers.dart';
 import '../features/rooms/rooms_list_screen.dart';
-import '../features/search/search_result_page.dart';
 import '../features/search/title_search_screen.dart';
+import '../features/title/title_screen.dart';
 import '../l10n/app_localizations.dart';
 import 'screens/link_pages.dart';
 import 'screens/not_found_screen.dart';
@@ -65,7 +65,11 @@ GoRouter createAppRouter({
     return scoped(id == null ? notFound(context) : page(id));
   }
 
-  return GoRouter(
+  void signOut(BuildContext context) =>
+      ProviderScope.containerOf(context).read(authClientProvider).signOut();
+
+  late final GoRouter router;
+  return router = GoRouter(
     navigatorKey: root,
     initialLocation: initialLocation,
     overridePlatformDefaultLocation: ignoreLaunchAddress,
@@ -178,11 +182,19 @@ GoRouter createAppRouter({
                     if (destination == AppDestination.discover) {
                       return scoped(
                         TitleSearchScreen(
-                          onOpen: () => context.go(AppPaths.searchResult),
-                          onSignIn: () =>
-                              ProviderScope.containerOf(context)
-                                  .read(authClientProvider)
-                                  .signOut(),
+                          // Only from the search: an import that ends after
+                          // the person went elsewhere opens nothing.
+                          onOpen: (id) {
+                            final at = router
+                                .routerDelegate
+                                .currentConfiguration
+                                .uri
+                                .path;
+                            if (at == AppPaths.discover) {
+                              router.go(AppPaths.title(id));
+                            }
+                          },
+                          onSignIn: () => signOut(context),
                         ),
                       );
                     }
@@ -195,14 +207,12 @@ GoRouter createAppRouter({
                     );
                   },
                   routes: [
+                    // The address of the result page before #34: a reload or
+                    // an old link finds the search, never an empty page.
                     if (destination == AppDestination.discover)
                       GoRoute(
                         path: AppPaths.searchResultSegment,
-                        builder: (context, state) => scoped(
-                          SearchResultPage(
-                            onDiscover: () => context.go(AppPaths.discover),
-                          ),
-                        ),
+                        redirect: (_, _) => AppPaths.discover,
                       ),
                     if (destination == AppDestination.rooms) ...[
                       // Before `:roomId`, which would take it.
@@ -276,9 +286,14 @@ GoRouter createAppRouter({
                     builder: (context, state) => checked(
                       context,
                       state,
-                      (titleId) => TitlePage(
-                        titleId: titleId,
-                        onDiscover: () => context.go(AppPaths.discover),
+                      (titleId) => TitleScreen(
+                        // Another title is another page: go_router would
+                        // keep the state of the first.
+                        key: ValueKey(titleId),
+                        workId: titleId,
+                        onSearch: () => context.go(AppPaths.discover),
+                        onWork: (id) => context.go(AppPaths.title(id)),
+                        onSignIn: () => signOut(context),
                       ),
                     ),
                   ),

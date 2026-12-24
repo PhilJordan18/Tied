@@ -1,0 +1,282 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tied/data/catalog_repository.dart' show TitleKind;
+import 'package:tied/data/data_errors.dart';
+import 'package:tied/data/fixtures/fixture_data.dart';
+import 'package:tied/data/repository_providers.dart';
+import 'package:tied/data/title_import_repository.dart';
+import 'package:tied/data/work_repository.dart';
+import 'package:tied/features/language/app_language.dart';
+
+import '../../app/support.dart';
+import '../../support/fonts.dart';
+import '../../support/l10n.dart';
+
+final fr = l10nOf(AppLanguage.fr);
+final en = l10nOf(AppLanguage.en);
+
+/// A work source the test shapes, counting its reads.
+class _Works implements WorkRepository {
+  _Works(this.onWork, {this.onNumbers});
+
+  final Future<Work> Function(String id) onWork;
+  final Future<List<int?>> Function(WorkSegment segment)? onNumbers;
+  var reads = 0;
+
+  @override
+  Future<Work> work(String workId) {
+    reads++;
+    return onWork(workId);
+  }
+
+  @override
+  Future<List<int?>> episodeNumbers(WorkSegment segment) =>
+      onNumbers?.call(segment) ??
+      Future.value([for (var i = 1; i <= segment.episodeCount; i++) i]);
+}
+
+class _Imports implements TitleImportRepository {
+  _Imports(this.onRefresh);
+
+  final Future<void> Function() onRefresh;
+
+  @override
+  Future<String> open(String key) => throw UnimplementedError();
+
+  @override
+  Future<void> refresh(String workId) => onRefresh();
+}
+
+const _series = Work(
+  id: 'w1',
+  kind: TitleKind.series,
+  titles: WorkTitles(title: 'Show'),
+  segments: [
+    WorkSegment(id: 's1', seasonNumber: 1, episodeCount: 12),
+    WorkSegment(id: 's2', seasonNumber: 2, episodeCount: 0),
+  ],
+);
+
+void main() {
+  setUpAll(loadTiedFonts);
+
+  Future<void> open(
+    WidgetTester tester,
+    String id, {
+    AppLanguage language = AppLanguage.fr,
+    WorkRepository? works,
+    TitleImportRepository? imports,
+    Size size = const Size(390, 844),
+    double textScale = 1,
+  }) => pumpApp(
+    tester,
+    language: language,
+    location: '/titles/$id',
+    size: size,
+    textScale: textScale,
+    overrides: [
+      if (works != null) workRepositoryProvider.overrideWithValue(works),
+      if (imports != null)
+        titleImportRepositoryProvider.overrideWithValue(imports),
+    ],
+  );
+
+  Finder fold(String id) => find.byKey(ValueKey('fold-$id'));
+
+  testWidgets('86: two parts numbered on, specials apart, sequel unknown', (
+    tester,
+  ) async {
+    await open(tester, Fx.eightySix);
+    expect(find.text(fr.titleSeasonPart(1, 1).toUpperCase()), findsOneWidget);
+    expect(find.text(fr.titleSeasonPart(1, 2).toUpperCase()), findsOneWidget);
+    expect(find.text('1 à 11'), findsOneWidget);
+    expect(find.text('12 à 23'), findsOneWidget);
+    // The five specials are never counted in a fold.
+    expect(find.text(fr.titleSpecialsCount(5)), findsOneWidget);
+    expect(find.text(fr.titleSeason(0).toUpperCase()), findsNothing);
+    expect(find.text(fr.titleRelationSequel), findsOneWidget);
+    expect(find.text(fr.titleSequelUnknown), findsOneWidget);
+    expect(find.textContaining('Aucun'), findsNothing);
+  });
+
+  testWidgets('a fold opens on its numbers and says it is open', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester, Fx.eightySix);
+    final part2 = fold('${Fx.eightySix}/1/2');
+    expect(
+      tester.getSemantics(part2).flagsCollection.isExpanded.toBoolOrNull(),
+      false,
+    );
+    expect(
+      tester.getSemantics(part2).label,
+      fr.titleFoldSpoken(fr.titleSeasonPart(1, 2), '12 à 23'),
+    );
+    expect(find.text('17'), findsNothing, reason: 'closed by default');
+    await tester.tap(part2);
+    await tester.pumpAndSettle();
+    for (final n in [12, 17, 23]) {
+      expect(find.text('$n'), findsOneWidget);
+    }
+    expect(find.text('11'), findsNothing);
+    expect(
+      tester.getSemantics(part2).flagsCollection.isExpanded.toBoolOrNull(),
+      true,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('a sequel opens the other work, which reads it as before; '
+      'back leads to the search', (tester) async {
+    await open(tester, Fx.haikyu);
+    for (final season in [1, 2, 3, 4]) {
+      expect(find.text(fr.titleSeason(season).toUpperCase()), findsOneWidget);
+    }
+    expect(find.text(fr.titleSpecialsCount(2)), findsOneWidget);
+    expect(find.text(fr.titleSequelUnknown), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('relation-${Fx.haikyuFilm}')));
+    await tester.pumpAndSettle();
+    expect(location(tester), '/titles/${Fx.haikyuFilm}');
+    expect(find.text(fr.searchFilm.toUpperCase()), findsOneWidget);
+    expect(find.text(fr.titleRelationPrequel), findsOneWidget);
+    expect(find.text(fr.titleSpecials), findsNothing, reason: 'a film');
+    await tester.tap(find.text(fr.shellBackLink(fr.titleBack)));
+    await tester.pumpAndSettle();
+    expect(location(tester), '/discover');
+  });
+
+  testWidgets('Android back from a related title leads to the search', (
+    tester,
+  ) async {
+    await open(tester, Fx.haikyu);
+    await tester.tap(find.byKey(const ValueKey('relation-${Fx.haikyuFilm}')));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(location(tester), '/discover');
+  });
+
+  testWidgets('in English', (tester) async {
+    await open(tester, Fx.eightySix, language: AppLanguage.en);
+    expect(find.text('SEASON 1, PART 2'), findsOneWidget);
+    expect(find.text(en.episodeRange(12, 23)), findsOneWidget);
+    expect(find.text(en.titleRelationSequel), findsOneWidget);
+    expect(find.text(en.titleSpecialsCount(5)), findsOneWidget);
+  });
+
+  testWidgets('an unknown id says so and leads back to the search', (
+    tester,
+  ) async {
+    await open(tester, 'nope');
+    expect(find.text(fr.loadErrorTitle), findsOneWidget);
+    expect(find.text(fr.errorNotFound), findsOneWidget);
+    await tester.tap(find.text(fr.titleBackSpoken));
+    await tester.pumpAndSettle();
+    expect(location(tester), '/discover');
+  });
+
+  testWidgets('a failed read offers to try again', (tester) async {
+    var fail = true;
+    final works = _Works(
+      (_) => fail
+          ? Future.error(const DataFailure(FailureKind.offline))
+          : Future.value(_series),
+    );
+    await open(tester, 'w1', works: works);
+    expect(find.text(fr.errorOffline), findsOneWidget);
+    fail = false;
+    await tester.tap(find.text(fr.loadErrorRetry));
+    await tester.pumpAndSettle();
+    expect(find.text('SHOW'), findsWidgets);
+  });
+
+  testWidgets('unknown values are written as unknown, never left out', (
+    tester,
+  ) async {
+    final works = _Works(
+      (_) async => const Work(
+        id: 'w1',
+        kind: TitleKind.series,
+        titles: WorkTitles(),
+        segments: [WorkSegment(id: 's1', seasonNumber: 1, episodeCount: 0)],
+      ),
+    );
+    await open(tester, 'w1', works: works);
+    expect(find.text(fr.titleUnknown.toUpperCase()), findsWidgets);
+    expect(find.text(fr.titleCountUnknown), findsOneWidget);
+    expect(find.text(fr.titleSpecialsUnknown), findsOneWidget);
+    expect(find.text(fr.titleSequelUnknown), findsOneWidget);
+  });
+
+  testWidgets('a successful refresh reads the work again; a failed one '
+      'leaves it on screen', (tester) async {
+    final done = _Works((_) async => _series);
+    await open(tester, 'w1', works: done, imports: _Imports(() async {}));
+    expect(done.reads, 2);
+
+    final failed = _Works((_) async => _series);
+    await open(
+      tester,
+      'w1',
+      works: failed,
+      imports: _Imports(
+        () => Future.error(const DataFailure(FailureKind.server)),
+      ),
+    );
+    expect(failed.reads, 1);
+    expect(find.text('SHOW'), findsWidgets);
+    expect(find.text(fr.loadErrorTitle), findsNothing);
+  });
+
+  testWidgets('a fold whose numbers fail offers to try again', (tester) async {
+    var calls = 0;
+    final works = _Works(
+      (_) async => _series,
+      onNumbers: (_) {
+        calls++;
+        return Future.error(const DataFailure(FailureKind.timeout));
+      },
+    );
+    await open(tester, 'w1', works: works);
+    await tester.tap(fold('s1'));
+    await tester.pumpAndSettle();
+    expect(find.text(fr.errorTimeout), findsOneWidget);
+    await tester.tap(find.text(fr.loadErrorRetry));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+  });
+
+  testWidgets('a long season builds its numbers only when opened', (
+    tester,
+  ) async {
+    final works = _Works(
+      (_) async => const Work(
+        id: 'w1',
+        kind: TitleKind.series,
+        titles: WorkTitles(title: 'Long'),
+        segments: [WorkSegment(id: 'big', seasonNumber: 1, episodeCount: 1219)],
+      ),
+    );
+    await open(tester, 'w1', works: works);
+    expect(find.text('1 à 1219'), findsOneWidget);
+    expect(find.text('1219'), findsNothing);
+    final watch = Stopwatch()..start();
+    await tester.tap(fold('big'));
+    await tester.pumpAndSettle();
+    watch.stop();
+    expect(find.text('1'), findsOneWidget);
+    expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+  });
+
+  for (final (name, size, scale) in [
+    ('text at 200 %', const Size(390, 844), 2.0),
+    ('a wide window', const Size(1280, 800), 1.0),
+  ]) {
+    testWidgets('$name lays out without overflow', (tester) async {
+      await open(tester, Fx.eightySix, size: size, textScale: scale);
+      expect(tester.takeException(), isNull);
+      expect(find.text('12 à 23'), findsOneWidget);
+    });
+  }
+}
