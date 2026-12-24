@@ -191,8 +191,9 @@ SELECT is(
 );
 DROP TRIGGER fail_trg ON public.playlist_entries;
 
+SELECT pg_temp.moved('a2', :'ra', 4, 0) AS closed \gset
 SELECT is(
-  ARRAY[pg_temp.moved('a2', :'ra', 4, 0), (SELECT string_agg(position::text, ' ' ORDER BY position) FROM public.playlist_entries WHERE room_id = :'ra'), pg_temp.current('a1', :'ra')],
+  ARRAY[:'closed', (SELECT string_agg(position::text, ' ' ORDER BY position) FROM public.playlist_entries WHERE room_id = :'ra'), pg_temp.current('a1', :'ra')],
   ARRAY['4 3', '1 2', '1 watching 1'],
   'a move closes the gaps, and the title in progress stays'
 );

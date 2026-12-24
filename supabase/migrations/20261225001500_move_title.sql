@@ -24,10 +24,6 @@ BEGIN
     RAISE EXCEPTION 'proposal_unavailable' USING ERRCODE = 'invalid_parameter_value';
   END IF;
 
-  IF p_after_entry_id = p_entry_id THEN
-    RETURN;
-  END IF;
-
   IF p_after_entry_id IS NOT NULL THEN
     SELECT e.position INTO v_after
     FROM public.playlist_entries e
@@ -38,7 +34,7 @@ BEGIN
     END IF;
   END IF;
 
-  -- Numbered again from 1. The positions are compared at commit only.
+  -- Numbered again from 1; after itself, a title keeps its place. The positions are compared at commit only.
   UPDATE public.playlist_entries e
   SET position = o.rank
   FROM (
