@@ -366,6 +366,19 @@ class WebPublication(unittest.TestCase):
             with self.subTest(files=list(files)):
                 self.assertEqual(len(self.build(**files)), 1)
 
+    def test_a_build_with_sample_data_is_refused(self):
+        for name in web_publication.SAMPLES:
+            with self.subTest(name=name):
+                self.assertEqual(len(self.build(**{'part.js': 'a="%s"' % name})), 1)
+
+    def test_the_sample_names_looked_for_still_exist(self):
+        # A renamed fixture would leave the check above looking for nothing.
+        folder = web_publication.ROOT / 'lib' / 'data' / 'fixtures'
+        source = ''.join(p.read_text(encoding='utf-8') for p in folder.rglob('*.dart'))
+        for name in web_publication.SAMPLES:
+            with self.subTest(name=name):
+                self.assertTrue(name.isascii() and "'%s'" % name in source)
+
     def test_a_name_that_may_be_a_key_is_not_shown(self):
         found = web_publication.values_problems(self.values(**{'sb_' + 'secret_' + 'y' * 20: 'x'}))
         self.assertEqual(found, ['a name: this name is not a known build value'])

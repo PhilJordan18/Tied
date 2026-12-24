@@ -13,7 +13,6 @@ import 'fixtures/fixture_auth_client.dart';
 import 'fixtures/fixture_data.dart';
 import 'fixtures/fixture_providers.dart';
 import 'fixtures/fixture_repositories.dart';
-import 'fixtures/fixture_store.dart';
 import 'invitations_repository.dart';
 import 'join_requests_repository.dart';
 import 'library_repository.dart';
@@ -42,19 +41,12 @@ final dataSourceProvider = Provider<DataSource>(
   (ref) => dataSourceFromEnvironment(),
 );
 
-T _select<T>(Ref ref, String repository, T Function(FixtureStore) fixtures) {
-  switch (ref.watch(dataSourceProvider)) {
-    case DataSource.fixtures:
-      return fixtures(ref.watch(fixtureStoreProvider));
-    case DataSource.supabase:
-      // The profile (#15), the rooms and their links (#16) and the
-      // requests to join (#17) have one.
-      throw DataSourceNotAvailableError(
-        repository: repository,
-        deliveredBy: '#72',
-      );
-  }
-}
+/// The profile (#15), the rooms and their links (#16) and the requests to
+/// join (#17) have a Supabase-backed repository; [repository] has none yet.
+Never _notAvailable(String repository) => throw DataSourceNotAvailableError(
+  repository: repository,
+  deliveredBy: '#72',
+);
 
 /// The sign-in operations of [source] (#14). On fixtures, the sample viewer
 /// is signed in from the start, unless the build asks to start signed out,
@@ -64,10 +56,13 @@ T _select<T>(Ref ref, String repository, T Function(FixtureStore) fixtures) {
 /// `main()` calls it once and gives the result to [authClientProvider], so
 /// that the session outlives the `ProviderScope` (see `SessionBoundary`).
 AuthClient createAuthClient(DataSource source) => switch (source) {
-  DataSource.fixtures => FixtureAuthClient(
-    signedInAs: startSignedOutFromEnvironment() ? null : Fx.phil,
-    memberIdOf: (_) => Fx.phil,
-  ),
+  DataSource.fixtures =>
+    fixturesInBuild
+        ? FixtureAuthClient(
+            signedInAs: startSignedOutFromEnvironment() ? null : Fx.phil,
+            memberIdOf: (_) => Fx.phil,
+          )
+        : noFixtures(),
   DataSource.supabase => SupabaseAuthClient(Supabase.instance.client.auth),
 };
 
@@ -76,15 +71,22 @@ final authClientProvider = Provider<AuthClient>(
 );
 
 final catalogRepositoryProvider = Provider<CatalogRepository>(
-  (ref) => _select(ref, 'catalog', FixtureCatalogRepository.new),
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureCatalogRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
+    DataSource.supabase => _notAvailable('catalog'),
+  },
 );
 
 /// Title search (#33): on Supabase, through the `catalog` function (#32).
 final titleSearchRepositoryProvider = Provider<TitleSearchRepository>(
   (ref) => switch (ref.watch(dataSourceProvider)) {
-    DataSource.fixtures => FixtureTitleSearchRepository(
-      ref.watch(fixtureStoreProvider),
-    ),
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureTitleSearchRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
     DataSource.supabase => SupabaseTitleSearchRepository(
       Supabase.instance.client,
     ),
@@ -94,9 +96,10 @@ final titleSearchRepositoryProvider = Provider<TitleSearchRepository>(
 /// Opening a search result saves its work (#32 slice 2).
 final titleImportRepositoryProvider = Provider<TitleImportRepository>(
   (ref) => switch (ref.watch(dataSourceProvider)) {
-    DataSource.fixtures => FixtureTitleImportRepository(
-      ref.watch(fixtureStoreProvider),
-    ),
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureTitleImportRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
     DataSource.supabase => SupabaseTitleImportRepository(
       Supabase.instance.client,
     ),
@@ -104,32 +107,41 @@ final titleImportRepositoryProvider = Provider<TitleImportRepository>(
 );
 
 final libraryRepositoryProvider = Provider<LibraryRepository>(
-  (ref) => _select(ref, 'library', FixtureLibraryRepository.new),
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureLibraryRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
+    DataSource.supabase => _notAvailable('library'),
+  },
 );
 
 final profileRepositoryProvider = Provider<ProfileRepository>(
   (ref) => switch (ref.watch(dataSourceProvider)) {
-    DataSource.fixtures => FixtureProfileRepository(
-      ref.watch(fixtureStoreProvider),
-    ),
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureProfileRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
     DataSource.supabase => SupabaseProfileRepository(Supabase.instance.client),
   },
 );
 
 final roomsRepositoryProvider = Provider<RoomsRepository>(
   (ref) => switch (ref.watch(dataSourceProvider)) {
-    DataSource.fixtures => FixtureRoomsRepository(
-      ref.watch(fixtureStoreProvider),
-    ),
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureRoomsRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
     DataSource.supabase => SupabaseRoomsRepository(Supabase.instance.client),
   },
 );
 
 final invitationsRepositoryProvider = Provider<InvitationsRepository>(
   (ref) => switch (ref.watch(dataSourceProvider)) {
-    DataSource.fixtures => FixtureInvitationsRepository(
-      ref.watch(fixtureStoreProvider),
-    ),
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureInvitationsRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
     DataSource.supabase => SupabaseInvitationsRepository(
       Supabase.instance.client,
     ),
@@ -138,9 +150,10 @@ final invitationsRepositoryProvider = Provider<InvitationsRepository>(
 
 final joinRequestsRepositoryProvider = Provider<JoinRequestsRepository>(
   (ref) => switch (ref.watch(dataSourceProvider)) {
-    DataSource.fixtures => FixtureJoinRequestsRepository(
-      ref.watch(fixtureStoreProvider),
-    ),
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureJoinRequestsRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
     DataSource.supabase => SupabaseJoinRequestsRepository(
       Supabase.instance.client,
     ),
@@ -160,11 +173,23 @@ final publicAddressProvider = Provider<Uri?>(
 );
 
 final playlistRepositoryProvider = Provider<PlaylistRepository>(
-  (ref) => _select(ref, 'playlist', FixturePlaylistRepository.new),
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixturePlaylistRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
+    DataSource.supabase => _notAvailable('playlist'),
+  },
 );
 
 final sessionsRepositoryProvider = Provider<SessionsRepository>(
-  (ref) => _select(ref, 'sessions', FixtureSessionsRepository.new),
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureSessionsRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
+    DataSource.supabase => _notAvailable('sessions'),
+  },
 );
 
 /// Who is signed in (#9): whoever [authClientProvider] says (#14).

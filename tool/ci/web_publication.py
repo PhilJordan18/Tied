@@ -13,6 +13,8 @@ NAMES = {'SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'TIED_DATA_SOURCE', 'TIED_P
 PLACEHOLDER = '{SUPABASE_ORIGIN}'
 TOKEN = re.compile(r'\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+')
 SECRET_KEY = re.compile(r'\bsb_secret_[A-Za-z0-9_-]{8,}')
+# Identifiers of lib/data/fixtures/: one left in the build means that the sample data is still in it.
+SAMPLES = ('fx-member-phil', 'fx-room-les-corbeaux', 'fx-title-haikyu', 'fx-request-lina')
 
 
 def role(token):
@@ -71,6 +73,8 @@ def build_problems(folder, supabase_url):
             found.append('%s: contains a secret Supabase key' % name)
         if any(role(token) != 'anon' for token in TOKEN.findall(text)):
             found.append('%s: contains a signed token that is not the public key' % name)
+    if any(sample in text for text in texts.values() for sample in SAMPLES):
+        found.append('the build contains the sample data')
     if not any(supabase_url in text for name, text in texts.items() if name.endswith('.js')):
         found.append('the build does not contain SUPABASE_URL')
     if 'index.html' not in texts:
