@@ -106,11 +106,15 @@ A first visit downloads about 3.5 MB compressed, of which 2.1 MB is the drawing 
 
 Followed in [#175](https://github.com/PhilJordan18/Tied/issues/175). **Every step is Philippe's**: he signs in and enters the keys himself. Each part needs its own GO.
 
+**The rule that comes first**: sign-in and sign-up already work on `tied-dev`, with or without tables. A site built with its values is therefore open to any visitor. No such site goes online before sign-up is **closed and proved closed** with `signup-check.sh` ([procedure](https://github.com/PhilJordan18/Tied/issues/175#issuecomment-8042121832)), and the proof is made again before every upload.
+
+The parts are done in this order. Parts 1, 2 and 3 are slices 2, 3 and 4 of the plan in #175.
+
 ### 1. Try the upload, at Railway's own address
 
-Railway may give a public address [as soon as the first upload](https://docs.railway.com/websites). Nobody signs in there before part 3: the database has no tables yet.
+Railway gives a public address [as soon as the first upload](https://docs.railway.com/websites). This trial has **no backend**: nobody can sign in or create an account from it.
 
-1. Write `config/supabase.trial.json` with the address of `tied-dev`, its public key and `"TIED_DATA_SOURCE": "supabase"`. Git ignores this file.
+1. Write `config/supabase.trial.json` with an address that cannot exist (`https://trial.invalid`), a made-up public key and `"TIED_DATA_SOURCE": "supabase"`. **No value of `tied-dev`.** Git ignores this file.
 2. `python3 tool/ci/web_publication.py config/supabase.trial.json`, and read "Ready in build/web".
 3. In Railway, create an empty project `tied`. Do not connect the GitHub repository: Railway would build the site itself, without our check.
 4. `railway login`, `railway link`, then:
@@ -128,24 +132,28 @@ Railway may give a public address [as soon as the first upload](https://docs.rai
 
 **If Railway builds something or drops a header, stop here.** The other way is to run our command inside Railway's build. No invitation is sent from this address: links stop working when it changes.
 
-### 2. The final address
-
-1. Service → Settings → Networking → *+ Custom Domain*, and type `tied.nexusvault.dev`. Railway shows two records: a CNAME and a TXT.
-2. In Cloudflare, `nexusvault.dev` → DNS → Records, add both exactly as shown, with the CNAME on **DNS only** (grey cloud). Railway then makes the certificate itself, and the encryption mode of the whole domain is left alone. Turning the proxy on needs the mode [Full for the domain](https://docs.railway.com/networking/domains/working-with-domains).
-3. Wait for the green check: often minutes, up to 72 hours.
-4. In Supabase, set `Site URL` to this address. In the builds made for phones, set `TIED_PUBLIC_ADDRESS`.
-5. Remove the address generated in part 1.
-
-### 3. `tied-dev`
+### 2. `tied-dev`
 
 Prepared with Infrastructure and Catalogue, in its own GO. In this order:
 
-1. **Read its state**: applied migrations, accounts, GitHub integration. *Deploy to production* was [off](https://github.com/PhilJordan18/Tied/issues/71#issuecomment-7322013393); turned on, it would apply migrations by itself at each merge into `main`.
-2. **Export**, kept outside the repository since it holds personal data, and restored once in a disposable local database: an export nobody has restored is not a backup.
-3. **Remove the test data**, from a list of accounts and rows that Philippe has read and accepted.
-4. **Migrations** of `dev`, the one of [#172](https://github.com/PhilJordan18/Tied/pull/172) included.
-5. **Functions**, only after the migrations: `catalog` and `catalog-maintenance` together, with the secrets `TMDB_READ_TOKEN` and `CATALOG_MAINTENANCE_SECRET`, and **a daily call of `catalog-maintenance` set up at the same time**. `import` may not go online without it: see the [conditions](catalog/access-layer.md).
-6. **Checks**: `catalog` refuses a forged token, the public key alone and a call without a session; `catalog-maintenance` refuses a wrong secret and answers 200 once with the right one; a removed member reads nothing.
+1. **Close sign-up, and prove it** with `signup-check.sh`. During the trial, only the people Philippe adds can sign in.
+2. **Read its state**: applied migrations, accounts, GitHub integration. *Deploy to production* was [off](https://github.com/PhilJordan18/Tied/issues/71#issuecomment-7322013393); turned on, it would apply migrations by itself at each merge into `main`.
+3. **Export**, kept outside the repository since it holds personal data, and restored once in a disposable local database: an export nobody has restored is not a backup.
+4. **Remove the test data**, from a list of accounts and rows that Philippe has read and accepted.
+5. **Migrations** of `dev`, the one of [#172](https://github.com/PhilJordan18/Tied/pull/172) included.
+6. **Functions**, only after the migrations: `catalog` and `catalog-maintenance` together, with the secrets `TMDB_READ_TOKEN` and `CATALOG_MAINTENANCE_SECRET`, and **a daily call of `catalog-maintenance` set up at the same time**. `import` may not go online without it: see the [conditions](catalog/access-layer.md).
+7. **Checks**: `catalog` refuses a forged token, the public key alone and a call without a session; `catalog-maintenance` refuses a wrong secret and answers 200 once with the right one; a removed member reads nothing.
+
+### 3. The site on `tied-dev`, at the final address
+
+Only once part 2 is complete.
+
+1. Run `signup-check.sh` again. Then build with the address and public key of `tied-dev`, and upload that build. **The same two steps, in that order, at every later upload.**
+2. Service → Settings → Networking → *+ Custom Domain*, and type `tied.nexusvault.dev`. Railway shows two records: a CNAME and a TXT.
+3. In Cloudflare, `nexusvault.dev` → DNS → Records, add both exactly as shown, with the CNAME on **DNS only** (grey cloud). Railway then makes the certificate itself, and the encryption mode of the whole domain is left alone. Turning the proxy on needs the mode [Full for the domain](https://docs.railway.com/networking/domains/working-with-domains).
+4. Wait for the green check: often minutes, up to 72 hours.
+5. In Supabase, set `Site URL` to this address. In the builds made for phones, set `TIED_PUBLIC_ADDRESS`.
+6. Remove the address generated in part 1.
 
 ### 4. Check, and go back
 
