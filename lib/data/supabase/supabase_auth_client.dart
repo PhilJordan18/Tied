@@ -102,6 +102,8 @@ AuthFailureKind authFailureKind(Object error, {required bool verifying}) {
       code == 'over_request_rate_limit') {
     return AuthFailureKind.tooManyRequests;
   }
+  // Answered with a 403 like a wrong code, and even for the right one (#18).
+  if (code == 'user_banned') return AuthFailureKind.noAccess;
   if (verifying) {
     // The server answers "expired" for a wrong code too.
     return code == 'otp_expired' ||

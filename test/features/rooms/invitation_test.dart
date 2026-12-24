@@ -329,6 +329,34 @@ void main() {
     });
   }
 
+  for (final language in AppLanguage.values) {
+    testWidgets('a member who opens an old link of their room gets to the room '
+        'through Rooms (${language.name})', (tester) async {
+      final labels = l10nOf(language);
+      final server = FakeServer()..addRoom('cine', 'Ciné', others: 1);
+      await _open(tester, server, at: '/invite#old', language: language);
+      expect(heading(tester), labels.inviteClosedTitle);
+      expect(find.text(labels.noAccessAction), findsOneWidget);
+      await _press(tester, _action);
+      expect(location(tester), '/rooms');
+      await _press(tester, _key('room-card-cine'));
+      expect(location(tester), '/rooms/cine');
+    });
+  }
+
+  testWidgets('a dead link opened without a display name: the closed page, the '
+      'name, then Rooms', (tester) async {
+    final server = FakeServer();
+    await _open(tester, server, at: '/invite#old', profiles: FakeProfiles());
+    expect(heading(tester), fr.inviteClosedTitle);
+    await _press(tester, _action);
+    expect(location(tester), startsWith('/name'));
+    await tester.enterText(_key('name-field'), 'Noah');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(location(tester), '/rooms');
+  });
+
   testWidgets('a link that ends before the request opens the same page', (
     tester,
   ) async {

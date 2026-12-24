@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(55);
+SELECT plan(56);
 
 -- Lina created room A, with Noah as a member and Phil removed. Omar created room
 -- B. Zoe, Max and Ida are in no room. Ann signed in anonymously. The last person
@@ -365,6 +365,11 @@ SELECT is(
   (SELECT array_agg(DISTINCT outcome) FROM public.join_requests WHERE invitation_id = :'la2id'),
   ARRAY['closed'],
   'a request closed that way is not a refusal'
+);
+SELECT is(
+  ARRAY[pg_temp.look('58', :'la2'), pg_temp.ask('58', :'la2')],
+  array_fill(pg_temp.err('42501', 'invitation_unavailable'), ARRAY[2]),
+  'a link the creator ended opens nothing, to look and to ask'
 );
 SELECT pg_temp.new_link('51', :'ra') AS la3 \gset
 SELECT pg_temp.ask('58', :'la3') -> 0 ->> 'request_id' AS qm3 \gset

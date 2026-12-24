@@ -26,7 +26,8 @@ abstract interface class AuthClient {
 enum AuthFailureKind {
   invalidEmail,
 
-  /// Sign-up is closed and the address has no confirmed account (#175).
+  /// Sign-up is closed and the address has no confirmed account (#175), or the
+  /// account is blocked (#18).
   noAccess,
 
   /// One kind for both: the server does not tell them apart reliably.

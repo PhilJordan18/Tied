@@ -210,6 +210,39 @@ void main() {
       });
     }
 
+    testWidgets('a blocked account: the whole sentence shows on the code step '
+        'at 320 wide, text ×2, and the address can be changed '
+        '(${language.name})', (tester) async {
+      final client = await _pump(
+        tester,
+        language: language,
+        size: const Size(320, 640),
+        textScale: 2,
+      );
+      await _toCodeStep(tester);
+      client.failure = const AuthFailure(AuthFailureKind.noAccess);
+      await tester.enterText(_codeField, FixtureAuthClient.acceptedCode);
+      await tester.pump();
+      await tester.ensureVisible(_verify);
+      await tester.tap(_verify);
+      await tester.pump();
+      final sentence = find.text(labels.authErrorNoAccess);
+      expect(find.text(labels.authErrorWrongCode), findsNothing);
+      await tester.ensureVisible(sentence);
+      await tester.pump();
+      final paragraph = tester.renderObject<RenderParagraph>(sentence);
+      expect(paragraph.didExceedMaxLines, isFalse);
+      final box = tester.getRect(sentence);
+      expect(box.left, greaterThanOrEqualTo(0));
+      expect(box.right, lessThanOrEqualTo(320));
+      expect(tester.takeException(), isNull);
+
+      await tester.ensureVisible(_change);
+      await tester.tap(_change);
+      await tester.pump();
+      expect(_emailField, findsOneWidget);
+    });
+
     for (final scale in [1.3, 2.0]) {
       testWidgets('no overflow at 320 wide, text ×$scale, on both steps '
           '(${language.name})', (tester) async {
