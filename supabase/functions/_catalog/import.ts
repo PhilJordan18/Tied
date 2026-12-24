@@ -155,6 +155,14 @@ export function toPayload(
   const name = title(work?.name) ?? title(work?.original_name);
   if (!name) throw new Failure("not_found");
   const numbers = [...seasons.keys()].sort((a, b) => a - b);
+  // A season's own answer carries `_id`, not its TMDB id (seen 2026-12-24):
+  // the id comes from the series' list of seasons.
+  const seasonId = (n: number) => {
+    const id = (work?.seasons ?? []).find((s: Json) => s?.season_number === n)
+      ?.id;
+    if (!Number.isInteger(id)) throw new Failure("upstream_unavailable");
+    return String(id);
+  };
 
   // Walk the regular episodes backwards: an undated one is kept only when a
   // later one has aired (plan §6.3).
@@ -198,7 +206,7 @@ export function toPayload(
       segments.push({
         season_number: 0,
         part_number: null,
-        external_id: String(season.id),
+        external_id: seasonId(0),
       });
       for (const e of specials) episode(e, "special", 0, null);
       continue;
@@ -219,7 +227,7 @@ export function toPayload(
         season_number: n,
         part_number: count > 1 ? p : null,
         // `external_mappings` is unique: only part 1 carries the season.
-        ...(p === 1 ? { external_id: String(season.id) } : {}),
+        ...(p === 1 ? { external_id: seasonId(n) } : {}),
       });
     }
     eps.forEach((e, i) =>

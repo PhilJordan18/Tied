@@ -7,6 +7,7 @@ import {
   type Rpc,
   toPayload,
 } from "../_catalog/import.ts";
+import { Failure } from "../_catalog/tmdb.ts";
 
 const TOKEN = "test-token-6f1d2c9a";
 const SERVICE_KEY = "service-key-should-never-leak-3b7e";
@@ -67,12 +68,13 @@ function eightySix(): Json {
         },
       ],
     },
+    // As TMDB sends them: a season's own answer has `_id`, not `id`.
     "season/0": {
-      id: 200000,
+      _id: "5f0000000000000000000000",
       episodes: [ep(300901, 2, "2099-01-01"), ep(300900, 1, "2021-07-01")],
     },
     "season/1": {
-      id: 200001,
+      _id: "5f0000000000000000000001",
       episodes: Array.from(
         { length: 23 },
         (_, i) =>
@@ -657,4 +659,21 @@ Deno.test("a poster path outside the SQL pattern is no poster", () => {
   ) {
     eq(p(bad), null, String(bad));
   }
+});
+
+Deno.test("a season missing from the series' list fails, writing nothing", () => {
+  const w = eightySix();
+  w.seasons = [{ season_number: 0, id: 200000 }];
+  let code = "";
+  try {
+    toPayload(
+      { kind: "tv", id: "100001" },
+      w,
+      new Map([[1, w["season/1"]]]),
+      NOW,
+    );
+  } catch (e) {
+    code = (e as Failure).code;
+  }
+  eq(code, "upstream_unavailable");
 });
