@@ -13,3 +13,7 @@ lib/theme/tied_tokens.dart | DM Sans | Font family name, as declared in pubspec.
 lib/config/data_source.dart | * | Start-up configuration errors of #7 for the developer (which --dart-define is missing); thrown before any screen exists, never interface text.
 lib/data/data_errors.dart | * | Developer-facing toString() of the data errors of #7; a screen that reports one shows its own translated message.
 lib/data/fixtures/ | * | Sample data of #7 (names of people, rooms and titles), standing in for what the server will return; data is not translated here.
+lib/features/privacy/privacy_screen.dart | Supabase | Name of a service, the same in every language.
+lib/features/privacy/privacy_screen.dart | Resend | Name of a service, the same in every language.
+lib/features/privacy/privacy_screen.dart | Railway | Name of a service, the same in every language.
+lib/features/privacy/privacy_screen.dart | Google Fonts | Name of a service, the same in every language.

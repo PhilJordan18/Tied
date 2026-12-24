@@ -68,7 +68,11 @@ class _TiedAppState extends ConsumerState<TiedApp> {
   @override
   void initState() {
     super.initState();
-    _back.start(_router, ref.read(sessionGateProvider));
+    _back.start(
+      _router,
+      ref.read(sessionGateProvider),
+      ref.read(nameGateProvider),
+    );
   }
 
   @override

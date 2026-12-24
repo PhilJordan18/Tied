@@ -1355,5 +1355,97 @@
   "searchTmdbNotice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
   "@searchTmdbNotice": {
     "description": "TMDB's attribution notice. Keep it in English in every language: it is the wording TMDB's attribution rules give, and the screen marks it as English for screen readers."
+  },
+  "privacyTitle": "Your data",
+  "@privacyTitle": {
+    "description": "Title of the public page that says what Tied keeps, and the link to it on the sign-in page and in the profile."
+  },
+  "privacyIntro": "Tied is a private trial, run by Philippe.",
+  "@privacyIntro": {
+    "description": "First sentence of the page."
+  },
+  "privacyKeepTitle": "What Tied keeps",
+  "@privacyKeepTitle": {
+    "description": "Heading."
+  },
+  "privacyKeep": "Your e-mail address, your name, your language, your rooms and what you do in them.",
+  "@privacyKeep": {
+    "description": "Under privacyKeepTitle."
+  },
+  "privacySeeTitle": "Who sees it",
+  "@privacySeeTitle": {
+    "description": "Heading."
+  },
+  "privacySeeName": "Your name: the members of your rooms, the people you invite and the people you ask to let you in.",
+  "@privacySeeName": {
+    "description": "Who sees the display name."
+  },
+  "privacySeeDatabase": "The database: Philippe.",
+  "@privacySeeDatabase": {
+    "description": "Who can read the database."
+  },
+  "privacyServicesTitle": "Services used",
+  "@privacyServicesTitle": {
+    "description": "Heading of a list of service names, each with its use."
+  },
+  "privacyServiceAccount": "account and data",
+  "@privacyServiceAccount": {
+    "description": "Use of Supabase, next to its name."
+  },
+  "privacyServiceEmail": "sign-in e-mails",
+  "@privacyServiceEmail": {
+    "description": "Use of Resend, next to its name."
+  },
+  "privacyServiceSite": "the site",
+  "@privacyServiceSite": {
+    "description": "Use of Railway, next to its name."
+  },
+  "privacyServiceTitles": "your searches, without your name",
+  "@privacyServiceTitles": {
+    "description": "Use of TMDB, next to its name."
+  },
+  "privacyServiceFonts": "some characters, such as Japanese",
+  "@privacyServiceFonts": {
+    "description": "Use of Google Fonts, next to its name."
+  },
+  "privacyIpAddress": "Supabase, Railway and Google Fonts receive your device’s IP address.",
+  "@privacyIpAddress": {
+    "description": "Under the list of services."
+  },
+  "privacyCopiesTitle": "Copies",
+  "@privacyCopiesTitle": {
+    "description": "Heading about the backups."
+  },
+  "privacyCopies": "A protected copy of the database is kept on Philippe’s computer, to repair Tied. Older ones are deleted.",
+  "@privacyCopies": {
+    "description": "Under privacyCopiesTitle."
+  },
+  "privacyLeaveTitle": "Leaving",
+  "@privacyLeaveTitle": {
+    "description": "Heading about erasing an account."
+  },
+  "privacyLeave": "Write to Philippe. Your address, your name, your language and your personal history are erased by hand. What you did in a shared room stays, without your name.",
+  "@privacyLeave": {
+    "description": "How an account is erased. Say “without your name”, never “anonymous” (#67)."
+  },
+  "privacyLeaveLimits": "If you created a room, your account cannot be erased yet. Copies already made are deleted later.",
+  "@privacyLeaveLimits": {
+    "description": "What erasing an account does not do yet (#63)."
+  },
+  "privacyQuestionTitle": "A question?",
+  "@privacyQuestionTitle": {
+    "description": "Heading."
+  },
+  "privacyQuestion": "Write to Philippe.",
+  "@privacyQuestion": {
+    "description": "Under privacyQuestionTitle. No address: the page is public."
+  },
+  "privacyBackToSignIn": "Back to sign-in",
+  "@privacyBackToSignIn": {
+    "description": "Screen-reader label of the back control when nobody is signed in."
+  },
+  "privacyBackToName": "Back to “Your name”",
+  "@privacyBackToName": {
+    "description": "Screen-reader label of the back control for a person who has no display name yet."
   }
 }
