@@ -14,27 +14,6 @@ import 'placeholder_screen.dart';
 /// Provisional pages for the addresses a link can carry (#9). Each says what
 /// it received; the real screens come with their features.
 
-class TitlePage extends StatelessWidget {
-  const TitlePage({super.key, required this.titleId, required this.onDiscover});
-
-  final String titleId;
-  final VoidCallback onDiscover;
-
-  @override
-  Widget build(BuildContext context) {
-    final labels = AppLocalizations.of(context);
-    return PlaceholderScreen(
-      back: BackLink(
-        label: labels.shellBackLink(labels.shellDiscover),
-        semanticsLabel: labels.shellBackToDiscover,
-        onTap: onDiscover,
-      ),
-      title: labels.linkTitleHeading,
-      body: labels.linkTitleBody(titleId),
-    );
-  }
-}
-
 /// What an invitation link opens (#17), signed in or not.
 class InvitationPage extends StatelessWidget {
   const InvitationPage({

@@ -198,10 +198,10 @@ void main() {
       language: AppLanguage.fr,
       location: '/titles/${Fx.eightySix}',
     );
-    expect(heading(tester), 'Fiche');
+    expect(heading(tester), '86 EIGHTY-SIX');
     expect(isSelected(tester, 'discover'), isTrue);
-    expect(find.textContaining(Fx.eightySix), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('Retour à Découvrir'));
+    expect(find.textContaining(Fx.eightySix), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Retour à la recherche'));
     await tester.pumpAndSettle();
     expect(location(tester), '/discover');
   });

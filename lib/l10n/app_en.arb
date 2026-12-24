@@ -337,19 +337,6 @@
   "@shellBackToDiscover": {
     "description": "Screen-reader label of the back control on a title page. \"Discover\" is the name of the page."
   },
-  "linkTitleHeading": "Title",
-  "@linkTitleHeading": {
-    "description": "Heading of the provisional page of a title (a film or a series), opened from a link."
-  },
-  "linkTitleBody": "This link opens the title {id}. Its page is coming soon.",
-  "@linkTitleBody": {
-    "description": "Body of the provisional title page. {id} is an identifier.",
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
   "linkInviteHeading": "Invitation",
   "@linkInviteHeading": {
     "description": "Heading of the provisional page of an invitation to a room."
@@ -1348,10 +1335,6 @@
   "@searchSignIn": {
     "description": "Button that goes back to sign-in."
   },
-  "searchOpenedSoon": "The page for this title is coming soon.",
-  "@searchOpenedSoon": {
-    "description": "Shown on the provisional page of a chosen result until the title page exists (#34)."
-  },
   "searchTmdbNotice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
   "@searchTmdbNotice": {
     "description": "TMDB's attribution notice. Keep it in English in every language: it is the wording TMDB's attribution rules give, and the screen marks it as English for screen readers."
@@ -1447,5 +1430,173 @@
   "privacyBackToName": "Back to “Your name”",
   "@privacyBackToName": {
     "description": "Screen-reader label of the back control for a person who has no display name yet."
+  },
+  "titleBack": "Search",
+  "@titleBack": {
+    "description": "Back control of a title page. It leads to the search page."
+  },
+  "titleBackSpoken": "Back to search",
+  "@titleBackSpoken": {
+    "description": "Screen-reader label of the back control of a title page, and the way out of a title that cannot be read."
+  },
+  "titleUnknown": "Unknown title",
+  "@titleUnknown": {
+    "description": "Shown in place of the name of a work whose name Tied no longer holds."
+  },
+  "titleSeason": "Season {season}",
+  "@titleSeason": {
+    "description": "A season of a series, on its fold.",
+    "placeholders": {
+      "season": {
+        "type": "int"
+      }
+    }
+  },
+  "titleSeasonPart": "Season {season}, part {part}",
+  "@titleSeasonPart": {
+    "description": "A part of a season that aired in several blocks.",
+    "placeholders": {
+      "season": {
+        "type": "int"
+      },
+      "part": {
+        "type": "int"
+      }
+    }
+  },
+  "titleFoldSpoken": "{segment}, episodes {numbers}",
+  "@titleFoldSpoken": {
+    "description": "What a screen reader says for a fold: the season and its episode numbers.",
+    "placeholders": {
+      "segment": {
+        "type": "String"
+      },
+      "numbers": {
+        "type": "String"
+      }
+    }
+  },
+  "titleCountUnknown": "Unknown number",
+  "@titleCountUnknown": {
+    "description": "On a fold whose number of episodes Tied does not know."
+  },
+  "titleSpecials": "Specials",
+  "@titleSpecials": {
+    "description": "Episodes outside the numbering of a series (season 0)."
+  },
+  "titleSpecialsCount": "{count, plural, one{{count}, outside the numbering} other{{count}, outside the numbering}}",
+  "@titleSpecialsCount": {
+    "description": "How many specials a series has. They are never counted with its episodes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "titleSpecialsUnknown": "Unknown",
+  "@titleSpecialsUnknown": {
+    "description": "Tied does not know whether the series has specials. Never means \"none\". Masculine plural in French, agreeing with « Spéciaux »."
+  },
+  "titleSequelUnknown": "Unknown",
+  "@titleSequelUnknown": {
+    "description": "Tied does not know whether the work has a sequel. Never means \"none\". Feminine in French, agreeing with « Suite »."
+  },
+  "titleRelationSequel": "Sequel",
+  "@titleRelationSequel": {
+    "description": "Over a work that follows this one."
+  },
+  "titleRelationPrequel": "Prequel",
+  "@titleRelationPrequel": {
+    "description": "Over a work that this one follows."
+  },
+  "titleRelationSideStory": "Side story",
+  "@titleRelationSideStory": {
+    "description": "Over a side story of this work."
+  },
+  "titleRelationMainStory": "Main story",
+  "@titleRelationMainStory": {
+    "description": "Over the work this side story belongs to."
+  },
+  "titleRelationRecapFilm": "Recap film",
+  "@titleRelationRecapFilm": {
+    "description": "Over a film that sums up this work."
+  },
+  "titleRelationRecapped": "Recap of",
+  "@titleRelationRecapped": {
+    "description": "Over the work this recap film sums up: read as \"Recap of <title>\"."
+  },
+  "titleRelationAlternative": "Other version",
+  "@titleRelationAlternative": {
+    "description": "Over a work that adapts the same source."
+  },
+  "titleRelationSpinOff": "Spin-off",
+  "@titleRelationSpinOff": {
+    "description": "Over a work derived from this one."
+  },
+  "titleRelationOrigin": "Spin-off of",
+  "@titleRelationOrigin": {
+    "description": "Over the work this spin-off comes from: read as \"Spin-off of <title>\"."
+  },
+  "searchOpening": "Opening…",
+  "@searchOpening": {
+    "description": "Under a search result while its title is being added to Tied."
+  },
+  "searchUnavailable": "This title is not available.",
+  "@searchUnavailable": {
+    "description": "Under a search result that the source cannot give."
+  },
+  "searchRefused": "This title can’t be added for now.",
+  "@searchRefused": {
+    "description": "Under a search result that Tied refuses to add for now."
+  },
+  "titleFoldUnknownSpoken": "{segment}, number of episodes unknown",
+  "@titleFoldUnknownSpoken": {
+    "description": "What a screen reader says for a fold whose number of episodes is unknown.",
+    "placeholders": {
+      "segment": {
+        "type": "String"
+      }
+    }
+  },
+  "titleFoldSpokenOne": "{segment}, episode {number}",
+  "@titleFoldSpokenOne": {
+    "description": "What a screen reader says for a fold of one episode.",
+    "placeholders": {
+      "segment": {
+        "type": "String"
+      },
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "titleEpisode": "Episode {number}",
+  "@titleEpisode": {
+    "description": "What a screen reader says for one episode number in an open fold.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "titleEpisodeNumberUnknown": "Number unknown",
+  "@titleEpisodeNumberUnknown": {
+    "description": "What a screen reader says for an episode without a number."
+  },
+  "titleEpisodeNoNumber": "–",
+  "@titleEpisodeNoNumber": {
+    "description": "Shown in an open fold in place of the number of an episode that has none. A dash."
+  },
+  "titleRange": "{first} to {last}",
+  "@titleRange": {
+    "description": "The episodes of a fold, on the title page: \"1 to 25\". Spelled out, as in the mock-ups.",
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      }
+    }
   }
 }

@@ -50,6 +50,18 @@ class WorkSegment {
 
   /// Outside the numbering: never counted in the work's episodes.
   bool get isSpecials => seasonNumber == 0;
+
+  // A value: a work read again after a refresh keeps its open folds' numbers.
+  @override
+  bool operator ==(Object other) =>
+      other is WorkSegment &&
+      other.id == id &&
+      other.seasonNumber == seasonNumber &&
+      other.partNumber == partNumber &&
+      other.episodeCount == episodeCount;
+
+  @override
+  int get hashCode => Object.hash(id, seasonNumber, partNumber, episodeCount);
 }
 
 class WorkRelation {
