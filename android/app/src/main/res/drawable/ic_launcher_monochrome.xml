@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The knot of lib/components/tied_knot.dart. Its loops and crossings stay in the 66 dp safe circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="952"
+    android:viewportHeight="952">
+    <group android:translateX="70" android:translateY="-80">
+        <path android:pathData="M-300,572H176V668H-300Z" android:fillColor="#000000" />
+        <path android:pathData="M324,572H530A62,62 0,0 0,544 449.60V352.62A158,158 0,0 1,530 668H324Z" android:fillColor="#000000" />
+        <path android:pathData="M-300,352H396V448H-300Z" android:fillColor="#000000" />
+        <path android:pathData="M202,-300V326H298V-300Z" android:fillColor="#000000" />
+        <path android:pathData="M298,474V680A62,62 0,0 0,420.40 694H517.38A158,158 0,0 1,202 680V474Z" android:fillColor="#000000" />
+        <path android:pathData="M422,-300V546H518V-300Z" android:fillColor="#000000" />
+    </group>
+</vector>

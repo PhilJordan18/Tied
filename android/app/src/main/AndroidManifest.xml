@@ -2,7 +2,7 @@
     <!-- Needed in release: the debug and profile manifests are not part of it. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="tied"
+        android:label="Tied"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
