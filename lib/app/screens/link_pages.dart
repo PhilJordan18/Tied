@@ -38,6 +38,7 @@ class InvitationPage extends StatelessWidget {
   const InvitationPage({
     super.key,
     required this.token,
+    required this.homeLabel,
     required this.onHome,
     required this.onSignIn,
     required this.onNameNeeded,
@@ -46,6 +47,7 @@ class InvitationPage extends StatelessWidget {
   });
 
   final String? token;
+  final String homeLabel;
   final VoidCallback onHome;
   final VoidCallback onSignIn;
   final VoidCallback onNameNeeded;
@@ -58,6 +60,7 @@ class InvitationPage extends StatelessWidget {
     safeArea: false,
     child: InvitationScreen(
       token: token,
+      homeLabel: homeLabel,
       onHome: onHome,
       onSignIn: onSignIn,
       onNameNeeded: onNameNeeded,

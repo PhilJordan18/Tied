@@ -29,7 +29,8 @@ class RoomsListScreen extends ConsumerStatefulWidget {
     required this.onInvitation,
   });
 
-  final VoidCallback onHome;
+  /// Null when there is no Home to go to (#175).
+  final VoidCallback? onHome;
   final ValueChanged<String> onRoom;
   final VoidCallback onCreate;
 
@@ -121,8 +122,10 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
             value: ref.watch(roomsListProvider),
             onRetry: ref.read(readRoomsAgainProvider),
             onSignIn: () => ref.read(authClientProvider).signOut(),
-            leaveLabel: labels.shellNotFoundAction,
-            onLeave: widget.onHome,
+            leaveLabel: widget.onHome == null
+                ? labels.loadErrorRetry
+                : labels.shellNotFoundAction,
+            onLeave: widget.onHome ?? ref.read(readRoomsAgainProvider),
             errorTitle: labels.roomsLoadError,
             builder: (rooms) => Column(
               children: [

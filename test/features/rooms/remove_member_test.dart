@@ -348,9 +348,9 @@ void main() {
     final hold = server.holds['remove'] = Completer<void>();
     await _press(tester, _remove(0));
     await _confirmAndHold(tester);
-    await tester.tap(find.text(fr.shellHome.toUpperCase()).last);
+    await tester.tap(find.text(fr.shellDiscover.toUpperCase()).last);
     await tester.pump(const Duration(milliseconds: 600));
-    expect(location(tester), '/');
+    expect(location(tester), '/discover');
     final before = FocusManager.instance.primaryFocus;
     hold.complete();
     await tester.pumpAndSettle();

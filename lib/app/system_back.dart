@@ -15,6 +15,9 @@ import 'app_routes.dart';
 /// Kept in memory only: a location may carry an invitation token. Android
 /// only: iOS has no back button and the browser keeps its own history.
 class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
+  SystemBack({this.destinations = shownDestinations});
+
+  final List<AppDestination> destinations;
   late final GoRouter _router;
   late final SessionGate _session;
   String? _from;
@@ -116,8 +119,13 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  static Uri _landing(Uri link) {
-    final next = appRedirect(link, signedIn: true, name: NameState.present);
+  Uri _landing(Uri link) {
+    final next = appRedirect(
+      link,
+      signedIn: true,
+      name: NameState.present,
+      destinations: destinations,
+    );
     return next == null ? link : _landing(Uri.parse(next));
   }
 

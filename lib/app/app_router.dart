@@ -45,12 +45,14 @@ GoRouter createAppRouter({
   required SessionGate session,
   required NameGate name,
   required SystemBack back,
+  List<AppDestination> destinations = shownDestinations,
 }) {
   // For a page of a tab that takes the whole window.
   final root = GlobalKey<NavigatorState>();
   Widget scoped(Widget page) => SystemBackScope(back: back, child: page);
   Widget notFound(BuildContext context) => NotFoundScreen(
     labels: AppLocalizations.of(context),
+    homeLabel: AppLocalizations.of(context).goTo(destinations.first),
     onHome: () => context.go(AppPaths.home),
   );
   // An address that matches a route but carries no valid identifier.
@@ -72,6 +74,7 @@ GoRouter createAppRouter({
       state.uri,
       signedIn: session.currentMemberId != null,
       name: name.state,
+      destinations: destinations,
     ),
     errorBuilder: (context, state) => notFound(context),
     routes: [
@@ -88,6 +91,7 @@ GoRouter createAppRouter({
               // Two invitations share one path: another token, another page.
               key: ValueKey(token),
               token: token,
+              homeLabel: AppLocalizations.of(context).goTo(destinations.first),
               onHome: () => context.go(AppPaths.home),
               onSignIn: () => leaveFor(AppPaths.signInFrom),
               onNameNeeded: () => leaveFor(AppPaths.nameFrom),
@@ -109,6 +113,7 @@ GoRouter createAppRouter({
             color: Theme.of(context).colorScheme.surface,
             child: AdaptiveShell(
               labels: labels,
+              destinations: destinations,
               current: current,
               profileCurrent: index == profileBranchIndex,
               // Choosing the current destination again returns to its root.
@@ -134,7 +139,9 @@ GoRouter createAppRouter({
                     if (destination == AppDestination.rooms) {
                       return scoped(
                         RoomsListScreen(
-                          onHome: () => context.go(AppPaths.home),
+                          onHome: destinations.contains(AppDestination.home)
+                              ? () => context.go(AppPaths.home)
+                              : null,
                           onRoom: (id) => context.go(AppPaths.room(id)),
                           onCreate: () => context.go(AppPaths.newRoom),
                           onRequest: (id) => context.go(AppPaths.request(id)),

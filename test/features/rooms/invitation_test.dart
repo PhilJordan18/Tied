@@ -304,11 +304,11 @@ void main() {
     expect(find.text(fr.inviteNotAskedTitle), findsOneWidget);
   });
 
-  testWidgets('not for me: home, and nothing is sent', (tester) async {
+  testWidgets('not for me: Rooms, and nothing is sent', (tester) async {
     final server = FakeServer()..invite('k1');
     await _open(tester, server);
     await _press(tester, _decline);
-    expect(location(tester), '/');
+    expect(location(tester), '/rooms');
     expect(server.calls, isNot(contains('ask')));
   });
 
@@ -325,7 +325,7 @@ void main() {
       expect(heading(tester), fr.inviteClosedTitle);
       expect(_pose(tester).open, 0);
       await _press(tester, _action);
-      expect(location(tester), '/');
+      expect(location(tester), '/rooms');
     });
   }
 
@@ -415,7 +415,7 @@ void main() {
       expect(heading(tester), fr.inviteClosedTitle);
       expect(find.text(fr.inviteClosedBody), findsOneWidget);
       await _press(tester, _action);
-      expect(location(tester), '/');
+      expect(location(tester), '/rooms');
     });
 
     testWidgets('refused, the link is dead', (tester) async {
@@ -541,7 +541,7 @@ void main() {
     expect(_focused(tester, _decline), isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(location(tester), '/');
+    expect(location(tester), '/rooms');
     handle.dispose();
   });
 

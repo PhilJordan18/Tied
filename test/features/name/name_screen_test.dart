@@ -87,9 +87,9 @@ void main() {
     expect(spoken, contains('Nom enregistré'));
     expect(location(tester), _room);
 
-    await tester.tap(nav('home'));
+    await tester.tap(nav('discover'));
     await tester.pumpAndSettle();
-    expect(location(tester), '/');
+    expect(location(tester), '/discover');
   });
 
   testWidgets('the invitation survives sign-in and the name page', (
@@ -125,9 +125,9 @@ void main() {
     profiles.hold!.complete();
     await tester.pumpAndSettle();
     expect(location(tester), _room, reason: 'nobody is interrupted');
-    await tester.tap(nav('myList'));
+    await tester.tap(nav('discover'));
     await tester.pumpAndSettle();
-    expect(location(tester), '/name?from=%2Fmy-list');
+    expect(location(tester), '/name?from=%2Fdiscover');
   });
 
   testWidgets('a failed check never shows the page', (tester) async {
@@ -136,9 +136,9 @@ void main() {
       FakeProfiles()..failure = const DataFailure(FailureKind.offline),
     );
     expect(location(tester), _room);
-    await tester.tap(nav('home'));
+    await tester.tap(nav('discover'));
     await tester.pumpAndSettle();
-    expect(location(tester), '/');
+    expect(location(tester), '/discover');
   });
 
   testWidgets('the field takes the focus back once its error is drawn', (

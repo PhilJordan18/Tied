@@ -26,6 +26,7 @@ class InvitationScreen extends ConsumerStatefulWidget {
   const InvitationScreen({
     super.key,
     required this.token,
+    required this.homeLabel,
     required this.onHome,
     required this.onSignIn,
     required this.onNameNeeded,
@@ -35,6 +36,7 @@ class InvitationScreen extends ConsumerStatefulWidget {
 
   /// Null when the address holds none.
   final String? token;
+  final String homeLabel;
   final VoidCallback onHome;
 
   /// Both come back to this page.
@@ -333,7 +335,7 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen>
                 children: [
                   pending
                       ? _bigButton(labels.waitRooms, widget.onRooms)
-                      : _bigButton(labels.shellNotFoundAction, widget.onHome),
+                      : _bigButton(widget.homeLabel, widget.onHome),
                 ],
               )
             : !_signedIn
@@ -382,7 +384,7 @@ class _InvitationScreenState extends ConsumerState<InvitationScreen>
     final (label, onAction) = switch (failureAction(error)) {
       FailureAction.retry => (labels.loadErrorRetry, _read),
       FailureAction.signIn => (labels.errorSignInAgain, _signInAgain),
-      FailureAction.leave => (labels.shellNotFoundAction, widget.onHome),
+      FailureAction.leave => (widget.homeLabel, widget.onHome),
     };
     return StateCard(
       title: labels.inviteLoadError,

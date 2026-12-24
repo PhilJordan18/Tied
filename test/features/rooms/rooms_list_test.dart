@@ -97,8 +97,8 @@ void main() {
     (FailureKind.tooManyRequests, 'Réessayer'),
     (FailureKind.unexpected, 'Réessayer'),
     (FailureKind.authExpired, 'Se reconnecter'),
-    (FailureKind.notFound, 'Aller à l’accueil'),
-    (FailureKind.refused, 'Aller à l’accueil'),
+    (FailureKind.notFound, 'Réessayer'),
+    (FailureKind.refused, 'Réessayer'),
   ]) {
     testWidgets('${kind.name}: its own words and the action that helps', (
       tester,
@@ -118,7 +118,7 @@ void main() {
   }
 
   testWidgets('an expired session leads to sign-in; a page that cannot open '
-      'leads Home', (tester) async {
+      'offers to try again', (tester) async {
     await pumpApp(
       tester,
       language: AppLanguage.fr,
@@ -140,9 +140,11 @@ void main() {
         failure: DataFailure(FailureKind.refused),
       ),
     );
-    await tester.tap(find.text('Aller à l’accueil'));
+    // There is no Home to go to during the trial (#175).
+    expect(find.text('Aller à l’accueil'), findsNothing);
+    await tester.tap(find.text('Réessayer'));
     await tester.pumpAndSettle();
-    expect(location(tester), '/');
+    expect(location(tester), '/rooms');
   });
 
   for (final (kind, action) in [

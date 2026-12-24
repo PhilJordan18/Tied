@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tied/app/app_routes.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_controls.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
@@ -26,6 +27,7 @@ Future<void> _open(
   String location = '/',
   SessionGate? session,
   FixtureControls? controls,
+  List<AppDestination> destinations = shownDestinations,
 }) async {
   _handlesBack = null;
   _left = false;
@@ -47,6 +49,7 @@ Future<void> _open(
     location: location,
     session: session ?? MemorySessionGate(Fx.phil),
     controls: controls,
+    destinations: destinations,
   );
 }
 
@@ -82,7 +85,7 @@ void main() {
     testWidgets('from $start, a link to $link: back returns to $start', (
       tester,
     ) async {
-      await _open(tester, location: start);
+      await _open(tester, location: start, destinations: AppDestination.values);
       await _link(tester, link);
       expect(location(tester), isNot(start));
       await _back(tester);
@@ -97,12 +100,18 @@ void main() {
     ('/me/appearance', '/me'),
     ('/me/language', '/me'),
     (_title, '/discover'),
+    (_invite, '/rooms'),
+    ('/nowhere', '/rooms'),
     (_invite, '/'),
     ('/nowhere', '/'),
   ]) {
     testWidgets('opened directly, $start goes back to $parent, then the app '
         'closes', (tester) async {
-      await _open(tester, location: start);
+      await _open(
+        tester,
+        location: start,
+        destinations: parent == '/' ? AppDestination.values : shownDestinations,
+      );
       await _back(tester);
       expect(location(tester), parent);
       expect(_left, isFalse);
@@ -112,11 +121,14 @@ void main() {
   }
 
   for (final start in ['/', '/rooms', '/discover', '/my-list', '/me']) {
-    testWidgets('back on $start closes the app', (tester) async {
-      await _open(tester, location: start);
-      await _back(tester);
-      expect(_left, isTrue);
-    }, variant: _android);
+    for (final destinations in [shownDestinations, AppDestination.values]) {
+      testWidgets('back on $start closes the app, ${destinations.length} '
+          'destinations shown', (tester) async {
+        await _open(tester, location: start, destinations: destinations);
+        await _back(tester);
+        expect(_left, isTrue);
+      }, variant: _android);
+    }
   }
 
   testWidgets('the return works once: then back goes to the parent', (
@@ -133,7 +145,7 @@ void main() {
   testWidgets('of two links in a row, only the last page is remembered', (
     tester,
   ) async {
-    await _open(tester, location: '/my-list');
+    await _open(tester, location: '/me');
     await _link(tester, _room);
     await _link(tester, _title);
     await _back(tester);
@@ -160,13 +172,13 @@ void main() {
   }, variant: _android);
 
   testWidgets('moving on inside the app forgets the page', (tester) async {
-    await _open(tester, location: '/discover');
+    await _open(tester, location: '/me');
     await _link(tester, _room);
-    await tester.tap(nav('myList'));
+    await tester.tap(nav('discover'));
     await tester.pumpAndSettle();
     await _back(tester);
     expect(_left, isTrue);
-    expect(location(tester), '/my-list');
+    expect(location(tester), '/discover');
   }, variant: _android);
 
   testWidgets('leaving a failed Rooms page for Home: back closes the app', (
@@ -178,6 +190,7 @@ void main() {
       controls: const FixtureControls(
         failure: DataFailure(FailureKind.refused),
       ),
+      destinations: AppDestination.values,
     );
     await _link(tester, '/rooms');
     await tester.tap(find.text('Aller à l’accueil'));

@@ -69,7 +69,7 @@ void main() {
       location: '/me/language',
       stored: AppearanceMode.cacao,
     );
-    expect(find.text('ACCUEIL'), findsOneWidget);
+    expect(find.text('SALONS'), findsOneWidget);
 
     await tester.tap(_row(AppLanguage.en));
     await tester.pump();
@@ -78,8 +78,8 @@ void main() {
     expect(find.text('LANGUAGE'), findsOneWidget);
     expect(find.text('Follow the device'), findsOneWidget);
     expect(find.text('Currently: Français'), findsOneWidget);
-    expect(find.text('HOME'), findsOneWidget);
-    expect(find.text('ACCUEIL'), findsNothing);
+    expect(find.text('ROOMS'), findsOneWidget);
+    expect(find.text('SALONS'), findsNothing);
     final context = tester.element(find.byType(LanguageScreen));
     expect(Localizations.localeOf(context), const Locale('en'));
     expect(MaterialLocalizations.of(context).cancelButtonLabel, 'Cancel');
@@ -184,7 +184,7 @@ void main() {
     expect(_checked(tester, AppLanguage.en), isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
-    expect(focusedLabel(), 'nav-home', reason: 'Tab leaves the group');
+    expect(focusedLabel(), 'nav-rooms', reason: 'Tab leaves the group');
   });
 
   testWidgets('reached from the profile, and back', (tester) async {

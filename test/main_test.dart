@@ -14,7 +14,7 @@ import 'support/fonts.dart';
 void main() {
   setUpAll(loadTiedFonts);
 
-  testWidgets('main() starts the Tied shell on the home page', (tester) async {
+  testWidgets('main() starts the Tied shell on Rooms', (tester) async {
     SharedPreferences.setMockInitialValues({});
     setWindow(tester, const Size(390, 844));
 
@@ -23,7 +23,7 @@ void main() {
 
     expect(find.byType(TiedApp), findsOneWidget);
     expect(find.byType(AdaptiveShell), findsOneWidget);
-    expect(location(tester), '/');
+    expect(location(tester), '/rooms');
     expect(bar, findsOneWidget);
     // #76: Riverpod must not retry behind the screen's back.
     final scope = tester.widget<ProviderScope>(find.byType(ProviderScope));
@@ -42,7 +42,7 @@ void main() {
     // One frame only: no frame in the device language can come before it.
     await tester.pump();
 
-    expect(find.text('ACCUEIL'), findsWidgets);
-    expect(find.text('HOME'), findsNothing);
+    expect(find.text('SALONS'), findsWidgets);
+    expect(find.text('ROOMS'), findsNothing);
   });
 }

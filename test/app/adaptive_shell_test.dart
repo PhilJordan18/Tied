@@ -38,6 +38,24 @@ bool _ringInside(WidgetTester tester, String id) => tester
     )
     .inside;
 
+/// The four destinations: what comes back when none is hidden (#175).
+Future<void> _pumpAll(
+  WidgetTester tester, {
+  required AppLanguage language,
+  Size size = const Size(390, 844),
+  double textScale = 1,
+  String location = '/',
+  AppearanceMode? stored,
+}) => pumpApp(
+  tester,
+  language: language,
+  size: size,
+  textScale: textScale,
+  location: location,
+  stored: stored,
+  destinations: AppDestination.values,
+);
+
 Future<void> _tab(WidgetTester tester) async {
   await tester.sendKeyEvent(LogicalKeyboardKey.tab);
   await tester.pump();
@@ -58,7 +76,11 @@ void main() {
       testWidgets('$width wide: ${usesRail ? 'rail' : 'bottom bar'}', (
         tester,
       ) async {
-        await pumpApp(tester, language: AppLanguage.fr, size: Size(width, 800));
+        await _pumpAll(
+          tester,
+          language: AppLanguage.fr,
+          size: Size(width, 800),
+        );
         expect(tester.takeException(), isNull);
         expect(rail, usesRail ? findsOneWidget : findsNothing);
         expect(bar, usesRail ? findsNothing : findsOneWidget);
@@ -71,11 +93,11 @@ void main() {
     testWidgets('the bar is at the bottom and the rail on the left', (
       tester,
     ) async {
-      await pumpApp(tester, language: AppLanguage.fr);
+      await _pumpAll(tester, language: AppLanguage.fr);
       expect(tester.getRect(bar).bottom, 844);
       expect(tester.getRect(bar).width, 390);
 
-      await pumpApp(
+      await _pumpAll(
         tester,
         language: AppLanguage.fr,
         size: const Size(1280, 800),
@@ -88,7 +110,7 @@ void main() {
     testWidgets('large text falls back to the bar, on both sides of 840', (
       tester,
     ) async {
-      await pumpApp(
+      await _pumpAll(
         tester,
         language: AppLanguage.fr,
         size: const Size(1679, 900),
@@ -96,7 +118,7 @@ void main() {
       );
       expect(bar, findsOneWidget);
 
-      await pumpApp(
+      await _pumpAll(
         tester,
         language: AppLanguage.fr,
         size: const Size(1680, 900),
@@ -109,21 +131,21 @@ void main() {
     testWidgets(
       'from 1200 the avatar carries its label and content is capped',
       (tester) async {
-        await pumpApp(
+        await _pumpAll(
           tester,
           language: AppLanguage.fr,
           size: const Size(1199, 800),
         );
         expect(find.text('Profil et réglages'), findsNothing);
 
-        await pumpApp(
+        await _pumpAll(
           tester,
           language: AppLanguage.fr,
           size: const Size(1280, 800),
         );
         expect(find.text('Profil et réglages'), findsOneWidget);
 
-        await pumpApp(
+        await _pumpAll(
           tester,
           language: AppLanguage.fr,
           size: const Size(2000, 800),
@@ -133,7 +155,7 @@ void main() {
     );
 
     testWidgets('between 600 and 839 the content is centred', (tester) async {
-      await pumpApp(
+      await _pumpAll(
         tester,
         language: AppLanguage.fr,
         size: const Size(720, 800),
@@ -147,7 +169,7 @@ void main() {
     testWidgets('bottom bar: a bar under the label, and the selected state', (
       tester,
     ) async {
-      await pumpApp(tester, language: AppLanguage.fr, location: '/rooms');
+      await _pumpAll(tester, language: AppLanguage.fr, location: '/rooms');
       for (final id in _ids) {
         final cue = _barCue(tester, id).bottom;
         expect(cue.width, 3, reason: 'same width, so labels do not move');
@@ -162,7 +184,7 @@ void main() {
     });
 
     testWidgets('rail: a filled row, and the selected state', (tester) async {
-      await pumpApp(
+      await _pumpAll(
         tester,
         language: AppLanguage.fr,
         location: '/discover',
@@ -182,7 +204,7 @@ void main() {
     testWidgets('the cue does not depend on colour in Noir et blanc either', (
       tester,
     ) async {
-      await pumpApp(
+      await _pumpAll(
         tester,
         language: AppLanguage.fr,
         stored: AppearanceMode.noirEtBlanc,
@@ -204,7 +226,7 @@ void main() {
                   .border!
               as Border;
 
-      await pumpApp(tester, language: AppLanguage.fr);
+      await _pumpAll(tester, language: AppLanguage.fr);
       expect(ring().top.color.a, 0);
       expect(ring().top.width, 2);
       expect(isSelected(tester, 'profile'), isFalse);
@@ -221,7 +243,7 @@ void main() {
         expect(_barCue(tester, id).bottom.color.a, 0, reason: id);
       }
 
-      await pumpApp(
+      await _pumpAll(
         tester,
         language: AppLanguage.fr,
         location: '/me/appearance',
@@ -235,7 +257,7 @@ void main() {
     ) async {
       for (final language in AppLanguage.values) {
         final labels = l10nOf(language);
-        await pumpApp(tester, language: language);
+        await _pumpAll(tester, language: language);
         for (final destination in AppDestination.values) {
           final data = semanticsOf(tester, destination.name);
           expect(data.label, labels.destination(destination));
@@ -252,7 +274,7 @@ void main() {
 
   group('moving between destinations', () {
     testWidgets('each destination opens its page and its URL', (tester) async {
-      await pumpApp(tester, language: AppLanguage.en);
+      await _pumpAll(tester, language: AppLanguage.en);
       for (final (id, path, title) in [
         ('rooms', '/rooms', 'Rooms'),
         ('discover', '/discover', 'Search for a title'),
@@ -269,7 +291,7 @@ void main() {
     testWidgets('a branch keeps its page while another one is shown', (
       tester,
     ) async {
-      await pumpApp(
+      await _pumpAll(
         tester,
         language: AppLanguage.fr,
         location: '/me/appearance',
@@ -294,7 +316,7 @@ void main() {
     testWidgets('the destination and the branch state survive, both ways', (
       tester,
     ) async {
-      await pumpApp(
+      await _pumpAll(
         tester,
         language: AppLanguage.fr,
         location: '/me/appearance',
@@ -326,7 +348,7 @@ void main() {
     testWidgets('bar layout: avatar, then the four destinations, in order', (
       tester,
     ) async {
-      await pumpApp(tester, language: AppLanguage.fr);
+      await _pumpAll(tester, language: AppLanguage.fr);
       final order = <String?>[];
       for (var i = 0; i < 5; i++) {
         await _tab(tester);
@@ -344,7 +366,7 @@ void main() {
     testWidgets('rail layout: the four destinations, then the avatar', (
       tester,
     ) async {
-      await pumpApp(
+      await _pumpAll(
         tester,
         language: AppLanguage.fr,
         size: const Size(1280, 800),
@@ -367,7 +389,7 @@ void main() {
       testWidgets('${key.keyLabel} opens the focused destination, ring shown', (
         tester,
       ) async {
-        await pumpApp(tester, language: AppLanguage.fr);
+        await _pumpAll(tester, language: AppLanguage.fr);
         await _tab(tester);
         await _tab(tester);
         await _tab(tester);
@@ -390,7 +412,7 @@ void main() {
     testWidgets('the avatar opens the profile from the keyboard', (
       tester,
     ) async {
-      await pumpApp(tester, language: AppLanguage.fr);
+      await _pumpAll(tester, language: AppLanguage.fr);
       await _tab(tester);
       expect(_ringOn(tester, 'profile'), isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -399,7 +421,7 @@ void main() {
     });
 
     testWidgets('a tap shows no focus ring', (tester) async {
-      await pumpApp(tester, language: AppLanguage.fr);
+      await _pumpAll(tester, language: AppLanguage.fr);
       await tester.tap(nav('rooms'));
       await tester.pumpAndSettle();
       expect(_ringOn(tester, 'rooms'), isFalse);
@@ -408,7 +430,7 @@ void main() {
     testWidgets(
       'focus stays on the same destination when the layout switches',
       (tester) async {
-        await pumpApp(tester, language: AppLanguage.fr);
+        await _pumpAll(tester, language: AppLanguage.fr);
         for (var i = 0; i < 4; i++) {
           await _tab(tester);
         }
@@ -432,11 +454,11 @@ void main() {
   testWidgets('the ring of a bar item is inside it, of a rail item outside', (
     tester,
   ) async {
-    await pumpApp(tester, language: AppLanguage.fr);
+    await _pumpAll(tester, language: AppLanguage.fr);
     expect(_ringInside(tester, 'home'), isTrue);
     expect(_ringInside(tester, 'myList'), isTrue);
 
-    await pumpApp(
+    await _pumpAll(
       tester,
       language: AppLanguage.fr,
       size: const Size(1280, 800),
@@ -450,7 +472,7 @@ void main() {
         testWidgets(
           '320 wide, text x$scale, ${language.name}: no overflow, labels whole',
           (tester) async {
-            await pumpApp(
+            await _pumpAll(
               tester,
               language: language,
               size: const Size(320, 640),
@@ -503,7 +525,7 @@ void main() {
       tester,
     ) async {
       for (final language in AppLanguage.values) {
-        await pumpApp(
+        await _pumpAll(
           tester,
           language: language,
           size: const Size(320, 640),
@@ -517,7 +539,7 @@ void main() {
     testWidgets(
       'a short and wide window: the rail scrolls, nothing overflows',
       (tester) async {
-        await pumpApp(
+        await _pumpAll(
           tester,
           language: AppLanguage.fr,
           size: const Size(1000, 260),
@@ -526,5 +548,84 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  });
+
+  group('during the trial, Rooms and Discover only (#175)', () {
+    for (final (size, first, last) in [
+      (const Size(390, 844), 'nav-profile', 'nav-discover'),
+      (const Size(1280, 800), 'nav-rooms', 'nav-profile'),
+    ]) {
+      testWidgets('at ${size.width}: two destinations, the right one is '
+          'selected, and the keyboard meets no other', (tester) async {
+        await pumpApp(tester, language: AppLanguage.fr, size: size);
+        expect(nav('home'), findsNothing);
+        expect(nav('myList'), findsNothing);
+        expect(isSelected(tester, 'rooms'), isTrue);
+        expect(isSelected(tester, 'discover'), isFalse);
+
+        await tester.tap(nav('discover'));
+        await tester.pumpAndSettle();
+        expect(location(tester), '/discover');
+        expect(isSelected(tester, 'rooms'), isFalse);
+        expect(isSelected(tester, 'discover'), isTrue);
+
+        await tester.tap(nav('rooms'));
+        await tester.pumpAndSettle();
+        expect(location(tester), '/rooms');
+        expect(isSelected(tester, 'rooms'), isTrue);
+
+        final stops = <String?>[];
+        do {
+          await _tab(tester);
+          stops.add(focusedLabel());
+        } while (stops.length < 20 &&
+            (stops.length < 2 || stops.last != stops.first));
+        final around = stops.sublist(0, stops.length - 1);
+        expect(around.where((stop) => stop?.startsWith('nav-') ?? false), [
+          for (final id in [
+            if (first == 'nav-profile') 'nav-profile',
+            'nav-rooms',
+            'nav-discover',
+            if (last == 'nav-profile') 'nav-profile',
+          ])
+            id,
+        ]);
+      });
+    }
+
+    for (final language in AppLanguage.values) {
+      for (final scale in [1.0, 2.0, 3.1]) {
+        testWidgets('320 wide, text x$scale, ${language.name}: whole labels, '
+            'no overflow', (tester) async {
+          await pumpApp(
+            tester,
+            language: language,
+            size: const Size(320, 640),
+            textScale: scale,
+          );
+          expect(tester.takeException(), isNull);
+          for (final destination in shownDestinations) {
+            final rect = tester.getRect(nav(destination.name));
+            expect(rect.left, greaterThanOrEqualTo(0));
+            expect(rect.right, lessThanOrEqualTo(320));
+            expect(rect.height, greaterThanOrEqualTo(TiedSizes.button));
+            final label = l10nOf(language).destination(destination);
+            final text = tester.renderObject<RenderParagraph>(
+              find.descendant(
+                of: nav(destination.name),
+                matching: find.text(label.toUpperCase()),
+              ),
+            );
+            expect(
+              text.getBoxesForSelection(
+                TextSelection(baseOffset: 0, extentOffset: label.length),
+              ),
+              hasLength(1),
+              reason: '${destination.name} is on one line, not cut',
+            );
+          }
+        });
+      }
+    }
   });
 }
