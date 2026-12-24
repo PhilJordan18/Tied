@@ -160,7 +160,7 @@ void main() {
   testWidgets('in English', (tester) async {
     await open(tester, Fx.eightySix, language: AppLanguage.en);
     expect(find.text('SEASON 1, PART 2'), findsOneWidget);
-    expect(find.text(en.episodeRange(12, 23)), findsOneWidget);
+    expect(find.text(en.titleRange(12, 23)), findsOneWidget);
     expect(find.text(en.titleRelationSequel), findsOneWidget);
     expect(find.text(en.titleSpecialsCount(5)), findsOneWidget);
   });

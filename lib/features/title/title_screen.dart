@@ -8,7 +8,6 @@ import '../../data/catalog_repository.dart' show TitleKind;
 import '../../data/repository_providers.dart';
 import '../../data/work_repository.dart';
 import '../../l10n/app_localizations.dart';
-import '../../l10n/episode_format.dart';
 import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
@@ -65,7 +64,13 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
     }
     return ListView(
       children: [
-        _Top(back: back),
+        ColoredBox(
+          color: TiedTheme.of(context).palette.accent,
+          child: Padding(
+            padding: const EdgeInsets.all(TiedSpacing.sm),
+            child: Align(alignment: Alignment.centerLeft, child: back),
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.all(TiedSpacing.lg),
           child: AsyncStateView<Work>(
@@ -83,41 +88,217 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
   }
 }
 
-/// The accent band at the top, with the back control and, once the work is
-/// known, its tile crossing a ribbon.
-class _Top extends StatelessWidget {
-  const _Top({required this.back, this.work});
+// The ribbon of the mock-ups validated on 2026-12-23, in the measures UI &
+// Design gave: it enters from the header, runs through every fold, turns at
+// alternate ends, and crosses the relations. It is decoration only: the
+// folds stay whole buttons, and a screen reader hears none of it.
 
+/// Thickness of the ribbon, and least height of a fold.
+const double _band = 52;
+
+/// Space between two folds, which the ribbon crosses at its turn.
+const double _gap = 14;
+
+/// Margin of the ribbon on both sides.
+const double _edge = TiedSpacing.xl;
+
+/// Radius of the outside of a turn, and of the black bar's end inside it.
+const Radius _turn = Radius.circular(_band);
+const Radius _barEnd = Radius.circular(7);
+
+const double _tileWidth = 100;
+const double _tileHeight = 150;
+
+/// From this width the page shows two columns.
+const double _twoColumns = 720;
+
+enum _Side {
+  left,
+  right;
+
+  _Side get other => this == left ? right : left;
+
+  EdgeInsets inset(double value) => this == left
+      ? EdgeInsets.only(left: value)
+      : EdgeInsets.only(right: value);
+
+  AlignmentGeometry get alignment =>
+      this == left ? Alignment.centerLeft : Alignment.centerRight;
+}
+
+class _Page extends StatelessWidget {
+  const _Page({required this.work, required this.back, required this.onWork});
+
+  final Work work;
   final Widget back;
-  final Work? work;
+  final ValueChanged<String> onWork;
 
   @override
   Widget build(BuildContext context) {
     final palette = TiedTheme.of(context).palette;
-    final work = this.work;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Large text counts as a narrower window, as in the shell.
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final wide =
+            constraints.maxWidth / (scale < 1 ? 1 : scale) >= _twoColumns;
+        // Phone: the ribbon comes down on the right and turns into the first
+        // fold. Wide: it leaves the tile on the left and enters straight.
+        final (first, rest) = _ribbon(
+          context,
+          work: work,
+          onWork: onWork,
+          entry: wide ? _Side.left : _Side.right,
+          entryTurns: !wide,
+        );
+        if (!wide) {
+          return ListView(
+            children: [
+              _Header(back: back, work: work),
+              _Heading(work: work, strip: true),
+              first,
+              ...rest,
+            ],
+          );
+        }
+        final tile = OverflowBox(
+          maxHeight: _tileHeight,
+          child: Center(child: _PosterTile(work: work)),
+        );
+        return Stack(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: ColoredBox(color: palette.accent)),
+                const Spacer(flex: 2),
+              ],
+            ),
+            ListView(
+              children: [
+                _Columns(
+                  left: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      TiedSpacing.sm,
+                      TiedSpacing.sm,
+                      TiedSpacing.sm,
+                      _tileHeight / 2,
+                    ),
+                    child: Align(alignment: Alignment.topLeft, child: back),
+                  ),
+                  right: _Heading(work: work, strip: false),
+                ),
+                // The band crosses the tile, then becomes the first fold.
+                IntrinsicHeight(
+                  child: _Columns(
+                    stretch: true,
+                    // Positioned only: the tile gives the row no height.
+                    left: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned.fill(
+                          child: ColoredBox(color: palette.background),
+                        ),
+                        Positioned.fill(child: tile),
+                      ],
+                    ),
+                    right: first,
+                  ),
+                ),
+                _Columns(
+                  left: const SizedBox.shrink(),
+                  right: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: rest,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// One third, two thirds: the wide layout.
+class _Columns extends StatelessWidget {
+  const _Columns({
+    required this.left,
+    required this.right,
+    this.stretch = false,
+  });
+
+  final Widget left;
+  final Widget right;
+
+  /// Only inside an `IntrinsicHeight`: a list gives no height to stretch to.
+  final bool stretch;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: stretch
+        ? CrossAxisAlignment.stretch
+        : CrossAxisAlignment.start,
+    children: [
+      Expanded(child: left),
+      Expanded(flex: 2, child: right),
+    ],
+  );
+}
+
+/// The accent header of a phone: the back control, and the ribbon coming
+/// from the left edge behind the tile, then turning down on the right.
+class _Header extends StatelessWidget {
+  const _Header({required this.back, required this.work});
+
+  final Widget back;
+  final Work work;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = TiedTheme.of(context).palette;
+    const top = TiedSpacing.lg;
+    const bandTop = top + (_tileHeight - _band) / 2;
     return ColoredBox(
       color: palette.accent,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          TiedSpacing.sm,
-          TiedSpacing.sm,
-          TiedSpacing.sm,
-          TiedSpacing.lg,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            back,
-            if (work != null)
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  Container(height: 48, color: palette.background),
-                  _PosterTile(work: work),
-                ],
-              ),
-          ],
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(padding: const EdgeInsets.all(TiedSpacing.sm), child: back),
+          SizedBox(
+            height: _tileHeight + 2 * top,
+            child: Stack(
+              children: [
+                Positioned(
+                  left: 0,
+                  right: _edge,
+                  top: bandTop,
+                  height: _band,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: palette.background,
+                      borderRadius: const BorderRadius.only(topRight: _turn),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: _edge,
+                  width: _band,
+                  top: bandTop + _band / 2,
+                  bottom: 0,
+                  child: ColoredBox(color: palette.background),
+                ),
+                Positioned(
+                  top: top,
+                  left: 0,
+                  right: 0,
+                  child: Center(child: _PosterTile(work: work)),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -135,12 +316,12 @@ class _PosterTile extends StatelessWidget {
     final name =
         work.titles.shown(language) ??
         AppLocalizations.of(context).titleUnknown;
-    // A steady colour per work, dark enough for white text.
+    // A steady colour per work, dark enough for light text.
     final hue = (work.id.hashCode % 360).abs().toDouble();
     return ExcludeSemantics(
       child: Container(
-        width: 100,
-        height: 150,
+        width: _tileWidth,
+        height: _tileHeight,
         padding: const EdgeInsets.all(TiedSpacing.sm),
         decoration: BoxDecoration(
           color: HSLColor.fromAHSL(1, hue, 0.45, 0.28).toColor(),
@@ -161,53 +342,13 @@ class _PosterTile extends StatelessWidget {
   }
 }
 
-/// From this width the page shows two columns.
-const double _twoColumns = 720;
-
-class _Page extends StatelessWidget {
-  const _Page({required this.work, required this.back, required this.onWork});
-
-  final Work work;
-  final Widget back;
-  final ValueChanged<String> onWork;
-
-  @override
-  Widget build(BuildContext context) {
-    final content = _Content(work: work, onWork: onWork);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // Large text counts as a narrower window, as in the shell.
-        final scale = MediaQuery.textScalerOf(context).scale(1);
-        if (constraints.maxWidth / (scale < 1 ? 1 : scale) < _twoColumns) {
-          return ListView(
-            children: [
-              _Top(back: back, work: work),
-              content,
-            ],
-          );
-        }
-        // Wide: the tile on the left, the structure on the right.
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                child: _Top(back: back, work: work),
-              ),
-            ),
-            Expanded(flex: 2, child: ListView(children: [content])),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _Content extends StatelessWidget {
-  const _Content({required this.work, required this.onWork});
+/// The title, the original title and "Série · 2014". On a phone the ribbon
+/// comes down on their right ([strip]), so they leave that place free.
+class _Heading extends StatelessWidget {
+  const _Heading({required this.work, required this.strip});
 
   final Work work;
-  final ValueChanged<String> onWork;
+  final bool strip;
 
   @override
   Widget build(BuildContext context) {
@@ -215,24 +356,24 @@ class _Content extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = TiedTheme.of(context).palette;
     final language = Localizations.localeOf(context).languageCode;
-    final name = work.titles.shown(language) ?? labels.titleUnknown;
     final original = work.titles.original(language);
     final kind = work.kind == TitleKind.film
         ? labels.searchFilm
         : labels.searchSeries;
     final year = work.year;
-    final numbered = [
-      for (final segment in work.segments)
-        if (!segment.isSpecials) segment,
-    ];
-    final specials = work.segments.where((s) => s.isSpecials).firstOrNull;
-    const gap = SizedBox(height: TiedSpacing.sm);
-    return Padding(
-      padding: const EdgeInsets.all(TiedSpacing.lg),
+    final text = Padding(
+      padding: EdgeInsets.fromLTRB(
+        _edge,
+        TiedSpacing.lg,
+        strip ? TiedSpacing.lg : _edge,
+        TiedSpacing.lg,
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          PageHeading(title: name),
+          PageHeading(
+            title: work.titles.shown(language) ?? labels.titleUnknown,
+          ),
           if (original != null)
             Text(
               original,
@@ -246,120 +387,253 @@ class _Content extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: TiedSpacing.lg),
-          if (work.kind == TitleKind.film)
-            _Ribbon(index: 0, label: labels.searchFilm)
-          else
-            for (final (i, segment) in numbered.indexed) ...[
-              _Fold(
-                index: i,
-                segment: segment,
-                first: _firstNumber(numbered, segment),
-              ),
-              gap,
-            ],
-          const SizedBox(height: TiedSpacing.md),
-          for (final relation in _ordered(work.relations)) ...[
-            _RelationCard(relation: relation, onWork: onWork),
-            gap,
-          ],
+        ],
+      ),
+    );
+    if (!strip) return text;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: text),
+          SizedBox(
+            width: _band,
+            child: ColoredBox(color: palette.accent),
+          ),
+          const SizedBox(width: _edge),
+        ],
+      ),
+    );
+  }
+}
+
+/// The folds, the relations the ribbon crosses, then what is not known: the
+/// first fold apart, for the wide layout that lines it up with the tile.
+(Widget, List<Widget>) _ribbon(
+  BuildContext context, {
+  required Work work,
+  required ValueChanged<String> onWork,
+  required _Side entry,
+  required bool entryTurns,
+}) {
+  final labels = AppLocalizations.of(context);
+  final numbered = [
+    for (final segment in work.segments)
+      if (!segment.isSpecials) segment,
+  ];
+  final specials = work.segments.where((s) => s.isSpecials).firstOrNull;
+  final relations = _ordered(work.relations);
+  final count = work.kind == TitleKind.film ? 1 : numbered.length;
+  // The turn after fold i: the first one on the far side from the entry.
+  _Side turn(int i) => i.isEven ? entry.other : entry;
+  _Side? turnAfter(int i) =>
+      i < count - 1 || relations.isNotEmpty ? turn(i) : null;
+  _Side? turnBefore(int i) => i > 0 ? turn(i - 1) : (entryTurns ? entry : null);
+
+  Widget fold(int i) {
+    final flush = i == 0 && !entryTurns;
+    if (work.kind == TitleKind.film) {
+      return _Band(
+        label: labels.searchFilm,
+        top: turnAfter(0),
+        bottom: turnBefore(0),
+        flushLeft: flush,
+      );
+    }
+    final segment = numbered[i];
+    return _Fold(
+      segment: segment,
+      first: _firstNumber(numbered, segment),
+      top: turnAfter(i),
+      bottom: turnBefore(i),
+      flushLeft: flush,
+    );
+  }
+
+  final last = count - 1;
+  final rest = <Widget>[
+    for (var i = 1; i <= last; i++) ...[_Connector(side: turn(i - 1)), fold(i)],
+    if (relations.isNotEmpty) ...[
+      _Connector(side: turn(last)),
+      for (final (j, relation) in relations.indexed) ...[
+        if (j > 0) _Strip(side: turn(last), height: TiedSpacing.sm),
+        _RelationCard(relation: relation, crossing: turn(last), onWork: onWork),
+      ],
+    ],
+    Padding(
+      padding: const EdgeInsets.fromLTRB(_edge, TiedSpacing.lg, _edge, _edge),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           if (!work.relations.any(
             (r) => r.type == RelationType.sequel && r.fromThisWork,
-          )) ...[
+          ))
             _Unknown(
               label: labels.titleRelationSequel,
               value: labels.titleSequelUnknown,
             ),
-            gap,
-          ],
-          if (work.kind != TitleKind.film)
+          if (work.kind != TitleKind.film) ...[
+            const SizedBox(height: TiedSpacing.sm),
             _Unknown(
               label: labels.titleSpecials,
               value: specials == null || specials.episodeCount == 0
                   ? labels.titleSpecialsUnknown
                   : labels.titleSpecialsCount(specials.episodeCount),
             ),
+          ],
         ],
       ),
-    );
-  }
-
-  /// Numbers run on across the parts of a season (#31): part 2 of a season
-  /// starts after the episodes of part 1.
-  static int _firstNumber(List<WorkSegment> segments, WorkSegment segment) =>
-      1 +
-      segments
-          .takeWhile((s) => s != segment)
-          .where((s) => s.seasonNumber == segment.seasonNumber)
-          .fold(0, (sum, s) => sum + s.episodeCount);
-
-  /// One group per type, in the order of #31; within a type, what comes
-  /// before this work first.
-  static List<WorkRelation> _ordered(List<WorkRelation> relations) => [
-    for (final type in RelationType.values) ...[
-      for (final r in relations)
-        if (r.type == type && !r.fromThisWork) r,
-      for (final r in relations)
-        if (r.type == type && r.fromThisWork) r,
-    ],
+    ),
   ];
+  return (count == 0 ? const SizedBox.shrink() : fold(0), rest);
 }
 
-/// The white band of a season, rounded on alternate sides so that the
-/// folds read as one ribbon.
-class _Ribbon extends StatelessWidget {
-  const _Ribbon({required this.index, required this.label, this.trailing});
+/// Numbers run on across the parts of a season (#31): part 2 of a season
+/// starts after the episodes of part 1.
+int _firstNumber(List<WorkSegment> segments, WorkSegment segment) =>
+    1 +
+    segments
+        .takeWhile((s) => s != segment)
+        .where((s) => s.seasonNumber == segment.seasonNumber)
+        .fold(0, (sum, s) => sum + s.episodeCount);
 
-  final int index;
+/// One group per type, in the order of #31; within a type, what comes
+/// before this work first.
+List<WorkRelation> _ordered(List<WorkRelation> relations) => [
+  for (final type in RelationType.values) ...[
+    for (final r in relations)
+      if (r.type == type && !r.fromThisWork) r,
+    for (final r in relations)
+      if (r.type == type && r.fromThisWork) r,
+  ],
+];
+
+/// One fold of the ribbon. Only the outside of a turn is rounded: [top] on
+/// the side of the turn below it, [bottom] on the side of the turn above.
+class _Band extends StatelessWidget {
+  const _Band({
+    required this.label,
+    this.trailing,
+    this.top,
+    this.bottom,
+    this.flushLeft = false,
+  });
+
   final String label;
   final Widget? trailing;
+  final _Side? top;
+  final _Side? bottom;
+
+  /// The wide layout's first fold starts at the edge of its column.
+  final bool flushLeft;
 
   @override
   Widget build(BuildContext context) {
     final palette = TiedTheme.of(context).palette;
     final theme = Theme.of(context);
-    const round = Radius.circular(28);
-    final style = theme.textTheme.titleLarge?.copyWith(
-      color: palette.background,
-    );
     return Container(
+      constraints: const BoxConstraints(minHeight: _band),
+      margin: EdgeInsets.only(left: flushLeft ? 0 : _edge, right: _edge),
+      alignment: Alignment.centerLeft,
+      width: double.infinity,
       decoration: BoxDecoration(
-        color: palette.onSurface,
-        borderRadius: index.isEven
-            ? const BorderRadius.horizontal(right: round)
-            : const BorderRadius.horizontal(left: round),
+        color: palette.accent,
+        borderRadius: BorderRadius.only(
+          topLeft: top == _Side.left ? _turn : Radius.zero,
+          topRight: top == _Side.right ? _turn : Radius.zero,
+          bottomLeft: bottom == _Side.left ? _turn : Radius.zero,
+          bottomRight: bottom == _Side.right ? _turn : Radius.zero,
+        ),
       ),
       padding: const EdgeInsets.symmetric(
         horizontal: TiedSpacing.xl,
-        vertical: TiedSpacing.md,
+        vertical: TiedSpacing.sm,
       ),
       child: DefaultTextStyle.merge(
-        style: theme.textTheme.bodyMedium?.copyWith(color: palette.background),
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: TiedSpacing.md,
-          children: [
-            Text(label.toUpperCase(), semanticsLabel: label, style: style),
-            ?trailing,
-          ],
+        style: theme.textTheme.bodyMedium?.copyWith(color: palette.onAccent),
+        // The full width, so that the range goes to the right end.
+        child: SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: TiedSpacing.md,
+            children: [
+              Text(
+                label.toUpperCase(),
+                semanticsLabel: label,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: palette.onAccent,
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// A season or a part: a button that opens on its episode numbers.
+/// The space between two folds: the ribbon on the side of the turn, a black
+/// bar with a rounded end everywhere else.
+class _Connector extends StatelessWidget {
+  const _Connector({required this.side});
+
+  final _Side side;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = TiedTheme.of(context).palette;
+    return Container(
+      height: _gap,
+      margin: const EdgeInsets.symmetric(horizontal: _edge),
+      color: palette.accent,
+      padding: side.inset(_band),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: palette.background,
+          borderRadius: side == _Side.left
+              ? const BorderRadius.horizontal(left: _barEnd)
+              : const BorderRadius.horizontal(right: _barEnd),
+        ),
+      ),
+    );
+  }
+}
+
+/// The ribbon going straight down on one [side].
+class _Strip extends StatelessWidget {
+  const _Strip({required this.side, this.height});
+
+  final _Side side;
+  final double? height;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: height,
+    margin: const EdgeInsets.symmetric(horizontal: _edge),
+    alignment: side.alignment,
+    child: Container(width: _band, color: TiedTheme.of(context).palette.accent),
+  );
+}
+
+/// A season or a part: a button that opens on its episode numbers. Open, the
+/// ribbon goes on beside them, on the side of its next turn.
 class _Fold extends StatefulWidget {
   const _Fold({
-    required this.index,
     required this.segment,
     required this.first,
+    this.top,
+    this.bottom,
+    this.flushLeft = false,
   });
 
-  final int index;
   final WorkSegment segment;
   final int first;
+  final _Side? top;
+  final _Side? bottom;
+  final bool flushLeft;
 
   @override
   State<_Fold> createState() => _FoldState();
@@ -371,6 +645,7 @@ class _FoldState extends State<_Fold> {
   @override
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context);
+    final palette = TiedTheme.of(context).palette;
     final segment = widget.segment;
     final name = segment.partNumber == null
         ? labels.titleSeason(segment.seasonNumber)
@@ -379,34 +654,35 @@ class _FoldState extends State<_Fold> {
     final last = widget.first + count - 1;
     final (range, spoken) = count == 0
         ? (labels.titleCountUnknown, labels.titleFoldUnknownSpoken(name))
+        : widget.first == last
+        ? ('$last', labels.titleFoldSpokenOne(name, last))
         : (
-            labels.episodeSpan(widget.first, last),
-            widget.first == last
-                ? labels.titleFoldSpokenOne(name, last)
-                : labels.titleFoldSpoken(
-                    name,
-                    labels.episodeRangeSpoken(widget.first, last),
-                  ),
+            labels.titleRange(widget.first, last),
+            labels.titleFoldSpoken(
+              name,
+              labels.episodeRangeSpoken(widget.first, last),
+            ),
           );
-    final ribbon = _Ribbon(
-      index: widget.index,
+    final band = _Band(
       label: name,
+      top: widget.top,
+      bottom: widget.bottom,
+      flushLeft: widget.flushLeft,
       trailing: Text(
         range,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          fontWeight: FontWeight.w700,
-          color: TiedTheme.of(context).palette.background,
-        ),
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(fontWeight: FontWeight.w700, color: palette.onAccent),
       ),
     );
     if (count == 0) {
-      return Semantics(label: spoken, excludeSemantics: true, child: ribbon);
+      return Semantics(label: spoken, excludeSemantics: true, child: band);
     }
+    final next = widget.top;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TiedFocusRing(
-          radius: 28,
+          radius: _band / 2,
           child: Semantics(
             button: true,
             expanded: _open,
@@ -417,13 +693,23 @@ class _FoldState extends State<_Fold> {
               child: InkWell(
                 key: ValueKey('fold-${segment.id}'),
                 onTap: () => setState(() => _open = !_open),
-                child: ribbon,
+                child: band,
               ),
             ),
           ),
         ),
         // Built only when open: a long season costs nothing while closed.
-        if (_open) _Numbers(segment: segment, spoken: spoken),
+        if (_open)
+          Stack(
+            children: [
+              if (next != null) Positioned.fill(child: _Strip(side: next)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _edge)
+                    .add(next == null ? EdgeInsets.zero : next.inset(_band)),
+                child: _Numbers(segment: segment, spoken: spoken),
+              ),
+            ],
+          ),
       ],
     );
   }
@@ -487,9 +773,17 @@ class _Numbers extends ConsumerWidget {
 
 /// A verified relation: the type over the other work's name, opening it.
 class _RelationCard extends StatelessWidget {
-  const _RelationCard({required this.relation, required this.onWork});
+  const _RelationCard({
+    required this.relation,
+    required this.crossing,
+    required this.onWork,
+  });
 
   final WorkRelation relation;
+
+  /// The side where the ribbon crosses it; the card runs out of the screen
+  /// there.
+  final _Side crossing;
   final ValueChanged<String> onWork;
 
   @override
@@ -511,7 +805,7 @@ class _RelationCard extends StatelessWidget {
         forward ? labels.titleRelationSpinOff : labels.titleRelationOrigin,
     };
     final name = relation.titles.shown(language) ?? labels.titleUnknown;
-    return TiedFocusRing(
+    final card = TiedFocusRing(
       child: Semantics(
         button: true,
         label: '$type, $name',
@@ -522,7 +816,8 @@ class _RelationCard extends StatelessWidget {
             key: ValueKey('relation-${relation.workId}'),
             onTap: () => onWork(relation.workId),
             child: Padding(
-              padding: const EdgeInsets.all(TiedSpacing.lg),
+              padding: const EdgeInsets.all(TiedSpacing.lg)
+                  .add(crossing.inset(_edge + _band)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -544,6 +839,17 @@ class _RelationCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+    return Stack(
+      children: [
+        Padding(
+          padding: crossing.other.inset(_edge),
+          child: SizedBox(width: double.infinity, child: card),
+        ),
+        Positioned.fill(
+          child: IgnorePointer(child: _Strip(side: crossing)),
+        ),
+      ],
     );
   }
 }

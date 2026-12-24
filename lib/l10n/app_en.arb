@@ -1521,9 +1521,9 @@
   "@titleRelationRecapFilm": {
     "description": "Over a film that sums up this work."
   },
-  "titleRelationRecapped": "Recapped work",
+  "titleRelationRecapped": "Recap of",
   "@titleRelationRecapped": {
-    "description": "Over the work this recap film sums up."
+    "description": "Over the work this recap film sums up: read as \"Recap of <title>\"."
   },
   "titleRelationAlternative": "Other version",
   "@titleRelationAlternative": {
@@ -1533,9 +1533,9 @@
   "@titleRelationSpinOff": {
     "description": "Over a work derived from this one."
   },
-  "titleRelationOrigin": "Original work",
+  "titleRelationOrigin": "Spin-off of",
   "@titleRelationOrigin": {
-    "description": "Over the work this spin-off comes from."
+    "description": "Over the work this spin-off comes from: read as \"Spin-off of <title>\"."
   },
   "searchOpening": "Opening…",
   "@searchOpening": {
@@ -1586,5 +1586,17 @@
   "titleEpisodeNoNumber": "–",
   "@titleEpisodeNoNumber": {
     "description": "Shown in an open fold in place of the number of an episode that has none. A dash."
+  },
+  "titleRange": "{first} to {last}",
+  "@titleRange": {
+    "description": "The episodes of a fold, on the title page: \"1 to 25\". Spelled out, as in the mock-ups.",
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      }
+    }
   }
 }

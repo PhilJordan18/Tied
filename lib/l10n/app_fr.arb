@@ -295,10 +295,10 @@
   "titleRelationSideStory": "Histoire parallèle",
   "titleRelationMainStory": "Histoire principale",
   "titleRelationRecapFilm": "Film récapitulatif",
-  "titleRelationRecapped": "Œuvre résumée",
+  "titleRelationRecapped": "Résumé de",
   "titleRelationAlternative": "Autre version",
   "titleRelationSpinOff": "Œuvre dérivée",
-  "titleRelationOrigin": "Œuvre d’origine",
+  "titleRelationOrigin": "Dérivé de",
   "searchOpening": "Ouverture…",
   "searchUnavailable": "Ce titre n’est pas disponible.",
   "searchRefused": "Ce titre ne peut pas être ajouté pour l’instant.",
@@ -306,5 +306,6 @@
   "titleFoldSpokenOne": "{segment}, épisode {number}",
   "titleEpisode": "Épisode {number}",
   "titleEpisodeNumberUnknown": "Numéro inconnu",
-  "titleEpisodeNoNumber": "–"
+  "titleEpisodeNoNumber": "–",
+  "titleRange": "{first} à {last}"
 }
