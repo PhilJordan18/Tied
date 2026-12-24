@@ -9,6 +9,7 @@ import '../data_errors.dart';
 import '../sessions_repository.dart';
 import '../title_import_repository.dart';
 import '../title_search_repository.dart';
+import '../work_repository.dart';
 import 'fixture_data.dart';
 import 'fixture_store.dart';
 import 'progress_rules.dart' as rules;
@@ -42,6 +43,95 @@ class FixtureCatalogRepository implements CatalogRepository {
     _store.title(titleId);
     return OfferAvailability.unknown;
   });
+}
+
+/// A fixture title read as a work of #31 (#34). Haikyu's special entry is
+/// its season 0, not a work: TMDB has no special work kind.
+class FixtureWorkRepository implements WorkRepository {
+  const FixtureWorkRepository(this._store);
+
+  final FixtureStore _store;
+
+  @override
+  Future<Work> work(String workId) => _store.answer(() => _work(workId));
+
+  @override
+  Future<List<int?>> episodeNumbers(WorkSegment segment) => _store.answer(() {
+    final work = _work(segment.id.split('/').first);
+    final found = work.segments.firstWhere(
+      (s) => s.id == segment.id,
+      orElse: () => throw DataNotFoundError('segment', segment.id),
+    );
+    final first = switch (found.partNumber) {
+      final part? when part > 1 =>
+        Fx.partBreaks[work.id]![found.seasonNumber]![part - 2] + 1,
+      _ => 1,
+    };
+    return [for (var i = 0; i < found.episodeCount; i++) first + i];
+  });
+
+  Work _work(String workId) {
+    final title = _store.title(workId);
+    if (title.kind == TitleKind.special) {
+      throw DataNotFoundError('work', workId);
+    }
+    final entry = Fx.searchEntries
+        .where((e) => e.byLanguage.values.first.key == title.id)
+        .firstOrNull;
+    final specials = Fx.specials[title.id] ?? 0;
+    return Work(
+      id: title.id,
+      kind: title.kind,
+      titles: WorkTitles(
+        title: entry?.byLanguage['en']?.title ?? title.name,
+        titleFr: entry?.byLanguage['fr']?.title,
+        originalTitle: entry?.byLanguage['en']?.originalTitle,
+      ),
+      year: entry?.byLanguage['en']?.year,
+      segments: [
+        if (specials > 0)
+          WorkSegment(
+            id: '${title.id}/0',
+            seasonNumber: 0,
+            episodeCount: specials,
+          ),
+        for (final season in title.seasons)
+          ..._parts(title.id, season.number, season.episodeCount),
+      ],
+      relations: [
+        for (final other in Fx.titles)
+          if (other.relation case TitleRelation(
+            kind: TitleRelationKind.sequel,
+            :final toTitleId,
+          ))
+            if (toTitleId == title.id || other.id == title.id)
+              WorkRelation(
+                type: RelationType.sequel,
+                fromThisWork: toTitleId == title.id,
+                workId: toTitleId == title.id ? other.id : toTitleId,
+                titles: WorkTitles(
+                  title: _store
+                      .title(toTitleId == title.id ? other.id : toTitleId)
+                      .name,
+                ),
+              ),
+      ],
+    );
+  }
+
+  static List<WorkSegment> _parts(String workId, int season, int count) {
+    final breaks = Fx.partBreaks[workId]?[season] ?? const <int>[];
+    final ends = [...breaks, count];
+    return [
+      for (var p = 0; p < ends.length; p++)
+        WorkSegment(
+          id: '$workId/$season/${p + 1}',
+          seasonNumber: season,
+          partNumber: breaks.isEmpty ? null : p + 1,
+          episodeCount: ends[p] - (p == 0 ? 0 : ends[p - 1]),
+        ),
+    ];
+  }
 }
 
 /// A fixture search key is already a fixture title id (#32 slice 2).
