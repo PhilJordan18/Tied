@@ -123,6 +123,7 @@ void main() {
       final client = await _pump(tester, language: language);
       final sentences = {
         AuthFailureKind.invalidEmail: labels.authErrorInvalidEmail,
+        AuthFailureKind.noAccess: labels.authErrorNoAccess,
         AuthFailureKind.wrongOrExpiredCode: labels.authErrorWrongCode,
         AuthFailureKind.tooManyRequests: labels.authErrorTooManyRequests,
         AuthFailureKind.unreachable: labels.authErrorUnreachable,
@@ -139,6 +140,7 @@ void main() {
       expect(client.requests, isEmpty);
 
       for (final kind in [
+        AuthFailureKind.noAccess,
         AuthFailureKind.tooManyRequests,
         AuthFailureKind.unreachable,
         AuthFailureKind.unexpected,
@@ -174,6 +176,39 @@ void main() {
         findsWidgets,
       );
     });
+
+    for (final mode in AppearanceMode.values) {
+      testWidgets('an address without access: the whole sentence fits at 320 '
+          'wide, text ×2, and the address can be corrected '
+          '(${language.name}, ${mode.name})', (tester) async {
+        final client = await _pump(
+          tester,
+          language: language,
+          size: const Size(320, 640),
+          textScale: 2,
+          mode: mode,
+        );
+        client.failure = const AuthFailure(AuthFailureKind.noAccess);
+        await _toCodeStep(tester);
+        final sentence = find.text(labels.authErrorNoAccess);
+        await tester.ensureVisible(sentence);
+        await tester.pump();
+        final paragraph = tester.renderObject<RenderParagraph>(sentence);
+        expect(paragraph.didExceedMaxLines, isFalse);
+        final box = tester.getRect(sentence);
+        expect(box.left, greaterThanOrEqualTo(0));
+        expect(box.right, lessThanOrEqualTo(320));
+        expect(find.text('noah@example.com'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        client.failure = null;
+        await tester.enterText(_emailField, 'noa@example.com');
+        await tester.ensureVisible(_request);
+        await tester.tap(_request);
+        await tester.pump();
+        expect(_codeField, findsOneWidget);
+      });
+    }
 
     for (final scale in [1.3, 2.0]) {
       testWidgets('no overflow at 320 wide, text ×$scale, on both steps '

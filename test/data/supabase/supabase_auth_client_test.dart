@@ -132,6 +132,12 @@ void main() {
             'sign-ups closed',
             () => refusal(422, 'signup_disabled'),
             false,
+            AuthFailureKind.noAccess,
+          ),
+          (
+            'sign-ups closed, while checking',
+            () => refusal(422, 'signup_disabled'),
+            true,
             AuthFailureKind.unexpected,
           ),
           (
