@@ -276,10 +276,17 @@ void main() {
     ('text at 200 %', const Size(390, 844), 2.0),
     ('a wide window', const Size(1280, 800), 1.0),
   ]) {
-    testWidgets('$name lays out without overflow', (tester) async {
+    testWidgets('$name lays out without overflow, a season open', (
+      tester,
+    ) async {
       await open(tester, Fx.eightySix, size: size, textScale: scale);
       expect(tester.takeException(), isNull);
       expect(find.text('12 à 23'), findsOneWidget);
+      // The first fold of a wide window carries the band behind the tile.
+      await tester.tap(fold('${Fx.eightySix}/1/1'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('11'), findsOneWidget);
     });
   }
 
