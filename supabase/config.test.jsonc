@@ -14,8 +14,8 @@
     "email": {
       "otp_length": 8,
       "template": {
-        "confirmation": { "subject": "Ton code Tied", "content_path": "./supabase/templates/sign_in_code.html" },
-        "magic_link": { "subject": "Ton code Tied", "content_path": "./supabase/templates/sign_in_code.html" }
+        "confirmation": { "subject": "{{ if eq (printf \"%v\" .Data.language) \"en\" }}Your Tied code{{ else }}Ton code Tied{{ end }}", "content_path": "./supabase/templates/sign_in_code.html" },
+        "magic_link": { "subject": "{{ if eq (printf \"%v\" .Data.language) \"en\" }}Your Tied code{{ else }}Ton code Tied{{ end }}", "content_path": "./supabase/templates/sign_in_code.html" }
       }
     }
   },

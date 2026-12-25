@@ -124,6 +124,15 @@ the start; add `--dart-define=TIED_START_SIGNED_OUT=true` to a debug run to
 see the sign-in page, where any address and the code `12345678` are accepted,
 then the page that asks for a display name.
 
+The app sends the interface language with the request, and Auth keeps it on the
+account as `language` when the account is created. The e-mail is in English when it is
+exactly `en`, in French for anything else. The same condition is in the subject, in
+`supabase/config.jsonc`. On a hosted project, copy the subject and the text to the
+dashboard by hand, for both *Confirm signup* and *Magic link*. An account keeps its
+first language: the app does not change it yet (#129). To check both languages on the
+disposable stack, by hand: `supabase/tests/sign_in_email.py` (the command is at the
+top of the file).
+
 ```bash
 flutter devices
 flutter run -d <simulator-id> --dart-define-from-file=config/supabase.local.json
