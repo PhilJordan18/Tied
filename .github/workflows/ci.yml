@@ -90,7 +90,8 @@ jobs:
 
   dart:
     needs: changes
-    if: needs.changes.outputs.dart == 'true' || needs.changes.outputs.ci == 'true'
+    # `android` too: a test here keeps the sign-in session out of phone backups.
+    if: needs.changes.outputs.dart == 'true' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:

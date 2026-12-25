@@ -64,10 +64,9 @@ def values_problems(values):
     return found
 
 
-def build_problems(folder, supabase_url):
-    found, texts = [], {}
-    for path in sorted(p for p in folder.rglob('*') if p.is_file()):
-        texts[path.relative_to(folder).as_posix()] = path.read_bytes().decode('latin-1')
+def content_problems(texts):
+    """What no published file may contain, on the web or in the Android bundle."""
+    found = []
     for name, text in texts.items():
         if SECRET_KEY.search(text):
             found.append('%s: contains a secret Supabase key' % name)
@@ -75,6 +74,13 @@ def build_problems(folder, supabase_url):
             found.append('%s: contains a signed token that is not the public key' % name)
     if any(sample in text for text in texts.values() for sample in SAMPLES):
         found.append('the build contains the sample data')
+    return found
+
+
+def build_problems(folder, supabase_url):
+    texts = {path.relative_to(folder).as_posix(): path.read_bytes().decode('latin-1')
+             for path in sorted(p for p in folder.rglob('*') if p.is_file())}
+    found = content_problems(texts)
     if any('A new Flutter project' in text for text in texts.values()):
         found.append('the build still has the description of the Flutter template')
     if not any(supabase_url in text for name, text in texts.items() if name.endswith('.js')):
