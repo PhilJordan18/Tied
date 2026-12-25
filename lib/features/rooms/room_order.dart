@@ -356,7 +356,8 @@ class _RoomOrderState extends State<RoomOrder> {
           held: held ? _shift : null,
           still: still,
           child: Opacity(
-            opacity: _dragging && !held ? 0.45 : 1,
+            // No lower: these words are read to choose the place (4.5:1).
+            opacity: _dragging && !held ? 0.75 : 1,
             child: widget.builder(row, index + 1, _handle(row), id == _lifted),
           ),
         ),
