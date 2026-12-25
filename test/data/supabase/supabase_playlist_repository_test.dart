@@ -73,7 +73,10 @@ void main() {
       'state': 'ready',
     };
     final (playlists, sent) = _on(
-      () => _ok([row('b', 'Lina', mine: false), row('a', 'Zoé', mine: true)]),
+      () => _ok([
+        row('b', 'Lina', mine: false),
+        {...row('a', 'Zoé', mine: true), 'can_stop': true, 'state': 'finished'},
+      ]),
     );
     final list = await playlists.playlist(_room);
     expect(
@@ -83,9 +86,115 @@ void main() {
       ],
       [('b', _work, 'Lina', false, false), ('a', _work, 'Zoé', true, true)],
     );
+    expect(
+      [for (final e in list) (e.canStop, e.state)],
+      [(false, TitleState.toWatch), (true, TitleState.finished)],
+    );
     expect(sent.single.url.path, '/rest/v1/rpc/list_playlist');
     expect(jsonDecode(sent.single.body), {'p_room_id': _room});
   });
+
+  for (final (state, read) in [
+    ('watching', TitleState.toWatch),
+    ('up_to_date', TitleState.upToDate),
+    ('finished', TitleState.finished),
+    ('paused', TitleState.unknown),
+  ]) {
+    test('reads the title in progress: $state', () async {
+      final (playlists, sent) = _on(
+        () => _ok([
+          {
+            'entry_id': _entry,
+            'work_id': _work,
+            'proposer_display_name': 'Lina',
+            'started_at': '2026-12-24T20:00:00Z',
+            'cycle_id': state == 'watching' ? null : _work,
+            'resume_ordinal': state == 'watching' ? 10 : null,
+            'state': state,
+          },
+        ]),
+      );
+      final current = (await playlists.current(_room))!;
+      expect(
+        (current.id, current.workId, current.state, current.resume),
+        (_entry, _work, read, state == 'watching' ? 10 : null),
+      );
+      expect(current.cycleId, state == 'watching' ? null : _work);
+      expect(sent.single.url.path, '/rest/v1/rpc/get_current_title');
+      expect(jsonDecode(sent.single.body), {'p_room_id': _room});
+    });
+  }
+
+  test('no title in progress', () async {
+    final (playlists, _) = _on(() => _ok(const []));
+    expect(await playlists.current(_room), isNull);
+  });
+
+  test('a title in progress that is not the agreed one is a failure', () async {
+    final (playlists, _) = _on(
+      () => _ok([
+        {'entry_id': _entry, 'state': 'watching'},
+      ]),
+    );
+    await expectLater(playlists.current(_room), _fails(FailureKind.unexpected));
+  });
+
+  test('starting is tried again: it was already started', () async {
+    var calls = 0;
+    final (playlists, sent) = _on(
+      () => ++calls == 1
+          ? json(503, {'message': 'down'})
+          : _ok([
+              {
+                'entry_id': _entry,
+                'started_at': '2026-12-24T20:00:00Z',
+                'already_started': true,
+              },
+            ]),
+    );
+    await playlists.start(_room, _entry);
+    expect(sent, hasLength(2));
+    expect(sent.last.url.path, '/rest/v1/rpc/start_title');
+    expect(jsonDecode(sent.last.body), {
+      'p_room_id': _room,
+      'p_entry_id': _entry,
+    });
+  });
+
+  for (final (inProgress, stopped) in [(true, true), (false, false)]) {
+    test('stopping sends what the page showed ($inProgress)', () async {
+      final (playlists, sent) = _on(() => _ok(stopped));
+      expect(
+        await playlists.stop(_room, _entry, inProgress: inProgress),
+        stopped,
+      );
+      expect(sent.single.url.path, '/rest/v1/rpc/stop_title');
+      expect(jsonDecode(sent.single.body), {
+        'p_room_id': _room,
+        'p_entry_id': _entry,
+        'p_in_progress': inProgress,
+      });
+    });
+  }
+
+  for (final (code, message) in [
+    ('22023', 'proposal_unavailable'),
+    ('23514', 'title_in_progress'),
+    ('23514', 'title_already_finished'),
+    ('23514', 'title_not_started'),
+    ('23514', 'room_archived'),
+  ]) {
+    test('start or stop: $message is said once', () async {
+      final (playlists, sent) = _on(() => _refusal(code, message));
+      final refused = _refused(PlaylistRefusal.unavailable);
+      await expectLater(playlists.start(_room, _entry), refused);
+      await expectLater(
+        playlists.stop(_room, _entry, inProgress: true),
+        refused,
+      );
+      expect(sent, hasLength(2));
+    });
+  }
 
   test('a row that is not the agreed one is a failure', () async {
     final (playlists, _) = _on(
@@ -186,6 +295,9 @@ void main() {
       () => playlists.propose(_room, 'nope'),
       () => playlists.withdraw(_room, 'nope'),
       () => playlists.proposedIn('nope'),
+      () => playlists.current('nope'),
+      () => playlists.start(_room, 'nope'),
+      () => playlists.stop(_room, 'nope', inProgress: true),
     ]) {
       await expectLater(call(), _fails(FailureKind.notFound));
     }

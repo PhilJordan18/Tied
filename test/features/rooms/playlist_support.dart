@@ -16,6 +16,9 @@ class FakePlaylists implements PlaylistRepository, WorkRepository {
 
   /// In progress: out of [lists], but proposed all the same. Room, then name.
   final Map<String, String> started = {};
+
+  /// What each room is watching.
+  final Map<String, CurrentTitle> playing = {};
   final List<String> calls = [];
 
   /// Thrown instead of the answers of the calls named here.
@@ -29,6 +32,8 @@ class FakePlaylists implements PlaylistRepository, WorkRepository {
     String by = 'Lina',
     bool mine = false,
     bool? canWithdraw,
+    bool canStop = false,
+    TitleState state = TitleState.toWatch,
   }) => (lists[room] ??= []).add(
     PlaylistEntry(
       id: 'e${_ids++}',
@@ -36,7 +41,21 @@ class FakePlaylists implements PlaylistRepository, WorkRepository {
       proposerName: by,
       mine: mine,
       canWithdraw: canWithdraw ?? mine,
+      canStop: canStop,
+      state: state,
     ),
+  );
+
+  void play(
+    String room,
+    String work, {
+    TitleState state = TitleState.toWatch,
+    int? resume = 1,
+  }) => playing[room] = CurrentTitle(
+    id: 'e${_ids++}',
+    workId: work,
+    state: state,
+    resume: state == TitleState.toWatch ? resume : null,
   );
 
   Future<T> _answer<T>(String call, T Function() compute) async {
@@ -66,6 +85,68 @@ class FakePlaylists implements PlaylistRepository, WorkRepository {
     'withdraw',
     () => lists[roomId]?.removeWhere((e) => e.id == entryId),
   );
+
+  @override
+  Future<CurrentTitle?> current(String roomId) =>
+      _answer('current', () => playing[roomId]);
+
+  /// Also what a call whose answer was lost does.
+  void begin(String roomId, String entryId) {
+    final list = lists[roomId]!;
+    final entry = list.firstWhere((e) => e.id == entryId);
+    list.remove(entry);
+    playing[roomId] = CurrentTitle(
+      id: entry.id,
+      workId: entry.workId,
+      state: TitleState.toWatch,
+      resume: 1,
+    );
+  }
+
+  @override
+  Future<void> start(String roomId, String entryId) => _answer('start', () {
+    if (playing[roomId]?.id == entryId) return;
+    if (playing[roomId]?.state == TitleState.toWatch ||
+        !(lists[roomId] ?? const []).any((e) => e.id == entryId)) {
+      throw const PlaylistRefused(PlaylistRefusal.unavailable);
+    }
+    begin(roomId, entryId);
+  });
+
+  /// Whether a title that is stopped goes back to the front of the list:
+  /// nothing was watched since it started.
+  bool untouched = false;
+
+  @override
+  Future<bool> stop(
+    String roomId,
+    String entryId, {
+    required bool inProgress,
+  }) => _answer('stop', () {
+    final current = playing[roomId];
+    if (inProgress) {
+      if (current?.id != entryId) return false;
+      playing.remove(roomId);
+      if (untouched) {
+        (lists[roomId] ??= []).insert(
+          0,
+          PlaylistEntry(
+            id: entryId,
+            workId: current!.workId,
+            proposerName: 'Lina',
+            mine: false,
+            canWithdraw: false,
+            canStop: false,
+            state: TitleState.toWatch,
+          ),
+        );
+      }
+      return true;
+    }
+    final before = lists[roomId]?.length;
+    lists[roomId]?.removeWhere((e) => e.id == entryId);
+    return lists[roomId]?.length != before;
+  });
 
   @override
   Future<Map<String, String>> proposedIn(String workId) => _answer(

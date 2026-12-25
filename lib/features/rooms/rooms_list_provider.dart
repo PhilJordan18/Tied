@@ -87,10 +87,12 @@ Future<List<RoomSummary>> _load(Ref ref) async {
       () async {
         final membersCall = roomsRepository.members(room.id);
         final playlistCall = playlists.playlist(room.id);
-        await Future.wait([membersCall, playlistCall]);
+        final currentCall = playlists.current(room.id);
+        await Future.wait([membersCall, playlistCall, currentCall]);
         final members = await membersCall;
         final playlist = await playlistCall;
-        final titleId = playlist.firstOrNull?.workId;
+        final titleId =
+            (await currentCall)?.workId ?? playlist.firstOrNull?.workId;
         final title = titleId == null ? null : await catalog.title(titleId);
         final resume = title == null || title.episodeCount == 1
             ? null

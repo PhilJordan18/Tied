@@ -101,22 +101,57 @@ final readRoomAgainProvider = Provider<void Function(String roomId)>(
   },
 );
 
-/// What a room has still to watch, with the titles of the works (#38). After a
-/// failed read it keeps its last answer.
-final playlistProvider = FutureProvider.autoDispose
-    .family<
-      ({List<PlaylistEntry> entries, Map<String, WorkTitles> titles}),
-      String
-    >((ref, roomId) async {
-      final works = ref.watch(workRepositoryProvider);
-      final entries = await ref
-          .watch(playlistRepositoryProvider)
-          .playlist(roomId);
-      return (
-        entries: entries,
-        titles: await works.titles({for (final e in entries) e.workId}),
-      );
-    }, retry: (_, _) => null);
+/// What a room watches now (#40) and next (#38), with the titles of the works.
+class RoomTitles {
+  const RoomTitles({
+    required this.current,
+    required this.entries,
+    required this.titles,
+  });
+
+  final CurrentTitle? current;
+  final List<PlaylistEntry> entries;
+  final Map<String, WorkTitles> titles;
+
+  /// Whether a title can be started: the server keeps the one in progress while
+  /// there is something left to watch in it.
+  bool get canStart => switch (current?.state) {
+    null || TitleState.upToDate || TitleState.finished => true,
+    TitleState.toWatch || TitleState.unknown => false,
+  };
+
+  bool startable(PlaylistEntry entry) =>
+      canStart && entry.state == TitleState.toWatch;
+
+  /// The title to offer, or null.
+  PlaylistEntry? get next => entries.where(startable).firstOrNull;
+}
+
+/// The titles of a room. After a failed read it keeps its last answer.
+final playlistProvider = FutureProvider.autoDispose.family<RoomTitles, String>((
+  ref,
+  roomId,
+) async {
+  final works = ref.watch(workRepositoryProvider);
+  final playlists = ref.watch(playlistRepositoryProvider);
+  final currentCall = playlists.current(roomId);
+  final entriesCall = playlists.playlist(roomId);
+  await Future.wait([currentCall, entriesCall]);
+  final current = await currentCall;
+  final entries = [
+    // Two reads: started or stopped in between, it can be in both.
+    for (final entry in await entriesCall)
+      if (entry.id != current?.id) entry,
+  ];
+  return RoomTitles(
+    current: current,
+    entries: entries,
+    titles: await works.titles({
+      ?current?.workId,
+      for (final entry in entries) entry.workId,
+    }),
+  );
+}, retry: (_, _) => null);
 
 /// Reads the playlist of a room again, also for an answer that comes once the
 /// page is gone.

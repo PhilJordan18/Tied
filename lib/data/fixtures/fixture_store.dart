@@ -8,6 +8,7 @@ import '../rooms_repository.dart';
 import '../sessions_repository.dart';
 import 'fixture_controls.dart';
 import 'fixture_data.dart';
+import 'progress_rules.dart' as rules;
 
 /// The in-memory state shared by the five fixture repositories, so that a
 /// confirmed session is seen at once by the library and the catch-ups.
@@ -37,6 +38,9 @@ class FixtureStore {
   final Map<String, int> _departures = {};
   final List<FixtureProposal> playlist = [...Fx.playlist];
   int _proposals = Fx.playlist.length;
+
+  /// The entry in progress, by room, and how many sessions its title had then.
+  final Map<String, ({String entry, int sessions})> _current = {};
   final List<WatchSession> sessions = [...Fx.sessions];
   final List<Viewing> viewings = [...Fx.viewings];
   final Map<String, WatchSession> _sessionsByKey = {};
@@ -133,17 +137,79 @@ class FixtureStore {
     final creator = memberIds(roomId).first == Fx.phil;
     return [
       for (final (:id, roomId: room, :titleId, :by) in playlist)
-        if (room == roomId)
+        if (room == roomId && id != _current[roomId]?.entry)
           PlaylistEntry(
             id: id,
             workId: titleId,
             proposerName: nameOf(by),
             mine: by == Fx.phil,
             canWithdraw:
-                (creator || by == Fx.phil) &&
-                !sessions.any((s) => s.roomId == room && s.titleId == titleId),
+                (creator || by == Fx.phil) && sessionsOf(room, titleId).isEmpty,
+            canStop: sessionsOf(room, titleId).isNotEmpty,
+            state: _stateOf(room, titleId),
           ),
     ];
+  }
+
+  int? _resumeOf(String roomId, String titleId) => rules.resumeEpisode(
+    sessions: sessionsOf(roomId, titleId),
+    episodeCount: title(titleId).episodeCount,
+  );
+
+  TitleState _stateOf(String roomId, String titleId) =>
+      _resumeOf(roomId, titleId) == null
+      ? TitleState.finished
+      : TitleState.toWatch;
+
+  CurrentTitle? currentOf(String roomId) {
+    room(roomId);
+    final id = _current[roomId]?.entry;
+    if (id == null) return null;
+    final titleId = playlist.firstWhere((e) => e.id == id).titleId;
+    return CurrentTitle(
+      id: id,
+      workId: titleId,
+      state: _stateOf(roomId, titleId),
+      resume: _resumeOf(roomId, titleId),
+    );
+  }
+
+  void start(String roomId, String entryId) {
+    final current = currentOf(roomId);
+    if (current?.id == entryId) return;
+    final entry = playlistOf(roomId).where((e) => e.id == entryId).firstOrNull;
+    if (entry == null ||
+        entry.state == TitleState.finished ||
+        current?.state == TitleState.toWatch) {
+      throw const PlaylistRefused(PlaylistRefusal.unavailable);
+    }
+    playlist.removeWhere((e) => e.id == current?.id);
+    _current[roomId] = (
+      entry: entryId,
+      sessions: sessionsOf(roomId, entry.workId).length,
+    );
+  }
+
+  bool stop(String roomId, String entryId, {required bool inProgress}) {
+    final current = _current[roomId];
+    final at = playlist.indexWhere(
+      (e) => e.id == entryId && e.roomId == roomId,
+    );
+    if (at < 0 || (current?.entry == entryId) != inProgress) return false;
+    final entry = playlist.removeAt(at);
+    final watched = sessionsOf(roomId, entry.titleId).length;
+    if (!inProgress) {
+      if (watched > 0) return true;
+      playlist.insert(at, entry);
+      throw const PlaylistRefused(PlaylistRefusal.unavailable);
+    }
+    _current.remove(roomId);
+    // Nothing watched since it started: it goes back to the front.
+    if (watched == current!.sessions &&
+        _stateOf(roomId, entry.titleId) != TitleState.finished) {
+      playlist.insert(0, entry);
+    }
+    return true;
   }
 
   String nameOf(String memberId) =>

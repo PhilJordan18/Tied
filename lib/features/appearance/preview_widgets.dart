@@ -18,7 +18,10 @@ class PreviewPill extends StatelessWidget {
         vertical: TiedSpacing.sm,
       ),
       decoration: ShapeDecoration(
-        shape: const StadiumBorder(),
+        // Round on one line; on two, the ends keep clear of the letters.
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(22)),
+        ),
         color: tied.palette.accent,
       ),
       child: Text(label.toUpperCase(), style: tied.pill),
