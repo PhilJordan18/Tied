@@ -13,7 +13,6 @@ import '../../session/name_gate.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
-import '../auth/sign_in_layout.dart' show SignInLayout;
 import '../rooms/confirm_sheet.dart';
 import '../rooms/room_playlist.dart' show NoteBox;
 import '../rooms/room_provider.dart';
@@ -99,11 +98,16 @@ class _ProposeToRoomState extends ConsumerState<ProposeToRoom> {
   Widget build(BuildContext context) {
     if (!ref.watch(playlistShownProvider)) return const SizedBox.shrink();
     final labels = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final room = _room;
     return Container(
-      padding: const EdgeInsets.only(top: TiedSpacing.lg),
-      width: SignInLayout.formWidth,
+      width: double.infinity,
+      // The bar of the board, under the page.
+      padding: const EdgeInsets.fromLTRB(
+        TiedSpacing.xl,
+        14,
+        TiedSpacing.xl,
+        18,
+      ),
       child: TiedFocusRing(
         // Outlined once done: nothing is left to do first, but the title can
         // still go to another room.
@@ -111,7 +115,6 @@ class _ProposeToRoomState extends ConsumerState<ProposeToRoom> {
             ? FilledButton(
                 key: const ValueKey('propose-to-room'),
                 focusNode: _focus,
-                style: bigButtonStyle(theme),
                 onPressed: _choose,
                 child: Text(
                   labels.playlistProposeTo,
@@ -121,10 +124,6 @@ class _ProposeToRoomState extends ConsumerState<ProposeToRoom> {
             : OutlinedButton(
                 key: const ValueKey('propose-to-room'),
                 focusNode: _focus,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(64),
-                  textStyle: theme.textTheme.titleMedium,
-                ),
                 onPressed: _choose,
                 child: DefaultTextStyle.merge(
                   textAlign: TextAlign.center,

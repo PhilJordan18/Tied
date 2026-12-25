@@ -193,45 +193,62 @@ class _Page extends StatelessWidget {
           entryTurns: !wide,
           lead: wide ? (widget: lead, width: leadWidth) : null,
         );
-        if (!wide) {
-          return ListView(
-            children: [
-              _Header(back: back, work: work),
-              _Heading(work: work, propose: propose, strip: true),
-              first,
-              ...rest,
-            ],
-          );
-        }
-        return Stack(
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: ColoredBox(color: palette.accent)),
-                const Spacer(flex: 2),
-              ],
-            ),
-            ListView(
-              children: [
-                _Columns(
-                  left: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      TiedSpacing.sm,
-                      TiedSpacing.sm,
-                      TiedSpacing.sm,
-                      _tileHeight / 2,
+        final list = ListView(
+          children: wide
+              ? [
+                  _Columns(
+                    left: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        TiedSpacing.sm,
+                        TiedSpacing.sm,
+                        TiedSpacing.sm,
+                        _tileHeight / 2,
+                      ),
+                      child: Align(alignment: Alignment.topLeft, child: back),
                     ),
-                    child: Align(alignment: Alignment.topLeft, child: back),
+                    right: _Heading(work: work, strip: false),
                   ),
-                  right: _Heading(work: work, propose: propose, strip: false),
-                ),
-                _Columns(
-                  left: const SizedBox.shrink(),
-                  right: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [first, ...rest],
+                  _Columns(
+                    left: const SizedBox.shrink(),
+                    right: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [first, ...rest],
+                    ),
                   ),
+                ]
+              : [
+                  _Header(back: back, work: work),
+                  _Heading(work: work, strip: true),
+                  first,
+                  ...rest,
+                ],
+        );
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            if (wide)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: ColoredBox(color: palette.accent)),
+                  const Spacer(flex: 2),
+                ],
+              ),
+            // The keys keep what the button says when the layout changes.
+            Column(
+              key: const ValueKey('page'),
+              children: [
+                Expanded(child: list),
+                // Under what scrolls, never over it.
+                Row(
+                  children: [
+                    if (wide) const Spacer(),
+                    Expanded(
+                      key: const ValueKey('actions'),
+                      flex: 2,
+                      child: propose,
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -377,14 +394,9 @@ class _PosterTile extends StatelessWidget {
 /// The title, the original title and "Série · 2014". On a phone the ribbon
 /// comes down on their right ([strip]), so they leave that place free.
 class _Heading extends StatelessWidget {
-  const _Heading({
-    required this.work,
-    required this.propose,
-    required this.strip,
-  });
+  const _Heading({required this.work, required this.strip});
 
   final Work work;
-  final Widget propose;
   final bool strip;
 
   @override
@@ -426,7 +438,6 @@ class _Heading extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            propose,
           ],
         ),
       ),

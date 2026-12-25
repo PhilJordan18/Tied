@@ -1,4 +1,5 @@
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -474,8 +475,8 @@ void main() {
     ('a small phone, text doubled', const Size(320, 640), 2.0),
     ('a wide window', const Size(1280, 800), 1.0),
   ]) {
-    testWidgets('$name: the button is whole, clear of the ribbon, and covers '
-        'nothing', (tester) async {
+    testWidgets('$name: the button waits under the page, which scrolls whole '
+        'above it', (tester) async {
       await open(
         tester,
         Fx.haikyu,
@@ -483,28 +484,81 @@ void main() {
         size: size,
         textScale: scale,
       );
-      await tester.ensureVisible(propose);
-      await tester.pumpAndSettle();
+      final list = find.byType(ListView);
       final button = tester.getRect(propose);
-      expect(button.width, lessThanOrEqualTo(420));
+      expect(tester.getRect(list).bottom, button.top - 14);
+      expect(button.right, size.width - 24);
       if (size.width < 720) {
-        // The ribbon: 52 wide, 24 from the right edge.
-        expect(button.right, lessThanOrEqualTo(size.width - 24 - 52));
+        expect(button.left, 24);
+      } else {
+        // Under the right column only, where its text starts.
+        expect(
+          button.left,
+          tester.getRect(find.textContaining(fr.searchSeries)).left,
+        );
       }
-      final firstFold = tester.getRect(fold('${Fx.haikyu}/1/1'));
-      expect(button.bottom, lessThanOrEqualTo(firstFold.top));
-      expect(tester.takeException(), isNull);
-      await tester.ensureVisible(propose);
+      await tester.drag(list, const Offset(0, -5000));
       await tester.pumpAndSettle();
+      expect(tester.getRect(propose), button, reason: 'it does not scroll');
+      expect(
+        tester.getRect(find.text(fr.titleSpecials)).bottom,
+        lessThan(tester.getRect(list).bottom),
+      );
+      expect(tester.takeException(), isNull);
       await tester.tap(propose);
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('propose-room-${Fx.nousDeux}')),
-      );
+      final room = find.byKey(const ValueKey('propose-room-${Fx.nousDeux}'));
+      await tester.ensureVisible(room);
+      await tester.pumpAndSettle();
+      await tester.tap(room);
       await tester.pumpAndSettle();
       expect(find.text(fr.playlistProposedIn('Nous deux')), findsOneWidget);
     });
   }
+
+  testWidgets('switched off, the page goes down to the tabs', (tester) async {
+    await open(tester, Fx.haikyu);
+    final off = tester.getRect(find.byType(ListView)).bottom;
+    await open(tester, Fx.haikyu, playlist: true);
+    expect(off, tester.getRect(propose).bottom + 18);
+  });
+
+  testWidgets('a season reached with Tab is clear of the button', (
+    tester,
+  ) async {
+    await open(tester, Fx.haikyu, playlist: true, size: const Size(390, 500));
+    final last = fold('${Fx.haikyu}/4/1');
+    final inside = find.descendant(of: last, matching: find.byType(Text));
+    var tabs = 0;
+    // Not built before it comes near.
+    while (inside.evaluate().isEmpty ||
+        !Focus.of(tester.element(inside.first)).hasFocus) {
+      expect(tabs++, lessThan(20));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+    }
+    expect(
+      tester.getRect(last).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(ListView)).bottom),
+    );
+  });
+
+  testWidgets('turning a tablet keeps what the button says', (tester) async {
+    await open(
+      tester,
+      Fx.eightySix,
+      playlist: true,
+      size: const Size(820, 1180),
+    );
+    await tester.tap(propose);
+    await tester.pumpAndSettle();
+    await tester.tap(corbeaux);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize =
+        const Size(1180, 820) * tester.view.devicePixelRatio;
+    await tester.pumpAndSettle();
+    expect(find.text(fr.playlistProposedIn('Les Corbeaux')), findsOneWidget);
+  });
 
   testWidgets('320 px, text doubled: no word of the button is cut', (
     tester,

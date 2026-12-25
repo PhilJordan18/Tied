@@ -347,6 +347,12 @@ void main() {
     expect(titles.keys, [_work]);
     expect(titles[_work]!.shown('fr'), 'Haikyu!!');
     expect(sent, hasLength(2));
+    final asked = [
+      for (final request in sent)
+        ids.where(request.url.queryParameters['id']!.contains).toSet(),
+    ];
+    expect(asked.map((some) => some.length), [100, 1]);
+    expect(asked.first.union(asked.last), ids);
     expect(
       sent.first.url.queryParameters['select'],
       'id,title,title_fr,original_title',

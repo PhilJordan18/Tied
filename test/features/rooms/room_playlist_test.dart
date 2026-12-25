@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tied/app/app_routes.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/playlist_repository.dart';
 import 'package:tied/data/repository_providers.dart';
@@ -392,6 +394,38 @@ void main() {
       tester.getTopLeft(find.text('Film a')).dx,
       tester.getTopLeft(find.text('Film b')).dx,
     );
+  });
+
+  testWidgets('pulled down, the page reads the list again', (tester) async {
+    final playlists = _two();
+    await _open(tester, playlists, size: const Size(390, 844));
+    playlists.add('r1', 'c');
+    await tester.fling(find.text('LES CORBEAUX'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Film c'), findsOneWidget);
+  });
+
+  testWidgets('a list that is no longer theirs: the room is read again', (
+    tester,
+  ) async {
+    final playlists = _two()
+      ..failures['playlist'] = const DataFailure(FailureKind.notFound)
+      ..holds['playlist'] = Completer();
+    await _open(tester, playlists);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(RoomPlaylist)),
+    );
+    final server = container.read(roomsRepositoryProvider) as FakeServer;
+    server.failures['room'] = const DataFailure(FailureKind.notFound);
+    playlists.holds['playlist']!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(RoomPlaylist), findsNothing);
+  });
+
+  testWidgets('"Propose a title" opens the search', (tester) async {
+    await _open(tester, _two());
+    await _press(tester, _propose);
+    expect(location(tester), AppPaths.discover);
   });
 
   testWidgets('beside the knot, the ribbons stop at the edge of their pane', (

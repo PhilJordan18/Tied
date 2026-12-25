@@ -11,6 +11,7 @@ import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/rooms_repository.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/features/rooms/room_playlist.dart' show NoteBox;
+import 'package:tied/features/rooms/room_provider.dart';
 import 'package:tied/features/title/propose_to_room.dart';
 import 'package:tied/l10n/app_localizations.dart';
 import 'package:tied/session/session_gate.dart';
@@ -50,6 +51,7 @@ Future<void> _open(
         sessionGateProvider.overrideWithValue(MemorySessionGate(server.viewer)),
         roomsRepositoryProvider.overrideWithValue(server),
         playlistRepositoryProvider.overrideWithValue(playlists),
+        workRepositoryProvider.overrideWithValue(playlists),
         playlistShownProvider.overrideWithValue(shown),
         profileRepositoryProvider.overrideWithValue(
           profiles ?? FakeProfiles('Phil'),
@@ -311,5 +313,51 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(playlists.lists['r0'], hasLength(1));
     });
+  }
+
+  testWidgets('the answer is lost, not the proposal: said as proposed', (
+    tester,
+  ) async {
+    final playlists = _LostAnswer();
+    await _open(tester, _twoRooms(), playlists);
+    await _press(tester, _button);
+    await _press(tester, _room('r2'));
+    expect(find.text(fr.playlistProposedIn('Nous deux')), findsOneWidget);
+    expect(_room('r2'), findsNothing);
+  });
+
+  testWidgets('a name is asked for while there is one: no trip to its page', (
+    tester,
+  ) async {
+    final playlists = FakePlaylists()
+      ..failures['propose'] = const PlaylistRefused(
+        PlaylistRefusal.displayNameRequired,
+      );
+    await _open(tester, _twoRooms(), playlists);
+    await _press(tester, _button);
+    await _press(tester, _room('r2'));
+    expect(_asked, isEmpty);
+    expect(find.text(fr.playlistNotPossible), findsOneWidget);
+  });
+
+  testWidgets('the list of a room that is open is read again', (tester) async {
+    final playlists = FakePlaylists();
+    await _open(tester, _twoRooms(), playlists);
+    final container = ProviderScope.containerOf(tester.element(_button));
+    final room = container.listen(playlistProvider('r2'), (_, _) {});
+    await tester.pumpAndSettle();
+    expect(room.read().value!.entries, isEmpty);
+    await _press(tester, _button);
+    await _press(tester, _room('r2'));
+    expect(room.read().value!.entries.single.workId, 'w');
+  });
+}
+
+/// Takes the proposal, and its answer never comes.
+class _LostAnswer extends FakePlaylists {
+  @override
+  Future<void> propose(String roomId, String workId) async {
+    await super.propose(roomId, workId);
+    throw _offline;
   }
 }
