@@ -95,7 +95,9 @@ class PosterImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final still = MediaQuery.disableAnimationsOf(context);
+    final still =
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.reduceMotionOf(context);
     return Stack(
       fit: StackFit.expand,
       children: [

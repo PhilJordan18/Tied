@@ -19,13 +19,14 @@ class _Never extends ImageProvider<_Never> {
 
 class _Pending extends ImageStreamCompleter {}
 
-Widget _place(Widget child, {bool still = false}) => MaterialApp(
-  theme: tiedTheme(AppearanceMode.noirEtBlanc),
-  home: MediaQuery(
-    data: MediaQueryData(disableAnimations: still),
-    child: Scaffold(body: Center(child: child)),
-  ),
-);
+Widget _place(Widget child, {bool still = false, bool reduce = false}) =>
+    MaterialApp(
+      theme: tiedTheme(AppearanceMode.noirEtBlanc),
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: still, reduceMotion: reduce),
+        child: Scaffold(body: Center(child: child)),
+      ),
+    );
 
 const _tile = ColoredBox(color: Color(0xFF444444), child: Text('F'));
 
@@ -159,13 +160,14 @@ void main() {
   testWidgets('the image fades in once, unless animations are reduced', (
     tester,
   ) async {
-    Widget image({bool still = false}) => _place(
+    Widget image({bool still = false, bool reduce = false}) => _place(
       SizedBox(
         width: 38,
         height: 57,
         child: PosterImage(image: _Never(), radius: 4, placeholder: _tile),
       ),
       still: still,
+      reduce: reduce,
     );
     await tester.pumpWidget(image());
     final fade = tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity));
@@ -173,6 +175,8 @@ void main() {
     expect(fade.duration, const Duration(milliseconds: 150));
     await tester.pumpWidget(image(still: true));
     expect(find.byType(AnimatedOpacity), findsNothing);
+    await tester.pumpWidget(image(reduce: true));
+    expect(find.byType(AnimatedOpacity), findsNothing, reason: 'iOS');
   });
 
   testWidgets('a screen reader hears the title once, never the poster', (

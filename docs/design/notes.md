@@ -338,7 +338,7 @@ Canvas board `HF-Composants` — « L2 · Composants ».
 - **Anatomy.** Poster 2:3, one badge at most (top left), title and one context line under the image, outside it.
 - **States.** Loaded; the tile is the loading state, and stays when there is no poster, when it fails and offline, with no skeleton and no layout shift. The image fades in once (150 ms, none when already in memory or with reduced animations), cropped to 2:3, never stretched (#204).
 - **Hero.** The poster fills the block; the plate carries room name, title, both markers and at most two buttons. The plate takes the mode's background, so text contrast never depends on the image.
-- **Simulated.** Flat colour tiles stand in for real posters until the catalogue source is decided (#29).
+- **Posters.** TMDB posters (#29, #204); the flat colour tile stays as the placeholder.
 
 ### 8. Champ · Field
 
