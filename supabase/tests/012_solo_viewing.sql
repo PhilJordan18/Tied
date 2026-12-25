@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(32);
+SELECT plan(34);
 
 -- Lina created room A; Phil and Noah are members. Zoe is in no room. Ann signed in
 -- anonymously, and is a member of room A on purpose.
@@ -214,6 +214,11 @@ SELECT is(
   'viewings_catch_up_target_fk viewings_cycle_fk viewings_id_member_id_work_id_kind_key viewings_id_work_id_key viewings_kind_check viewings_member_id_fkey viewings_membership_fk viewings_no_self_link_chk viewings_pkey viewings_room_fields_chk viewings_work_id_fkey',
   'viewings keeps every constraint that did not concern the key'
 );
+SELECT is(
+  (SELECT regexp_replace(pg_get_constraintdef(oid), '[()]|::text', '', 'g') FROM pg_constraint WHERE conname = 'viewings_room_fields_chk'),
+  'CHECK kind = ''room'' AND room_id IS NOT NULL AND cycle_id IS NOT NULL AND membership_id IS NOT NULL AND catch_up_target_viewing_id IS NULL OR kind = ''solo'' AND room_id IS NULL AND cycle_id IS NULL AND membership_id IS NULL',
+  'and the one written again still asks for a room, a cycle and an admission, or none'
+);
 SELECT throws_ok(
   format($$ INSERT INTO public.viewings (kind, member_id, work_id, room_id) VALUES ('solo', '00000000-0000-4000-8000-0000000000e2', '10000000-0000-4000-8000-0000000000e1', '40000000-0000-4000-8000-0000000000e1') $$),
   '23514', 'new row for relation "viewings" violates check constraint "viewings_room_fields_chk"', 'a solo viewing cannot carry a room'
@@ -226,6 +231,15 @@ SELECT throws_ok(
   format($$ INSERT INTO public.solo_recordings (member_id, request_key, request_payload_hash, viewing_id, work_id, added_episode_ids)
     VALUES ('00000000-0000-4000-8000-0000000000e2', 'stolen', repeat('0', 64), %L, '10000000-0000-4000-8000-0000000000e1', '{}') $$, :'p1'::jsonb ->> 'viewing_id'),
   '23503', NULL, 'a recording cannot name another person than the owner of the viewing'
+);
+
+-- The erasure by hand (#67) deletes a person's viewings, and does not name the keys.
+DELETE FROM public.viewing_episode_coverage WHERE viewing_id IN (SELECT id FROM public.viewings WHERE member_id = '00000000-0000-4000-8000-0000000000e3');
+DELETE FROM public.viewings WHERE member_id = '00000000-0000-4000-8000-0000000000e3' AND catch_up_target_viewing_id IS NOT NULL;
+DELETE FROM public.viewings WHERE member_id = '00000000-0000-4000-8000-0000000000e3';
+SELECT is(
+  (SELECT string_agg(DISTINCT right(member_id::text, 2), ' ') FROM public.solo_recordings), 'e2 e4',
+  'a person''s recordings go with their viewings, and nobody else''s'
 );
 
 SELECT * FROM finish();

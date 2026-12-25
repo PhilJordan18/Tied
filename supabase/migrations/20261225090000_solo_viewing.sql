@@ -130,9 +130,6 @@ BEGIN
   IF p_request_key IS NULL OR pg_catalog.char_length(pg_catalog.btrim(p_request_key)) = 0 THEN
     RAISE EXCEPTION 'request_key_required' USING ERRCODE = 'invalid_parameter_value';
   END IF;
-  IF pg_catalog.char_length(p_request_key) > 200 THEN
-    RAISE EXCEPTION 'request_key_too_long' USING ERRCODE = 'invalid_parameter_value';
-  END IF;
 
   -- Unchanged since 20261222060000: a key recorded before still answers.
   v_hash := public.canonical_uuid_array_hash(
@@ -158,6 +155,10 @@ BEGIN
     v_viewing_id := v_recording.viewing_id;
     v_added := v_recording.added_episode_ids;
   ELSE
+    -- Not before: there was no limit, and a longer key recorded then still answers.
+    IF pg_catalog.char_length(p_request_key) > 200 THEN
+      RAISE EXCEPTION 'request_key_too_long' USING ERRCODE = 'invalid_parameter_value';
+    END IF;
     IF (
       SELECT pg_catalog.count(*) FROM public.episodes e
       WHERE e.id = ANY (v_wanted) AND e.work_id = p_work_id
