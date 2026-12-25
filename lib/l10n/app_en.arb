@@ -1599,6 +1599,73 @@
       }
     }
   },
+  "currentNone": "Shall we start?",
+  "@currentNone": {
+    "description": "Large title of a room with nothing in progress, above the button currentStart."
+  },
+  "currentStart": "Start {title}",
+  "@currentStart": {
+    "description": "Button of a room: starts the title that is offered.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "currentStarting": "Starting…",
+  "@currentStarting": {
+    "description": "Said while currentStart is sent."
+  },
+  "currentNotStarted": "Not started yet",
+  "@currentNotStarted": {
+    "description": "The title could not be started; next to Try again."
+  },
+  "currentFinished": "{title}, finished",
+  "@currentFinished": {
+    "description": "Large title of a room that has watched all of it.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "currentUpToDate": "Up to date",
+  "@currentUpToDate": {
+    "description": "Pill on the title in progress: everything out was watched, more may come."
+  },
+  "currentStop": "Stop this title",
+  "@currentStop": {
+    "description": "Button of the options of a title that was started."
+  },
+  "currentStopping": "Stopping…",
+  "@currentStopping": {
+    "description": "Said while currentStop is sent."
+  },
+  "currentStopped": "{title}: stopped",
+  "@currentStopped": {
+    "description": "Said once a title was stopped and has left the playlist.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "currentNotStopped": "Not stopped yet",
+  "@currentNotStopped": {
+    "description": "The title could not be stopped; next to Try again."
+  },
+  "playlistStart": "Start this title",
+  "@playlistStart": {
+    "description": "Button of the options of a title that waits."
+  },
+  "playlistUpToDate": "up to date",
+  "@playlistUpToDate": {
+    "description": "After playlistBy: the room has watched everything out so far."
+  },
+  "playlistWatched": "already watched",
+  "@playlistWatched": {
+    "description": "After playlistBy: the room has watched all of it."
+  },
   "playlistTitle": "Up next",
   "@playlistTitle": {
     "description": "Heading of the titles a room has still to watch, on the page of the room."

@@ -12,11 +12,12 @@ import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 import 'confirm_sheet.dart';
+import 'room_current.dart';
 import 'room_link.dart' show onTop;
 import 'room_provider.dart';
 
-/// What the room has still to watch, in order, and the way to propose a title
-/// (#38).
+/// What the room watches now (#40), then what it has still to watch, in order,
+/// and the way to propose a title (#38).
 class RoomPlaylist extends ConsumerStatefulWidget {
   const RoomPlaylist({
     super.key,
@@ -60,22 +61,30 @@ class _NoteFocus {
   }
 }
 
+/// What a person can do with a title.
+enum _Action { start, stop, withdraw }
+
 class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   final _heading = FocusNode(debugLabel: 'playlist');
+  final _current = FocusNode(debugLabel: 'current-title');
   final _noteFocus = _NoteFocus();
   final _errorFocus = _NoteFocus();
 
-  /// The entry being taken out, or null.
-  String? _leaving;
+  /// The entry being changed and how, or null.
+  ({String id, _Action action})? _working;
 
   bool _puttingBack = false;
   bool _reading = false;
   bool _busy = false;
   _Note? _note;
 
+  /// Whether [_note] is about the title in progress: it is then under it.
+  bool _noteOnTop = false;
+
   @override
   void dispose() {
     _heading.dispose();
+    _current.dispose();
     _noteFocus.dispose();
     _errorFocus.dispose();
     super.dispose();
@@ -83,38 +92,34 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
 
   AppLocalizations get _labels => AppLocalizations.of(context);
 
-  List<PlaylistEntry>? get _entries =>
-      ref.read(playlistProvider(widget.roomId)).value?.entries;
+  RoomTitles? get _titles => ref.read(playlistProvider(widget.roomId)).value;
 
-  String _title(PlaylistEntry entry) =>
-      ref
-          .read(playlistProvider(widget.roomId))
-          .value
-          ?.titles[entry.workId]
-          ?.shown(Localizations.localeOf(context).languageCode) ??
+  List<PlaylistEntry>? get _entries => _titles?.entries;
+
+  String _title(String workId) =>
+      _titles?.titles[workId]?.shown(
+        Localizations.localeOf(context).languageCode,
+      ) ??
       _labels.titleUnknown;
 
-  Future<void> _options(PlaylistEntry entry) async {
-    if (_busy) return;
+  /// Offers the [actions], with their words, and says which one was chosen.
+  Future<_Action?> _choose(String title, Map<_Action, String> actions) async {
+    if (_busy) return null;
     _busy = true;
-    final title = _title(entry);
-    final sure = await showTiedSheet<bool>(
+    final chosen = await showTiedSheet<_Action>(
       context,
       Builder(
         builder: (context) => ChoiceSheet(
           title: title,
           children: [
-            TiedFocusRing(
-              child: OutlinedButton(
-                key: const ValueKey('playlist-withdraw'),
-                onPressed: () => Navigator.of(context).pop(true),
-                child: Text(
-                  entry.mine
-                      ? _labels.playlistWithdrawMine
-                      : _labels.playlistWithdrawOther,
+            for (final MapEntry(key: action, value: words) in actions.entries)
+              TiedFocusRing(
+                child: OutlinedButton(
+                  key: ValueKey('playlist-${action.name}'),
+                  onPressed: () => Navigator.of(context).pop(action),
+                  child: Text(words),
                 ),
               ),
-            ),
             TiedFocusRing(
               child: OutlinedButton(
                 autofocus: true,
@@ -127,11 +132,97 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
       ),
     );
     _busy = false;
-    if ((sure ?? false) && mounted) await _withdraw(entry, title);
+    return mounted ? chosen : null;
+  }
+
+  /// What can be done with a title that waits. The one that is offered has its
+  /// own button to start.
+  Map<_Action, String> _actions(PlaylistEntry entry) => {
+    if (_titles case final titles?
+        when titles.startable(entry) && titles.next?.id != entry.id)
+      _Action.start: _labels.playlistStart,
+    if (entry.canStop) _Action.stop: _labels.currentStop,
+    if (entry.canWithdraw)
+      _Action.withdraw: entry.mine
+          ? _labels.playlistWithdrawMine
+          : _labels.playlistWithdrawOther,
+  };
+
+  Future<void> _options(PlaylistEntry entry) async {
+    final title = _title(entry.workId);
+    switch (await _choose(title, _actions(entry))) {
+      case _Action.start:
+        await _start(entry);
+      case _Action.stop:
+        await _stop(entry.id, title, inProgress: false);
+      case _Action.withdraw:
+        await _withdraw(entry, title);
+      case null:
+    }
+  }
+
+  Future<void> _currentOptions(CurrentTitle current) async {
+    final title = _title(current.workId);
+    final chosen = await _choose(title, {_Action.stop: _labels.currentStop});
+    if (chosen != null) await _stop(current.id, title, inProgress: true);
+  }
+
+  Future<void> _start(PlaylistEntry entry) => _change(
+    start: () => _working = (id: entry.id, action: _Action.start),
+    send: (playlists) => playlists.start(widget.roomId, entry.id),
+    onTop: true,
+    then: _current,
+    after: (error) {
+      if (error is PlaylistRefused) return _refused;
+      // After a lost answer, the page tells whether it has started.
+      final started = _titles?.current?.id == entry.id;
+      if (error != null && !started) {
+        return _failed(_labels.currentNotStarted, error, () => _start(entry));
+      }
+      if (started) _say(_title(entry.workId));
+      return null;
+    },
+  );
+
+  Future<void> _stop(String id, String title, {required bool inProgress}) {
+    var done = false;
+    return _change(
+      start: () => _working = (id: id, action: _Action.stop),
+      send: (playlists) async => done = await playlists.stop(
+        widget.roomId,
+        id,
+        inProgress: inProgress,
+      ),
+      onTop: true,
+      then: _heading,
+      after: (error) {
+        if (error is PlaylistRefused) return _refused;
+        final current = _titles?.current?.id == id;
+        final waits = _entries?.any((e) => e.id == id) ?? false;
+        if (error != null && (inProgress ? current : waits)) {
+          return _failed(
+            _labels.currentNotStopped,
+            error,
+            () => _stop(id, title, inProgress: inProgress),
+          );
+        }
+        if (!current && !waits) {
+          return (
+            text: _labels.currentStopped(title),
+            action: null,
+            onAction: null,
+            failed: false,
+          );
+        }
+        // Nothing was watched: it is back at the front of the list. Without an
+        // answer from the server that says so, someone else moved it.
+        return done || error != null ? null : _refused;
+      },
+    );
   }
 
   Future<void> _withdraw(PlaylistEntry entry, String title) => _change(
-    start: () => _leaving = entry.id,
+    start: () => _working = (id: entry.id, action: _Action.withdraw),
     send: (playlists) => playlists.withdraw(widget.roomId, entry.id),
     after: (error) {
       if (error is PlaylistRefused) return _refused;
@@ -188,16 +279,18 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
         }
         final room = ref.read(roomProvider(widget.roomId)).value?.room.name;
         if (room != null) {
-          SemanticsService.sendAnnouncement(
-            View.of(context),
-            _labels.playlistProposedIn(room),
-            Directionality.of(context),
-          ).ignore();
+          _say(_labels.playlistProposedIn(room));
         }
         return null;
       },
     );
   }
+
+  void _say(String text) => SemanticsService.sendAnnouncement(
+    View.of(context),
+    text,
+    Directionality.of(context),
+  ).ignore();
 
   _Note get _refused => (
     text: _labels.playlistNotPossible,
@@ -229,11 +322,14 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
       };
 
   /// Sends one change at a time, then reads the list again, also after a
-  /// failure: the server may have taken the change all the same.
+  /// failure: the server may have taken the change all the same. With nothing to
+  /// say, the focus goes to [then].
   Future<void> _change({
     required VoidCallback start,
     required Future<void> Function(PlaylistRepository playlists) send,
     required _Note? Function(Object? error) after,
+    bool onTop = false,
+    FocusNode? then,
   }) async {
     if (_busy) return;
     _busy = true;
@@ -251,11 +347,12 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     if (!mounted) return;
     _busy = false;
     setState(() {
-      _leaving = null;
+      _working = null;
       _puttingBack = false;
       _note = after(failure);
+      _noteOnTop = onTop;
     });
-    _focus();
+    _focus(then);
   }
 
   Future<void> _settled() async {
@@ -279,19 +376,21 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   }
 
   /// The button that was pressed is gone, or could not keep the focus.
-  void _focus() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (!mounted || !onTop(context)) return;
-    final node = switch ((_note, _loadError)) {
-      (final note?, _) => _noteFocus.of(note),
-      (_, final error?) => _errorFocus.of(error),
-      _ => _heading,
-    };
-    node.requestFocus();
-    // Under a long list, what happened may be off screen.
-    if (node.context case final line?) {
-      Scrollable.ensureVisible(line, alignment: 0.5).ignore();
-    }
-  });
+  void _focus([FocusNode? then]) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !onTop(context)) return;
+        final node = switch ((_note, _loadError)) {
+          (final note?, _) => _noteFocus.of(note),
+          (_, final error?) => _errorFocus.of(error),
+          // One of the two headings may not be on the page.
+          _ => [?then, _heading, _current].firstWhere((n) => n.parent != null),
+        };
+        node.requestFocus();
+        // Under a long list, what happened may be off screen.
+        if (node.context case final line?) {
+          Scrollable.ensureVisible(line, alignment: 0.5).ignore();
+        }
+      });
 
   /// Said too when a change went through but the list on screen is the old one.
   _Note? get _loadError {
@@ -315,7 +414,20 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     });
     final state = ref.watch(list);
     final entries = state.value?.entries;
-    final idle = _leaving == null && !_puttingBack && !_reading;
+    final titles = state.value;
+    final current = titles?.current;
+    final next = titles?.next;
+    final idle = _working == null && !_puttingBack && !_reading;
+    final empty = entries?.isEmpty ?? false;
+    final note = switch (_note) {
+      final note? => _NoteCard(
+        note: note,
+        focus: _noteFocus,
+        enabled: idle,
+        working: _puttingBack ? labels.playlistSending : null,
+      ),
+      null => null,
+    };
     final propose = Text(labels.playlistPropose);
     const proposeKey = ValueKey('playlist-propose');
     return Padding(
@@ -324,25 +436,43 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TiedSpacing.md,
         children: [
-          TiedFocusRing(
-            child: Focus(
-              focusNode: _heading,
-              skipTraversal: true,
-              child: Semantics(
-                header: true,
-                child: Text(
-                  (entries?.isEmpty ?? false
+          if (current != null || next != null)
+            RoomCurrent(
+              current: current,
+              title: current == null ? '' : _title(current.workId),
+              next: next == null ? null : _title(next.workId),
+              focus: _current,
+              starting: next != null && _working?.id == next.id,
+              stopping: current != null && _working?.id == current.id,
+              onStart: idle && next != null ? () => _start(next) : null,
+              onOptions: idle && current != null
+                  ? () => _currentOptions(current)
+                  : null,
+            ),
+          if (_noteOnTop) ?note,
+          if (!empty || current == null)
+            Padding(
+              padding: EdgeInsets.only(
+                top: current != null || next != null ? TiedSpacing.md : 0,
+              ),
+              child: TiedFocusRing(
+                child: Focus(
+                  focusNode: _heading,
+                  skipTraversal: true,
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      (empty ? labels.playlistEmpty : labels.playlistTitle)
+                          .toUpperCase(),
+                      semanticsLabel: empty
                           ? labels.playlistEmpty
-                          : labels.playlistTitle)
-                      .toUpperCase(),
-                  semanticsLabel: entries?.isEmpty ?? false
-                      ? labels.playlistEmpty
-                      : labels.playlistTitle,
-                  style: theme.textTheme.titleLarge,
+                          : labels.playlistTitle,
+                      style: theme.textTheme.titleLarge,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
           if (entries == null && !state.hasError) const LoadingSkeleton.rows(),
           if (entries != null && entries.isNotEmpty)
             Column(
@@ -353,13 +483,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                   _row(theme, index + 1, entry),
               ],
             ),
-          if (_note case final note?)
-            _NoteCard(
-              note: note,
-              focus: _noteFocus,
-              enabled: idle,
-              working: _puttingBack ? labels.playlistSending : null,
-            ),
+          if (!_noteOnTop) ?note,
           if (_loadError case final error?)
             _NoteCard(
               note: error,
@@ -370,7 +494,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
           SizedBox(
             width: double.infinity,
             child: TiedFocusRing(
-              child: widget.proposeFirst
+              child: widget.proposeFirst && next == null
                   ? FilledButton(
                       key: proposeKey,
                       style: bigButtonStyle(theme),
@@ -394,7 +518,15 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: palette.onSurfaceMuted,
     );
-    final title = _title(entry);
+    final title = _title(entry.workId);
+    final by = entry.mine
+        ? _labels.playlistByYou
+        : _labels.playlistBy(entry.proposerName);
+    final why = switch (entry.state) {
+      TitleState.upToDate => _labels.playlistUpToDate,
+      TitleState.finished => _labels.playlistWatched,
+      TitleState.toWatch || TitleState.unknown => null,
+    };
     return CustomPaint(
       key: ValueKey(entry.id),
       painter: _RibbonPainter(palette.surface),
@@ -428,19 +560,20 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(title, style: theme.textTheme.titleMedium),
-                            if (_leaving == entry.id)
+                            if (_working case (:final id, :final action)
+                                when id == entry.id)
                               Semantics(
                                 liveRegion: true,
-                                child: Text(
-                                  _labels.playlistWithdrawing,
-                                  style: muted,
-                                ),
+                                child: Text(switch (action) {
+                                  _Action.start => _labels.currentStarting,
+                                  _Action.stop => _labels.currentStopping,
+                                  _Action.withdraw =>
+                                    _labels.playlistWithdrawing,
+                                }, style: muted),
                               )
                             else
                               Text(
-                                entry.mine
-                                    ? _labels.playlistByYou
-                                    : _labels.playlistBy(entry.proposerName),
+                                why == null ? by : '$by · $why',
                                 style: muted,
                               ),
                           ],
@@ -450,7 +583,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                   ),
                 ),
               ),
-              if (entry.canWithdraw)
+              if (_actions(entry).isNotEmpty)
                 TiedFocusRing(
                   child: IconButton(
                     key: ValueKey('playlist-options-${entry.workId}'),
@@ -458,7 +591,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                       width: 48,
                       height: 48,
                     ),
-                    onPressed: _leaving == null && !_puttingBack
+                    onPressed: _working == null && !_puttingBack
                         ? () => _options(entry)
                         : null,
                     icon: Icon(
