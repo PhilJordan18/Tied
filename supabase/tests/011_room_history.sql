@@ -6,7 +6,7 @@ BEGIN;
 SELECT plan(24);
 
 -- Lina created room A; Noah, Phil and another Noah are members. Omar created room B.
--- Zoe is in no room. Ann signed in anonymously, and is a member of room A on purpose.
+-- Lina is a member there too. Zoe is in no room. Ann signed in anonymously, and is a member of room A on purpose.
 INSERT INTO auth.users (id, email, raw_user_meta_data)
 SELECT ('00000000-0000-4000-8000-0000000000' || who)::uuid, CASE WHEN who <> 'c6' THEN who || '-history@example.test' END, jsonb_build_object('display_name', name)
 FROM (VALUES ('c1', 'Lina'), ('c2', 'Noah'), ('c3', 'Phil'), ('c4', 'Zoe'), ('c5', 'Omar'), ('c6', 'Ann'), ('c7', 'Noah')) p(who, name);
@@ -54,6 +54,8 @@ FROM (VALUES
   ('c1', 'c1', 'creator', 'Lina'), ('c2', 'c1', 'member', 'Noah'), ('c3', 'c1', 'member', 'Phil'),
   ('c7', 'c1', 'member', 'Noah'), ('c6', 'c1', 'member', 'Ann'), ('c5', 'c2', 'creator', 'Omar')
 ) m(who, room, role, name);
+INSERT INTO public.memberships (room_id, member_id, display_name_snapshot)
+VALUES ('40000000-0000-4000-8000-0000000000c2', '00000000-0000-4000-8000-0000000000c1', 'Lina');
 
 INSERT INTO public.works (id, kind, title) VALUES
   ('10000000-0000-4000-8000-0000000000c1', 'series', 'Series'),
@@ -115,7 +117,7 @@ SELECT is(
   'the session, its viewing and its date are the stored ones'
 );
 
--- Phil watches 6 and 7 for this room, and 8 for himself.
+-- Phil watches 6 and 7 for this room, and 10 for himself.
 SELECT pg_temp.history('c1') AS before \gset
 SELECT pg_temp.as_('c3', 'SELECT public.record_solo_viewing(%L, %L::uuid[], %L, %L)', '10000000-0000-4000-8000-0000000000c1', '{20000000-0000-4000-8000-00000000c106,20000000-0000-4000-8000-00000000c107}', 'solo-1', :'cycle') AS solo1 \gset
 SELECT pg_temp.as_('c3', 'SELECT public.record_solo_viewing(%L, %L::uuid[], %L)', '10000000-0000-4000-8000-0000000000c1', '{20000000-0000-4000-8000-00000000c110}', 'solo-2') AS solo2 \gset
@@ -146,7 +148,7 @@ SELECT pg_temp.confirm('c3', 'c2', NULL, 'h4', '1', 'c1 d3', '1') AS s4 \gset
 SELECT is(pg_temp.short(pg_temp.history('c3')), 'c2/1: 1, Lina + me | c1/1: 10, Noah Noé | c1/1: 6 7 8 9, Lina Noah | c1/1: 1 2 3 4 5, Lina Noah + me',
   'back under a new admission, Phil is recognised under both, and not listed among the others; a film is episode 1');
 
--- As the erasure of #175 leaves them: two people under one wording.
+-- As an erasure (#67) leaves them: two people under one wording.
 UPDATE public.watch_session_attendees SET display_name_snapshot = 'Former member'
 WHERE session_id = :'s3';
 SELECT is(pg_temp.history('c1') -> 1 -> 'other_attendee_names', '["Former member", "Former member"]', 'two people under one wording stay two');
@@ -165,7 +167,7 @@ SELECT pg_temp.confirm('c5', 'c2', NULL, 'b1', '1', 'c5', '1', 'c2') AS other_ro
 SELECT is(
   ARRAY[pg_temp.history('c4'), pg_temp.history('c5'), pg_temp.history('c1', NULL, 'ff'), pg_temp.history('c1', :'other_room'), pg_temp.history('c1', '99999999-0000-4000-8000-000000000000')],
   array_fill(pg_temp.err('42501', 'room_unavailable'), ARRAY[5]),
-  'outsider, creator of another room, unknown room, a session of another room and an unknown session get one answer'
+  'outsider, creator of another room, unknown room, a session of another of her rooms and an unknown session get one answer'
 );
 SELECT is(
   ARRAY[pg_temp.history('c6') ->> 'message', pg_temp.run_as(NULL, 'SELECT * FROM public.list_room_sessions(NULL, NULL)') ->> 'message'],
