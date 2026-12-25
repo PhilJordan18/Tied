@@ -65,6 +65,24 @@ GoRouter createAppRouter({
     return scoped(id == null ? notFound(context) : page(id));
   }
 
+  Widget privacyPage(BuildContext context, GoRouterState state) {
+    String wayOut() => privacyWayOut(
+      state.uri,
+      signedIn: session.currentMemberId != null,
+      name: name.state,
+    );
+    return scoped(
+      ListenableBuilder(
+        listenable: Listenable.merge([session, name]),
+        builder: (context, _) => PrivacyPage(
+          wayOut: wayOut(),
+          // Read again: a missing name may be known since, unsaid (#15).
+          onBack: () => context.go(wayOut()),
+        ),
+      ),
+    );
+  }
+
   void signOut(BuildContext context) =>
       ProviderScope.containerOf(context).read(authClientProvider).signOut();
 
@@ -85,29 +103,12 @@ GoRouter createAppRouter({
       GoRoute(
         path: AppPaths.signIn,
         builder: (context, state) => SignInPage(
-          onPrivacy: () => context.go(AppPaths.privacyFrom(fromOf(state.uri))),
+          onPrivacy: () =>
+              context.go(AppPaths.signInPrivacyFrom(fromOf(state.uri))),
         ),
+        routes: [GoRoute(path: AppPaths.privacySegment, builder: privacyPage)],
       ),
-      GoRoute(
-        path: AppPaths.privacy,
-        builder: (context, state) {
-          String wayOut() => privacyWayOut(
-            state.uri,
-            signedIn: session.currentMemberId != null,
-            name: name.state,
-          );
-          return scoped(
-            ListenableBuilder(
-              listenable: Listenable.merge([session, name]),
-              builder: (context, _) => PrivacyPage(
-                wayOut: wayOut(),
-                // Read again: a missing name may be known since, unsaid (#15).
-                onBack: () => context.go(wayOut()),
-              ),
-            ),
-          );
-        },
-      ),
+      GoRoute(path: AppPaths.privacy, builder: privacyPage),
       GoRoute(path: AppPaths.name, builder: (_, _) => const NamePage()),
       GoRoute(
         path: AppPaths.invite,
@@ -314,7 +315,7 @@ GoRouter createAppRouter({
                     onName: () => context.go(AppPaths.rename),
                     onAppearance: () => context.go(AppPaths.appearance),
                     onLanguage: () => context.go(AppPaths.language),
-                    onPrivacy: () => context.go(AppPaths.privacy),
+                    onPrivacy: () => context.go(AppPaths.profilePrivacy),
                   ),
                 ),
                 routes: [
@@ -350,6 +351,11 @@ GoRouter createAppRouter({
                       ),
                     ),
                   ),
+                  GoRoute(
+                    path: AppPaths.privacySegment,
+                    parentNavigatorKey: root,
+                    builder: privacyPage,
+                  ),
                 ],
               ),
             ],
@@ -379,6 +385,8 @@ String pageName(AppLocalizations labels, String path) =>
       AppLinkKind.invitation => labels.linkInviteHeading,
       AppLinkKind.signIn => labels.signInTitle,
       AppLinkKind.name => labels.nameTitle,
-      AppLinkKind.privacy => labels.privacyTitle,
+      AppLinkKind.privacy ||
+      AppLinkKind.signInPrivacy ||
+      AppLinkKind.profilePrivacy => labels.privacyTitle,
       null => labels.shellNotFoundTitle,
     };

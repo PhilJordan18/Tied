@@ -21,6 +21,8 @@ enum AppLinkKind {
   signIn,
   name,
   privacy,
+  signInPrivacy,
+  profilePrivacy,
 }
 
 /// A location the app knows, with the identifier it carries, if any.
@@ -59,8 +61,10 @@ AppLink? parseAppLink(Uri uri) {
     ['me', AppPaths.appearanceSegment] => page(AppLinkKind.appearance),
     ['me', AppPaths.languageSegment] => page(AppLinkKind.language),
     ['me', AppPaths.nameSegment] => page(AppLinkKind.rename),
+    ['me', AppPaths.privacySegment] => page(AppLinkKind.profilePrivacy),
     ['invite'] => identified(AppLinkKind.invitation, uri.fragment),
     ['sign-in'] => page(AppLinkKind.signIn),
+    ['sign-in', AppPaths.privacySegment] => page(AppLinkKind.signInPrivacy),
     ['name'] => page(AppLinkKind.name),
     ['privacy'] => page(AppLinkKind.privacy),
     _ => null,
@@ -82,7 +86,9 @@ String? safeFrom(String? from, {String token = ''}) {
   if (link == null ||
       link.kind == AppLinkKind.signIn ||
       link.kind == AppLinkKind.name ||
-      link.kind == AppLinkKind.privacy) {
+      link.kind == AppLinkKind.privacy ||
+      link.kind == AppLinkKind.signInPrivacy ||
+      link.kind == AppLinkKind.profilePrivacy) {
     return null;
   }
   return _locationOf(link, uri);
@@ -92,7 +98,7 @@ String? safeFrom(String? from, {String token = ''}) {
 String fromOf(Uri uri) =>
     safeFrom(uri.queryParameters['from'], token: uri.fragment) ?? AppPaths.home;
 
-/// Where the privacy page at [uri] leads back to: the page the person comes
+/// Where the privacy page at [uri], one of its three addresses, leads back to: the page the person comes
 /// from, still on its way to what they asked for, or the profile.
 String privacyWayOut(
   Uri uri, {
@@ -152,6 +158,15 @@ String? appRedirect(
   if (link == null) return null;
   // Public, and read before there is an account or a name.
   if (link.kind == AppLinkKind.privacy) return null;
+  // On top of a page this person cannot see: the public one instead.
+  if (link.kind == AppLinkKind.profilePrivacy) {
+    return signedIn && name != NameState.absent ? null : AppPaths.privacy;
+  }
+  if (link.kind == AppLinkKind.signInPrivacy) {
+    return signedIn && name != NameState.awaited
+        ? AppPaths.privacyFrom(fromOf(uri))
+        : null;
+  }
   String from() => fromOf(uri);
   if (link.kind == AppLinkKind.signIn) {
     return signedIn && name != NameState.awaited ? from() : null;

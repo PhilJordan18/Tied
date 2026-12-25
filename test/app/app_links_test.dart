@@ -22,6 +22,9 @@ void main() {
       expect(parse('/me/name')?.kind, AppLinkKind.rename);
       expect(parse('/sign-in')?.kind, AppLinkKind.signIn);
       expect(parse('/name')?.kind, AppLinkKind.name);
+      expect(parse('/privacy')?.kind, AppLinkKind.privacy);
+      expect(parse('/sign-in/privacy')?.kind, AppLinkKind.signInPrivacy);
+      expect(parse('/me/privacy')?.kind, AppLinkKind.profilePrivacy);
     });
 
     test('room, title and invitation carry their identifier', () {
