@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/auth/sign_in_screen.dart';
@@ -167,10 +168,16 @@ class _StandalonePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Title(
-      title: AppLocalizations.of(context).pageTitle(name),
-      color: Theme.of(context).colorScheme.surface,
-      child: Scaffold(body: safeArea ? SafeArea(child: child) : child),
-    );
+    // A page that is leaving, or under another, keeps its name to itself
+    // (#192): [Title] would say it last.
+    if (ModalRoute.isCurrentOf(context) ?? true) {
+      SystemChrome.setApplicationSwitcherDescription(
+        ApplicationSwitcherDescription(
+          label: AppLocalizations.of(context).pageTitle(name),
+          primaryColor: Theme.of(context).colorScheme.surface.toARGB32(),
+        ),
+      ).ignore();
+    }
+    return Scaffold(body: safeArea ? SafeArea(child: child) : child);
   }
 }

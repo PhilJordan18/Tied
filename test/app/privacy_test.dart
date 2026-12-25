@@ -219,6 +219,40 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
 
+  for (final (at, open) in [
+    ('/sign-in', _link),
+    ('/me', _row),
+    ('/rooms', find.byKey(const ValueKey('rooms-create'))),
+  ]) {
+    testWidgets('the browser tab has the name of $at again after the page on '
+        'top of it', (tester) async {
+      String? tab;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'SystemChrome.setApplicationSwitcherDescription') {
+          tab = (call.arguments as Map)['label'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await pumpApp(
+        tester,
+        language: AppLanguage.fr,
+        location: at,
+        session: MemorySessionGate(at == '/sign-in' ? null : Fx.phil),
+      );
+      final before = tab;
+      expect(before, isNotNull);
+      await _tap(tester, open);
+      expect(tab, isNot(before));
+      await _tap(tester, find.byType(BackLink));
+      expect(location(tester), startsWith(at));
+      expect(tab, before);
+    });
+  }
+
   testWidgets('the page below is not read, and the focus returns to the link', (
     tester,
   ) async {
