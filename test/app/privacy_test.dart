@@ -379,6 +379,19 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
 
+  test('Your data names TMDB for posters, in French and English (#204)', () {
+    for (final language in AppLanguage.values) {
+      final labels = l10nOf(language);
+      expect(labels.privacyIpAddress, contains('TMDB'));
+      expect(labels.privacyServicePosters, isNotEmpty);
+    }
+    expect(
+      l10nOf(AppLanguage.fr).privacyIpAddress,
+      'Supabase, Railway, Google Fonts et TMDB reçoivent l’adresse IP de ton '
+      'appareil. TMDB sait aussi quelle affiche est demandée.',
+    );
+  });
+
   for (final language in AppLanguage.values) {
     testWidgets('the whole approved text, with no address (${language.name})', (
       tester,
@@ -394,6 +407,7 @@ void main() {
         labels.privacyServiceEmail,
         labels.privacyServiceSite,
         labels.privacyServiceTitles,
+        labels.privacyServicePosters,
         labels.privacyServiceFonts,
         labels.privacyIpAddress,
         labels.privacyCopies,
