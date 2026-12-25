@@ -128,6 +128,28 @@ void main() {
     expect(tester.getSize(_rowPosters.first), const Size(38, 57));
   });
 
+  testWidgets('without a pill, the options beside the poster keep their '
+      'whole 48 px target, and the pill would start under them', (
+    tester,
+  ) async {
+    final playlists = _room(
+      resume: 1,
+      names: {
+        'z': const WorkTitles(title: 'Supercalifragilisticexpialidocious'),
+      },
+    );
+    await _open(tester, playlists);
+    final options = find.byKey(const ValueKey('current-options'));
+    final box = tester.getRect(options);
+    expect(box.size, const Size(48, 48));
+    // A tap at the bottom edge still lands on the button.
+    final hit = tester.hitTestOnBinding(box.bottomCenter - const Offset(0, 2));
+    expect(
+      hit.path.any((entry) => entry.target == tester.renderObject(options)),
+      isTrue,
+    );
+  });
+
   testWidgets('from the rail layout the poster is 180 × 270', (tester) async {
     await _open(tester, _room(), size: const Size(1280, 900));
     expect(tester.getSize(_hero), const Size(180, 270));

@@ -94,7 +94,11 @@ class RoomCurrent extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: TiedSpacing.md,
             children: [
-              Padding(
+              // As tall as the options, so their whole target and focus ring
+              // stay inside, and the pill starts under them.
+              Container(
+                constraints: BoxConstraints(minHeight: optionsBeside ? 48 : 0),
+                alignment: optionsBeside ? AlignmentDirectional.topStart : null,
                 padding: EdgeInsets.only(right: optionsBeside ? 48 : 0),
                 child: _Poster(
                   current == null
