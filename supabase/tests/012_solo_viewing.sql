@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(34);
+SELECT plan(35);
 
 -- Lina created room A; Phil and Noah are members. Zoe is in no room. Ann signed in
 -- anonymously, and is a member of room A on purpose.
@@ -135,6 +135,20 @@ SELECT is(
 SELECT is(pg_temp.written(), :'before', 'none of these wrote anything');
 SELECT is(pg_temp.short(pg_temp.alone('e4', repeat('k', 200), '1')), '1 2 3 4 5 6 99 | - | new', '200 characters are accepted');
 SELECT is(pg_temp.short(pg_temp.alone('e2', 'z1', '9')), '9 | 9 | new', 'someone else can use the same key, for a viewing of their own');
+
+-- As the migration copies a recording made before it, when a key had no limit.
+WITH v AS (
+  INSERT INTO public.viewings (kind, member_id, work_id)
+  VALUES ('solo', '00000000-0000-4000-8000-0000000000e2', '10000000-0000-4000-8000-0000000000e2')
+  RETURNING id, member_id, work_id
+), c AS (
+  INSERT INTO public.solo_recordings (member_id, request_key, request_payload_hash, viewing_id, work_id, added_episode_ids)
+  SELECT member_id, repeat('o', 300), public.canonical_uuid_array_hash(work_id::text || ':', '{20000000-0000-4000-8000-00000000e201}'), id, work_id, '{20000000-0000-4000-8000-00000000e201}' FROM v
+)
+SELECT id AS old_viewing FROM v \gset
+INSERT INTO public.viewing_episode_coverage (viewing_id, work_id, episode_id, source)
+VALUES (:'old_viewing', '10000000-0000-4000-8000-0000000000e2', '20000000-0000-4000-8000-00000000e201', 'solo');
+SELECT is(pg_temp.short(pg_temp.alone('e2', repeat('o', 300), '1', NULL, 'e2')), '1 | 1 | known', 'a longer key recorded before the limit still answers');
 
 -- ---------------------------------------------------------------------------
 -- 3. Beside a room: S6 and S7 of #1
