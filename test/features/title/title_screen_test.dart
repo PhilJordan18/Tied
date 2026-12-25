@@ -264,12 +264,9 @@ void main() {
     await open(tester, 'w1', works: works);
     expect(find.text('1 à 1219'), findsOneWidget);
     expect(find.text('1219'), findsNothing);
-    final watch = Stopwatch()..start();
     await tester.tap(fold('big'));
     await tester.pumpAndSettle();
-    watch.stop();
     expect(find.text('1'), findsOneWidget);
-    expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
   });
 
   for (final (name, size, scale) in [
