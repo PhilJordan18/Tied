@@ -194,6 +194,10 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
   /// again, since the session may be saved even when the answer was lost.
   var _sent = false;
 
+  /// Set by "already noted": the first new setup read after it restarts the
+  /// choice, once; later reads keep it.
+  var _restartOnRead = false;
+
   /// A failure that trying again cannot solve: removed, or signed out.
   DataFailure? _lost;
 
@@ -257,7 +261,8 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
     // Only after "already noted" does a new read restart the choice: with
     // #40 any read of the list builds a new setup, which must neither undo
     // what someone is choosing nor what a lost answer may have saved.
-    if (widget.setup != old.setup && _notice == _Notice.alreadyNoted) {
+    if (widget.setup != old.setup && _restartOnRead) {
+      _restartOnRead = false;
       // Read again after someone else confirmed: start from where the room
       // is now. The key stays, since nothing was written with it.
       _selection = SessionSelection.start(
@@ -462,6 +467,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
     };
     switch (notice) {
       case _Notice.alreadyNoted:
+        _restartOnRead = true;
         ref
           ..invalidate(titleInProgressProvider(roomId))
           ..invalidate(sessionSetupProvider(roomId));

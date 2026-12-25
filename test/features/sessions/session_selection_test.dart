@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/data/work_repository.dart';
+import 'package:tied/features/sessions/session_provider.dart';
 import 'package:tied/features/sessions/session_selection.dart';
 
 /// Two seasons of 25 episodes, numbered 1 to 50 across the work.
@@ -93,5 +94,27 @@ void main() {
     expect(s.mode, SelectionMode.single);
     expect(_ordinals(s.selected), [1]);
     expect(s.resumeAfter, isNull);
+  });
+
+  group('resumeToSend', () {
+    const episodes = [
+      WorkEpisode(id: 'a', ordinal: 3),
+      WorkEpisode(id: 'b', ordinal: 4),
+    ];
+    TitleInProgress title({String? cycle, int? resume}) => (
+      workId: 'w',
+      cycleId: cycle,
+      resumeOrdinal: resume,
+      state: TitleProgress.watching,
+    );
+    test('the resume point read', () {
+      expect(resumeToSend(title(cycle: 'c', resume: 4), episodes), 4);
+    });
+    test('no cycle yet: the first ordinal', () {
+      expect(resumeToSend(title(), episodes), 3);
+    });
+    test('a cycle without a resume point: 0', () {
+      expect(resumeToSend(title(cycle: 'c'), episodes), 0);
+    });
   });
 }

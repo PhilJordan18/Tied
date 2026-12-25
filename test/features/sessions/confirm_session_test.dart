@@ -437,6 +437,25 @@ void main() {
     expect(sessions.sent.last.ordinals, {6, 7, 8, 9});
   });
 
+  testWidgets('after "Déjà noté", only the first new read restarts the '
+      'choice; a later one keeps it', (tester) async {
+    final sessions = FakeSessions()
+      ..failures.add(const SessionRefused(SessionRefusal.progressChanged));
+    await _open(tester, sessions);
+    await _continue(tester);
+    sessions.resume = 8;
+    await _confirm(tester);
+    expect(_text(fr.sessionAlreadyNotedBody('8')), findsOneWidget);
+    await _press(tester, _cell(11));
+    await _continue(tester);
+    ProviderScope.containerOf(tester.element(find.byType(Scaffold).first))
+        .invalidate(sessionSetupProvider('r1'));
+    await tester.pumpAndSettle();
+    await _confirm(tester);
+    expect(sessions.sent.last.ordinals, {8, 9, 10, 11});
+    expect(sessions.sent.last.resume, 8);
+  });
+
   testWidgets('a title that is up to date has nothing to confirm', (
     tester,
   ) async {
