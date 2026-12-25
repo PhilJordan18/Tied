@@ -123,7 +123,7 @@ for launch in 1 2 3; do
     || failed "launch $launch"
   # An exit code of 0 is not enough: the output has to say that the launch ended.
   grep -q "First evening: launch $launch passed" "$log" || failed "launch $launch"
-  grep -o 'First evening: .*' "$log" | sort -u
+  grep -o 'First evening: .*' "$log"
   # The next launch must be a new process: only the device storage may stay.
   if [ "$target" = ios ]; then
     app=$(xcrun simctl spawn "$simulator" launchctl list | awk -v id="UIKitApplication:$app_id" 'index($3, id) { print $1 }')
