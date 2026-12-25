@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/screens/placeholder_screen.dart' show PageHeading;
+import '../../components/poster.dart' show posterFileOf;
 import '../../components/state_views.dart';
 import '../../components/title_row.dart';
 import '../../data/catalog_repository.dart' show TitleKind;
@@ -407,6 +408,7 @@ class _ResultRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: TiedSpacing.sm),
             child: TitleRow(
               title: result.title,
+              posterFile: posterFileOf(result.posterUrl),
               detail: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

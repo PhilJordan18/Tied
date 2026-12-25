@@ -84,6 +84,7 @@ void main() {
           'title_fr': null,
           'original_title': '86―エイティシックス―',
           'first_date': '2021-04-11',
+          'poster_path': '/86.jpg',
         },
       ]),
       'segments': (_) =>
@@ -95,6 +96,7 @@ void main() {
     expect(work.kind, TitleKind.series);
     expect(work.titles.shown('fr'), '86 EIGHTY-SIX');
     expect(work.year, 2021);
+    expect(work.posterPath, '/86.jpg');
     expect(
       [for (final s in work.segments) (s.seasonNumber, s.partNumber)],
       [(0, null), (1, 1), (1, 2)],
@@ -113,7 +115,7 @@ void main() {
         request.url.pathSegments.last: request.url.queryParameters['select'],
     };
     expect(asked, {
-      'works': 'id,kind,title,title_fr,original_title,first_date',
+      'works': 'id,kind,title,title_fr,original_title,first_date,poster_path',
       'segments': 'id,season_number,part_number',
       'episodes': 'segment_id',
       'editorial_relations': 'from_work_id,to_work_id,relation_type',

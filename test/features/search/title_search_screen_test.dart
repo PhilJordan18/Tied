@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tied/components/poster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/data/catalog_repository.dart';
 import 'package:tied/data/data_errors.dart';
@@ -78,6 +79,8 @@ const _live = TitleSearchResult(
   animation: false,
 );
 
+final _posterUrl = Uri.parse('https://image.tmdb.org/t/p/w342/pancreas.jpg');
+
 final fr = l10nOf(AppLanguage.fr);
 final _field = find.byKey(const ValueKey('search-field'));
 const _pause = Duration(milliseconds: 350);
@@ -124,6 +127,28 @@ void main() {
     expect(heading(tester), fr.searchTitle);
     expect(find.text(fr.searchHint), findsOneWidget);
     expect(find.byType(TmdbNotice), findsNothing);
+  });
+
+  testWidgets('a result shows its poster from image.tmdb.org, and one '
+      'without a poster its tile (#204)', (tester) async {
+    await open(tester);
+    await search(tester, 'pancreas');
+    source.answer(0, [
+      TitleSearchResult(
+        key: 'opaque-key-1',
+        title: 'Je veux manger ton pancréas',
+        originalTitle: 'Kimi no suizō o tabetai',
+        kind: TitleKind.film,
+        year: 2018,
+        animation: true,
+        posterUrl: _posterUrl,
+      ),
+      _live,
+    ]);
+    await tester.pumpAndSettle();
+    final posters = tester.widgetList<Poster>(find.byType(Poster)).toList();
+    expect([for (final p in posters) p.file], ['/pancreas.jpg', null]);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('animated works first, the others under "Hors animation", '

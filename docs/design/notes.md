@@ -327,8 +327,8 @@ Canvas board `HF-Composants` — « L2 · Composants ».
 
 ![6 · Ligne de titre · Title row](screens/components-6.png)
 
-- **Anatomy.** Optional rank, poster 38 × 52, title, one muted line (who proposed it, or its status), then one trailing element: handle, state tag or rating.
-- **States.** In progress (accent outline plus tag), queued, frozen (lock in place of the handle), finished, dropped, missing poster (initials on a neutral tile).
+- **Anatomy.** Optional rank, poster 38 × 57 (2:3), title, one muted line (who proposed it, or its status), then one trailing element: handle, state tag or rating.
+- **States.** In progress (accent outline plus tag), queued, frozen (lock in place of the handle), finished, dropped. Poster: the neutral tile with the initial while it loads, when there is none, when it fails and offline; the image fades in over it once (150 ms, none when already in memory or with reduced animations) (#204).
 - **Rules.** Titles wrap to two lines and are never cut. A room rating always says how many members rated ("2 sur 3"). In an archive the trailing actions are removed, not disabled.
 
 ### 7. Tuile affiche et héros · Poster tile and hero
@@ -336,7 +336,7 @@ Canvas board `HF-Composants` — « L2 · Composants ».
 ![7 · Tuile affiche et héros · Poster tile and hero](screens/components-7.png)
 
 - **Anatomy.** Poster 2:3, one badge at most (top left), title and one context line under the image, outside it.
-- **States.** Loaded, missing poster (initials on a neutral tile), loading (skeleton of the same size, no layout shift).
+- **States.** Loaded; the tile is the loading state, and stays when there is no poster, when it fails and offline, with no skeleton and no layout shift. The image fades in once (150 ms, none when already in memory or with reduced animations), cropped to 2:3, never stretched (#204).
 - **Hero.** The poster fills the block; the plate carries room name, title, both markers and at most two buttons. The plate takes the mode's background, so text contrast never depends on the image.
 - **Simulated.** Flat colour tiles stand in for real posters until the catalogue source is decided (#29).
 
