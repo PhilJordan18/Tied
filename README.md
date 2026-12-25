@@ -104,7 +104,8 @@ error and a room shows no title.
 A web build meant for other people is made only by
 `python3 tool/ci/web_publication.py config/supabase.<name>.json`, which refuses
 fixtures, a local address, and the Supabase and TMDB keys that must stay secret. It publishes nothing: see
-[docs/web-hosting.md](docs/web-hosting.md).
+[docs/web-hosting.md](docs/web-hosting.md). For the phone apps, see
+[docs/distribution.md](docs/distribution.md).
 
 `TIED_PUBLIC_ADDRESS` is where people open Tied in a browser, for example
 `https://tied.example`: the start of an invitation link made on a phone.
