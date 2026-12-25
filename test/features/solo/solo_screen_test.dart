@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -454,6 +455,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(cell(1), findsNothing);
   });
+
+  for (final (size, scale, written) in const [
+    (Size(390, 844), 1.0, true),
+    (Size(320, 640), 2.0, false),
+    (Size(320, 568), 2.0, false),
+    (Size(844, 390), 1.0, false),
+  ]) {
+    testWidgets('$size ×$scale: the ribbon stays clear of the way back', (
+      tester,
+    ) async {
+      await open(tester, FakeSolo(), size: size, textScale: scale);
+      final knot = tester.getRect(find.byType(TiedKnot));
+      final widget = tester.widget<TiedKnot>(find.byType(TiedKnot));
+      final height = knot.height - widget.topInset;
+      final unit = min(knot.width / 720, height / 800);
+      // The top edge of the ribbon on the board of the knot: 400 - 96 / 2.
+      final ribbon =
+          knot.top + widget.topInset + height * 590 / 900 - (590 - 352) * unit;
+      expect(
+        ribbon - tester.getRect(find.text('‹ Show')).bottom,
+        greaterThanOrEqualTo(4),
+      );
+      expect(widget.pose.value.word, written ? '1' : isNull);
+    });
+  }
 
   testWidgets('small screen, large text: the outcome is in view', (
     tester,

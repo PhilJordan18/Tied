@@ -357,7 +357,7 @@ GoRouter createAppRouter({
                               ? SoloScreen(
                                   key: ValueKey(titleId),
                                   workId: titleId,
-                                  at: _episodeIn(state.uri),
+                                  at: episodeIn(state.uri),
                                   onTitle: () =>
                                       context.go(AppPaths.title(titleId)),
                                   onSignIn: () => signOut(context),
@@ -428,16 +428,6 @@ GoRouter createAppRouter({
       ),
     ],
   );
-}
-
-/// The episode that [uri] asks for. Anyone can write an address: one the title
-/// does not have changes nothing.
-({int season, int number})? _episodeIn(Uri uri) {
-  final season = int.tryParse(uri.queryParameters['season'] ?? '');
-  final number = int.tryParse(uri.queryParameters['episode'] ?? '');
-  return season == null || number == null
-      ? null
-      : (season: season, number: number);
 }
 
 /// The name of the page at [path], for the browser tab.

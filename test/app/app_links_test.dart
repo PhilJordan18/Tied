@@ -61,6 +61,17 @@ void main() {
       );
     });
 
+    test('of the query of a recording, only the episode comes back', () {
+      expect(
+        safeFrom('/titles/t1/watched?season=2&episode=3&next=//evil.example'),
+        '/titles/t1/watched?season=2&episode=3',
+      );
+      expect(
+        safeFrom('/titles/t1/watched?season=x&episode=//evil.example'),
+        '/titles/t1/watched',
+      );
+    });
+
     test('one trailing slash and a query are accepted', () {
       expect(parse('/rooms/')?.kind, AppLinkKind.rooms);
       expect(parse('/rooms/r1/')?.id, 'r1');

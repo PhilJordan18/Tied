@@ -116,11 +116,23 @@ String privacyWayOut(
     ? AppPaths.nameFrom(fromOf(uri))
     : AppPaths.profile;
 
-/// Where [link], read from [uri], is: its path, and the token of an
-/// invitation. Any other `#` is dropped.
-String _locationOf(AppLink link, Uri uri) => link.kind == AppLinkKind.invitation
-    ? AppPaths.invitation(link.id!)
-    : _pathOf(uri.pathSegments);
+/// The episode that [uri] asks for. Anyone can write an address: one the title
+/// does not have changes nothing.
+({int season, int number})? episodeIn(Uri uri) {
+  final season = int.tryParse(uri.queryParameters['season'] ?? '');
+  final number = int.tryParse(uri.queryParameters['episode'] ?? '');
+  return season == null || number == null
+      ? null
+      : (season: season, number: number);
+}
+
+/// Where [link], read from [uri], is: its path, the token of an invitation,
+/// and the episode of a recording. Any other `#` or `?` is dropped.
+String _locationOf(AppLink link, Uri uri) => switch (link.kind) {
+  AppLinkKind.invitation => AppPaths.invitation(link.id!),
+  AppLinkKind.watched => AppPaths.watched(link.id!, at: episodeIn(uri)),
+  _ => _pathOf(uri.pathSegments),
+};
 
 String _pathOf(Iterable<String> segments) =>
     '/${segments.where((segment) => segment.isNotEmpty).map(Uri.encodeComponent).join('/')}';

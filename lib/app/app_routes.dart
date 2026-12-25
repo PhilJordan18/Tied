@@ -80,7 +80,9 @@ abstract final class AppPaths {
     final to = Uri.parse(from);
     return Uri(
       path: page,
-      queryParameters: {'from': to.path},
+      queryParameters: {
+        'from': to.hasQuery ? '${to.path}?${to.query}' : to.path,
+      },
       fragment: to.hasFragment ? to.fragment : null,
     ).toString();
   }

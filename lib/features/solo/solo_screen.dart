@@ -83,7 +83,7 @@ class _SoloScreenState extends ConsumerState<SoloScreen> {
       back: name,
       onBack: widget.onTitle,
       size: _PanelSize.asking,
-      pose: const AlwaysStoppedAnimation(KnotPose(vertical: 0)),
+      pose: ({required bool words}) => const KnotPose(vertical: 0),
       children: [
         if (_shown != null)
           PageHeading(title: labels.sessionNothingToConfirm)
@@ -382,24 +382,17 @@ class _RecordingState extends ConsumerState<_Recording>
             _Phase.failed => _PanelSize.failed,
             _ => _PanelSize.asking,
           },
-          pose: AlwaysStoppedAnimation(
-            KnotPose(
-              vertical: 0,
-              word: word,
-              written: (word?.characters.length ?? 0).toDouble(),
-              scale: 1 - 0.035 * math.sin(math.pi * tie),
-              shift:
-                  22 *
-                  math.sin(t * 5 * math.pi) *
-                  math.pow(1 - t, 2).toDouble(),
-              rings: [
-                ...SignInMotion.ring((tie / 0.75).clamp(0, 1), width: 9),
-                ...SignInMotion.ring(
-                  ((tie - 0.25) / 0.75).clamp(0, 1),
-                  width: 9,
-                ),
-              ],
-            ),
+          pose: ({required bool words}) => KnotPose(
+            vertical: 0,
+            word: words ? word : null,
+            written: (word?.characters.length ?? 0).toDouble(),
+            scale: 1 - 0.035 * math.sin(math.pi * tie),
+            shift:
+                22 * math.sin(t * 5 * math.pi) * math.pow(1 - t, 2).toDouble(),
+            rings: [
+              ...SignInMotion.ring((tie / 0.75).clamp(0, 1), width: 9),
+              ...SignInMotion.ring(((tie - 0.25) / 0.75).clamp(0, 1), width: 9),
+            ],
           ),
           scroll: _scroll,
           actions: _actions(context),
@@ -614,7 +607,9 @@ class _Frame extends StatelessWidget {
   final String back;
   final VoidCallback onBack;
   final _PanelSize size;
-  final AlwaysStoppedAnimation<KnotPose> pose;
+
+  /// The ribbon, with [words] on it or without.
+  final KnotPose Function({required bool words}) pose;
 
   /// Widgets, and [_Wide] ones.
   final List<Object> children;
@@ -648,7 +643,34 @@ class _Frame extends StatelessWidget {
         };
         final panel = Stack(
           children: [
-            Positioned.fill(child: TiedKnot(pose: pose)),
+            Positioned.fill(
+              child: LayoutBuilder(
+                builder: (context, panel) {
+                  // The bottom of the text of the way back, and 4 more.
+                  final link =
+                      TiedSpacing.sm +
+                      math.max(24, 0.75 * 16 * scale) +
+                      0.7 * 16 * scale +
+                      4;
+                  // On a low panel the ribbon starts at 0.358 of its height:
+                  // see the board of [TiedKnot].
+                  const top = 590 / 900 - (590 - 352) / 800;
+                  final inset = math.max(
+                    0.0,
+                    (link - top * panel.maxHeight) / (1 - top),
+                  );
+                  final unit = math.min(
+                    panel.maxWidth / 720,
+                    (panel.maxHeight - inset) / 800,
+                  );
+                  return TiedKnot(
+                    topInset: inset,
+                    // Too small to be read, and the page says it.
+                    pose: AlwaysStoppedAnimation(pose(words: 72 * unit >= 14)),
+                  );
+                },
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.all(TiedSpacing.sm),
               child: Align(
