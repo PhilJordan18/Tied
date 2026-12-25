@@ -41,7 +41,8 @@ void main() {
 
   testWidgets('each season says how much was seen, anywhere', (tester) async {
     final semantics = tester.ensureSemantics();
-    await open(tester, FakeSolo(all: [1, 2, 3, 13], alone: [3, 4]));
+    // 99 is a special: in no season, and in no count.
+    await open(tester, FakeSolo(all: [1, 2, 3, 13, 99], alone: [3, 4]));
     expect(find.text('4 sur 12'), findsOneWidget);
     expect(find.text('1 sur 12'), findsOneWidget);
     expect(
