@@ -124,9 +124,15 @@ for launch in 1 2 3; do
   # An exit code of 0 is not enough: the output has to say that the launch ended.
   grep -q "First evening: launch $launch passed" "$log" || failed "launch $launch"
   grep -o 'First evening: .*' "$log" | sort -u
+  # The next launch must be a new process: only the device storage may stay.
   if [ "$target" = ios ]; then
-    xcrun simctl terminate "$simulator" "$app_id" > /dev/null 2>&1 || true
+    app=$(xcrun simctl spawn "$simulator" launchctl list | awk -v id="UIKitApplication:$app_id" 'index($3, id) { print $1 }')
+    xcrun simctl terminate "$simulator" "$app_id"
     [ "$launch" != 1 ] || options+=(--use-application-binary=build/ios/iphonesimulator/Runner.app)
+  else
+    app=$(pgrep -f "user-data-dir=$work/browser" | tr '\n' ' ' || true)
+    [ -z "$app" ] || failed "the end of the browser"
   fi
+  echo "Launch $launch ended${app:+, process $app}."
 done
 echo "First evening ($target): the six steps passed."
