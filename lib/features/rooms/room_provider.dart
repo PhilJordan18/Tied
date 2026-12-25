@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/data_errors.dart';
 import '../../data/invitations_repository.dart';
 import '../../data/join_requests_repository.dart';
+import '../../data/playlist_repository.dart';
 import '../../data/repository_providers.dart';
 import '../../data/rooms_repository.dart';
+import '../../data/work_repository.dart';
 import 'rooms_list_provider.dart';
 
 /// A room as the signed-in person sees it.
@@ -96,6 +98,31 @@ final readRoomAgainProvider = Provider<void Function(String roomId)>(
       ..invalidate(newestInvitationProvider(roomId))
       ..invalidate(roomProvider(roomId))
       ..invalidate(roomsListProvider);
+  },
+);
+
+/// What a room has still to watch, with the titles of the works (#38). After a
+/// failed read it keeps its last answer.
+final playlistProvider = FutureProvider.autoDispose
+    .family<
+      ({List<PlaylistEntry> entries, Map<String, WorkTitles> titles}),
+      String
+    >((ref, roomId) async {
+      final works = ref.watch(workRepositoryProvider);
+      final entries = await ref
+          .watch(playlistRepositoryProvider)
+          .playlist(roomId);
+      return (
+        entries: entries,
+        titles: await works.titles({for (final e in entries) e.workId}),
+      );
+    }, retry: (_, _) => null);
+
+/// Reads the playlist of a room again, also for an answer that comes once the
+/// page is gone.
+final readPlaylistAgainProvider = Provider<void Function(String roomId)>(
+  (ref) => (roomId) {
+    if (ref.mounted) ref.invalidate(playlistProvider(roomId));
   },
 );
 

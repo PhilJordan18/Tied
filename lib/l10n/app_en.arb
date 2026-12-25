@@ -1598,5 +1598,130 @@
         "type": "int"
       }
     }
+  },
+  "playlistTitle": "Up next",
+  "@playlistTitle": {
+    "description": "Heading of the titles a room has still to watch, on the page of the room."
+  },
+  "playlistEmpty": "Nothing up next",
+  "@playlistEmpty": {
+    "description": "Heading in place of playlistTitle when the list is empty."
+  },
+  "playlistBy": "by {name}",
+  "@playlistBy": {
+    "description": "Under a title of the list: who proposed it.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "playlistByYou": "by you",
+  "@playlistByYou": {
+    "description": "Under a title of the list that the person proposed. Informal address in French (tu)."
+  },
+  "playlistPropose": "Propose a title",
+  "@playlistPropose": {
+    "description": "Button under the list, which opens the search."
+  },
+  "playlistOptions": "Options for {title}",
+  "@playlistOptions": {
+    "description": "Screen-reader label of the three-dot button of a title in the list.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playlistWithdrawMine": "Withdraw my proposal",
+  "@playlistWithdrawMine": {
+    "description": "Button that takes one's own title out of the list."
+  },
+  "playlistWithdrawOther": "Withdraw this proposal",
+  "@playlistWithdrawOther": {
+    "description": "Button that lets the creator of the room take out a title someone else proposed."
+  },
+  "playlistWithdrawing": "Withdrawing…",
+  "@playlistWithdrawing": {
+    "description": "While a title is being taken out."
+  },
+  "playlistWithdrawn": "{title}: withdrawn",
+  "@playlistWithdrawn": {
+    "description": "Said once a title was taken out.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playlistPutBack": "Put back",
+  "@playlistPutBack": {
+    "description": "Button next to playlistWithdrawn: proposes the title again."
+  },
+  "playlistNotWithdrawn": "Not withdrawn yet",
+  "@playlistNotWithdrawn": {
+    "description": "When a title could not be taken out."
+  },
+  "playlistNotProposed": "Not proposed yet",
+  "@playlistNotProposed": {
+    "description": "When a title could not be proposed."
+  },
+  "playlistAlreadyBy": "Already proposed by {name}",
+  "@playlistAlreadyBy": {
+    "description": "Someone else already proposed the title to that room.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "playlistAlreadyByYou": "Already proposed by you",
+  "@playlistAlreadyByYou": {
+    "description": "The person already proposed the title to that room. Informal address in French (tu)."
+  },
+  "playlistNotPossible": "No longer possible",
+  "@playlistNotPossible": {
+    "description": "When the server refuses and trying again is no help: the title was started, or the room is archived."
+  },
+  "playlistLoadError": "List unavailable",
+  "@playlistLoadError": {
+    "description": "When the list of a room could not be read."
+  },
+  "playlistProposeTo": "Propose to a room",
+  "@playlistProposeTo": {
+    "description": "Button on the page of a title: opens the choice of a room."
+  },
+  "playlistProposedIn": "Proposed in {room}",
+  "@playlistProposedIn": {
+    "description": "The same button once the title was proposed to that room.",
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "playlistWhichRoom": "Which room?",
+  "@playlistWhichRoom": {
+    "description": "Title of the sheet that lists the rooms to propose a title to."
+  },
+  "playlistNoRoom": "No room yet",
+  "@playlistNoRoom": {
+    "description": "Title of that sheet for someone who is in no room."
+  },
+  "playlistRoomsError": "Rooms unavailable",
+  "@playlistRoomsError": {
+    "description": "In that sheet, when the rooms could not be read."
+  },
+  "playlistSending": "Sending…",
+  "@playlistSending": {
+    "description": "While a title is being proposed."
+  },
+  "sheetClose": "Close",
+  "@sheetClose": {
+    "description": "Button that closes a sheet and changes nothing."
+  },
+  "sheetCancel": "Cancel",
+  "@sheetCancel": {
+    "description": "Button that closes a sheet without choosing."
   }
 }

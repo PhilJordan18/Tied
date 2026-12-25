@@ -258,6 +258,7 @@ GoRouter createAppRouter({
                             onRooms: () => context.go(AppPaths.rooms),
                             onMembers: () =>
                                 context.go(AppPaths.members(roomId)),
+                            onPropose: () => context.go(AppPaths.discover),
                           ),
                         ),
                         routes: [
