@@ -16,7 +16,7 @@ Preparation of [#85](https://github.com/PhilJordan18/Tied/issues/85). Google's a
 | Price, Android | $0 | **US$25, once** | Nothing more to Google |
 | Price, iOS | $0 | [**US$99 a year**](https://developer.apple.com/programs/whats-included/) | The same membership |
 | Other costs | None | None on the present plans | Supabase Pro, [from $25 a month](https://supabase.com/pricing) |
-| Work left in Tied | None | Real data for titles, playlists and lists; more for [iOS](#ios) | [Three missing features](#stage-3-publication) and more |
+| Work left in Tied | None | Real data for playlists, lists and what a room is watching; more for [iOS](#ios) | [Three missing features](#stage-3-publication) and more |
 | Who acts | Philippe or a session | Philippe, guided | Philippe, guided |
 
 ## Android
@@ -41,7 +41,7 @@ It refuses wrong values, a secret, the sample data, a missing or debug signature
 
 **The release app has never been seen working on Android.** The emulator of this Mac cannot draw it, a [known problem](https://github.com/PhilJordan18/Tied/issues/78#issuecomment-7856993126) of the emulator with Impeller, Flutter's drawing engine. Everything seen so far came from a debug build with Impeller off.
 
-This check needs no account and no payment, only an Android phone for a few minutes. **Do it before paying, and in any case before the trial for two.**
+This check needs no account and no payment, only an Android phone for a few minutes. **Do it before paying, and in any case before the trial for two.** It uses the sample data, so it says nothing of sign-in or of the server: those are first seen on Android in the internal test.
 
 1. On the phone, with its owner's agreement: turn on *Developer options*, then *USB debugging*, and plug it in.
 2. `flutter build apk --release --dart-define=TIED_DATA_SOURCE=fixtures`: sample data, no account, no server.
@@ -58,7 +58,7 @@ This check needs no account and no payment, only an Android phone for a few minu
 
 ### Stage 2: internal test
 
-**Before inviting anyone**: with real data, sign-in and rooms work, but titles, playlists and lists [still show an error](../README.md). A test for two is worth starting once they work.
+**Before inviting anyone**: with real data, sign-in, rooms, search and the page of a title work, but playlists and lists [still show an error](../README.md), and a room does not show what it is watching. A test for two is worth starting once they work.
 
 In this order. All of it is Philippe's, guided by a session; he types passwords and card details himself.
 
@@ -66,7 +66,7 @@ In this order. All of it is Philippe's, guided by a session; he types passwords 
 |---|---|---|
 | 1 | The check on a real phone, above | $0 |
 | 2 | Open a **personal** Play developer account | US$25, once. 18 or over, [possibly an ID and a card in the legal name](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en). The legal name, the country and a developer e-mail become public: use a separate address. The [full postal address only if the app earns money](https://support.google.com/googleplay/android-developer/answer/13628312?hl=en) |
-| 3 | Prove access to [a physical Android phone, Android 10 or later](https://support.google.com/googleplay/android-developer/answer/14316361?hl=en) | Philippe has only an iPhone. **Google does not say** whether a borrowed phone is accepted, nor whether this comes before an internal test: read it in the console |
+| 3 | Prove access to [a physical Android phone, Android 10 or later](https://support.google.com/googleplay/android-developer/answer/14316361?hl=en) | Philippe has only an iPhone. The check is made in the Play Console app, **signed in on that phone with the Google account that owns the developer account**. On a borrowed phone, Philippe signs in himself and removes his account from the phone just after. Google may ask again later, on any such phone. **It does not say** whether a borrowed one is accepted, nor whether this comes before an internal test: read it in the console |
 | 4 | Create the upload key | Below |
 | 5 | Create the app, and keep [Google's app signing](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en) | Google then holds the final key, and a lost upload key can be replaced |
 | 6 | Put the site online: parts 2 and 3 of the [web guide](web-hosting.md#going-online-step-by-step) | Otherwise invitation links open nothing. *Paste a link*, in Rooms, works without it |
