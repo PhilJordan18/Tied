@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/screens/not_found_screen.dart';
 import 'package:tied/data/catalog_repository.dart' show TitleKind;
 import 'package:tied/data/data_errors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:tied/app/tied_app.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/rooms_repository.dart';
@@ -12,6 +15,7 @@ import 'package:tied/l10n/app_localizations.dart';
 import 'package:tied/data/sessions_repository.dart';
 import 'package:tied/data/work_repository.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/rooms/room_provider.dart';
 import 'package:tied/features/sessions/session_provider.dart';
 import 'package:tied/session/session_gate.dart';
 
@@ -38,6 +42,15 @@ class FakeSessions implements SessionsRepository, WorkRepository {
   String? cycle;
   Set<String> last = {};
   CycleProgress progress = const CycleProgress();
+
+  /// The state of the title, when it is not simply watching or finished.
+  TitleProgress? state;
+
+  /// Thrown by the read of the title in progress while set.
+  Object? titleFails;
+
+  /// Holds each answer to a confirmation until completed.
+  Completer<void>? hold;
 
   /// Thrown, one per call, before an answer is given.
   final List<Object> failures = [];
@@ -66,7 +79,9 @@ class FakeSessions implements SessionsRepository, WorkRepository {
     workId: 'w1',
     cycleId: cycle,
     resumeOrdinal: resume,
-    state: resume == null ? TitleProgress.finished : TitleProgress.watching,
+    state:
+        state ??
+        (resume == null ? TitleProgress.finished : TitleProgress.watching),
   );
 
   @override
@@ -109,6 +124,7 @@ class FakeSessions implements SessionsRepository, WorkRepository {
       resume: resumeOrdinal,
       key: key,
     ));
+    await hold?.future;
     if (failures.isNotEmpty) throw failures.removeAt(0);
     final next = ordinals.reduce((a, b) => a > b ? a : b) + 1;
     resume = next > all.length ? null : next;
@@ -156,8 +172,16 @@ Future<FakeServer> _open(
       roomTitlesAvailableProvider.overrideWithValue(false),
       titleInProgressProvider.overrideWith((ref, roomId) async {
         sessions.calls.add('title');
+        if (sessions.titleFails case final failure?) throw failure;
         return sessions.title;
       }),
+      // What the screen asks to read again, once it is left.
+      readRoomAgainProvider.overrideWithValue(
+        (roomId) => sessions.calls.add('read room again'),
+      ),
+      readPlaylistAgainProvider.overrideWithValue(
+        (roomId) => sessions.calls.add('read list again'),
+      ),
     ],
   );
   return server;
@@ -208,19 +232,34 @@ void main() {
     expect(_text(fr.sessionSaved), findsOneWidget);
     expect(_text(fr.sessionRoomResumes('10')), findsOneWidget);
 
-    final reads = sessions.calls.where((c) => c == 'title').length;
-    final roomReads = server.calls.where((c) => c == 'room').length;
+    expect(sessions.calls, isNot(contains('read room again')));
     await _press(tester, _text(fr.sessionDone));
     expect(_text(fr.sessionWho), findsNothing);
-    expect(
-      server.calls.where((c) => c == 'room').length,
-      greaterThan(roomReads),
-    );
-    expect(
-      sessions.calls.where((c) => c == 'title').length,
-      greaterThan(reads),
-    );
+    expect(sessions.calls, containsAll(['read room again', 'read list again']));
   });
+
+  for (final lost in [false, true]) {
+    testWidgets('leaving another way than "Done" '
+        '${lost ? 'after a lost answer' : 'after a save'} reads the room '
+        'again all the same (QA 6)', (tester) async {
+      final sessions = FakeSessions();
+      if (lost) sessions.failures.add(const DataFailure(FailureKind.offline));
+      await _open(tester, sessions);
+      await _continue(tester);
+      await _confirm(tester);
+      expect(
+        _text(lost ? fr.sessionNotSaved : fr.sessionSaved),
+        findsOneWidget,
+      );
+      expect(sessions.calls, isNot(contains('read room again')));
+      GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/rooms/r1');
+      await tester.pumpAndSettle();
+      expect(
+        sessions.calls,
+        containsAll(['read room again', 'read list again']),
+      );
+    });
+  }
 
   testWidgets('the people of the last session are checked, the others not; '
       'unchecked, a row says what is left to catch up', (tester) async {
@@ -348,6 +387,138 @@ void main() {
     expect(sessions.sent.single.resume, 1);
     expect(_text(fr.sessionRoomFinished), findsOneWidget);
   });
+
+  testWidgets('two taps send one confirmation, on "Confirmer" and on '
+      '"Réessayer"', (tester) async {
+    final sessions = FakeSessions()
+      ..failures.add(const DataFailure(FailureKind.offline))
+      ..hold = Completer<void>();
+    await _open(tester, sessions);
+    await _continue(tester);
+    final confirm = find.widgetWithText(FilledButton, fr.sessionConfirm);
+    await tester.ensureVisible(confirm);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.tap(confirm, warnIfMissed: false);
+    await tester.pump();
+    expect(sessions.sent, hasLength(1));
+    sessions.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(_text(fr.sessionNotSaved), findsOneWidget);
+
+    sessions.hold = Completer<void>();
+    final retry = find.widgetWithText(FilledButton, fr.sessionRetry);
+    await tester.tap(retry);
+    await tester.tap(retry, warnIfMissed: false);
+    await tester.pump();
+    expect(sessions.sent, hasLength(2));
+    sessions.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(_text(fr.sessionSaved), findsOneWidget);
+  });
+
+  testWidgets('a new read while someone is choosing, or after a lost '
+      'answer, keeps the choice', (tester) async {
+    final sessions = FakeSessions()
+      ..failures.add(const DataFailure(FailureKind.offline));
+    await _open(tester, sessions);
+    await _press(tester, _cell(9));
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(Scaffold).first),
+    );
+    container.invalidate(sessionSetupProvider('r1'));
+    await tester.pumpAndSettle();
+    expect(_text(fr.sessionEpisodes(4, '6 à 9')), findsOneWidget);
+    await _continue(tester);
+    await _confirm(tester);
+    container.invalidate(sessionSetupProvider('r1'));
+    await tester.pumpAndSettle();
+    await _press(tester, _text(fr.sessionRetry));
+    expect(sessions.sent.last.ordinals, {6, 7, 8, 9});
+  });
+
+  testWidgets('a title that is up to date has nothing to confirm', (
+    tester,
+  ) async {
+    final sessions = FakeSessions()..state = TitleProgress.upToDate;
+    await _open(tester, sessions);
+    expect(_text(fr.sessionNothingToConfirm), findsOneWidget);
+    expect(sessions.calls, isNot(contains('episodes')));
+  });
+
+  for (final (refusal, title) in [
+    (SessionRefusal.archived, fr.sessionArchived),
+    (SessionRefusal.cycleClosed, fr.sessionCycleClosed),
+  ]) {
+    testWidgets('$refusal ends on the screen with the way back', (
+      tester,
+    ) async {
+      final sessions = FakeSessions()..failures.add(SessionRefused(refusal));
+      await _open(tester, sessions);
+      await _continue(tester);
+      await _confirm(tester);
+      expect(_text(title), findsOneWidget);
+      expect(
+        find.widgetWithText(FilledButton, fr.sessionConfirm),
+        findsNothing,
+      );
+      await _press(tester, _text(fr.sessionBackToRoom));
+      expect(_text(title), findsNothing);
+      expect(sessions.calls, contains('read room again'));
+    });
+  }
+
+  testWidgets('someone who left: back to "Qui était là ?", the episodes '
+      'kept', (tester) async {
+    final sessions = FakeSessions()
+      ..failures.add(const SessionRefused(SessionRefusal.attendeeLeft));
+    await _open(tester, sessions);
+    await _press(tester, _cell(9));
+    await _continue(tester);
+    await _confirm(tester);
+    expect(_text(fr.sessionAttendeeLeft), findsOneWidget);
+    expect(_text(fr.sessionWho), findsOneWidget);
+    await _confirm(tester);
+    expect(sessions.sent.last.ordinals, {6, 7, 8, 9});
+    expect(sessions.sent.first.key, sessions.sent.last.key);
+  });
+
+  testWidgets('"Déjà noté" gives the new episode only once it is read, and '
+      'a failed read says so with a way to try again', (tester) async {
+    final sessions = FakeSessions()
+      ..failures.add(const SessionRefused(SessionRefusal.progressChanged));
+    await _open(tester, sessions);
+    await _continue(tester);
+    sessions
+      ..resume = 9
+      ..titleFails = const DataFailure(FailureKind.offline);
+    await _confirm(tester);
+    expect(_text(fr.sessionAlreadyNoted), findsOneWidget);
+    expect(_text(fr.sessionAlreadyNotedBody('6')), findsNothing);
+    expect(_text(fr.sessionAlreadyNotedBody('9')), findsNothing);
+    final again = find.widgetWithText(FilledButton, fr.sessionContinue);
+    expect(tester.widget<FilledButton>(again).onPressed, isNull);
+
+    sessions.titleFails = null;
+    await _press(tester, _text(fr.loadErrorRetry));
+    expect(_text(fr.sessionAlreadyNotedBody('9')), findsOneWidget);
+    expect(tester.widget<FilledButton>(again).onPressed, isNotNull);
+  });
+
+  for (final (kind, action) in [
+    (FailureKind.notFound, fr.noAccessAction),
+    (FailureKind.authExpired, fr.errorSignInAgain),
+  ]) {
+    testWidgets('$kind offers no retry that cannot work', (tester) async {
+      final sessions = FakeSessions()..failures.add(DataFailure(kind));
+      await _open(tester, sessions);
+      await _continue(tester);
+      await _confirm(tester);
+      expect(_text(fr.sessionRetry), findsNothing);
+      expect(_text(fr.sessionNotSaved), findsNothing);
+      expect(_text(action), findsOneWidget);
+    });
+  }
 
   testWidgets('a finished title has nothing to confirm', (tester) async {
     final sessions = FakeSessions(resume: null);

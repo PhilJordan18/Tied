@@ -71,6 +71,11 @@ class _ConfirmSessionScreenState extends ConsumerState<ConfirmSessionScreen> {
           setup: shown,
           finishedMeanwhile:
               setup.hasValue && !setup.isLoading && setup.value == null,
+          rereading: setup.isLoading,
+          rereadError: setup.isLoading ? null : setup.error,
+          onReadAgain: () => ref
+            ..invalidate(titleInProgressProvider(widget.roomId))
+            ..invalidate(sessionSetupProvider(widget.roomId)),
           onRoom: widget.onRoom,
         );
       }
@@ -91,7 +96,9 @@ class _ConfirmSessionScreenState extends ConsumerState<ConfirmSessionScreen> {
         padding: const EdgeInsets.all(TiedSpacing.lg),
         child: AsyncStateView(
           value: setup,
-          onRetry: () => ref.invalidate(sessionSetupProvider(widget.roomId)),
+          onRetry: () => ref
+            ..invalidate(titleInProgressProvider(widget.roomId))
+            ..invalidate(sessionSetupProvider(widget.roomId)),
           onSignIn: () => ref.read(authClientProvider).signOut(),
           leaveLabel: labels.sessionBackToRoom,
           onLeave: widget.onRoom,
@@ -140,6 +147,9 @@ class _Confirmation extends ConsumerStatefulWidget {
     required this.view,
     required this.setup,
     required this.finishedMeanwhile,
+    required this.rereading,
+    required this.rereadError,
+    required this.onReadAgain,
     required this.onRoom,
   });
 
@@ -148,6 +158,11 @@ class _Confirmation extends ConsumerStatefulWidget {
 
   /// The room has nothing left to confirm since [setup] was read.
   final bool finishedMeanwhile;
+
+  /// The setup is being read again, or that read failed with [rereadError].
+  final bool rereading;
+  final Object? rereadError;
+  final VoidCallback onReadAgain;
   final VoidCallback onRoom;
 
   @override
@@ -175,6 +190,23 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
   /// Which part of a long season the grid shows: its first ordinal.
   int? _window;
 
+  /// Something was sent: whichever way the page is left, the room is read
+  /// again, since the session may be saved even when the answer was lost.
+  var _sent = false;
+
+  /// A failure that trying again cannot solve: removed, or signed out.
+  DataFailure? _lost;
+
+  late final ProviderContainer _container = ProviderScope.containerOf(
+    context,
+    listen: false,
+  );
+
+  /// After "already noted", the new resume point is not known yet.
+  bool get _stale =>
+      _notice == _Notice.alreadyNoted &&
+      (widget.rereading || widget.rereadError != null);
+
   SessionSetup get _setup => widget.setup;
   bool get _film => _setup.episodes.length == 1;
   bool get _locked => _phase != _Phase.editing;
@@ -191,9 +223,41 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Taken while mounted, for [dispose].
+    _container;
+  }
+
+  @override
+  void dispose() {
+    if (_sent) {
+      final roomId = widget.view.room.id;
+      final container = _container;
+      // After the tree is finalised, which no provider may change; not at
+      // all when the app itself is closing.
+      Future.microtask(() {
+        try {
+          container
+            ..invalidate(titleInProgressProvider(roomId))
+            ..invalidate(sessionSetupProvider(roomId));
+          container.read(readRoomAgainProvider)(roomId);
+          container.read(readPlaylistAgainProvider)(roomId);
+        } on StateError {
+          // The container went with the app: nothing is left to read again.
+        }
+      });
+    }
+    super.dispose();
+  }
+
+  @override
   void didUpdateWidget(_Confirmation old) {
     super.didUpdateWidget(old);
-    if (widget.setup != old.setup) {
+    // Only after "already noted" does a new read restart the choice: with
+    // #40 any read of the list builds a new setup, which must neither undo
+    // what someone is choosing nor what a lost answer may have saved.
+    if (widget.setup != old.setup && _notice == _Notice.alreadyNoted) {
       // Read again after someone else confirmed: start from where the room
       // is now. The key stays, since nothing was written with it.
       _selection = SessionSelection.start(
@@ -344,6 +408,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
       _phase = _Phase.sending;
       _failure = null;
       _notice = null;
+      _sent = true;
     });
     final sessions = ref.read(sessionsRepositoryProvider);
     try {
@@ -370,9 +435,18 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
       if (mounted) _refused(refused);
     } on DataFailure catch (failure) {
       if (!mounted) return;
+      if (failureAction(failure) != FailureAction.retry) {
+        // The room page says it is no longer available once read again.
+        ref.invalidate(roomProvider(widget.view.room.id));
+      }
       setState(() {
-        _phase = _Phase.failed;
-        _failure = failure;
+        if (failureAction(failure) == FailureAction.retry) {
+          _phase = _Phase.failed;
+          _failure = failure;
+        } else {
+          _phase = _Phase.editing;
+          _lost = failure;
+        }
       });
     }
   }
@@ -414,11 +488,16 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
   ) => switch (notice) {
     _Notice.alreadyNoted => (
       title: labels.sessionAlreadyNoted,
-      body: switch (_byOrdinal(_selection.resume)) {
-        final next? when _selection.resume > 0 =>
-          labels.sessionAlreadyNotedBody(_name(labels, next)),
-        _ => labels.sessionAlreadyNotedFinished,
-      },
+      // The number only once the new resume point was read.
+      body: widget.rereading
+          ? labels.loadingLabel
+          : widget.rereadError != null
+          ? failureText(labels, widget.rereadError!)
+          : switch (_byOrdinal(_selection.resume)) {
+              final next? when _selection.resume > 0 =>
+                labels.sessionAlreadyNotedBody(_name(labels, next)),
+              _ => labels.sessionAlreadyNotedFinished,
+            },
     ),
     _Notice.finishedMeanwhile => (
       title: labels.sessionAlreadyNoted,
@@ -442,21 +521,8 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
     ),
   };
 
-  /// The room, its title in progress and its list, read again: a title can
-  /// have just become finished (#47, QA condition 6).
-  void _readAgain() {
-    final roomId = widget.view.room.id;
-    ref
-      ..invalidate(titleInProgressProvider(roomId))
-      ..invalidate(sessionSetupProvider(roomId));
-    ref.read(readRoomAgainProvider)(roomId);
-    ref.read(readPlaylistAgainProvider)(roomId);
-  }
-
-  void _done() {
-    _readAgain();
-    widget.onRoom();
-  }
+  /// The room is read again when the page goes ([dispose]).
+  void _done() => widget.onRoom();
 
   // ---------------------------------------------------------------------------
   // Building
@@ -473,9 +539,24 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
       _ => null,
     };
     final Widget body;
-    if (notice != null && notice.isFinal) {
+    if (_lost case final lost?) {
+      final signIn = failureAction(lost) == FailureAction.signIn;
+      body = _Final(
+        title: labels.loadErrorTitle,
+        body: failureText(labels, lost),
+        actionLabel: signIn ? labels.errorSignInAgain : labels.noAccessAction,
+        onAction: signIn
+            ? () => ref.read(authClientProvider).signOut()
+            : widget.onRoom,
+      );
+    } else if (notice != null && notice.isFinal) {
       final text = _noticeText(labels, notice);
-      body = _Final(title: text.title, body: text.body, onRoom: _done);
+      body = _Final(
+        title: text.title,
+        body: text.body,
+        actionLabel: labels.sessionBackToRoom,
+        onAction: _done,
+      );
     } else if (_phase == _Phase.saved) {
       body = _Saved(
         session: _saved!,
@@ -525,6 +606,12 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
                 StateCard(
                   title: _noticeText(labels, notice).title,
                   message: _noticeText(labels, notice).body,
+                  actionLabel: _stale && widget.rereadError != null
+                      ? labels.loadErrorRetry
+                      : null,
+                  onAction: _stale && widget.rereadError != null
+                      ? widget.onReadAgain
+                      : null,
                 ),
                 const SizedBox(height: TiedSpacing.md),
               ],
@@ -968,7 +1055,9 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
       ),
       (_Step.episodes, false, _) => FilledButton(
         style: bigButtonStyle(theme),
-        onPressed: () => setState(() => _step = _Step.attendees),
+        onPressed: _stale
+            ? null
+            : () => setState(() => _step = _Step.attendees),
         child: Text(labels.sessionContinue),
       ),
       (_, _, _Phase.sending) => FilledButton(
@@ -983,7 +1072,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
       ),
       _ => FilledButton(
         style: bigButtonStyle(theme),
-        onPressed: nobody ? null : _confirm,
+        onPressed: nobody || _stale ? null : _confirm,
         child: Text(labels.sessionConfirm),
       ),
     };
@@ -1328,11 +1417,17 @@ class _Saved extends StatelessWidget {
 
 /// A refusal that trying again cannot change: what happened, and the way back.
 class _Final extends StatelessWidget {
-  const _Final({required this.title, required this.body, required this.onRoom});
+  const _Final({
+    required this.title,
+    required this.body,
+    required this.actionLabel,
+    required this.onAction,
+  });
 
   final String title;
   final String body;
-  final VoidCallback onRoom;
+  final String actionLabel;
+  final VoidCallback onAction;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -1340,8 +1435,8 @@ class _Final extends StatelessWidget {
     child: StateCard(
       title: title,
       message: body,
-      actionLabel: AppLocalizations.of(context).sessionBackToRoom,
-      onAction: onRoom,
+      actionLabel: actionLabel,
+      onAction: onAction,
     ),
   );
 }

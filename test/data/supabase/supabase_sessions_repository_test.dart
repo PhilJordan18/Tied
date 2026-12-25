@@ -275,6 +275,43 @@ void main() {
     },
   );
 
+  test('cycle progress: more than 100 sessions, the second group of 100 '
+      'is read too', () async {
+    final sessions = [
+      for (var i = 0; i < 150; i++) {'id': _id('dddddddd-eeee-4fff-8aaa-', i)},
+    ];
+    final asked = <String>[];
+    final (client, _) = _on((request) {
+      switch (request.url.pathSegments.last) {
+        case 'watch_sessions':
+          return _page(request, sessions);
+        case 'watch_session_episodes':
+          final filter = request.url.queryParameters['session_id']!;
+          asked.add(filter);
+          // Each group answers the episode of its own last session.
+          final last = filter
+              .substring(4, filter.length - 1)
+              .split(',')
+              .last
+              .replaceAll('"', '');
+          return _rows([
+            {'episode_id': last},
+          ]);
+        default:
+          return _rows([]);
+      }
+    });
+    final progress = await SupabaseSessionsRepository(client)
+        .cycleProgress(_cycle);
+    expect(asked, hasLength(2));
+    expect(asked.last.split(','), hasLength(50));
+    expect(asked.last, contains(_id('dddddddd-eeee-4fff-8aaa-', 149)));
+    expect(progress.roomSeen, {
+      _id('dddddddd-eeee-4fff-8aaa-', 99),
+      _id('dddddddd-eeee-4fff-8aaa-', 149),
+    });
+  });
+
   test('cycle progress: no cycle yet reads nothing', () async {
     final (client, sent) = _on((_) => _rows([]));
     final progress = await SupabaseSessionsRepository(client)
