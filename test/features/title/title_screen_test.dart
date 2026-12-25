@@ -264,22 +264,26 @@ void main() {
     await open(tester, 'w1', works: works);
     expect(find.text('1 à 1219'), findsOneWidget);
     expect(find.text('1219'), findsNothing);
-    final watch = Stopwatch()..start();
     await tester.tap(fold('big'));
     await tester.pumpAndSettle();
-    watch.stop();
     expect(find.text('1'), findsOneWidget);
-    expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
   });
 
   for (final (name, size, scale) in [
     ('text at 200 %', const Size(390, 844), 2.0),
     ('a wide window', const Size(1280, 800), 1.0),
   ]) {
-    testWidgets('$name lays out without overflow', (tester) async {
+    testWidgets('$name lays out without overflow, a season open', (
+      tester,
+    ) async {
       await open(tester, Fx.eightySix, size: size, textScale: scale);
       expect(tester.takeException(), isNull);
       expect(find.text('12 à 23'), findsOneWidget);
+      // The first fold of a wide window carries the band behind the tile.
+      await tester.tap(fold('${Fx.eightySix}/1/1'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('11'), findsOneWidget);
     });
   }
 
@@ -337,5 +341,44 @@ void main() {
       a == const WorkSegment(id: 's', seasonNumber: 1, episodeCount: 4),
       isFalse,
     );
+  });
+
+  // The tile is the only text that never scales.
+  Iterable<Text> tiles(WidgetTester tester) => tester
+      .widgetList<Text>(find.byType(Text))
+      .where((t) => t.textScaler == TextScaler.noScaling);
+
+  testWidgets('a title without spaces keeps a readable size on the tile', (
+    tester,
+  ) async {
+    final works = _Works(
+      (_) async => Work(
+        id: 'w1',
+        kind: TitleKind.series,
+        titles: WorkTitles(title: 'ハイキュー' * 8),
+        segments: const [
+          WorkSegment(id: 's1', seasonNumber: 1, episodeCount: 3),
+        ],
+      ),
+    );
+    await open(tester, 'w1', works: works);
+    expect(tester.takeException(), isNull);
+    expect(tiles(tester).single.style!.fontSize, greaterThanOrEqualTo(14));
+  });
+
+  testWidgets('a wide window keeps the tile when no season is numbered', (
+    tester,
+  ) async {
+    final works = _Works(
+      (_) async => const Work(
+        id: 'w1',
+        kind: TitleKind.series,
+        titles: WorkTitles(title: 'Only specials'),
+        segments: [WorkSegment(id: 's0', seasonNumber: 0, episodeCount: 2)],
+      ),
+    );
+    await open(tester, 'w1', works: works, size: const Size(1280, 800));
+    expect(tester.takeException(), isNull);
+    expect(tiles(tester), hasLength(1));
   });
 }

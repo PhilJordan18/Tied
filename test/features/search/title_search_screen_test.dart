@@ -246,12 +246,38 @@ void main() {
     await tester.pump();
     gate.signIn(Fx.lina);
     await tester.pumpAndSettle();
+    // The new person finds the same result, so a line would show under it.
+    await search(tester, 'pancréas');
+    source.answer(1, [_animated]);
+    await tester.pumpAndSettle();
     imports.calls.single.answer.completeError(
       const DataFailure(FailureKind.authExpired),
     );
     await tester.pumpAndSettle();
     expect(location(tester), '/discover');
     expect(gate.currentMemberId, Fx.lina);
+    expect(find.text(fr.searchRetry), findsNothing);
+  });
+
+  testWidgets('an offline failure for the person before shows no line', (
+    tester,
+  ) async {
+    final gate = MemorySessionGate(Fx.phil);
+    await open(tester, session: gate);
+    await answered(tester);
+    await tester.tap(row(_animated));
+    await tester.pump();
+    gate.signIn(Fx.lina);
+    await tester.pumpAndSettle();
+    await search(tester, 'pancréas');
+    source.answer(1, [_animated]);
+    await tester.pumpAndSettle();
+    imports.calls.single.answer.completeError(
+      const DataFailure(FailureKind.offline),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(fr.searchRetry), findsNothing);
+    expect(find.text(fr.errorOffline), findsNothing);
   });
 
   testWidgets('a screen reader can open a result', (tester) async {
