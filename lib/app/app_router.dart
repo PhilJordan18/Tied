@@ -52,6 +52,8 @@ GoRouter createAppRouter({
 }) {
   // For a page of a tab that takes the whole window.
   final root = GlobalKey<NavigatorState>();
+  // One for the life of the router: who is signed in, and their name.
+  final person = Listenable.merge([session, name]);
   Widget scoped(Widget page) => SystemBackScope(back: back, child: page);
   Widget notFound(BuildContext context) => NotFoundScreen(
     labels: AppLocalizations.of(context),
@@ -76,7 +78,7 @@ GoRouter createAppRouter({
     );
     return scoped(
       ListenableBuilder(
-        listenable: Listenable.merge([session, name]),
+        listenable: person,
         builder: (context, _) => PrivacyPage(
           wayOut: wayOut(),
           // Read again: a missing name may be known since, unsaid (#15).
@@ -94,7 +96,7 @@ GoRouter createAppRouter({
     navigatorKey: root,
     initialLocation: initialLocation,
     overridePlatformDefaultLocation: ignoreLaunchAddress,
-    refreshListenable: Listenable.merge([session, name]),
+    refreshListenable: person,
     redirect: (context, state) => appRedirect(
       state.uri,
       signedIn: session.currentMemberId != null,
@@ -145,7 +147,7 @@ GoRouter createAppRouter({
             title: labels.pageTitle(pageName(labels, state.uri.path)),
             color: Theme.of(context).colorScheme.surface,
             child: ListenableBuilder(
-              listenable: Listenable.merge([session, name]),
+              listenable: person,
               builder: (context, child) => AdaptiveShell(
                 labels: labels,
                 destinations: destinations,
