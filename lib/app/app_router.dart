@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../components/member_avatars.dart' show initialOf;
 import '../session/name_gate.dart';
 import '../session/session_gate.dart';
 import 'adaptive_shell.dart';
@@ -143,19 +144,24 @@ GoRouter createAppRouter({
           return Title(
             title: labels.pageTitle(pageName(labels, state.uri.path)),
             color: Theme.of(context).colorScheme.surface,
-            child: AdaptiveShell(
-              labels: labels,
-              destinations: destinations,
-              current: current,
-              profileCurrent: index == profileBranchIndex,
-              // Choosing the current destination again returns to its root.
-              onDestination: (destination) => navigationShell.goBranch(
-                destination.index,
-                initialLocation: destination == current,
-              ),
-              onProfile: () => navigationShell.goBranch(
-                profileBranchIndex,
-                initialLocation: index == profileBranchIndex,
+            child: ListenableBuilder(
+              listenable: Listenable.merge([session, name]),
+              builder: (context, child) => AdaptiveShell(
+                labels: labels,
+                destinations: destinations,
+                current: current,
+                profileCurrent: index == profileBranchIndex,
+                profileInitial: initialOf(name.name),
+                // Choosing the current destination again returns to its root.
+                onDestination: (destination) => navigationShell.goBranch(
+                  destination.index,
+                  initialLocation: destination == current,
+                ),
+                onProfile: () => navigationShell.goBranch(
+                  profileBranchIndex,
+                  initialLocation: index == profileBranchIndex,
+                ),
+                child: child!,
               ),
               child: navigationShell,
             ),

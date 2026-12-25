@@ -21,6 +21,7 @@ class AdaptiveShell extends StatefulWidget {
     this.destinations = shownDestinations,
     required this.current,
     required this.profileCurrent,
+    this.profileInitial = '',
     required this.onDestination,
     required this.onProfile,
     required this.child,
@@ -34,6 +35,9 @@ class AdaptiveShell extends StatefulWidget {
 
   /// Whether the profile, or one of its pages, is being shown.
   final bool profileCurrent;
+
+  /// First letter of the person's name; empty while it is not known.
+  final String profileInitial;
   final ValueChanged<AppDestination> onDestination;
   final VoidCallback onProfile;
   final Widget child;
@@ -167,6 +171,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     final scheme = Theme.of(context).colorScheme;
     final avatar = _AvatarButton(
       label: widget.labels.shellProfileAndSettings,
+      initial: widget.profileInitial,
       selected: widget.profileCurrent,
       showLabel: widthClass == WidthClass.large,
       focusNode: _profileNode,
@@ -571,11 +576,13 @@ class _NavItem extends StatelessWidget {
   }
 }
 
-/// The avatar opens the profile. On the profile pages it carries a ring, so
+/// The avatar opens the profile. It shows the initial of the person, or an
+/// icon while the name is not known. On the profile pages it carries a ring, so
 /// the current place is told by a shape as well.
 class _AvatarButton extends StatelessWidget {
   const _AvatarButton({
     required this.label,
+    required this.initial,
     required this.selected,
     required this.showLabel,
     required this.focusNode,
@@ -583,6 +590,7 @@ class _AvatarButton extends StatelessWidget {
   });
 
   final String label;
+  final String initial;
   final bool selected;
   final bool showLabel;
   final FocusNode focusNode;
@@ -614,7 +622,19 @@ class _AvatarButton extends StatelessWidget {
           shape: BoxShape.circle,
           color: palette.avatarFill,
         ),
-        child: Icon(Icons.person_outline, size: 22, color: palette.onAvatar),
+        child: initial.isEmpty
+            ? Icon(Icons.person_outline, size: 22, color: palette.onAvatar)
+            : Text(
+                initial,
+                key: const ValueKey('nav-profile-initial'),
+                // The disc has a fixed size; the label says the rest.
+                textScaler: TextScaler.noScaling,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: palette.onAvatar,
+                  fontSize: _disc * 0.46,
+                  height: 1,
+                ),
+              ),
       ),
     );
 
