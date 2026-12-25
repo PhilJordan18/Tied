@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/config/data_source.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
+import 'package:tied/data/fixtures/fixture_providers.dart';
 import 'package:tied/data/join_requests_repository.dart';
+import 'package:tied/data/playlist_repository.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/rooms_repository.dart';
 
@@ -34,12 +36,12 @@ void main() {
     );
 
     final playlist = await playlists.playlist(Fx.lesCorbeaux);
-    expect(playlist.map((entry) => entry.titleId), [Fx.haikyu, Fx.pancreas]);
-    expect(playlist.first.proposedBy, Fx.lina);
+    expect(playlist.map((entry) => entry.workId), [Fx.haikyu, Fx.pancreas]);
     expect(
-      (await playlists.playlist(Fx.nousDeux)).single.titleId,
-      Fx.eightySix,
+      [for (final e in playlist) (e.proposerName, e.mine, e.canWithdraw)],
+      [('Lina', false, false), ('Noah', false, false)],
     );
+    expect((await playlists.playlist(Fx.nousDeux)).single.workId, Fx.eightySix);
 
     await expectLater(
       rooms.room('fx-room-none'),
@@ -114,5 +116,40 @@ void main() {
       rooms.remove(Fx.nousDeux, creator.membershipId),
       throwsA(isA<DataFailure>()),
     );
+  });
+
+  test('a title is proposed once per room, and taken out by its author or the '
+      'creator', () async {
+    final container = containerOn(DataSource.fixtures);
+    final playlists = container.read(playlistRepositoryProvider);
+    Matcher refused(PlaylistRefusal refusal) => throwsA(
+      isA<PlaylistRefused>().having((e) => e.refusal, 'refusal', refusal),
+    );
+    final store = container.read(fixtureStoreProvider)..viewerName = null;
+    final works = container.read(workRepositoryProvider);
+    expect(await playlists.proposedIn(Fx.haikyu), {Fx.lesCorbeaux: 'Lina'});
+    await expectLater(
+      playlists.propose(Fx.lesCorbeaux, Fx.haikyu),
+      refused(PlaylistRefusal.alreadyProposed),
+    );
+    await expectLater(
+      playlists.propose(Fx.lesCorbeaux, Fx.eightySix),
+      refused(PlaylistRefusal.displayNameRequired),
+    );
+    store.viewerName = 'Phil';
+    await playlists.propose(Fx.lesCorbeaux, Fx.eightySix);
+    await playlists.propose(Fx.lesCorbeaux, Fx.eightySix);
+    final list = await playlists.playlist(Fx.lesCorbeaux);
+    expect(list, hasLength(3));
+    expect((list.last.mine, list.last.canWithdraw), (true, true));
+    await expectLater(
+      playlists.withdraw(Fx.lesCorbeaux, list.first.id),
+      refused(PlaylistRefusal.notWithdrawable),
+    );
+    await playlists.withdraw(Fx.lesCorbeaux, list.last.id);
+    await playlists.withdraw(Fx.lesCorbeaux, list.last.id);
+    expect(await playlists.playlist(Fx.lesCorbeaux), hasLength(2));
+    final titles = await works.titles({Fx.eightySix, 'fx-title-none'});
+    expect(titles.keys, [Fx.eightySix]);
   });
 }

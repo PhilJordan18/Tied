@@ -65,13 +65,19 @@ class SignInLayout extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  child: _FillScroll(
-                    height: constraints.maxHeight - safe.top,
-                    padding:
-                        const EdgeInsets.all(TiedSpacing.xl) +
-                        EdgeInsets.only(right: safe.right, bottom: safe.bottom),
-                    child: Center(
-                      child: SizedBox(width: formWidth, child: form),
+                  // A ribbon of the form comes from the edge of its pane.
+                  child: ClipRect(
+                    child: _FillScroll(
+                      height: constraints.maxHeight - safe.top,
+                      padding:
+                          const EdgeInsets.all(TiedSpacing.xl) +
+                          EdgeInsets.only(
+                            right: safe.right,
+                            bottom: safe.bottom,
+                          ),
+                      child: Center(
+                        child: SizedBox(width: formWidth, child: form),
+                      ),
                     ),
                   ),
                 ),

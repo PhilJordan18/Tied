@@ -12,6 +12,7 @@ import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
+import 'propose_to_room.dart';
 import 'work_provider.dart';
 
 /// The page of a title (#34): one ribbon per work, one fold per season or
@@ -22,6 +23,8 @@ class TitleScreen extends ConsumerStatefulWidget {
     required this.workId,
     required this.onSearch,
     required this.onWork,
+    required this.onNewRoom,
+    required this.onNameNeeded,
     required this.onSignIn,
   });
 
@@ -30,6 +33,10 @@ class TitleScreen extends ConsumerStatefulWidget {
 
   /// A related work was chosen.
   final ValueChanged<String> onWork;
+
+  /// Proposing it (#38) needs a room, and a display name.
+  final VoidCallback onNewRoom;
+  final VoidCallback onNameNeeded;
   final VoidCallback onSignIn;
 
   @override
@@ -60,7 +67,17 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
     // A refresh keeps the page on screen until the new read arrives.
     final loaded = work.value;
     if (loaded != null) {
-      return _Page(work: loaded, back: back, onWork: widget.onWork);
+      return _Page(
+        work: loaded,
+        back: back,
+        propose: ProposeToRoom(
+          workId: widget.workId,
+          onNewRoom: widget.onNewRoom,
+          onNameNeeded: widget.onNameNeeded,
+          onSignIn: widget.onSignIn,
+        ),
+        onWork: widget.onWork,
+      );
     }
     return ListView(
       children: [
@@ -128,10 +145,16 @@ enum _Side {
 }
 
 class _Page extends StatelessWidget {
-  const _Page({required this.work, required this.back, required this.onWork});
+  const _Page({
+    required this.work,
+    required this.back,
+    required this.propose,
+    required this.onWork,
+  });
 
   final Work work;
   final Widget back;
+  final Widget propose;
   final ValueChanged<String> onWork;
 
   @override
@@ -170,45 +193,62 @@ class _Page extends StatelessWidget {
           entryTurns: !wide,
           lead: wide ? (widget: lead, width: leadWidth) : null,
         );
-        if (!wide) {
-          return ListView(
-            children: [
-              _Header(back: back, work: work),
-              _Heading(work: work, strip: true),
-              first,
-              ...rest,
-            ],
-          );
-        }
-        return Stack(
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: ColoredBox(color: palette.accent)),
-                const Spacer(flex: 2),
-              ],
-            ),
-            ListView(
-              children: [
-                _Columns(
-                  left: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      TiedSpacing.sm,
-                      TiedSpacing.sm,
-                      TiedSpacing.sm,
-                      _tileHeight / 2,
+        final list = ListView(
+          children: wide
+              ? [
+                  _Columns(
+                    left: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        TiedSpacing.sm,
+                        TiedSpacing.sm,
+                        TiedSpacing.sm,
+                        _tileHeight / 2,
+                      ),
+                      child: Align(alignment: Alignment.topLeft, child: back),
                     ),
-                    child: Align(alignment: Alignment.topLeft, child: back),
+                    right: _Heading(work: work, strip: false),
                   ),
-                  right: _Heading(work: work, strip: false),
-                ),
-                _Columns(
-                  left: const SizedBox.shrink(),
-                  right: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [first, ...rest],
+                  _Columns(
+                    left: const SizedBox.shrink(),
+                    right: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [first, ...rest],
+                    ),
                   ),
+                ]
+              : [
+                  _Header(back: back, work: work),
+                  _Heading(work: work, strip: true),
+                  first,
+                  ...rest,
+                ],
+        );
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            if (wide)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: ColoredBox(color: palette.accent)),
+                  const Spacer(flex: 2),
+                ],
+              ),
+            // The keys keep what the button says when the layout changes.
+            Column(
+              key: const ValueKey('page'),
+              children: [
+                Expanded(child: list),
+                // Under what scrolls, never over it.
+                Row(
+                  children: [
+                    if (wide) const Spacer(),
+                    Expanded(
+                      key: const ValueKey('actions'),
+                      flex: 2,
+                      child: propose,
+                    ),
+                  ],
                 ),
               ],
             ),

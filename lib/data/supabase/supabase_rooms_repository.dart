@@ -19,7 +19,7 @@ class SupabaseRoomsRepository implements RoomsRepository {
     () async => rowsOf(
       await _client
           .from('rooms')
-          .select('id,name')
+          .select('id,name,archived_at')
           .order('created_at', ascending: true)
           .retry(enabled: false),
       _room,
@@ -111,6 +111,7 @@ class SupabaseRoomsRepository implements RoomsRepository {
     {'id': final String id, 'name': final String name} => Room(
       id: id,
       name: name,
+      archived: row['archived_at'] != null,
     ),
     _ => null,
   };

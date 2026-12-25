@@ -7,6 +7,7 @@ import '../../components/big_form.dart' show ButtonStatus;
 import '../../components/member_avatars.dart';
 import '../../components/state_views.dart';
 import '../../data/join_requests_repository.dart';
+import '../../data/repository_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
@@ -15,22 +16,25 @@ import '../auth/sign_in_layout.dart';
 import 'room_link.dart';
 import 'room_loader.dart';
 import 'room_motion.dart';
+import 'room_playlist.dart';
 import 'room_provider.dart';
 import 'room_requests.dart';
 
 /// A room (#16): its name, its members and, for its creator, the way to
-/// invite. What the room watches comes with its own cards.
+/// invite; and what the room has still to watch (#38).
 class RoomScreen extends ConsumerStatefulWidget {
   const RoomScreen({
     super.key,
     required this.roomId,
     required this.onRooms,
     required this.onMembers,
+    required this.onPropose,
   });
 
   final String roomId;
   final VoidCallback onRooms;
   final VoidCallback onMembers;
+  final VoidCallback onPropose;
 
   @override
   ConsumerState<RoomScreen> createState() => _RoomScreenState();
@@ -93,7 +97,9 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
   Future<void> _refresh() async {
     checkLink().ignore();
     readRequests();
-    ref.invalidate(roomProvider(roomId));
+    ref
+      ..invalidate(playlistProvider(roomId))
+      ..invalidate(roomProvider(roomId));
     try {
       await ref.read(roomProvider(roomId).future);
     } on Object {
@@ -131,6 +137,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
     final newest = unknown ? null : state?.value;
     final live = works(newest);
     final link = this.link;
+    final playlist = ref.watch(playlistShownProvider);
     final alone = view.members.length == 1;
     final requests = view.creator
         ? ref.watch(joinRequestsProvider(widget.roomId)).value ?? const []
@@ -248,8 +255,19 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
                             endLink: live ? _endLink(labels) : null,
                             onSignIn: signInAgain,
                           ),
+                        if (playlist)
+                          RoomPlaylist(
+                            roomId: widget.roomId,
+                            // Alone, the creator first invites someone.
+                            proposeFirst: !(view.creator && alone),
+                            onPropose: widget.onPropose,
+                            onSignIn: signInAgain,
+                          ),
                         if (line != null) ...[
-                          const SizedBox(height: TiedSpacing.sm),
+                          // It introduces the invitation, not the playlist.
+                          SizedBox(
+                            height: playlist ? TiedSpacing.xl : TiedSpacing.sm,
+                          ),
                           Text(
                             line,
                             style: theme.textTheme.bodyLarge?.copyWith(
@@ -258,9 +276,16 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
                           ),
                         ],
                         if (view.creator) ...[
-                          const SizedBox(height: TiedSpacing.xl),
+                          SizedBox(
+                            height: playlist && line != null
+                                ? TiedSpacing.md
+                                : TiedSpacing.xl,
+                          ),
                           buildLinkProblem(),
-                          buildCreateLink(labels.roomInvite),
+                          buildCreateLink(
+                            labels.roomInvite,
+                            secondary: playlist && !alone,
+                          ),
                         ],
                       ],
                     ),

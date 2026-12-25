@@ -3,6 +3,7 @@ import '../data_errors.dart';
 import '../invitations_repository.dart';
 import '../join_requests_repository.dart';
 import '../library_repository.dart';
+import '../playlist_repository.dart';
 import '../rooms_repository.dart';
 import '../sessions_repository.dart';
 import 'fixture_controls.dart';
@@ -34,6 +35,8 @@ class FixtureStore {
 
   /// How many times someone left a room, by room and person.
   final Map<String, int> _departures = {};
+  final List<FixtureProposal> playlist = [...Fx.playlist];
+  int _proposals = Fx.playlist.length;
   final List<WatchSession> sessions = [...Fx.sessions];
   final List<Viewing> viewings = [...Fx.viewings];
   final Map<String, WatchSession> _sessionsByKey = {};
@@ -61,7 +64,7 @@ class FixtureStore {
         Member(
           id: id,
           membershipId: _membershipId(roomId, id),
-          displayName: (id == Fx.phil ? viewerName : null) ?? Fx.names[id]!,
+          displayName: nameOf(id),
           role: id == room.memberIds.first
               ? MemberRole.creator
               : MemberRole.member,
@@ -123,6 +126,57 @@ class FixtureStore {
     final room = Room(id: 'fx-room-${rooms.length + 1}', name: name);
     rooms.add((room: room, memberIds: [Fx.phil], since: _clock()));
     return _roomsByKey[requestKey] = room;
+  }
+
+  /// The sample viewer's own view, as [createRoom] does.
+  List<PlaylistEntry> playlistOf(String roomId) {
+    final creator = memberIds(roomId).first == Fx.phil;
+    return [
+      for (final (:id, roomId: room, :titleId, :by) in playlist)
+        if (room == roomId)
+          PlaylistEntry(
+            id: id,
+            workId: titleId,
+            proposerName: nameOf(by),
+            mine: by == Fx.phil,
+            canWithdraw:
+                (creator || by == Fx.phil) &&
+                !sessions.any((s) => s.roomId == room && s.titleId == titleId),
+          ),
+    ];
+  }
+
+  String nameOf(String memberId) =>
+      (memberId == Fx.phil ? viewerName : null) ?? Fx.names[memberId]!;
+
+  void propose(String roomId, String workId) {
+    room(roomId);
+    title(workId);
+    final known = playlist
+        .where((e) => e.roomId == roomId && e.titleId == workId)
+        .firstOrNull;
+    if (known != null) {
+      if (known.by == Fx.phil) return;
+      throw const PlaylistRefused(PlaylistRefusal.alreadyProposed);
+    }
+    if (viewerName == null) {
+      throw const PlaylistRefused(PlaylistRefusal.displayNameRequired);
+    }
+    playlist.add((
+      id: 'fx-entry-${++_proposals}',
+      roomId: roomId,
+      titleId: workId,
+      by: Fx.phil,
+    ));
+  }
+
+  void withdraw(String roomId, String entryId) {
+    final entry = playlistOf(roomId).where((e) => e.id == entryId).firstOrNull;
+    if (entry == null) return;
+    if (!entry.canWithdraw) {
+      throw const PlaylistRefused(PlaylistRefusal.notWithdrawable);
+    }
+    playlist.removeWhere((e) => e.id == entryId);
   }
 
   NewInvitation createInvitation(String roomId) {

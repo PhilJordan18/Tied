@@ -1,8 +1,14 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tied/app/app_routes.dart';
 import 'package:tied/data/catalog_repository.dart' show TitleKind;
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
+import 'package:tied/data/playlist_repository.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/title_import_repository.dart';
 import 'package:tied/data/work_repository.dart';
@@ -11,6 +17,8 @@ import 'package:tied/features/language/app_language.dart';
 import '../../app/support.dart';
 import '../../support/fonts.dart';
 import '../../support/l10n.dart';
+import '../rooms/playlist_support.dart';
+import '../rooms/support.dart' show FakeServer;
 
 final fr = l10nOf(AppLanguage.fr);
 final en = l10nOf(AppLanguage.en);
@@ -28,6 +36,10 @@ class _Works implements WorkRepository {
     reads++;
     return onWork(workId);
   }
+
+  @override
+  Future<Map<String, WorkTitles>> titles(Set<String> workIds) =>
+      throw UnimplementedError();
 
   @override
   Future<List<int?>> episodeNumbers(WorkSegment segment) =>
@@ -68,6 +80,8 @@ void main() {
     TitleImportRepository? imports,
     Size size = const Size(390, 844),
     double textScale = 1,
+    bool playlist = false,
+    List<Override> overrides = const [],
   }) => pumpApp(
     tester,
     language: language,
@@ -75,6 +89,8 @@ void main() {
     size: size,
     textScale: textScale,
     overrides: [
+      playlistShownProvider.overrideWithValue(playlist),
+      ...overrides,
       if (works != null) workRepositoryProvider.overrideWithValue(works),
       if (imports != null)
         titleImportRepositoryProvider.overrideWithValue(imports),
@@ -380,5 +396,252 @@ void main() {
     await open(tester, 'w1', works: works, size: const Size(1280, 800));
     expect(tester.takeException(), isNull);
     expect(tiles(tester), hasLength(1));
+  });
+
+  final propose = find.byKey(const ValueKey('propose-to-room'));
+  final corbeaux = find.byKey(const ValueKey('propose-room-${Fx.lesCorbeaux}'));
+
+  testWidgets('no way to propose while the playlist is off', (tester) async {
+    await open(tester, Fx.eightySix);
+    expect(propose, findsNothing);
+  });
+
+  testWidgets('by screen reader: proposed from its page, the title is in the '
+      'room', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(
+      tester,
+      Fx.eightySix,
+      playlist: true,
+      size: const Size(390, 1400),
+    );
+    tester.semantics.tap(find.semantics.byLabel(fr.playlistProposeTo));
+    await tester.pumpAndSettle();
+    tester.semantics.tap(find.semantics.byLabel('Les Corbeaux'));
+    await tester.pumpAndSettle();
+    expect(find.text(fr.playlistProposedIn('Les Corbeaux')), findsOneWidget);
+    GoRouter.of(tester.element(propose)).go('/rooms/${Fx.lesCorbeaux}');
+    await tester.pumpAndSettle();
+    expect(find.text('86 EIGHTY-SIX'), findsOneWidget);
+    expect(find.text(fr.playlistByYou), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('without a display name, its page comes first and leads back', (
+    tester,
+  ) async {
+    final playlists = FakePlaylists()
+      ..failures['propose'] = const PlaylistRefused(
+        PlaylistRefusal.displayNameRequired,
+      );
+    await open(
+      tester,
+      Fx.eightySix,
+      playlist: true,
+      overrides: [
+        playlistRepositoryProvider.overrideWithValue(playlists),
+        profileRepositoryProvider.overrideWithValue(FakeProfiles()),
+      ],
+    );
+    await tester.tap(propose);
+    await tester.pumpAndSettle();
+    await tester.tap(corbeaux);
+    await tester.pumpAndSettle();
+    expect(
+      GoRouter.of(tester.element(find.byType(TextField))).state.uri.toString(),
+      AppPaths.nameFrom(AppPaths.title(Fx.eightySix)),
+    );
+  });
+
+  testWidgets('in no room: the page that creates one', (tester) async {
+    await open(
+      tester,
+      Fx.eightySix,
+      playlist: true,
+      overrides: [
+        roomsRepositoryProvider.overrideWithValue(FakeServer()),
+        playlistRepositoryProvider.overrideWithValue(FakePlaylists()),
+      ],
+    );
+    await tester.tap(propose);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(fr.roomCreate));
+    await tester.pumpAndSettle();
+    expect(location(tester), '/rooms/new');
+  });
+
+  for (final (name, size, scale) in [
+    ('a phone', const Size(390, 844), 1.0),
+    ('a small phone, text doubled', const Size(320, 640), 2.0),
+    ('a wide window', const Size(1280, 800), 1.0),
+  ]) {
+    testWidgets('$name: the button waits under the page, which scrolls whole '
+        'above it', (tester) async {
+      await open(
+        tester,
+        Fx.haikyu,
+        playlist: true,
+        size: size,
+        textScale: scale,
+      );
+      final list = find.byType(ListView);
+      final button = tester.getRect(propose);
+      expect(tester.getRect(list).bottom, button.top - 14);
+      expect(button.right, size.width - 24);
+      if (size.width < 720) {
+        expect(button.left, 24);
+      } else {
+        // Under the right column only, where its text starts.
+        expect(
+          button.left,
+          tester.getRect(find.textContaining(fr.searchSeries)).left,
+        );
+      }
+      await tester.drag(list, const Offset(0, -5000));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(propose), button, reason: 'it does not scroll');
+      expect(
+        tester.getRect(find.text(fr.titleSpecials)).bottom,
+        lessThan(tester.getRect(list).bottom),
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tap(propose);
+      await tester.pumpAndSettle();
+      final room = find.byKey(const ValueKey('propose-room-${Fx.nousDeux}'));
+      await tester.ensureVisible(room);
+      await tester.pumpAndSettle();
+      await tester.tap(room);
+      await tester.pumpAndSettle();
+      expect(find.text(fr.playlistProposedIn('Nous deux')), findsOneWidget);
+    });
+  }
+
+  testWidgets('switched off, the page goes down to the tabs', (tester) async {
+    await open(tester, Fx.haikyu);
+    final off = tester.getRect(find.byType(ListView)).bottom;
+    await open(tester, Fx.haikyu, playlist: true);
+    expect(off, tester.getRect(propose).bottom + 18);
+  });
+
+  testWidgets('a season reached with Tab is clear of the button', (
+    tester,
+  ) async {
+    await open(tester, Fx.haikyu, playlist: true, size: const Size(390, 500));
+    final last = fold('${Fx.haikyu}/4/1');
+    final inside = find.descendant(of: last, matching: find.byType(Text));
+    var tabs = 0;
+    // Not built before it comes near.
+    while (inside.evaluate().isEmpty ||
+        !Focus.of(tester.element(inside.first)).hasFocus) {
+      expect(tabs++, lessThan(20));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+    }
+    expect(
+      tester.getRect(last).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(ListView)).bottom),
+    );
+  });
+
+  testWidgets('turning a tablet keeps what the button says', (tester) async {
+    await open(
+      tester,
+      Fx.eightySix,
+      playlist: true,
+      size: const Size(820, 1180),
+    );
+    await tester.tap(propose);
+    await tester.pumpAndSettle();
+    await tester.tap(corbeaux);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize =
+        const Size(1180, 820) * tester.view.devicePixelRatio;
+    await tester.pumpAndSettle();
+    expect(find.text(fr.playlistProposedIn('Les Corbeaux')), findsOneWidget);
+  });
+
+  testWidgets('320 px, text doubled: no word of the button is cut', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      Fx.eightySix,
+      playlist: true,
+      size: const Size(320, 900),
+      textScale: 2,
+    );
+    void whole(String text) {
+      final words = tester.renderObject<RenderParagraph>(find.text(text));
+      expect(
+        words.getMinIntrinsicWidth(double.infinity),
+        lessThanOrEqualTo(words.size.width),
+      );
+    }
+
+    await tester.ensureVisible(propose);
+    await tester.pumpAndSettle();
+    whole(fr.playlistProposeTo);
+    await tester.tap(propose);
+    await tester.pumpAndSettle();
+    await tester.tap(corbeaux);
+    await tester.pumpAndSettle();
+    whole(fr.playlistProposedIn('Les Corbeaux'));
+  });
+
+  testWidgets('320 px, text doubled, the longest room name: two lines and the '
+      'mark, read out whole', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final name = ('Les cinéphiles du samedi soir à la maison ' * 3).substring(
+      0,
+      120,
+    );
+    await open(
+      tester,
+      Fx.eightySix,
+      playlist: true,
+      size: const Size(320, 640),
+      textScale: 2,
+      overrides: [
+        roomsRepositoryProvider.overrideWithValue(
+          FakeServer()..addRoom('r', name, others: 1),
+        ),
+        playlistRepositoryProvider.overrideWithValue(FakePlaylists()),
+      ],
+    );
+    await tester.tap(propose);
+    await tester.pumpAndSettle();
+    final room = find.byKey(const ValueKey('propose-room-r'));
+    await tester.ensureVisible(room);
+    await tester.pumpAndSettle();
+    await tester.tap(room);
+    await tester.pumpAndSettle();
+    final said = fr.playlistProposedIn(name);
+    final words = tester.renderObject<RenderParagraph>(find.text(said));
+    expect(words.didExceedMaxLines, isTrue);
+    expect(
+      words.size.height,
+      2 * words.getFullHeightForCaret(const TextPosition(offset: 0)),
+    );
+    final button = tester.getRect(propose);
+    final mark = tester.getRect(find.byIcon(Icons.check));
+    expect(button.contains(mark.topLeft), isTrue);
+    expect(button.contains(mark.bottomRight), isTrue);
+    expect(find.semantics.byLabel(said), findsOne);
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+  });
+
+  testWidgets('a long word is written smaller on the tile, never cut', (
+    tester,
+  ) async {
+    await open(tester, Fx.haikyuFilm);
+    final tile = tiles(tester).single;
+    final base = Theme.of(tester.element(find.byWidget(tile)))
+        .textTheme
+        .headlineSmall!
+        .fontSize!;
+    // "DUMPSTER" does not fit at the base size.
+    expect(tile.style!.fontSize, lessThan(base));
+    expect(tile.style!.fontSize, greaterThanOrEqualTo(14));
   });
 }

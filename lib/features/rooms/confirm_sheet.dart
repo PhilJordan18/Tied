@@ -97,23 +97,9 @@ Future<bool> _ask(
   bool member = false,
   String? guest,
 }) async {
-  final sure = await showModalBottomSheet<bool>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    sheetAnimationStyle:
-        MediaQuery.disableAnimationsOf(context) ||
-            MediaQuery.reduceMotionOf(context)
-        ? AnimationStyle.noAnimation
-        : null,
-    useSafeArea: true,
-    clipBehavior: Clip.antiAlias,
-    backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-    constraints: const BoxConstraints(maxWidth: 560),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(TiedRadii.hero)),
-    ),
-    builder: (context) => _ConfirmSheet(
+  final sure = await showTiedSheet<bool>(
+    context,
+    _ConfirmSheet(
       title: title,
       body: body,
       keep: keep,
@@ -124,6 +110,53 @@ Future<bool> _ask(
     ),
   );
   return sure ?? false;
+}
+
+/// A sheet over the whole app, tabs included.
+Future<T?> showTiedSheet<T>(BuildContext context, Widget sheet) =>
+    showModalBottomSheet<T>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      sheetAnimationStyle:
+          MediaQuery.disableAnimationsOf(context) ||
+              MediaQuery.reduceMotionOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
+      useSafeArea: true,
+      clipBehavior: Clip.antiAlias,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+      constraints: const BoxConstraints(maxWidth: 560),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(TiedRadii.hero),
+        ),
+      ),
+      builder: (_) => sheet,
+    );
+
+/// A title and buttons, for a sheet that only offers a choice.
+class ChoiceSheet extends StatelessWidget {
+  const ChoiceSheet({super.key, required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding:
+        const EdgeInsets.all(TiedSpacing.xl) +
+        EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TiedSpacing.md,
+      children: [
+        PageHeading(title: title),
+        ...children,
+      ],
+    ),
+  );
 }
 
 class _ConfirmSheet extends StatefulWidget {

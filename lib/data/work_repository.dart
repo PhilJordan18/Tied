@@ -115,6 +115,9 @@ abstract interface class WorkRepository {
   /// `DataFailure`: `notFound` for an unknown id.
   Future<Work> work(String workId);
 
+  /// The titles of several works, by id. An unknown id has no entry.
+  Future<Map<String, WorkTitles>> titles(Set<String> workIds);
+
   /// The episode numbers of [segment], in order: episode n of its season, as
   /// shown to members. A special may have none (null). Throws a `DataFailure`
   /// when fewer numbers come back than the segment holds, rather than show a

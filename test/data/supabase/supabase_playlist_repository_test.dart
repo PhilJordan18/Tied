@@ -1,0 +1,194 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tied/data/data_errors.dart';
+import 'package:tied/data/playlist_repository.dart';
+import 'package:tied/data/supabase/supabase_playlist_repository.dart';
+
+import 'support.dart';
+
+const _room = '3f0d2c1e-8f1a-4f0e-9c55-0a1b2c3d4e5f';
+const _work = '7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+const _entry = '11111111-2222-4333-8444-555555555555';
+
+(SupabasePlaylistRepository, List<http.Request>) _on(
+  http.Response Function() answer,
+) {
+  final sent = <http.Request>[];
+  final client = SupabaseClient(
+    origin,
+    'sb_publishable_test',
+    authOptions: const AuthClientOptions(autoRefreshToken: false),
+    httpClient: MockClient((request) async {
+      sent.add(request);
+      final response = answer();
+      return http.Response.bytes(
+        response.bodyBytes,
+        response.statusCode,
+        headers: response.headers,
+        request: request,
+      );
+    }),
+  );
+  addTearDown(client.dispose);
+  return (SupabasePlaylistRepository(client), sent);
+}
+
+http.Response _ok(Object? body) => http.Response(
+  jsonEncode(body),
+  200,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
+
+http.Response _refusal(String code, String message) =>
+    json(code == '42501' ? 403 : 400, {'code': code, 'message': message});
+
+Matcher _fails(FailureKind kind) =>
+    throwsA(isA<DataFailure>().having((failure) => failure.kind, 'kind', kind));
+
+Matcher _refused(PlaylistRefusal refusal) => throwsA(
+  isA<PlaylistRefused>().having((error) => error.refusal, 'refusal', refusal),
+);
+
+const _proposed = {
+  'entry_id': _entry,
+  'position': 3,
+  'created_at': '2026-12-24T20:00:00Z',
+  'already_proposed': false,
+};
+
+void main() {
+  test('reads the list in the order of the server', () async {
+    Map<String, Object?> row(String id, String name, {required bool mine}) => {
+      'entry_id': id,
+      'work_id': _work,
+      'proposer_display_name': name,
+      'created_at': '2026-12-24T20:00:00Z',
+      'proposed_by_me': mine,
+      'can_withdraw': mine,
+      'can_stop': false,
+      'state': 'ready',
+    };
+    final (playlists, sent) = _on(
+      () => _ok([row('b', 'Lina', mine: false), row('a', 'Zoé', mine: true)]),
+    );
+    final list = await playlists.playlist(_room);
+    expect(
+      [
+        for (final e in list)
+          (e.id, e.workId, e.proposerName, e.mine, e.canWithdraw),
+      ],
+      [('b', _work, 'Lina', false, false), ('a', _work, 'Zoé', true, true)],
+    );
+    expect(sent.single.url.path, '/rest/v1/rpc/list_playlist');
+    expect(jsonDecode(sent.single.body), {'p_room_id': _room});
+  });
+
+  test('a row that is not the agreed one is a failure', () async {
+    final (playlists, _) = _on(
+      () => _ok([
+        {'entry_id': _entry, 'work_id': _work},
+      ]),
+    );
+    await expectLater(
+      playlists.playlist(_room),
+      _fails(FailureKind.unexpected),
+    );
+  });
+
+  test('proposing is tried again: it finds its own entry', () async {
+    var calls = 0;
+    final (playlists, sent) = _on(
+      () => ++calls == 1
+          ? json(503, {'message': 'down'})
+          : _ok([
+              {..._proposed, 'position': null, 'already_proposed': true},
+            ]),
+    );
+    await playlists.propose(_room, _work);
+    expect(sent, hasLength(2));
+    for (final request in sent) {
+      expect(request.url.path, '/rest/v1/rpc/propose_title');
+      expect(jsonDecode(request.body), {
+        'p_room_id': _room,
+        'p_work_id': _work,
+      });
+    }
+  });
+
+  for (final left in [true, false]) {
+    test('withdrawing is done, also when it had left ($left)', () async {
+      final (playlists, sent) = _on(() => _ok(left));
+      await playlists.withdraw(_room, _entry);
+      expect(sent.single.url.path, '/rest/v1/rpc/withdraw_title');
+      expect(jsonDecode(sent.single.body), {
+        'p_room_id': _room,
+        'p_entry_id': _entry,
+      });
+    });
+  }
+
+  for (final (code, message, refusal) in [
+    ('23505', 'title_already_proposed', PlaylistRefusal.alreadyProposed),
+    ('22023', 'display_name_required', PlaylistRefusal.displayNameRequired),
+    ('23514', 'room_archived', PlaylistRefusal.unavailable),
+    ('22023', 'work_unavailable', PlaylistRefusal.unavailable),
+  ]) {
+    test('propose: $message is said once', () async {
+      final (playlists, sent) = _on(() => _refusal(code, message));
+      await expectLater(playlists.propose(_room, _work), _refused(refusal));
+      expect(sent, hasLength(1));
+    });
+  }
+
+  for (final (code, message, refusal) in [
+    ('42501', 'proposal_not_yours', PlaylistRefusal.notWithdrawable),
+    ('23514', 'title_already_started', PlaylistRefusal.notWithdrawable),
+    ('23514', 'room_archived', PlaylistRefusal.unavailable),
+  ]) {
+    test('withdraw: $message is said once', () async {
+      final (playlists, sent) = _on(() => _refusal(code, message));
+      await expectLater(playlists.withdraw(_room, _entry), _refused(refusal));
+      expect(sent, hasLength(1));
+    });
+  }
+
+  test('a room that is closed to the person is not found', () async {
+    final (playlists, _) = _on(() => _refusal('42501', 'room_unavailable'));
+    await expectLater(playlists.playlist(_room), _fails(FailureKind.notFound));
+    await expectLater(
+      playlists.propose(_room, _work),
+      _fails(FailureKind.notFound),
+    );
+  });
+
+  test('where a work is proposed: one read, granted columns only', () async {
+    final (playlists, sent) = _on(
+      () => _ok([
+        {'room_id': _room, 'proposer_display_name_snapshot': 'Lina'},
+      ]),
+    );
+    expect(await playlists.proposedIn(_work), {_room: 'Lina'});
+    expect(sent.single.url.path, '/rest/v1/playlist_entries');
+    expect(sent.single.url.queryParameters, {
+      'select': 'room_id,proposer_display_name_snapshot',
+      'work_id': 'eq.$_work',
+    });
+  });
+
+  test('an id that is not one is refused before anything is sent', () async {
+    final (playlists, sent) = _on(() => _ok(const []));
+    for (final call in [
+      () => playlists.playlist('nope'),
+      () => playlists.propose(_room, 'nope'),
+      () => playlists.withdraw(_room, 'nope'),
+      () => playlists.proposedIn('nope'),
+    ]) {
+      await expectLater(call(), _fails(FailureKind.notFound));
+    }
+    expect(sent, isEmpty);
+  });
+}

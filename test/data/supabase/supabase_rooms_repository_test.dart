@@ -58,12 +58,19 @@ void main() {
   test('reads the rooms and sends no person', () async {
     final (rooms, _, sent) = _on(
       () => _rows([
-        {'id': _id, 'name': 'Les Corbeaux'},
+        {'id': _id, 'name': 'Les Corbeaux', 'archived_at': null},
+        {'id': _id, 'name': 'Old', 'archived_at': '2026-12-24T20:00:00Z'},
       ]),
     );
-    expect((await rooms.rooms('someone')).single.name, 'Les Corbeaux');
+    expect(
+      [
+        for (final room in await rooms.rooms('someone'))
+          (room.name, room.archived),
+      ],
+      [('Les Corbeaux', false), ('Old', true)],
+    );
     expect(sent.single.url.path, '/rest/v1/rooms');
-    expect(sent.single.url.queryParameters['select'], 'id,name');
+    expect(sent.single.url.queryParameters['select'], 'id,name,archived_at');
     expect('${sent.single.url}', isNot(contains('someone')));
   });
 
