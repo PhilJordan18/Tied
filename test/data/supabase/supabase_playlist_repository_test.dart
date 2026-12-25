@@ -108,7 +108,7 @@ void main() {
             'work_id': _work,
             'proposer_display_name': 'Lina',
             'started_at': '2026-12-24T20:00:00Z',
-            'cycle_id': null,
+            'cycle_id': state == 'watching' ? null : _work,
             'resume_ordinal': state == 'watching' ? 10 : null,
             'state': state,
           },
@@ -119,6 +119,7 @@ void main() {
         (current.id, current.workId, current.state, current.resume),
         (_entry, _work, read, state == 'watching' ? 10 : null),
       );
+      expect(current.cycleId, state == 'watching' ? null : _work);
       expect(sent.single.url.path, '/rest/v1/rpc/get_current_title');
       expect(jsonDecode(sent.single.body), {'p_room_id': _room});
     });

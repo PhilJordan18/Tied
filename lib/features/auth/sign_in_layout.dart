@@ -97,7 +97,11 @@ class SignInLayout extends StatelessWidget {
                 Expanded(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      minHeight: 160 + safe.top,
+                      // Large words of the back link stay above the ribbon.
+                      minHeight:
+                          160 +
+                          safe.top +
+                          (back == null ? 0 : 32 * math.max(0, textScale - 1)),
                       minWidth: double.infinity,
                     ),
                     // Under the status bar, and light in every mode.

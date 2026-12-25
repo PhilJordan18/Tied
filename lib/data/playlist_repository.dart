@@ -20,6 +20,7 @@ class CurrentTitle {
     required this.workId,
     required this.state,
     required this.resume,
+    this.cycleId,
   });
 
   /// The entry it had in the playlist.
@@ -30,6 +31,9 @@ class CurrentTitle {
   /// The next episode, or null when there is none. 1 also when the room has
   /// watched nothing yet.
   final int? resume;
+
+  /// The viewing the sessions belong to (#47); null before the first one.
+  final String? cycleId;
 }
 
 /// One proposed title in a room's ordered playlist (#38).

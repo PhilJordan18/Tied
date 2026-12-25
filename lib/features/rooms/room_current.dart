@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/width_class.dart';
 import '../../components/big_form.dart';
 import '../../data/playlist_repository.dart';
 import '../../l10n/app_localizations.dart';
@@ -9,7 +10,6 @@ import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 import '../appearance/preview_widgets.dart' show PreviewPill;
-import '../auth/sign_in_layout.dart' show SignInLayout;
 
 /// The title a room is watching, or the question when there is one to start
 /// (#40).
@@ -64,11 +64,12 @@ class RoomCurrent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: TiedFocusRing(
-                child: Focus(
-                  focusNode: focus,
-                  skipTraversal: true,
-                  child: MergeSemantics(
+              // Around the focus: the heading itself is then the focused node.
+              child: MergeSemantics(
+                child: TiedFocusRing(
+                  child: Focus(
+                    focusNode: focus,
+                    skipTraversal: true,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: TiedSpacing.md,
@@ -153,7 +154,7 @@ class _Poster extends StatelessWidget {
 
   /// The narrowest the page is on a large screen, margins included. Its layout
   /// measures its children, so the real width cannot be read here.
-  static const _pane = SignInLayout.formWidth + 2 * TiedSpacing.xl;
+  static const _pane = WidthClass.expandedFrom / 2;
 
   @override
   Widget build(BuildContext context) {

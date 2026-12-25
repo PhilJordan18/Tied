@@ -317,6 +317,7 @@
   "currentStop": "Arrêter ce titre",
   "currentStopping": "Arrêt…",
   "currentStopped": "{title} : arrêté",
+  "currentBack": "À suivre : {title}",
   "currentNotStopped": "Pas encore arrêté",
   "playlistStart": "Commencer ce titre",
   "playlistUpToDate": "à jour",

@@ -81,6 +81,9 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   /// Whether [_note] is about the title in progress: it is then under it.
   bool _noteOnTop = false;
 
+  /// Where the focus goes once a list that could not be read is.
+  FocusNode? _then;
+
   @override
   void dispose() {
     _heading.dispose();
@@ -214,9 +217,11 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
             failed: false,
           );
         }
-        // Nothing was watched: it is back at the front of the list. Without an
-        // answer from the server that says so, someone else moved it.
-        return done || error != null ? null : _refused;
+        // Without an answer that says it stopped, someone else moved it.
+        if (!done && error == null) return _refused;
+        // Nothing was watched: it is back at the front of the list.
+        if (inProgress && !current) _say(_labels.currentBack(title));
+        return null;
       },
     );
   }
@@ -351,6 +356,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
       _puttingBack = false;
       _note = after(failure);
       _noteOnTop = onTop;
+      _then = then;
     });
     _focus(then);
   }
@@ -372,7 +378,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     if (!mounted) return;
     _busy = false;
     setState(() => _reading = false);
-    _focus();
+    _focus(_then);
   }
 
   /// The button that was pressed is gone, or could not keep the focus.
@@ -561,7 +567,10 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                           children: [
                             Text(title, style: theme.textTheme.titleMedium),
                             if (_working case (:final id, :final action)
-                                when id == entry.id)
+                                // The big button says it for the title it offers.
+                                when id == entry.id &&
+                                    !(action == _Action.start &&
+                                        _titles?.next?.id == id))
                               Semantics(
                                 liveRegion: true,
                                 child: Text(switch (action) {
@@ -633,42 +642,47 @@ class _NoteCard extends StatelessWidget {
       child: Text(note.text, style: theme.textTheme.titleMedium),
     );
     return NoteBox(
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: TiedSpacing.sm,
-        runSpacing: TiedSpacing.sm,
-        children: [
-          note.action == null
-              ? TiedFocusRing(
-                  child: Focus(
-                    focusNode: focus.text,
-                    skipTraversal: true,
-                    child: text,
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: TiedSpacing.sm,
+          runSpacing: TiedSpacing.sm,
+          children: [
+            note.action == null
+                ? TiedFocusRing(
+                    child: Focus(
+                      focusNode: focus.text,
+                      skipTraversal: true,
+                      child: text,
+                    ),
+                  )
+                : text,
+            if (note.action case final action?)
+              TiedFocusRing(
+                child: TextButton(
+                  key: const ValueKey('playlist-note-action'),
+                  focusNode: focus.button,
+                  style: TextButton.styleFrom(
+                    backgroundColor: palette.onSurface,
+                    foregroundColor: palette.background,
+                    // The words are the news, unless another title is leaving.
+                    disabledBackgroundColor: working == null
+                        ? palette.background
+                        : palette.onSurface,
+                    disabledForegroundColor: working == null
+                        ? palette.onSurfaceMuted
+                        : palette.background,
                   ),
-                )
-              : text,
-          if (note.action case final action?)
-            TiedFocusRing(
-              child: TextButton(
-                key: const ValueKey('playlist-note-action'),
-                focusNode: focus.button,
-                style: TextButton.styleFrom(
-                  backgroundColor: palette.onSurface,
-                  foregroundColor: palette.background,
-                  // The words are the news, unless another title is leaving.
-                  disabledBackgroundColor: working == null
-                      ? palette.background
-                      : palette.onSurface,
-                  disabledForegroundColor: working == null
-                      ? palette.onSurfaceMuted
-                      : palette.background,
+                  onPressed: enabled ? note.onAction : null,
+                  child: working == null
+                      ? Text(action)
+                      : ButtonStatus(working!),
                 ),
-                onPressed: enabled ? note.onAction : null,
-                child: working == null ? Text(action) : ButtonStatus(working!),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

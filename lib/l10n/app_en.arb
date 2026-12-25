@@ -1650,6 +1650,15 @@
       }
     }
   },
+  "currentBack": "Up next: {title}",
+  "@currentBack": {
+    "description": "Announced only: the title was stopped with nothing watched, and is first in the playlist again.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "currentNotStopped": "Not stopped yet",
   "@currentNotStopped": {
     "description": "The title could not be stopped; next to Try again."

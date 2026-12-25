@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -233,7 +234,8 @@ void main() {
       final playlists = _two()..holds['start'] = Completer();
       await _open(tester, playlists);
       await _pressHeld(tester, _start);
-      expect(find.text(fr.currentStarting), findsWidgets);
+      expect(find.text(fr.currentStarting), findsOneWidget);
+      expect(find.text(fr.playlistBy('Lina')), findsNWidgets(2));
       playlists.holds['start']!.complete();
       tester.takeAnnouncements();
       await tester.pumpAndSettle();
@@ -285,6 +287,39 @@ void main() {
       expect(_big('Film a'), findsOneWidget);
     });
 
+    testWidgets('started, but the page is read only later', (tester) async {
+      final playlists = _two();
+      await _open(tester, playlists);
+      playlists.failures['current'] = _offline;
+      await _press(tester, _start);
+      expect(find.text(fr.playlistLoadError), findsOneWidget);
+      playlists.failures.clear();
+      await _press(tester, find.text(fr.loadErrorRetry));
+      expect(_focused(tester, _big('Film a')), isTrue);
+    });
+
+    testWidgets('from a row, that row says it', (tester) async {
+      final playlists = _two()..holds['start'] = Completer();
+      await _open(tester, playlists);
+      await _press(tester, _row('b'));
+      await _pressHeld(tester, _startRow);
+      expect(find.text(fr.currentStarting), findsOneWidget);
+      playlists.holds['start']!.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the retry is at the end of its card', (tester) async {
+      await _open(tester, _two()..failures['start'] = _offline);
+      await _press(tester, _start);
+      final retry = tester.getRect(
+        find.ancestor(
+          of: find.text(fr.loadErrorRetry),
+          matching: find.byType(TextButton),
+        ),
+      );
+      expect(tester.getRect(_start).right - retry.right, lessThan(16));
+    });
+
     testWidgets('someone else started another one: no retry', (tester) async {
       final playlists = _two();
       await _open(tester, playlists);
@@ -334,7 +369,13 @@ void main() {
       tester,
     ) async {
       await _open(tester, _watching()..untouched = true);
-      await stop(tester);
+      await _press(tester, _options);
+      tester.takeAnnouncements();
+      await _press(tester, _stop);
+      expect(
+        [for (final said in tester.takeAnnouncements()) said.message],
+        [fr.currentBack('Film z')],
+      );
       expect(find.text(fr.currentStopped('Film z')), findsNothing);
       expect(find.text(fr.playlistNotPossible), findsNothing);
       expect(find.text('Film z'), findsOneWidget);
@@ -439,6 +480,9 @@ void main() {
       tester.semantics.tap(find.semantics.byLabel(fr.currentStart('Film a')));
       await tester.pumpAndSettle();
       expect(_big('Film a'), findsOneWidget);
+      final heading = tester.getSemantics(_big('Film a'));
+      expect(heading.label, 'Film a');
+      expect(heading.flagsCollection.isFocused, ui.Tristate.isTrue);
       tester.semantics.tap(
         find.semantics.byLabel(fr.playlistOptions('Film a')),
       );
@@ -496,24 +540,47 @@ void main() {
     });
   });
 
-  testWidgets('a word is made smaller rather than cut in two', (tester) async {
+  for (final width in [320.0, 840.0]) {
+    testWidgets('a word is made smaller rather than cut in two ($width)', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        FakePlaylists(
+          names: const {'z': WorkTitles(title: 'Anticonstitutionnellement')},
+        )..play('r1', 'z', resume: 4),
+        size: Size(width, 640),
+        textScale: width == 320 ? 2 : 1,
+      );
+      final text = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: _big('Anticonstitutionnellement'),
+          matching: find.byType(RichText),
+        ),
+      );
+      final lines = text.getBoxesForSelection(
+        const TextSelection(baseOffset: 0, extentOffset: 25),
+      );
+      expect(lines, hasLength(1));
+    });
+  }
+
+  testWidgets('large text: the back link stays above the ribbon', (
+    tester,
+  ) async {
     await _open(
       tester,
-      FakePlaylists(names: const {'z': WorkTitles(title: 'Anticonstitution')})
-        ..play('r1', 'z', resume: 4),
+      _watching(resume: 10),
       size: const Size(320, 640),
       textScale: 2,
     );
-    final text = tester.renderObject<RenderParagraph>(
-      find.descendant(
-        of: _big('Anticonstitution'),
-        matching: find.byType(RichText),
-      ),
+    final knot = tester.getRect(find.byType(TiedKnot));
+    // Where the top arm of the ribbon starts, on the board of the drawing.
+    final ribbon = knot.top + knot.height * 590 / 900 - 238 * knot.height / 800;
+    expect(
+      tester.getRect(find.text(fr.shellBackLink(fr.shellRooms))).bottom,
+      lessThan(ribbon),
     );
-    final lines = text.getBoxesForSelection(
-      const TextSelection(baseOffset: 0, extentOffset: 16),
-    );
-    expect(lines, hasLength(1));
   });
 
   for (final size in const [Size(320, 640), Size(1280, 800)]) {

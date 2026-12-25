@@ -92,6 +92,7 @@ class SupabasePlaylistRepository implements PlaylistRepository {
             {
               'entry_id': final String id,
               'work_id': final String workId,
+              'cycle_id': final String? cycleId,
               'resume_ordinal': final int? resume,
               'state': final String state,
             } =>
@@ -100,6 +101,7 @@ class SupabasePlaylistRepository implements PlaylistRepository {
                 workId: workId,
                 state: _state(state),
                 resume: resume,
+                cycleId: cycleId,
               ),
             _ => null,
           },
