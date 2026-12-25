@@ -1317,19 +1317,24 @@ class _Cell extends StatelessWidget {
       _CellState.roomSeen => (palette.avatarFill, palette.onAvatar),
       _ => (palette.background, palette.onSurface),
     };
-    // Grows with the text, and shrinks to fit the 48 px square.
-    final text = FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '$number',
-            style: theme.textTheme.titleMedium?.copyWith(color: ink),
-          ),
-          if (state == _CellState.roomSeen)
-            Icon(Icons.check, size: 14, color: ink),
-        ],
+    // Grows with the text, and shrinks to fit the 48 px square, clear of its
+    // outline.
+    final text = Padding(
+      padding: const EdgeInsets.all(TiedSpacing.xs),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '$number',
+              style: theme.textTheme.titleMedium?.copyWith(color: ink),
+            ),
+            // The room saw it; dashes add "not you".
+            if (state == _CellState.roomSeen || state == _CellState.notMine)
+              Icon(Icons.check, size: 14, color: ink),
+          ],
+        ),
       ),
     );
     final shape = switch (state) {

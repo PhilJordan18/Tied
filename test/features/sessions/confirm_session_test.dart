@@ -554,6 +554,35 @@ void accessibilityTests() {
     });
   }
 
+  testWidgets('the check says the room saw an episode, whoever is missing', (
+    tester,
+  ) async {
+    final sessions = FakeSessions(resume: 12);
+    await _open(
+      tester,
+      sessions,
+      size: _small,
+      textScale: 2,
+      before: (all) => sessions.progress = CycleProgress(
+        roomSeen: {for (var n = 1; n <= 11; n++) 'ep-$n'},
+        coveredBy: {
+          for (final m in all) m: {'ep-1'},
+        },
+      ),
+    );
+    await _tabTo(tester, _cell(11));
+    Finder check(int n) =>
+        find.descendant(of: _cell(n), matching: find.byIcon(Icons.check));
+    expect(check(1), findsOneWidget);
+    expect(check(11), findsOneWidget, reason: 'seen by the room, not by you');
+    expect(check(12), findsNothing, reason: 'the end of the range');
+    // Two digits and the check stay clear of the dashes.
+    final cell = tester.getRect(_cell(11));
+    expect(tester.getRect(check(11)).right, lessThan(cell.right - 3));
+    final number = find.descendant(of: _cell(11), matching: find.text('11'));
+    expect(tester.getRect(number).left, greaterThan(cell.left + 3));
+  });
+
   for (final mode in AppearanceMode.values) {
     testWidgets('${mode.name}: the outline of an unseen episode is seen', (
       tester,
