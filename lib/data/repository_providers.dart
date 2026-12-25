@@ -14,6 +14,7 @@ import 'fixtures/fixture_auth_client.dart';
 import 'fixtures/fixture_data.dart';
 import 'fixtures/fixture_providers.dart';
 import 'fixtures/fixture_repositories.dart';
+import 'history_repository.dart';
 import 'invitations_repository.dart';
 import 'join_requests_repository.dart';
 import 'library_repository.dart';
@@ -22,6 +23,7 @@ import 'profile_repository.dart';
 import 'rooms_repository.dart';
 import 'sessions_repository.dart';
 import 'supabase/supabase_auth_client.dart';
+import 'supabase/supabase_history_repository.dart';
 import 'supabase/supabase_invitations_repository.dart';
 import 'supabase/supabase_join_requests_repository.dart';
 import 'supabase/supabase_playlist_repository.dart';
@@ -208,6 +210,17 @@ final sessionsRepositoryProvider = Provider<SessionsRepository>(
           ? FixtureSessionsRepository(ref.watch(fixtureStoreProvider))
           : noFixtures(),
     DataSource.supabase => SupabaseSessionsRepository(Supabase.instance.client),
+  },
+);
+
+/// The past sessions of a room (#48).
+final historyRepositoryProvider = Provider<HistoryRepository>(
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureHistoryRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
+    DataSource.supabase => SupabaseHistoryRepository(Supabase.instance.client),
   },
 );
 

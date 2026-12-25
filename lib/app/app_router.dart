@@ -8,6 +8,7 @@ import 'adaptive_shell.dart';
 import 'app_links.dart';
 import 'app_routes.dart';
 import '../features/appearance/appearance_screen.dart';
+import '../features/history/room_history_screen.dart';
 import '../features/language/language_screen.dart';
 import '../features/name/rename_screen.dart';
 import '../features/rooms/new_room_screen.dart' show leaveNewRoom;
@@ -285,6 +286,24 @@ GoRouter createAppRouter({
                             ),
                           ),
                           GoRoute(
+                            path: AppPaths.historySegment,
+                            builder: (context, state) => checked(
+                              context,
+                              state,
+                              (roomId) =>
+                                  ProviderScope.containerOf(context)
+                                      .read(playlistShownProvider)
+                                  ? RoomHistoryScreen(
+                                      key: ValueKey(roomId),
+                                      roomId: roomId,
+                                      onRooms: () => context.go(AppPaths.rooms),
+                                      onRoom: () =>
+                                          context.go(AppPaths.room(roomId)),
+                                    )
+                                  : notFound(context),
+                            ),
+                          ),
+                          GoRoute(
                             path: AppPaths.membersSegment,
                             builder: (context, state) => checked(
                               context,
@@ -395,6 +414,7 @@ String pageName(AppLocalizations labels, String path) =>
       AppLinkKind.newRoom => labels.roomNewTitle,
       AppLinkKind.members => labels.membersTitle,
       AppLinkKind.session => labels.sessionConfirm,
+      AppLinkKind.history => labels.historyTitle,
       AppLinkKind.request => labels.waitTitle,
       AppLinkKind.discover ||
       AppLinkKind.searchResult ||
