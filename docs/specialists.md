@@ -25,6 +25,8 @@ How “review-only” is enforced differs by tool. On Claude Code it is enforced
 
 **When:** a change adds or alters screens, shared components, navigation, user-visible text, or anything whose result differs by language, input type or text size.
 
+**Rules:** [accessibility.md](accessibility.md), with the test that carries each one.
+
 **Check:**
 
 - Every action is reachable by touch, by keyboard and by screen reader, with visible focus and meaningful labels in both languages.

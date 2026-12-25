@@ -126,9 +126,11 @@ final Map<AppearanceMode, ThemeData> _themes = {};
 
 /// The theme of [mode]. Built once per mode.
 ThemeData tiedTheme(AppearanceMode mode) =>
-    _themes.putIfAbsent(mode, () => _build(mode));
+    _themes.putIfAbsent(mode, () => buildTiedTheme(mode));
 
-ThemeData _build(AppearanceMode mode) {
+/// Without the cache, which would keep the platform of the first test.
+@visibleForTesting
+ThemeData buildTiedTheme(AppearanceMode mode) {
   final p = TiedPalette.of(mode);
   final scheme = tiedColorScheme(mode);
 
@@ -181,6 +183,10 @@ ThemeData _build(AppearanceMode mode) {
   return ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
+    // The same on every platform (#10): by default Material draws its controls
+    // 8 px smaller in a browser on a computer, and leaves no room around them.
+    visualDensity: VisualDensity.standard,
+    materialTapTargetSize: MaterialTapTargetSize.padded,
     colorScheme: scheme,
     scaffoldBackgroundColor: p.background,
     canvasColor: p.background,
