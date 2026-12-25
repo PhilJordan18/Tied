@@ -588,6 +588,49 @@ void main() {
     whole(fr.playlistProposedIn('Les Corbeaux'));
   });
 
+  testWidgets('320 px, text doubled, the longest room name: two lines and the '
+      'mark, read out whole', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final name = ('Les cinéphiles du samedi soir à la maison ' * 3).substring(
+      0,
+      120,
+    );
+    await open(
+      tester,
+      Fx.eightySix,
+      playlist: true,
+      size: const Size(320, 640),
+      textScale: 2,
+      overrides: [
+        roomsRepositoryProvider.overrideWithValue(
+          FakeServer()..addRoom('r', name, others: 1),
+        ),
+        playlistRepositoryProvider.overrideWithValue(FakePlaylists()),
+      ],
+    );
+    await tester.tap(propose);
+    await tester.pumpAndSettle();
+    final room = find.byKey(const ValueKey('propose-room-r'));
+    await tester.ensureVisible(room);
+    await tester.pumpAndSettle();
+    await tester.tap(room);
+    await tester.pumpAndSettle();
+    final said = fr.playlistProposedIn(name);
+    final words = tester.renderObject<RenderParagraph>(find.text(said));
+    expect(words.didExceedMaxLines, isTrue);
+    expect(
+      words.size.height,
+      2 * words.getFullHeightForCaret(const TextPosition(offset: 0)),
+    );
+    final button = tester.getRect(propose);
+    final mark = tester.getRect(find.byIcon(Icons.check));
+    expect(button.contains(mark.topLeft), isTrue);
+    expect(button.contains(mark.bottomRight), isTrue);
+    expect(find.semantics.byLabel(said), findsOne);
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+  });
+
   testWidgets('a long word is written smaller on the tile, never cut', (
     tester,
   ) async {

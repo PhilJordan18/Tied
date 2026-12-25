@@ -125,8 +125,11 @@ class _ProposeToRoomState extends ConsumerState<ProposeToRoom> {
                 key: const ValueKey('propose-to-room'),
                 focusNode: _focus,
                 onPressed: _choose,
+                // A long name must leave the seasons their room.
                 child: DefaultTextStyle.merge(
                   textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   child: ButtonStatus(
                     labels.playlistProposedIn(room),
                     done: true,
