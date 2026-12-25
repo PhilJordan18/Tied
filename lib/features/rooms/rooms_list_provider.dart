@@ -4,7 +4,11 @@ import '../../components/member_avatars.dart';
 import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
 import '../../data/retry.dart' show operationBudget;
-import '../../data/rooms_repository.dart' show Member, MemberRole;
+import '../../data/playlist_repository.dart' show TitleState;
+import '../../data/resumes_repository.dart';
+import '../../data/rooms_repository.dart' show Member, MemberRole, Room;
+import '../../data/work_repository.dart' show WorkTitles;
+import '../../config/data_source.dart';
 
 /// What the Rooms tab shows of one room.
 typedef RoomSummary = ({
@@ -19,6 +23,10 @@ typedef RoomSummary = ({
   /// titles cannot be read yet ([titlesKnown]).
   String? currentTitle,
   bool titlesKnown,
+
+  /// [currentTitle] in each language, and its poster, when read from the
+  /// server (#213). The screen picks the name of the interface language.
+  WorkTitles? titles,
 
   /// Where the room resumes that title, or null when the room has not
   /// started it, has finished it, or it is a single film.
@@ -64,12 +72,16 @@ Future<List<RoomSummary>> _load(Ref ref) async {
             members: avatars(members),
             creator: creates(members),
             currentTitle: null,
+            titles: null,
             titlesKnown: false,
             resumeEpisode: null,
             catchUp: const <int>{},
           );
         }(),
     ]);
+  }
+  if (ref.watch(dataSourceProvider) == DataSource.supabase) {
+    return _fromServer(ref, viewer, avatars, creates);
   }
   final playlists = ref.watch(playlistRepositoryProvider);
   final sessions = ref.watch(sessionsRepositoryProvider);
@@ -103,6 +115,7 @@ Future<List<RoomSummary>> _load(Ref ref) async {
           members: avatars(members),
           creator: creates(members),
           currentTitle: title?.name,
+          titles: null,
           titlesKnown: true,
           // 1 means that the room has watched nothing yet.
           resumeEpisode: resume == 1 ? null : resume,
@@ -114,4 +127,92 @@ Future<List<RoomSummary>> _load(Ref ref) async {
         );
       }(),
   ]);
+}
+
+/// On the server: N + 3 requests for N rooms (#213). `rooms`, `list_resumes`
+/// once, `members` for each room, and the names and posters of every title
+/// at once. A failed `list_resumes` or `titles` leaves the cards without a
+/// title; only a failed `rooms` is the page's error.
+Future<List<RoomSummary>> _fromServer(
+  Ref ref,
+  String viewer,
+  List<AvatarMember> Function(List<Member>) avatars,
+  bool Function(List<Member>) creates,
+) async {
+  final roomsRepository = ref.watch(roomsRepositoryProvider);
+  final roomsCall = roomsRepository.rooms(viewer);
+  final resumesCall = _orNull(
+    ref.watch(resumesRepositoryProvider).roomResumes(),
+  );
+  await Future.wait([roomsCall, resumesCall]);
+  final rooms = await roomsCall;
+  final resumes = {
+    for (final line in await resumesCall ?? const <RoomResume>[])
+      line.roomId: line,
+  };
+  // The title in progress, unless finished; else the next one to start.
+  String? shownWork(RoomResume? line) => line == null
+      ? null
+      : (line.state == TitleState.finished ? null : line.workId) ??
+            line.nextWorkId ??
+            line.workId;
+  final works = {for (final room in rooms) ?shownWork(resumes[room.id])};
+  final membersCalls = [
+    for (final room in rooms) roomsRepository.members(room.id),
+  ];
+  final titlesCall = works.isEmpty
+      ? Future.value(const <String, WorkTitles>{})
+      : _orNull(ref.watch(workRepositoryProvider).titles(works));
+  await Future.wait([...membersCalls, titlesCall]);
+  final titles = await titlesCall;
+  return [
+    for (final (i, room) in rooms.indexed)
+      _summary(
+        room,
+        await membersCalls[i],
+        resumes[room.id],
+        titles,
+        shownWork,
+        avatars,
+        creates,
+      ),
+  ];
+}
+
+RoomSummary _summary(
+  Room room,
+  List<Member> members,
+  RoomResume? line,
+  Map<String, WorkTitles>? titles,
+  String? Function(RoomResume?) shownWork,
+  List<AvatarMember> Function(List<Member>) avatars,
+  bool Function(List<Member>) creates,
+) {
+  final known = line != null && titles != null;
+  final work = known ? shownWork(line) : null;
+  final inProgress = work != null && work == line?.workId;
+  final resume = inProgress && line!.state == TitleState.toWatch
+      ? line.resume
+      : null;
+  return (
+    id: room.id,
+    name: room.name,
+    members: avatars(members),
+    creator: creates(members),
+    currentTitle: work == null ? null : titles![work]?.title,
+    titles: work == null ? null : titles![work],
+    titlesKnown: known,
+    // 1 means that the room has watched nothing yet.
+    resumeEpisode: resume == null || resume <= 1 ? null : resume,
+    catchUp: inProgress ? line!.missed : const <int>{},
+  );
+}
+
+/// A read that may fail without failing the list.
+Future<T?> _orNull<T>(Future<T> call) async {
+  try {
+    return await call;
+  } on DataFailure {
+    return null;
+  }
 }

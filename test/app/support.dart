@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tied/data/resumes_repository.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/app/app_routes.dart';
 import 'package:tied/app/screens/placeholder_screen.dart';
@@ -41,6 +42,7 @@ Future<MemoryAppearanceStore> pumpApp(
   AuthClient? auth,
   FixtureControls? controls,
   ProfileRepository? profiles,
+  ResumesRepository? resumes,
   String publicAddress = 'https://tied.example',
   List<Override> overrides = const [],
   bool settle = true,
@@ -63,6 +65,11 @@ Future<MemoryAppearanceStore> pumpApp(
         if (profiles != null || dataSource == DataSource.supabase)
           profileRepositoryProvider.overrideWithValue(
             profiles ?? FakeProfiles('Phil'),
+          ),
+        // Nothing to resume unless a test says otherwise (#213).
+        if (resumes != null || dataSource == DataSource.supabase)
+          resumesRepositoryProvider.overrideWithValue(
+            resumes ?? const NoResumes(),
           ),
         if (controls != null)
           fixtureControlsProvider.overrideWithValue(controls),
@@ -158,4 +165,12 @@ Future<void> signInOnScreen(
   await tester.pump();
   await tester.tap(find.byKey(const ValueKey('auth-verify')));
   await tester.pumpAndSettle();
+}
+
+/// `list_resumes()` with nothing in it: cards show no title.
+class NoResumes implements ResumesRepository {
+  const NoResumes();
+
+  @override
+  Future<List<RoomResume>> roomResumes() async => const [];
 }

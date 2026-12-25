@@ -1,0 +1,203 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tied/config/data_source.dart';
+import 'package:tied/data/data_errors.dart';
+import 'package:tied/data/playlist_repository.dart' show TitleState;
+import 'package:tied/data/repository_providers.dart';
+import 'package:tied/data/resumes_repository.dart';
+import 'package:tied/data/rooms_repository.dart';
+import 'package:tied/data/work_repository.dart';
+import 'package:tied/features/rooms/rooms_list_provider.dart';
+import 'package:tied/components/title_row.dart';
+import 'package:tied/features/language/app_language.dart';
+import 'package:tied/session/session_gate.dart';
+
+import '../../app/support.dart';
+import '../../support/fonts.dart';
+
+import 'playlist_support.dart';
+import 'support.dart';
+
+class _Resumes implements ResumesRepository {
+  _Resumes(this.lines);
+
+  final List<RoomResume> lines;
+  Object? failure;
+  var calls = 0;
+
+  @override
+  Future<List<RoomResume>> roomResumes() async {
+    calls++;
+    if (failure case final failure?) throw failure;
+    return lines;
+  }
+}
+
+RoomResume _line(
+  String room, {
+  String? work,
+  TitleState? state,
+  int? resume,
+  Set<int> missed = const {},
+  String? next,
+}) => (
+  roomId: room,
+  workId: work,
+  state: state,
+  resume: resume,
+  missed: missed,
+  nextWorkId: next,
+);
+
+void main() {
+  setUpAll(loadTiedFonts);
+  late FakeServer server;
+  late FakePlaylists works;
+
+  setUp(() {
+    server = FakeServer()
+      ..addRoom('r1', 'Les Corbeaux', role: MemberRole.member, others: 2)
+      ..addRoom('r2', 'Nous deux', role: MemberRole.creator, others: 1)
+      ..addRoom('r3', 'Vide', role: MemberRole.member, others: 0);
+    works = FakePlaylists(
+      names: {
+        'w1': const WorkTitles(
+          title: 'Haikyu!!',
+          titleFr: 'Haikyu!! FR',
+          posterPath: '/h.jpg',
+        ),
+        'w2': const WorkTitles(title: 'Pancreas'),
+      },
+    );
+  });
+
+  Future<List<RoomSummary>> load(_Resumes resumes) async {
+    final container = ProviderContainer(
+      overrides: [
+        dataSourceProvider.overrideWithValue(DataSource.supabase),
+        sessionGateProvider.overrideWithValue(MemorySessionGate('me')),
+        roomsRepositoryProvider.overrideWithValue(server),
+        resumesRepositoryProvider.overrideWithValue(resumes),
+        workRepositoryProvider.overrideWithValue(works),
+      ],
+    );
+    addTearDown(container.dispose);
+    return container.read(roomsListProvider.future);
+  }
+
+  RoomSummary of(List<RoomSummary> rooms, String id) =>
+      rooms.singleWhere((room) => room.id == id);
+
+  test('in progress: its title, poster, resume and catch-up; nothing '
+      'started: the next title; no line: nothing playing', () async {
+    final rooms = await load(
+      _Resumes([
+        _line(
+          'r1',
+          work: 'w1',
+          state: TitleState.toWatch,
+          resume: 10,
+          missed: {7, 8},
+        ),
+        _line('r2', next: 'w2'),
+        _line('r3'),
+      ]),
+    );
+    final r1 = of(rooms, 'r1');
+    expect(r1.titles?.shown('fr'), 'Haikyu!! FR');
+    expect(r1.titles?.posterPath, '/h.jpg');
+    expect(r1.resumeEpisode, 10);
+    expect(r1.catchUp, {7, 8});
+    final r2 = of(rooms, 'r2');
+    expect(r2.currentTitle, 'Pancreas');
+    expect(r2.resumeEpisode, isNull);
+    expect(r2.catchUp, isEmpty);
+    final r3 = of(rooms, 'r3');
+    expect(r3.titlesKnown, isTrue);
+    expect(r3.currentTitle, isNull);
+  });
+
+  test('finished: the next title, without the old resume point; up to '
+      'date or nothing watched yet: no resume point', () async {
+    final rooms = await load(
+      _Resumes([
+        _line(
+          'r1',
+          work: 'w1',
+          state: TitleState.finished,
+          next: 'w2',
+          missed: {4},
+        ),
+        _line('r2', work: 'w1', state: TitleState.upToDate, resume: 13),
+        _line('r3', work: 'w2', state: TitleState.toWatch, resume: 1),
+      ]),
+    );
+    expect(of(rooms, 'r1').currentTitle, 'Pancreas');
+    expect(of(rooms, 'r1').resumeEpisode, isNull);
+    expect(of(rooms, 'r1').catchUp, isEmpty, reason: 'gap of the old title');
+    expect(of(rooms, 'r2').currentTitle, 'Haikyu!!');
+    expect(of(rooms, 'r2').resumeEpisode, isNull);
+    expect(of(rooms, 'r3').resumeEpisode, isNull);
+  });
+
+  test('N + 3 requests for N rooms', () async {
+    final resumes = _Resumes([
+      _line('r1', work: 'w1', state: TitleState.toWatch, resume: 3),
+      _line('r2', next: 'w2'),
+      _line('r3'),
+    ]);
+    await load(resumes);
+    final calls = [
+      ...server.calls,
+      ...works.calls,
+      for (var i = 0; i < resumes.calls; i++) 'list_resumes',
+    ];
+    expect(calls, hasLength(3 + 3));
+    expect(works.calls, ['titles'], reason: 'one call for every title');
+  });
+
+  test('list_resumes fails: the list still shows, without titles', () async {
+    final resumes = _Resumes([])
+      ..failure = const DataFailure(FailureKind.offline);
+    final rooms = await load(resumes);
+    expect(rooms, hasLength(3));
+    expect(rooms.every((room) => !room.titlesKnown), isTrue);
+    expect(works.calls, isEmpty);
+  });
+
+  test('titles fails: the list still shows, without titles', () async {
+    works.failures['titles'] = const DataFailure(FailureKind.server);
+    final rooms = await load(
+      _Resumes([_line('r1', work: 'w1', state: TitleState.toWatch)]),
+    );
+    expect(rooms, hasLength(3));
+    expect(rooms.every((room) => !room.titlesKnown), isTrue);
+  });
+
+  testWidgets('the card shows the name of the interface language, its '
+      'poster and where it resumes', (tester) async {
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: '/rooms',
+      dataSource: DataSource.supabase,
+      session: MemorySessionGate('me'),
+      resumes: _Resumes([
+        _line('r1', work: 'w1', state: TitleState.toWatch, resume: 10),
+      ]),
+      overrides: [
+        roomsRepositoryProvider.overrideWithValue(server),
+        workRepositoryProvider.overrideWithValue(works),
+      ],
+    );
+    final row = tester.widget<TitleRow>(find.byType(TitleRow));
+    expect(row.title, 'Haikyu!! FR');
+    expect(row.posterFile, '/h.jpg');
+    expect(find.text('Reprise · épisode 10'), findsOneWidget);
+  });
+
+  test('rooms fails: that is the page error', () async {
+    server.failures['rooms'] = const DataFailure(FailureKind.offline);
+    expect(load(_Resumes([])), throwsA(isA<DataFailure>()));
+  });
+}
