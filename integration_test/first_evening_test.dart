@@ -142,7 +142,9 @@ void main() {
         await evening.signOut(_b);
       });
     }
-    debugPrint('First evening: launch $launch passed.');
+    binding.reportData = {
+      'evening': [...evening.passed, 'launch $launch passed'],
+    };
   }, timeout: const Timeout(Duration(minutes: 8)));
 }
 
@@ -153,6 +155,9 @@ class _Evening {
   }
 
   final WidgetTester tester;
+
+  /// The names of the steps that ended.
+  final List<String> passed = [];
 
   /// Texts of the person who left, looked for on every frame drawn.
   List<String> _private = const [];
@@ -184,7 +189,7 @@ class _Evening {
         stack,
       );
     }
-    debugPrint('First evening: $name. Passed.');
+    passed.add(name);
   }
 
   List<String> get _screen => [
