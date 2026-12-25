@@ -9,6 +9,7 @@ import 'package:tied/data/playlist_repository.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/rooms_repository.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/rooms/room_playlist.dart' show NoteBox;
 import 'package:tied/features/title/propose_to_room.dart';
 import 'package:tied/l10n/app_localizations.dart';
 import 'package:tied/session/session_gate.dart';
@@ -168,7 +169,14 @@ void main() {
     await _open(tester, _twoRooms(), playlists);
     await _press(tester, _button);
     await _press(tester, _room('r2'));
-    expect(find.text(fr.playlistNotProposed), findsOneWidget);
+    // Boxed, not a caption of the room above it.
+    expect(
+      find.ancestor(
+        of: find.text(fr.playlistNotProposed),
+        matching: find.byType(NoteBox),
+      ),
+      findsOneWidget,
+    );
     playlists.failures.clear();
     await _press(tester, find.text(fr.loadErrorRetry));
     expect(playlists.lists['r2'], hasLength(1));

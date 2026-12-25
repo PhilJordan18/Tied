@@ -14,6 +14,7 @@ import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 import '../rooms/confirm_sheet.dart';
+import '../rooms/room_playlist.dart' show NoteBox;
 import '../rooms/room_provider.dart';
 
 /// A room to propose a title to, and who already proposed it there.
@@ -269,13 +270,15 @@ class _RoomPickerState extends ConsumerState<_RoomPicker> {
         ? FailureAction.leave
         : failureAction(error);
     return [
-      Semantics(
-        liveRegion: true,
-        child: Text(
-          error is PlaylistRefused
-              ? labels.playlistNotPossible
-              : labels.playlistNotProposed,
-          style: theme.textTheme.titleMedium,
+      NoteBox(
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            error is PlaylistRefused
+                ? labels.playlistNotPossible
+                : labels.playlistNotProposed,
+            style: theme.textTheme.titleMedium,
+          ),
         ),
       ),
       if (action != FailureAction.leave)

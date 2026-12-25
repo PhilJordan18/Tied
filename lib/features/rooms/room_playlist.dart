@@ -414,7 +414,9 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                   child: Row(
                     children: [
                       ConstrainedBox(
-                        constraints: const BoxConstraints(minWidth: 22),
+                        constraints: BoxConstraints(
+                          minWidth: MediaQuery.textScalerOf(context).scale(22),
+                        ),
                         child: Text(
                           '$rank',
                           style: theme.textTheme.headlineMedium,
@@ -497,21 +499,7 @@ class _NoteCard extends StatelessWidget {
       liveRegion: true,
       child: Text(note.text, style: theme.textTheme.titleMedium),
     );
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        TiedSpacing.lg,
-        TiedSpacing.sm,
-        TiedSpacing.sm,
-        TiedSpacing.sm,
-      ),
-      constraints: const BoxConstraints(minHeight: 60),
-      decoration: BoxDecoration(
-        border: Border.all(
-          color: palette.onSurfaceMuted,
-          width: TiedSizes.stateOutline,
-        ),
-        borderRadius: BorderRadius.circular(TiedRadii.card),
-      ),
+    return NoteBox(
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -549,6 +537,36 @@ class _NoteCard extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// The outline of a line that says what happened.
+class NoteBox extends StatelessWidget {
+  const NoteBox({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = TiedTheme.of(context).palette;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        TiedSpacing.lg,
+        TiedSpacing.sm,
+        TiedSpacing.sm,
+        TiedSpacing.sm,
+      ),
+      constraints: const BoxConstraints(minHeight: 60),
+      decoration: BoxDecoration(
+        border: Border.all(
+          color: palette.onSurfaceMuted,
+          width: TiedSizes.stateOutline,
+        ),
+        borderRadius: BorderRadius.circular(TiedRadii.card),
+      ),
+      alignment: AlignmentDirectional.centerStart,
+      child: child,
     );
   }
 }

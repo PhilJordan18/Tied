@@ -384,6 +384,16 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('text doubled: every title starts at the same place', (
+    tester,
+  ) async {
+    await _open(tester, _two(), size: const Size(390, 1400), textScale: 2);
+    expect(
+      tester.getTopLeft(find.text('Film a')).dx,
+      tester.getTopLeft(find.text('Film b')).dx,
+    );
+  });
+
   testWidgets('beside the knot, the ribbons stop at the edge of their pane', (
     tester,
   ) async {
