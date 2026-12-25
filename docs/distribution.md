@@ -141,7 +141,7 @@ Prepared from [Google's definitions](https://support.google.com/googleplay/andro
 | On a phone | An earlier build, signed for free, was tried on Philippe's iPhone ([#78](https://github.com/PhilJordan18/Tied/issues/78#issuecomment-7931361247)) |
 | Archive | **Builds, unsigned**: `flutter build ipa --no-codesign` on 2026-12-24, at `9c11eb0`, with made-up values. Identifier, name, version `1.0.0` (1) and iOS 15.0 as the minimum are right. It proves neither the signature, nor the upload, nor that this build starts on an iPhone |
 | Xcode | 26.3. Apple asks for [Xcode 26 or later](https://developer.apple.com/news/upcoming-requirements/) |
-| **Icon and launch image** | **Still Flutter's**: the archive check says so. To replace before any TestFlight |
+| Icon and launch image | The knot ([#206](https://github.com/PhilJordan18/Tied/issues/206)): light, dark and tinted icon, one launch image on black. Seen on simulators, **not yet on an iPhone** |
 | Phone backups | Not studied: #85 covers Android only. To settle with [#128](https://github.com/PhilJordan18/Tied/issues/128) |
 
 ### Without paying
@@ -162,7 +162,6 @@ For a friend, *external tester* fits: no role in Philippe's account.
 
 Left to do in Tied before TestFlight:
 
-- the icon and the launch image, from UI & Design;
 - a publication command for iOS, with the same refusals as Android's: **none exists**, and no build may be uploaded without it;
 - the reasons for using certain system functions, which [Apple has asked for since 2024](https://developer.apple.com/news/upcoming-requirements/): the archive holds the privacy files of Flutter and of four libraries, and none for the app itself. Whether that is enough is **not checked**;
 - the question on encryption, asked in App Store Connect. Tied only uses `https`; the page read does not say what to answer in that case.
