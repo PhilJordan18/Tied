@@ -190,7 +190,8 @@ void main() {
     await _open(tester, _two()..play('r1', 'z', state: TitleState.unknown));
     expect(_big('Film z'), findsOneWidget);
     expect(_start, findsNothing);
-    expect(_row('a'), findsNothing);
+    await _press(tester, _row('a'));
+    expect(_startRow, findsNothing);
   });
 
   testWidgets('switched off, nothing is read and nothing shown', (
@@ -251,7 +252,9 @@ void main() {
     testWidgets('another title, from its row', (tester) async {
       await _open(tester, _two());
       // The one offered above has nothing else to do.
-      expect(_row('a'), findsNothing);
+      await _press(tester, _row('a'));
+      expect(_startRow, findsNothing);
+      await _press(tester, find.text(fr.sheetClose));
       await _press(tester, _row('b'));
       await _press(tester, _startRow);
       expect(_big('Film b'), findsOneWidget);
@@ -259,7 +262,9 @@ void main() {
 
     testWidgets('not from a row while one is in progress', (tester) async {
       await _open(tester, _watching()..add('r1', 'c', mine: true));
-      expect(_row('a'), findsNothing);
+      await _press(tester, _row('a'));
+      expect(_startRow, findsNothing);
+      await _press(tester, find.text(fr.sheetClose));
       await _press(tester, _row('c'));
       expect(_startRow, findsNothing);
     });
