@@ -18,6 +18,7 @@ import '../features/rooms/room_screen.dart';
 import '../data/repository_providers.dart';
 import '../features/rooms/rooms_list_screen.dart';
 import '../features/search/title_search_screen.dart';
+import '../features/solo/solo_screen.dart';
 import '../features/title/title_screen.dart';
 import '../l10n/app_localizations.dart';
 import 'screens/link_pages.dart';
@@ -340,8 +341,31 @@ GoRouter createAppRouter({
                           AppPaths.nameFrom(AppPaths.title(titleId)),
                         ),
                         onSignIn: () => signOut(context),
+                        onWatched: (at) =>
+                            context.go(AppPaths.watched(titleId, at: at)),
                       ),
                     ),
+                    routes: [
+                      GoRoute(
+                        path: AppPaths.watchedSegment,
+                        builder: (context, state) => checked(
+                          context,
+                          state,
+                          (titleId) =>
+                              ProviderScope.containerOf(context)
+                                  .read(playlistShownProvider)
+                              ? SoloScreen(
+                                  key: ValueKey(titleId),
+                                  workId: titleId,
+                                  at: _episodeIn(state.uri),
+                                  onTitle: () =>
+                                      context.go(AppPaths.title(titleId)),
+                                  onSignIn: () => signOut(context),
+                                )
+                              : notFound(context),
+                        ),
+                      ),
+                    ],
                   ),
               ],
             ),
@@ -406,6 +430,16 @@ GoRouter createAppRouter({
   );
 }
 
+/// The episode that [uri] asks for. Anyone can write an address: one the title
+/// does not have changes nothing.
+({int season, int number})? _episodeIn(Uri uri) {
+  final season = int.tryParse(uri.queryParameters['season'] ?? '');
+  final number = int.tryParse(uri.queryParameters['episode'] ?? '');
+  return season == null || number == null
+      ? null
+      : (season: season, number: number);
+}
+
 /// The name of the page at [path], for the browser tab.
 String pageName(AppLocalizations labels, String path) =>
     switch (parseAppLink(Uri(path: path))?.kind) {
@@ -419,6 +453,7 @@ String pageName(AppLocalizations labels, String path) =>
       AppLinkKind.discover ||
       AppLinkKind.searchResult ||
       AppLinkKind.title => labels.shellDiscover,
+      AppLinkKind.watched => labels.soloWatched,
       AppLinkKind.myList => labels.shellMyList,
       AppLinkKind.profile => labels.shellProfile,
       AppLinkKind.appearance => labels.shellAppearance,

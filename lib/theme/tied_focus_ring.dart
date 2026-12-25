@@ -50,9 +50,13 @@ class TiedFocusRing extends StatefulWidget {
     required this.child,
     this.radius = TiedRadii.control,
     this.color,
+    this.inside = false,
   });
 
   final double radius;
+
+  /// See [TiedFocusRingBox.inside]: also for a control that others touch.
+  final bool inside;
 
   /// The accent when null. For a control that sits on the accent.
   final Color? color;
@@ -93,6 +97,7 @@ class _TiedFocusRingState extends State<TiedFocusRing> {
         visible: _focused && keyboard,
         radius: widget.radius,
         color: widget.color,
+        inside: widget.inside,
         child: widget.child,
       ),
     );

@@ -47,6 +47,14 @@ abstract final class AppPaths {
   static String request(String requestId) =>
       '$rooms/$requestsSegment/$requestId';
   static String title(String titleId) => '$titles/$titleId';
+  static const String watchedSegment = 'watched';
+
+  /// Recording what someone watched alone (#49), from the episode they touched
+  /// on the page of the title, if any.
+  static String watched(String titleId, {({int season, int number})? at}) => [
+    '${title(titleId)}/$watchedSegment',
+    if (at != null) 'season=${at.season}&episode=${at.number}',
+  ].join('?');
 
   /// The token comes after a `#` (#77): a browser sends that part to no
   /// server, so it is in nobody's logs.

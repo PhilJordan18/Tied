@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/screens/placeholder_screen.dart' show BackLink, PageHeading;
 import '../../components/poster.dart';
 import '../../components/dashed_border.dart';
+import '../../components/episode_strip.dart' show EpisodeMark;
 import '../../components/state_views.dart';
 import '../../data/catalog_repository.dart' show TitleKind;
 import '../../data/repository_providers.dart';
@@ -13,6 +14,8 @@ import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
+import '../solo/solo_provider.dart';
+import '../solo/solo_range.dart' show EpisodePlace, severalSeasons;
 import 'propose_to_room.dart';
 import 'work_provider.dart';
 
@@ -27,6 +30,7 @@ class TitleScreen extends ConsumerStatefulWidget {
     required this.onNewRoom,
     required this.onNameNeeded,
     required this.onSignIn,
+    required this.onWatched,
   });
 
   final String workId;
@@ -40,6 +44,9 @@ class TitleScreen extends ConsumerStatefulWidget {
   final VoidCallback onNameNeeded;
   final VoidCallback onSignIn;
 
+  /// They watched it alone (#49), up to the episode they touched, if any.
+  final ValueChanged<EpisodePlace?> onWatched;
+
   @override
   ConsumerState<TitleScreen> createState() => _TitleScreenState();
 }
@@ -51,7 +58,11 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
     // An airing work is read again from the source in the background: the
     // stored one shows at once, and a failure changes nothing on screen.
     ref.read(titleImportRepositoryProvider).refresh(widget.workId).then((_) {
-      if (mounted) ref.invalidate(workProvider(widget.workId));
+      if (!mounted) return;
+      ref.invalidate(workProvider(widget.workId));
+      if (ref.read(playlistShownProvider)) {
+        ref.invalidate(soloProvider(widget.workId));
+      }
     }, onError: (_) {});
   }
 
@@ -68,6 +79,34 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
     // A refresh keeps the page on screen until the new read arrives.
     final loaded = work.value;
     if (loaded != null) {
+      final film = loaded.kind == TitleKind.film;
+      // Nothing waits for it: the marks come when they come, or never.
+      final view = ref.watch(playlistShownProvider)
+          ? ref.watch(soloProvider(widget.workId)).value
+          : null;
+      final alone =
+          ref.watch(playlistShownProvider) &&
+              (film || loaded.numberedEpisodes > 0)
+          ? (
+              seen: {
+                for (final e in view?.episodes ?? const <WorkEpisode>[])
+                  if (view!.seen.all.contains(e.id))
+                    (
+                      season: e.seasonNumber ?? 0,
+                      number: e.number ?? e.ordinal,
+                    ),
+              },
+              several: view != null && severalSeasons(view.episodes),
+              open: (EpisodePlace? at) {
+                // The recording page starts from what was seen: not from a
+                // read that failed here in silence.
+                if (ref.read(soloProvider(widget.workId)).hasError) {
+                  ref.invalidate(soloProvider(widget.workId));
+                }
+                widget.onWatched(at);
+              },
+            )
+          : null;
       return _Page(
         work: loaded,
         back: back,
@@ -77,6 +116,7 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
           onNameNeeded: widget.onNameNeeded,
           onSignIn: widget.onSignIn,
         ),
+        alone: alone,
         onWork: widget.onWork,
       );
     }
@@ -145,17 +185,29 @@ enum _Side {
       this == left ? Alignment.centerLeft : Alignment.centerRight;
 }
 
+/// What the page shows of the person's own viewings (#49): the episodes seen,
+/// by season and number, and the way to record more.
+typedef _Alone = ({
+  Set<EpisodePlace> seen,
+  bool several,
+  ValueChanged<EpisodePlace?> open,
+});
+
 class _Page extends StatelessWidget {
   const _Page({
     required this.work,
     required this.back,
     required this.propose,
+    required this.alone,
     required this.onWork,
   });
 
   final Work work;
   final Widget back;
   final Widget propose;
+
+  /// Null while the playlist is not shown, or without a known episode.
+  final _Alone? alone;
   final ValueChanged<String> onWork;
 
   @override
@@ -189,6 +241,7 @@ class _Page extends StatelessWidget {
         final (first, rest) = _ribbon(
           context,
           work: work,
+          alone: alone,
           onWork: onWork,
           entry: wide ? _Side.left : _Side.right,
           entryTurns: !wide,
@@ -247,7 +300,11 @@ class _Page extends StatelessWidget {
                     Expanded(
                       key: const ValueKey('actions'),
                       flex: 2,
-                      child: propose,
+                      child: _Actions(
+                        wide: wide,
+                        propose: propose,
+                        alone: alone,
+                      ),
                     ),
                   ],
                 ),
@@ -468,6 +525,7 @@ class _Heading extends StatelessWidget {
 (Widget, List<Widget>) _ribbon(
   BuildContext context, {
   required Work work,
+  required _Alone? alone,
   required ValueChanged<String> onWork,
   required _Side entry,
   required bool entryTurns,
@@ -493,6 +551,7 @@ class _Heading extends StatelessWidget {
     if (work.kind == TitleKind.film) {
       return _Band(
         label: labels.searchFilm,
+        trailing: alone == null || alone.seen.isEmpty ? null : const _Seen(),
         top: turnAfter(0),
         bottom: turnBefore(0),
         flushLeft: flush,
@@ -502,6 +561,7 @@ class _Heading extends StatelessWidget {
     final segment = numbered[i];
     return _Fold(
       segment: segment,
+      alone: alone,
       first: _firstNumber(numbered, segment),
       top: turnAfter(i),
       bottom: turnBefore(i),
@@ -758,6 +818,7 @@ class _Strip extends StatelessWidget {
 class _Fold extends StatefulWidget {
   const _Fold({
     required this.segment,
+    required this.alone,
     required this.first,
     this.top,
     this.bottom,
@@ -766,6 +827,7 @@ class _Fold extends StatefulWidget {
   });
 
   final WorkSegment segment;
+  final _Alone? alone;
   final int first;
   final _Side? top;
   final _Side? bottom;
@@ -789,8 +851,23 @@ class _FoldState extends State<_Fold> {
         : labels.titleSeasonPart(segment.seasonNumber, segment.partNumber!);
     final count = segment.episodeCount;
     final last = widget.first + count - 1;
+    final seen =
+        widget.alone?.seen
+            .where(
+              (e) =>
+                  e.season == segment.seasonNumber &&
+                  e.number >= widget.first &&
+                  e.number <= last,
+            )
+            .length ??
+        0;
     final (range, spoken) = count == 0
         ? (labels.titleCountUnknown, labels.titleFoldUnknownSpoken(name))
+        : seen > 0
+        ? (
+            labels.countOfTotal(seen, count),
+            labels.soloFoldSpoken(name, seen, count),
+          )
         : widget.first == last
         ? ('$last', labels.titleFoldSpokenOne(name, last))
         : (
@@ -867,7 +944,11 @@ class _FoldState extends State<_Fold> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: _edge)
                     .add(next == null ? EdgeInsets.zero : next.inset(_band)),
-                child: _Numbers(segment: segment, spoken: spoken),
+                child: _Numbers(
+                  segment: segment,
+                  spoken: spoken,
+                  alone: widget.alone,
+                ),
               ),
             ],
           ),
@@ -877,12 +958,17 @@ class _FoldState extends State<_Fold> {
 }
 
 class _Numbers extends ConsumerWidget {
-  const _Numbers({required this.segment, required this.spoken});
+  const _Numbers({
+    required this.segment,
+    required this.spoken,
+    required this.alone,
+  });
 
   final WorkSegment segment;
 
   /// The fold's own words: the numbers are read as its list.
   final String spoken;
+  final _Alone? alone;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -908,25 +994,157 @@ class _Numbers extends ConsumerWidget {
             runSpacing: TiedSpacing.xs,
             children: [
               for (final n in list)
-                SizedBox(
-                  width: TiedSizes.episodeCell,
-                  height: TiedSizes.episodeCell,
-                  // Large text shrinks to the cell instead of spilling over.
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      n?.toString() ?? labels.titleEpisodeNoNumber,
-                      semanticsLabel: n == null
-                          ? labels.titleEpisodeNumberUnknown
-                          : labels.titleEpisode(n),
-                      style: Theme.of(context).textTheme.bodyLarge
-                          ?.copyWith(fontWeight: FontWeight.w700),
+                if ((alone, n) case (final alone?, final n?))
+                  _Number(
+                    place: (season: segment.seasonNumber, number: n),
+                    alone: alone,
+                  )
+                else
+                  SizedBox(
+                    width: TiedSizes.episodeCell,
+                    height: TiedSizes.episodeCell,
+                    // Large text shrinks to the cell instead of spilling over.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        n?.toString() ?? labels.titleEpisodeNoNumber,
+                        semanticsLabel: n == null
+                            ? labels.titleEpisodeNumberUnknown
+                            : labels.titleEpisode(n),
+                        style: Theme.of(context).textTheme.bodyLarge
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ),
-                ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// An episode of the person's own: seen or not, and the way to say up to where
+/// they watched. Nothing is recorded here.
+class _Number extends StatelessWidget {
+  const _Number({required this.place, required this.alone});
+
+  final EpisodePlace place;
+  final _Alone alone;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = AppLocalizations.of(context);
+    final palette = TiedTheme.of(context).palette;
+    final seen = alone.seen.contains(place);
+    final name = alone.several
+        ? labels.soloEpisodeOfSeason(place.number, place.season)
+        : labels.titleEpisode(place.number);
+    void open() => alone.open(place);
+    return Semantics(
+      container: true,
+      button: true,
+      label: seen ? labels.soloSeenSpoken(name) : name,
+      hint: labels.soloNumberHint,
+      onTap: open,
+      excludeSemantics: true,
+      child: SizedBox.square(
+        dimension: TiedSizes.episodeCell,
+        child: Material(
+          color: seen ? palette.surface : palette.background,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(TiedRadii.control),
+            side: seen
+                ? BorderSide.none
+                : BorderSide(
+                    color: palette.onSurfaceMuted,
+                    width: TiedSizes.stateOutline,
+                  ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: ValueKey('number-${place.season}-${place.number}'),
+            // The button under the page does the same: hundreds of numbers
+            // must not come before it for a keyboard.
+            canRequestFocus: false,
+            onTap: open,
+            child: EpisodeMark(
+              number: '${place.number}',
+              seen: seen,
+              color: seen ? palette.onSurfaceMuted : palette.onSurface,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// On the band of a film they have seen.
+class _Seen extends StatelessWidget {
+  const _Seen();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = TiedTheme.of(context).palette.onAccent;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: TiedSpacing.xs,
+      children: [
+        Icon(Icons.check, size: 18, color: color, applyTextScaling: true),
+        Text(
+          AppLocalizations.of(context).soloSeen,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: color),
+        ),
+      ],
+    );
+  }
+}
+
+/// The bar under the page: one action per row, side by side in a wide window.
+class _Actions extends ConsumerWidget {
+  const _Actions({
+    required this.wide,
+    required this.propose,
+    required this.alone,
+  });
+
+  final bool wide;
+  final Widget propose;
+  final _Alone? alone;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(playlistShownProvider)) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        TiedSpacing.xl,
+        14,
+        TiedSpacing.xl,
+        18,
+      ),
+      child: Flex(
+        direction: wide ? Axis.horizontal : Axis.vertical,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: wide
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          // The same widget in both layouts: it keeps what the button says.
+          Flexible(flex: wide ? 1 : 0, fit: FlexFit.tight, child: propose),
+          if (alone case final alone?)
+            TiedFocusRing(
+              child: OutlinedButton(
+                key: const ValueKey('watched-alone'),
+                onPressed: () => alone.open(null),
+                child: Text(
+                  AppLocalizations.of(context).soloWatched,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

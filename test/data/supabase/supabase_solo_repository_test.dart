@@ -16,6 +16,8 @@ const _room = '22222222-3333-4444-8555-666666666666';
 String _ep(int n) =>
     'aaaaaaaa-bbbb-4ccc-8ddd-${n.toRadixString(16).padLeft(12, '0')}';
 
+late SupabaseClient _client;
+
 (SupabaseSoloRepository, List<http.Request>) _on(
   http.Response Function(http.Request request) answer,
 ) {
@@ -35,6 +37,7 @@ String _ep(int n) =>
       );
     }),
   );
+  _client = client;
   addTearDown(client.dispose);
   return (SupabaseSoloRepository(client), sent);
 }
@@ -190,5 +193,18 @@ void main() {
     final (bad, none) = _on((_) => _rows([]));
     await expectLater(bad.seen('nope'), _fails(FailureKind.notFound));
     expect(none, isEmpty);
+  });
+
+  test('someone else signed in meanwhile: not sent again as them', () async {
+    final (solo, sent) = _on((_) => http.Response('{}', 503));
+    await _client.auth.setInitialSession(jsonEncode(sessionJson('a')));
+    final outcome = expectLater(
+      solo.record(_work, episodeIds: {_ep(1)}, key: 'k'),
+      _fails(FailureKind.server),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await _client.auth.setInitialSession(jsonEncode(sessionJson('b')));
+    await outcome;
+    expect(sent, hasLength(1));
   });
 }

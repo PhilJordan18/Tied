@@ -431,11 +431,10 @@
   "historyYouAlone": "Toi",
   "soloWatched": "J’ai regardé",
   "soloSeen": "Vu",
-  "soloSeenOf": "{seen} sur {total}",
-  "soloFoldSpoken": "{segment}, {seen} sur {total} vus",
+  "soloFoldSpoken": "{seen, plural, one{{segment}, {seen} sur {total} vu} other{{segment}, {seen} sur {total} vus}}",
   "soloSeenSpoken": "{episode}, vu",
   "soloEpisodeOfSeason": "Épisode {number}, saison {season}",
-  "soloNumberHint": "Ouvre J’ai regardé",
+  "soloNumberHint": "Ouvre « J’ai regardé »",
   "soloOnlyYou": "Pour toi seulement",
   "soloStrip": "Épisodes de la saison {season}",
   "soloRange": "Épisodes regardés",
@@ -450,5 +449,8 @@
   "soloSaved": "C’est noté",
   "soloAlready": "Déjà noté",
   "soloNext": "Ensuite · épisode {number}",
-  "soloNextOfSeason": "Ensuite · saison {season}, épisode {number}"
+  "soloNextOfSeason": "Ensuite · saison {season}, épisode {number}",
+  "soloBack": "Retour à {title}",
+  "soloRangeSpoken": "Épisodes regardés : {range}",
+  "soloSpanOfSeasons": "du {first} de la saison {from} au {last} de la saison {to}"
 }

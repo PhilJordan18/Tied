@@ -90,31 +90,36 @@ class SupabaseSoloRepository implements SoloRepository {
     String workId, {
     required Set<String> episodeIds,
     required String key,
-  }) => withRetry(
-    () async => rowOf<SoloRecording>(
-      await _client
-          .rpc<List<dynamic>>(
-            'record_solo_viewing',
-            params: {
-              'p_work_id': checkedUuid(workId),
-              'p_episode_ids': [for (final id in episodeIds) checkedUuid(id)],
-              'p_request_key': key,
-            },
-          )
-          .retry(enabled: false),
-      (row) => switch (row) {
-        {
-          'episode_ids': final List<dynamic> covered,
-          'added_episode_ids': final List<dynamic> added,
-        } =>
-          SoloRecording(
-            covered: {...covered.whereType<String>()},
-            added: {...added.whereType<String>()},
-          ),
-        _ => null,
-      },
-    ),
-    // Sent again with the same key, it records nothing new.
-    idempotent: true,
-  );
+  }) {
+    final member = _client.auth.currentUser?.id;
+    return withRetry(
+      () async => rowOf<SoloRecording>(
+        await _client
+            .rpc<List<dynamic>>(
+              'record_solo_viewing',
+              params: {
+                'p_work_id': checkedUuid(workId),
+                'p_episode_ids': [for (final id in episodeIds) checkedUuid(id)],
+                'p_request_key': key,
+              },
+            )
+            .retry(enabled: false),
+        (row) => switch (row) {
+          {
+            'episode_ids': final List<dynamic> covered,
+            'added_episode_ids': final List<dynamic> added,
+          } =>
+            SoloRecording(
+              covered: {...covered.whereType<String>()},
+              added: {...added.whereType<String>()},
+            ),
+          _ => null,
+        },
+      ),
+      // Sent again with the same key, it records nothing new.
+      idempotent: true,
+      // It must never go into the history of whoever signed in meanwhile.
+      stillWanted: () => _client.auth.currentUser?.id == member,
+    );
+  }
 }

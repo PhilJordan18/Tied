@@ -2262,19 +2262,7 @@
   "@soloSeen": {
     "description": "On the band of a film the person has seen."
   },
-  "soloSeenOf": "{seen} of {total}",
-  "@soloSeenOf": {
-    "description": "How many episodes of a season the person has seen.",
-    "placeholders": {
-      "seen": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "soloFoldSpoken": "{segment}, {seen} of {total} watched",
+  "soloFoldSpoken": "{seen, plural, other{{segment}, {seen} of {total} watched}}",
   "@soloFoldSpoken": {
     "description": "The same, read with the name of the season.",
     "placeholders": {
@@ -2310,7 +2298,7 @@
       }
     }
   },
-  "soloNumberHint": "Opens I watched it",
+  "soloNumberHint": "Opens “I watched it”",
   "@soloNumberHint": {
     "description": "What touching the number of an episode does, for a screen reader."
   },
@@ -2424,6 +2412,42 @@
         "type": "int"
       },
       "number": {
+        "type": "int"
+      }
+    }
+  },
+  "soloBack": "Back to {title}",
+  "@soloBack": {
+    "description": "The way back to the page of the title, for a screen reader.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "soloRangeSpoken": "Episodes watched: {range}",
+  "@soloRangeSpoken": {
+    "description": "Said when the range changes.",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "soloSpanOfSeasons": "season {from} episode {first} to season {to} episode {last}",
+  "@soloSpanOfSeasons": {
+    "description": "A range over two seasons, in words.",
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "from": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      },
+      "to": {
         "type": "int"
       }
     }
