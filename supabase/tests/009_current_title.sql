@@ -368,8 +368,8 @@ SELECT is(
 -- ---------------------------------------------------------------------------
 
 SELECT is(
-  ARRAY[pg_temp.start('91', :'ra', :'eb'), pg_temp.start('91', :'ra', NULL), pg_temp.start('91', :'ra', gen_random_uuid()::text), pg_temp.stop('91', :'ra', :'eb'), pg_temp.stop('91', :'ra', NULL)],
-  ARRAY[pg_temp.err('22023', 'proposal_unavailable'), pg_temp.err('22023', 'proposal_unavailable'), pg_temp.err('22023', 'proposal_unavailable'), 'false', 'false'],
+  ARRAY[pg_temp.start('91', :'ra', :'eb'), pg_temp.start('91', :'ra', NULL), pg_temp.start('91', :'ra', gen_random_uuid()::text), pg_temp.stop('91', :'ra', :'eb'), pg_temp.stop('91', :'ra', :'eb', 'false'), pg_temp.stop('91', :'ra', NULL)],
+  ARRAY[pg_temp.err('22023', 'proposal_unavailable'), pg_temp.err('22023', 'proposal_unavailable'), pg_temp.err('22023', 'proposal_unavailable'), 'false', 'false', 'false'],
   'an entry of another room, no entry and an unknown one'
 );
 SELECT is(
