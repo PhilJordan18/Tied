@@ -1,6 +1,6 @@
 {{ if eq (printf "%v" .Data.language) "en" }}<div lang="en">
 <p>Your code to sign in to Tied:</p>
 {{ else }}<div lang="fr">
-<p>Ton code pour te connecter à Tied :</p>
+<p>Ton code pour te connecter à Tied&nbsp;:</p>
 {{ end }}<p><strong>{{ .Token }}</strong></p>
 </div>
