@@ -90,6 +90,7 @@ class _ProposeToRoomState extends ConsumerState<ProposeToRoom> {
   Widget build(BuildContext context) {
     if (!ref.watch(playlistShownProvider)) return const SizedBox.shrink();
     final labels = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     final room = _room;
     return Container(
       padding: const EdgeInsets.only(top: TiedSpacing.lg),
@@ -97,11 +98,21 @@ class _ProposeToRoomState extends ConsumerState<ProposeToRoom> {
       child: TiedFocusRing(
         child: FilledButton(
           key: const ValueKey('propose-to-room'),
-          style: bigButtonStyle(Theme.of(context)),
+          // Smaller once done: it holds the name of the room.
+          style: room == null
+              ? bigButtonStyle(theme)
+              : bigButtonStyle(theme).copyWith(
+                  textStyle: WidgetStatePropertyAll(
+                    theme.textTheme.titleMedium,
+                  ),
+                ),
           onPressed: _choose,
-          child: room == null
-              ? Text(labels.playlistProposeTo)
-              : ButtonStatus(labels.playlistProposedIn(room), done: true),
+          child: DefaultTextStyle.merge(
+            textAlign: TextAlign.center,
+            child: room == null
+                ? Text(labels.playlistProposeTo)
+                : ButtonStatus(labels.playlistProposedIn(room), done: true),
+          ),
         ),
       ),
     );

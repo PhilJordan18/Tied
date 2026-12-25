@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -493,6 +494,43 @@ void main() {
       final firstFold = tester.getRect(fold('${Fx.haikyu}/1/1'));
       expect(button.bottom, lessThanOrEqualTo(firstFold.top));
       expect(tester.takeException(), isNull);
+      await tester.ensureVisible(propose);
+      await tester.pumpAndSettle();
+      await tester.tap(propose);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('propose-room-${Fx.nousDeux}')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(fr.playlistProposedIn('Nous deux')), findsOneWidget);
     });
   }
+
+  testWidgets('320 px, text doubled: no word of the button is cut', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      Fx.eightySix,
+      playlist: true,
+      size: const Size(320, 900),
+      textScale: 2,
+    );
+    void whole(String text) {
+      final words = tester.renderObject<RenderParagraph>(find.text(text));
+      expect(
+        words.getMinIntrinsicWidth(double.infinity),
+        lessThanOrEqualTo(words.size.width),
+      );
+    }
+
+    await tester.ensureVisible(propose);
+    await tester.pumpAndSettle();
+    whole(fr.playlistProposeTo);
+    await tester.tap(propose);
+    await tester.pumpAndSettle();
+    await tester.tap(corbeaux);
+    await tester.pumpAndSettle();
+    whole(fr.playlistProposedIn('Les Corbeaux'));
+  });
 }
