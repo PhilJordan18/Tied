@@ -50,6 +50,7 @@ void main() {
           (390.0, 1.0),
           (320.0, 2.0),
           (1280.0, 1.0),
+          (1280.0, 2.0),
         ]) {
           await tester.pumpWidget(const SizedBox());
           await pumpApp(
@@ -68,6 +69,11 @@ void main() {
           expect(touchProblems(tester), isEmpty, reason: '$width × $scale');
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
           await expectLater(tester, meetsGuideline(textContrastGuideline));
+          if (width < 1280) continue;
+          // A short window on a computer: it scrolls, nothing overflows.
+          tester.view.physicalSize = Size(width, 600);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '600 high × $scale');
         }
       });
     }

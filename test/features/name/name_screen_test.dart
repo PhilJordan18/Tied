@@ -13,6 +13,8 @@ import 'package:tied/session/session_gate.dart';
 
 import '../../app/support.dart';
 import '../../support/fonts.dart';
+import '../../support/l10n.dart';
+import '../../support/touch.dart';
 
 const _room = '/rooms/${Fx.nousDeux}';
 const _nameFromRoom = '/name?from=%2Frooms%2F${Fx.nousDeux}';
@@ -185,6 +187,26 @@ void main() {
     profiles.hold!.complete();
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(_field).focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('on the profile, a screen reader finds the button apart from the '
+      'field', (tester) async {
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: '/me/name',
+      session: MemorySessionGate(Fx.phil),
+      profiles: FakeProfiles('Phil'),
+    );
+    expect(touchProblems(tester), isEmpty);
+    final button = tester.getRect(_save).center;
+    expect(
+      [
+        for (final area in touchAreas(tester))
+          if (area.rect.contains(button)) area.label,
+      ],
+      [l10nOf(AppLanguage.fr).nameSave],
+    );
   });
 
   testWidgets('nothing visible, or too much, is said under the field and not '
