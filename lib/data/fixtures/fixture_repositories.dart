@@ -338,6 +338,13 @@ class FixturePlaylistRepository implements PlaylistRepository {
       _store.answer(() => _store.withdraw(roomId, entryId));
 
   @override
+  Future<void> move(
+    String roomId,
+    String entryId, {
+    required String? afterId,
+  }) => _store.answer(() => _store.move(roomId, entryId, afterId));
+
+  @override
   Future<CurrentTitle?> current(String roomId) =>
       _store.answer(() => _store.currentOf(roomId));
 

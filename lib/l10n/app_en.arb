@@ -1687,6 +1687,78 @@
   "@playlistWatched": {
     "description": "After playlistBy: the room has watched all of it."
   },
+  "orderHandle": "Move: {title}",
+  "@orderHandle": {
+    "description": "Name of the handle of a title: drag it, or press it for the moves.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "orderHandleOptions": "Move or options: {title}",
+  "@orderHandleOptions": {
+    "description": "Same as orderHandle, when pressing it offers more than the moves.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "orderUp": "Move up",
+  "@orderUp": {
+    "description": "Moves a title one place up."
+  },
+  "orderFirst": "Move to top",
+  "@orderFirst": {
+    "description": "Moves a title to the first place."
+  },
+  "orderDown": "Move down",
+  "@orderDown": {
+    "description": "Moves a title one place down."
+  },
+  "orderLast": "Move to bottom",
+  "@orderLast": {
+    "description": "Moves a title to the last place."
+  },
+  "orderPickedUp": "Picked up: {title}, position {position} of {count}",
+  "@orderPickedUp": {
+    "description": "Announced only: the keyboard holds the title, and the arrows move it.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "position": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "orderPosition": "{title}, position {position} of {count}",
+  "@orderPosition": {
+    "description": "Announced only: where a title is after each move.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "position": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "orderNotChanged": "Order not changed yet",
+  "@orderNotChanged": {
+    "description": "The new order could not be sent; next to Try again."
+  },
+  "orderListChanged": "The list has changed",
+  "@orderListChanged": {
+    "description": "The place chosen for a title does not exist any more."
+  },
   "playlistTitle": "Up next",
   "@playlistTitle": {
     "description": "Heading of the titles a room has still to watch, on the page of the room."

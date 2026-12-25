@@ -165,7 +165,9 @@ void main() {
     final handle = tester.ensureSemantics();
     final playlists = _two();
     await _open(tester, playlists);
-    tester.semantics.tap(find.semantics.byLabel(fr.playlistOptions('Film a')));
+    tester.semantics.tap(
+      find.semantics.byLabel(fr.orderHandleOptions('Film a')),
+    );
     await tester.pumpAndSettle();
     expect(find.text('FILM A'), findsOneWidget);
     tester.semantics.tap(find.semantics.byLabel(fr.playlistWithdrawMine));
@@ -184,7 +186,9 @@ void main() {
     final handle = tester.ensureSemantics();
     final playlists = _two(creator: true);
     await _open(tester, playlists, role: MemberRole.creator);
-    tester.semantics.tap(find.semantics.byLabel(fr.playlistOptions('Film b')));
+    tester.semantics.tap(
+      find.semantics.byLabel(fr.orderHandleOptions('Film b')),
+    );
     await tester.pumpAndSettle();
     expect(find.text(fr.playlistWithdrawMine), findsNothing);
     tester.semantics.tap(find.semantics.byLabel(fr.playlistWithdrawOther));

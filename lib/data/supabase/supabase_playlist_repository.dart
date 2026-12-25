@@ -77,6 +77,24 @@ class SupabasePlaylistRepository implements PlaylistRepository {
   );
 
   @override
+  Future<void> move(
+    String roomId,
+    String entryId, {
+    required String? afterId,
+  }) => _change(
+    () => _client
+        .rpc<void>(
+          'move_title',
+          params: {
+            'p_room_id': checkedUuid(roomId),
+            'p_entry_id': checkedUuid(entryId),
+            'p_after_entry_id': afterId == null ? null : checkedUuid(afterId),
+          },
+        )
+        .retry(enabled: false),
+  );
+
+  @override
   Future<CurrentTitle?> current(String roomId) =>
       withRetry<CurrentTitle?>(() async {
         final rows = await _client
@@ -181,6 +199,7 @@ class SupabasePlaylistRepository implements PlaylistRepository {
         'display_name_required' => PlaylistRefusal.displayNameRequired,
         'proposal_not_yours' ||
         'title_already_started' => PlaylistRefusal.notWithdrawable,
+        'playlist_changed' => PlaylistRefusal.changed,
         'room_archived' ||
         'work_unavailable' ||
         'proposal_unavailable' ||
