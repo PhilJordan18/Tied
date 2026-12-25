@@ -264,6 +264,16 @@ Future<void> _enter(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// The keyboard is on [what], with its ring, inside the 320 x 640 window.
+void _expectSeen(WidgetTester tester, Finder what, {String? reason}) {
+  _expectRing(what, reason: reason);
+  final box = tester.getRect(what);
+  expect(box.top, greaterThanOrEqualTo(0), reason: reason);
+  expect(box.bottom, lessThanOrEqualTo(640), reason: reason);
+}
+
+const _small = Size(320, 640);
+
 Finder _button(String label) => find.ancestor(
   of: _text(label),
   matching: find.byWidgetPredicate((widget) => widget is ButtonStyleButton),
@@ -349,18 +359,114 @@ void accessibilityTests() {
 
   testWidgets('keyboard: on a small screen "Adjust" shows the control that has '
       'the focus', (tester) async {
-    await _open(
-      tester,
-      FakeSessions(resume: 6),
-      size: const Size(320, 640),
-      textScale: 2,
-    );
+    await _open(tester, FakeSessions(resume: 6), size: _small, textScale: 2);
     await _tabTo(tester, _button(fr.sessionAdjust));
     await _enter(tester);
-    final control = _step(fr.sessionEarlier, fr.sessionFrom);
-    _expectRing(control);
-    expect(tester.getRect(control).top, greaterThanOrEqualTo(0));
-    expect(tester.getRect(control).bottom, lessThanOrEqualTo(640));
+    _expectSeen(tester, _step(fr.sessionEarlier, fr.sessionFrom));
+  });
+
+  testWidgets('keyboard: on a small screen the main button stays in sight', (
+    tester,
+  ) async {
+    final sessions = FakeSessions(resume: 6)
+      ..failures.add(const DataFailure(FailureKind.offline));
+    await _open(tester, sessions, size: _small, textScale: 2);
+    await _tabTo(tester, _button(fr.sessionAdjust));
+    await _enter(tester);
+    await _tabTo(tester, _button(fr.sessionApplyRange));
+    await _enter(tester);
+    _expectSeen(tester, _button(fr.sessionContinue), reason: 'applied');
+    await _enter(tester);
+    _expectSeen(tester, _button(fr.sessionConfirm), reason: 'continued');
+    await _enter(tester);
+    _expectSeen(tester, _button(fr.sessionRetry), reason: 'failed');
+    await _enter(tester);
+    _expectSeen(tester, _button(fr.sessionDone), reason: 'saved');
+  });
+
+  for (final refusal in SessionRefusal.values) {
+    testWidgets('keyboard: after ${refusal.name} what happened is in sight, '
+        'and the focus on the control that follows', (tester) async {
+      final sessions = FakeSessions()..failures.add(SessionRefused(refusal));
+      await _open(tester, sessions, size: _small);
+      await _tabTo(tester, _button(fr.sessionContinue));
+      await _enter(tester);
+      await _tabTo(tester, _button(fr.sessionConfirm));
+      await _enter(tester);
+      final (notice, next) = switch (refusal) {
+        SessionRefusal.progressChanged => (
+          fr.sessionAlreadyNoted,
+          find.byType(ChoiceChip).first,
+        ),
+        SessionRefusal.attendeeLeft => (
+          fr.sessionAttendeeLeft,
+          find.byType(CheckboxListTile).first,
+        ),
+        SessionRefusal.alreadySaved => (
+          fr.sessionAlreadySaved,
+          _button(fr.sessionBackToRoom),
+        ),
+        SessionRefusal.archived => (
+          fr.sessionArchived,
+          _button(fr.sessionBackToRoom),
+        ),
+        SessionRefusal.cycleClosed => (
+          fr.sessionCycleClosed,
+          _button(fr.sessionBackToRoom),
+        ),
+      };
+      expect(_text(notice).hitTestable(), findsOneWidget);
+      _expectSeen(tester, next);
+    });
+  }
+
+  testWidgets('keyboard: read again after "Déjà noté", the focus is on the '
+      'main button', (tester) async {
+    final sessions = FakeSessions()
+      ..failures.add(const SessionRefused(SessionRefusal.progressChanged));
+    await _open(tester, sessions);
+    await _continue(tester);
+    sessions.titleFails = const DataFailure(FailureKind.offline);
+    await _confirm(tester);
+    sessions.titleFails = null;
+    await _tabTo(tester, _button(fr.loadErrorRetry));
+    await _enter(tester);
+    _expectRing(_button(fr.sessionContinue));
+  });
+
+  testWidgets('keyboard: back from the people leads to the main button', (
+    tester,
+  ) async {
+    await _open(tester, FakeSessions());
+    await _continue(tester);
+    final line = find.byType(CheckboxListTile).first;
+    await _tabTo(tester, line);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    _expectRing(_button(fr.sessionContinue));
+  });
+
+  testWidgets('keyboard: in a long season the focus stays on the episode '
+      'chosen', (tester) async {
+    await _open(tester, FakeSessions(seasons: [120], resume: 61));
+    await _tabTo(tester, _cell(75));
+    await _enter(tester);
+    _expectRing(_cell(75));
+  });
+
+  testWidgets('the ring of the tens is inside: the list would cut it', (
+    tester,
+  ) async {
+    await _open(tester, FakeSessions(seasons: [120], resume: 61));
+    final ring = tester.widget<TiedFocusRingBox>(
+      find
+          .ancestor(
+            of: find.text(fr.episodeRange(1, 10)),
+            matching: find.byType(TiedFocusRingBox),
+          )
+          .first,
+    );
+    expect(ring.inside, isTrue);
   });
 
   testWidgets('keyboard: "Adjust" from the first episode skips the control '
