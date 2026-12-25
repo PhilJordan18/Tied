@@ -22,6 +22,7 @@ import 'playlist_repository.dart';
 import 'profile_repository.dart';
 import 'rooms_repository.dart';
 import 'sessions_repository.dart';
+import 'solo_repository.dart';
 import 'supabase/supabase_auth_client.dart';
 import 'supabase/supabase_history_repository.dart';
 import 'supabase/supabase_invitations_repository.dart';
@@ -30,6 +31,7 @@ import 'supabase/supabase_playlist_repository.dart';
 import 'supabase/supabase_profile_repository.dart';
 import 'supabase/supabase_rooms_repository.dart';
 import 'supabase/supabase_sessions_repository.dart';
+import 'supabase/supabase_solo_repository.dart';
 import 'supabase/supabase_title_import_repository.dart';
 import 'supabase/supabase_title_search_repository.dart';
 import 'supabase/supabase_work_repository.dart';
@@ -221,6 +223,17 @@ final historyRepositoryProvider = Provider<HistoryRepository>(
           ? FixtureHistoryRepository(ref.watch(fixtureStoreProvider))
           : noFixtures(),
     DataSource.supabase => SupabaseHistoryRepository(Supabase.instance.client),
+  },
+);
+
+/// What the person watched alone (#49).
+final soloRepositoryProvider = Provider<SoloRepository>(
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureSoloRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
+    DataSource.supabase => SupabaseSoloRepository(Supabase.instance.client),
   },
 );
 

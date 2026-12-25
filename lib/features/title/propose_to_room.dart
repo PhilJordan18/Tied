@@ -99,15 +99,8 @@ class _ProposeToRoomState extends ConsumerState<ProposeToRoom> {
     if (!ref.watch(playlistShownProvider)) return const SizedBox.shrink();
     final labels = AppLocalizations.of(context);
     final room = _room;
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      // The bar of the board, under the page.
-      padding: const EdgeInsets.fromLTRB(
-        TiedSpacing.xl,
-        14,
-        TiedSpacing.xl,
-        18,
-      ),
       child: TiedFocusRing(
         // Outlined once done: nothing is left to do first, but the title can
         // still go to another room.

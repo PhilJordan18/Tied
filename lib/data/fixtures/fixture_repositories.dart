@@ -8,6 +8,7 @@ import '../profile_repository.dart';
 import '../rooms_repository.dart';
 import '../data_errors.dart';
 import '../sessions_repository.dart';
+import '../solo_repository.dart';
 import '../title_import_repository.dart';
 import '../title_search_repository.dart';
 import '../work_repository.dart';
@@ -554,6 +555,23 @@ class FixtureSessionsRepository implements SessionsRepository {
 
 /// The past sessions of the sample rooms. The rules of the server apply to the
 /// sample viewer.
+class FixtureSoloRepository implements SoloRepository {
+  const FixtureSoloRepository(this._store);
+
+  final FixtureStore _store;
+
+  @override
+  Future<SoloSeen> seen(String workId) =>
+      _store.answer(() => _store.seenOf(workId));
+
+  @override
+  Future<SoloRecording> record(
+    String workId, {
+    required Set<String> episodeIds,
+    required String key,
+  }) => _store.answer(() => _store.recordAlone(workId, episodeIds, key));
+}
+
 class FixtureHistoryRepository implements HistoryRepository {
   const FixtureHistoryRepository(this._store);
 

@@ -49,11 +49,26 @@ void main() {
     test('the helpers write what the parser reads', () {
       expect(parse(AppPaths.room('r1')), (kind: AppLinkKind.room, id: 'r1'));
       expect(parse(AppPaths.title('t1')), (kind: AppLinkKind.title, id: 't1'));
+      expect(parse(AppPaths.watched('t1', at: (season: 2, number: 3))), (
+        kind: AppLinkKind.watched,
+        id: 't1',
+      ));
       expect(parse(AppPaths.invitation('k1'))?.id, 'k1');
       expect(AppPaths.signInFrom('/rooms/r1'), '/sign-in?from=%2Frooms%2Fr1');
       expect(
         AppPaths.signInFrom(AppPaths.invitation('k1')),
         '/sign-in?from=%2Finvite#k1',
+      );
+    });
+
+    test('of the query of a recording, only the episode comes back', () {
+      expect(
+        safeFrom('/titles/t1/watched?season=2&episode=3&next=//evil.example'),
+        '/titles/t1/watched?season=2&episode=3',
+      );
+      expect(
+        safeFrom('/titles/t1/watched?season=x&episode=//evil.example'),
+        '/titles/t1/watched',
       );
     });
 

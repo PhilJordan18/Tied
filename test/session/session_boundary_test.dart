@@ -80,6 +80,16 @@ void main() {
     expect(_container(tester), same(container));
   });
 
+  testWidgets('the episode asked for is still there after sign-in (#49)', (
+    tester,
+  ) async {
+    const asked = '/titles/x/watched?season=2&episode=3';
+    await _pump(tester, location: asked);
+    expect(_signInPage, findsOneWidget);
+    await signInOnScreen(tester, email: _phil);
+    expect(location(tester), asked);
+  });
+
   testWidgets('A → nobody (expired or revoked session): sign-in, and nothing '
       'of the previous member remains', (tester) async {
     final client = await _pump(tester, location: _room, signedInAs: Fx.phil);

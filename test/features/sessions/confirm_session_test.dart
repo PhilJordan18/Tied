@@ -16,6 +16,7 @@ import 'package:tied/data/work_repository.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/features/rooms/room_provider.dart';
 import 'package:tied/features/sessions/session_provider.dart';
+import 'package:tied/features/solo/solo_provider.dart';
 import 'package:tied/config/data_source.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/playlist_repository.dart';
@@ -29,6 +30,7 @@ import '../../data/support.dart';
 import '../../support/l10n.dart';
 import '../rooms/playlist_support.dart';
 import '../rooms/support.dart';
+import '../solo/solo_support.dart' show FakeSolo;
 
 final fr = l10nOf(AppLanguage.fr);
 
@@ -159,6 +161,7 @@ Future<FakeServer> _open(
   Size size = const Size(390, 1400),
   AppLanguage language = AppLanguage.fr,
   double textScale = 1,
+  FakeSolo? solo,
 }) async {
   final server = FakeServer()..addRoom('r1', 'Les Corbeaux', others: 2);
   before?.call(_memberships(server));
@@ -175,6 +178,7 @@ Future<FakeServer> _open(
       joinRequestsRepositoryProvider.overrideWithValue(server),
       workRepositoryProvider.overrideWithValue(sessions),
       sessionsRepositoryProvider.overrideWithValue(sessions),
+      soloRepositoryProvider.overrideWithValue(solo ?? FakeSolo()),
       playlistShownProvider.overrideWithValue(shown),
       roomTitlesAvailableProvider.overrideWithValue(false),
       titleInProgressProvider.overrideWith((ref, roomId) async {
@@ -267,6 +271,24 @@ void main() {
       );
     });
   }
+
+  testWidgets('the page of the title, open elsewhere, marks them (#49)', (
+    tester,
+  ) async {
+    final solo = FakeSolo();
+    await _open(tester, FakeSessions(), solo: solo);
+    final page = ProviderScope.containerOf(
+      tester.element(find.byType(Scaffold).first),
+    ).listen(soloProvider('w1'), (_, _) {});
+    addTearDown(page.close);
+    await tester.pumpAndSettle();
+    expect(solo.reads, 1);
+    await _press(tester, _cell(9));
+    await _continue(tester);
+    await _confirm(tester);
+    await _press(tester, find.text(fr.sessionDone));
+    expect(solo.reads, 2);
+  });
 
   testWidgets('the people of the last session are checked, the others not; '
       'unchecked, a row says what is left to catch up', (tester) async {

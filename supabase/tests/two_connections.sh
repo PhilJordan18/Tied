@@ -152,15 +152,44 @@ expect_waited() {
   echo "$out"
 }
 
-# Runs <sql> in a transaction kept open for a while.  hold <settings> <sql>
+# Runs <sql> in a transaction kept open until <n> calls wait for it (1 unless given), then
+# 1.2 s more: expect_* checks that they waited. 0: nobody has to wait, 2.5 s.
+#   hold <settings> <sql> [n]
 hold() {
   psql_exec -q >/dev/null <<SQL
 $1
 BEGIN;
 $2
-SELECT pg_sleep(2.5);
+$(until_waited "${3:-1}")
 COMMIT;
 SQL
+}
+# Gives up after 20 s: the call that never came is then a failure of its own.
+until_waited() {
+  cat <<SQL
+DO \$\$ BEGIN
+  SET LOCAL application_name = 'held';
+  FOR i IN 1..200 LOOP
+    EXIT WHEN (SELECT count(DISTINCT l.pid) FROM pg_locks l
+      WHERE NOT l.granted AND pg_backend_pid() = ANY (pg_blocking_pids(l.pid))) >= $1;
+    PERFORM pg_sleep(0.1);
+  END LOOP;
+  PERFORM pg_sleep(CASE $1 WHEN 0 THEN 2.5 ELSE 1.2 END);
+END \$\$;
+SQL
+}
+
+# Waits until every hold in the background has its locks, whatever the speed of the
+# machine. Nothing else may run in the background at that point.
+held() {
+  local try running
+  for try in $(seq 100); do
+    running=$(jobs -rp | wc -l)
+    if [ "$(psql_exec -c "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'held';")" -ge "$running" ]; then return; fi
+    sleep 0.2
+  done
+  echo "FAIL: the first calls never got their locks"
+  exit 1
 }
 trap cleanup EXIT
 cleanup
@@ -207,20 +236,12 @@ VALUES
 SQL
 
 echo "[2/16] Test: concurrent start_next_cycle() calls serialize cleanly..."
-psql_exec <<'SQL' >/dev/null &
-BEGIN;
-SELECT public.start_next_cycle('94000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', '90000000-0000-4000-8000-000000000001');
-SELECT pg_sleep(2.5);
-COMMIT;
-SQL
+next_cycle="SELECT public.start_next_cycle('94000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', '90000000-0000-4000-8000-000000000001');"
+hold "" "$next_cycle" &
 p1=$!
-psql_exec <<'SQL' >/dev/null &
-SELECT pg_sleep(1);
-SELECT public.start_next_cycle('94000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', '90000000-0000-4000-8000-000000000001');
-SQL
-p2=$!
+held
+expect_waited "$next_cycle" >/dev/null
 wait "$p1"
-wait "$p2"
 
 active_cycles=$(psql_exec -c "SELECT count(*) FROM public.collective_cycles WHERE room_id = '94000000-0000-4000-8000-000000000001' AND closed_at IS NULL;")
 total_cycles=$(psql_exec -c "SELECT count(*) FROM public.collective_cycles WHERE room_id = '94000000-0000-4000-8000-000000000001';")
@@ -232,14 +253,9 @@ echo "PASS: concurrent cycle starts serialized (1 active, 2 total)."
 
 echo "[3/16] Test: confirmation racing cycle closure..."
 cycle_id=$(psql_exec -c "SELECT id FROM public.collective_cycles WHERE room_id = '94000000-0000-4000-8000-000000000001' AND closed_at IS NULL;")
-psql_exec <<SQL >/dev/null &
-BEGIN;
-SELECT public.start_next_cycle('94000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', '90000000-0000-4000-8000-000000000001');
-SELECT pg_sleep(2.5);
-COMMIT;
-SQL
+hold "" "$next_cycle" &
 p1=$!
-sleep 1
+held
 expect_refused "cycle_closed" \
   "$as_creator SELECT public.confirm_watch_session('94000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', '$cycle_id', 'race-close-$run_id', ARRAY['92000000-0000-4000-8000-000000000001'::uuid], ARRAY['95000000-0000-4000-8000-000000000001'::uuid], 1);"
 wait "$p1"
@@ -249,7 +265,7 @@ echo "[4/16] Test: confirmation racing member removal..."
 cycle_id_2=$(psql_exec -c "SELECT id FROM public.collective_cycles WHERE room_id = '94000000-0000-4000-8000-000000000001' AND closed_at IS NULL;")
 hold "$as_creator" "SELECT * FROM public.remove_member('94000000-0000-4000-8000-000000000001', '95000000-0000-4000-8000-000000000002');" &
 p1=$!
-sleep 1
+held
 expect_refused "invalid_attendee_admission" \
   "$as_creator SELECT public.confirm_watch_session('94000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', '$cycle_id_2', 'race-remove-$run_id', ARRAY['92000000-0000-4000-8000-000000000001'::uuid], ARRAY['95000000-0000-4000-8000-000000000002'::uuid], 1);"
 wait "$p1"
@@ -257,15 +273,10 @@ echo "PASS: confirm_watch_session blocked behind member removal and rejected clo
 
 echo "[5/16] Test: the same solo catch-up sent twice at once..."
 solo="$as_creator SELECT viewing_id FROM public.record_solo_viewing('91000000-0000-4000-8000-000000000001', ARRAY['92000000-0000-4000-8000-000000000001'::uuid], 'race-solo-$run_id', '$cycle_id_2');"
-psql_exec <<SQL >/dev/null &
-BEGIN;
-$solo
-SELECT pg_sleep(2.5);
-COMMIT;
-SQL
+hold "" "$solo" &
 p1=$!
-sleep 1
-second=$(psql_exec -q -c "$solo")
+held
+second=$(expect_waited "$solo")
 wait "$p1"
 found=$(psql_exec -c "SELECT string_agg(kind || ':' || CASE WHEN kind = 'solo' THEN id::text ELSE '' END, ' ' ORDER BY kind) FROM public.viewings WHERE member_id = '90000000-0000-4000-8000-000000000001';")
 if [ "$found" != "room: solo:$second" ]; then
@@ -282,7 +293,7 @@ hold "$as_creator" "$room" &
 p1=$!
 hold "$as_creator" "$link" &
 p2=$!
-sleep 1
+held
 expect_waited "$as_creator $link" >/dev/null &
 p3=$!
 second=$(expect_waited "$as_creator $room")
@@ -309,7 +320,7 @@ p1=$!
 hold "" "SELECT 1 FROM public.rooms WHERE id = '$second' FOR UPDATE;
 UPDATE public.memberships SET ended_at = clock_timestamp(), end_reason = 'succession' WHERE room_id = '$second';" &
 p2=$!
-sleep 1
+held
 expect_refused "room_archived" "$as_creator $link" &
 p3=$!
 expect_refused "room_unavailable" "$as_creator SELECT id FROM public.create_invitation('$second');"
@@ -352,7 +363,7 @@ hold "$as_creator" "$(unlink "$link_unlink")" & pids+=($!)
 hold "$as_guest" "$ask" & pids+=($!)
 hold "$as_creator" "$(unlink "$link_unlink_ask")" & pids+=($!)
 hold "$as_creator" "$(answer "$request_accept_unlink" true)" & pids+=($!)
-sleep 1
+held
 expect_waited "$as_creator $(answer "$request_accept" true)" >/dev/null & pids+=($!)
 expect_refused "join_request_closed" "$as_creator $(answer "$request_refuse" true)" & pids+=($!)
 expect_refused "room_archived" "$as_creator $(answer "$request_archive" true)" & pids+=($!)
@@ -378,9 +389,9 @@ if [ "$(cat "$second_ask")" != "$(psql_exec -c "SELECT id FROM public.join_reque
   exit 1
 fi
 # Refused, or without a name, with a link still live: the check comes before the lock.
-hold "" "SELECT 1 FROM public.rooms WHERE id = '$room_refuse' FOR UPDATE;" &
+hold "" "SELECT 1 FROM public.rooms WHERE id = '$room_refuse' FOR UPDATE;" 0 &
 p1=$!
-sleep 1
+held
 at_once=$(psql_exec -c "SET lock_timeout = '200ms'; $as_guest SELECT state FROM public.request_to_join('$token_refuse');" 2>&1 || true)
 nameless=$(psql_exec -c "SET lock_timeout = '200ms'; $as_nameless SELECT state FROM public.request_to_join('$token_refuse');" 2>&1 || true)
 wait "$p1"
@@ -408,11 +419,11 @@ new_link() { echo "SELECT id FROM public.create_invitation('$1');"; }
 
 pids=()
 hold "$as_creator" "SELECT public.confirm_watch_session('$room_confirmed', '91000000-0000-4000-8000-000000000001', '$cycle_id_3', 'rm-$run_id', ARRAY['92000000-0000-4000-8000-000000000001'::uuid], ARRAY['$member_confirmed'::uuid], 1);" & pids+=($!)
-hold "$as_creator" "$(remove "$room_approve" "$member_approve")" & pids+=($!)
+hold "$as_creator" "$(remove "$room_approve" "$member_approve")" 2 & pids+=($!)
 hold "$as_creator" "$(answer "$request_approved" true)" & pids+=($!)
 hold "$as_creator" "$(remove "$room_relink" "$member_relink")" & pids+=($!)
 hold "$as_creator" "$(new_link "$room_linked")" & pids+=($!)
-sleep 1
+held
 expect_waited "$as_creator $(remove "$room_confirmed" "$member_confirmed")" >/dev/null & pids+=($!)
 expect_refused "join_request_closed" "$as_creator $(answer "$request_approve" true)" & pids+=($!)
 expect_waited "$as_creator $(remove "$room_approved" "$member_approved")" >/dev/null & pids+=($!)
@@ -458,7 +469,7 @@ for race in same keys first film titles; do
   hold "$as_creator" "$(evening $race one)" & pids+=($!)
 done
 hold "$as_creator" "$(remove "$room_gone" "$member_gone")" & pids+=($!)
-sleep 1
+held
 expect_refused "room_progress_changed" "$as_creator $(evening keys two)" & pids+=($!)
 expect_refused "room_progress_changed" "$as_creator $(evening first two)" & pids+=($!)
 expect_refused "room_progress_changed" "$as_creator $(evening film two)" & pids+=($!)
@@ -494,7 +505,7 @@ psql_exec -q -c "UPDATE public.external_mappings SET fetched_at = now() - interv
 pids=()
 hold "" "$(import "race-new-$run_id")" & pids+=($!)
 hold "" "$(import "race-old-$run_id")" & pids+=($!)
-sleep 1
+held
 expect_waited "SELECT public.catalog_purge_expired();" >/dev/null & pids+=($!)
 second=$(expect_waited "$(import "race-new-$run_id")")
 for pid in "${pids[@]}"; do wait "$pid"; done
@@ -537,12 +548,12 @@ hold "$as_creator" "$(evening session_withdraw pl)" & pids+=($!)
 hold "$as_member" "$(withdraw withdraw_session)" & pids+=($!)
 # The room is locked first and the session confirmed later, once the proposal waits:
 # a date read before the lock would be older than the session.
-hold "$as_creator" "SELECT 1 FROM public.rooms WHERE id = '$room_session_propose' FOR UPDATE; SELECT pg_sleep(2.5);
+hold "$as_creator" "SELECT 1 FROM public.rooms WHERE id = '$room_session_propose' FOR UPDATE; $(until_waited 1)
 $(evening session_propose pl)" & pids+=($!)
 hold "$as_member" "$(propose propose_session "$series")" & pids+=($!)
 hold "$as_member" "$(withdraw withdraw_twice)" & pids+=($!)
 hold "$as_member" "$(withdraw withdraw_propose)" & pids+=($!)
-sleep 1
+held
 expect_refused "title_already_proposed" "$as_member $(propose two_people "$series")" & pids+=($!)
 expect_waited "$as_member $(propose one_person "$series")" > "$propose_again" & pids+=($!)
 expect_waited "$as_member $(propose two_titles "$film")" >/dev/null & pids+=($!)
@@ -557,9 +568,9 @@ expect_waited "$as_creator $(evening propose_session pl)" >/dev/null & pids+=($!
 expect_waited "$as_member $(withdraw withdraw_twice)" > "$withdraw_again" & pids+=($!)
 expect_waited "$as_creator $(propose withdraw_propose "$series")" >/dev/null & pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done
-hold "" "SELECT 1 FROM public.rooms WHERE id = '$room_two_people' FOR UPDATE;" &
+hold "" "SELECT 1 FROM public.rooms WHERE id = '$room_two_people' FOR UPDATE;" 0 &
 p1=$!
-sleep 1
+held
 outside=$(psql_exec -c "SET lock_timeout = '200ms'; $as_guest $(propose two_people "$series")" 2>&1 || true)
 outside_withdraw=$(psql_exec -c "SET lock_timeout = '200ms'; $as_guest SELECT public.withdraw_title('$room_two_people', NULL);" 2>&1 || true)
 wait "$p1"
@@ -638,12 +649,12 @@ hold "$as_member" "$(stop stop_session film)" & pids+=($!)
 hold "$as_creator" "$(evening session_other ct)" & pids+=($!)
 hold "$as_creator" "$(start start_withdraw film)" & pids+=($!)
 hold "$as_member" "$(withdraw withdraw_start)" & pids+=($!)
-hold "$as_creator" "$(stop front film)" & pids+=($!)
+hold "$as_creator" "$(stop front film)" 2 & pids+=($!)
 hold "$as_creator" "$(remove "$room_removed_start" "$member_removed_start")" & pids+=($!)
 hold "$as_creator" "$(stop two_stops series)" & pids+=($!)
 hold "" "$(archive archived_stop)" & pids+=($!)
 hold "$as_creator" "SELECT public.start_next_cycle('$room_cycle_start', '$film');" & pids+=($!)
-sleep 1
+held
 expect_refused "title_in_progress" "$as_member $(start two_starts film)" & pids+=($!)
 expect_waited "$as_member $(start same_start film)" > "$start_again" & pids+=($!)
 expect_waited "$as_member $(start session_start series)" >/dev/null & pids+=($!)
@@ -662,9 +673,9 @@ expect_waited "$as_member $(stop two_stops series)" > "$stop_again" & pids+=($!)
 expect_refused "room_archived" "$as_member $(stop archived_stop film)" & pids+=($!)
 expect_waited "$as_member $(start cycle_start film)" >/dev/null & pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done
-hold "" "SELECT 1 FROM public.rooms WHERE id = '$room_two_starts' FOR UPDATE;" &
+hold "" "SELECT 1 FROM public.rooms WHERE id = '$room_two_starts' FOR UPDATE;" 0 &
 p1=$!
-sleep 1
+held
 outside=$(psql_exec -c "SET lock_timeout = '200ms'; $as_guest $(start two_starts film)" 2>&1 || true)
 outside_stop=$(psql_exec -c "SET lock_timeout = '200ms'; $as_guest $(stop two_starts series)" 2>&1 || true)
 wait "$p1"
@@ -730,7 +741,7 @@ hold "$as_creator" "$(remove "$room_removed_move" "$member_removed_move")" & pid
 hold "" "$(archive archived_move)" & pids+=($!)
 # The film is up to date: starting the series sends it back to the front.
 hold "$as_creator" "$(start airing_propose series)" & pids+=($!)
-sleep 1
+held
 expect_waited "$as_member $(move two_moves series film)" >/dev/null & pids+=($!)
 expect_waited "$as_member $(move same_move third series)" >/dev/null & pids+=($!)
 expect_waited "$as_member $(propose move_propose "$third")" >/dev/null & pids+=($!)
@@ -744,9 +755,9 @@ expect_refused "room_unavailable" "$as_member $(move removed_move third)" & pids
 expect_refused "room_archived" "$as_member $(move archived_move third)" & pids+=($!)
 expect_waited "$as_member $(propose airing_propose "$third")" >/dev/null & pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done
-hold "" "SELECT 1 FROM public.rooms WHERE id = '$room_two_moves' FOR UPDATE;" &
+hold "" "SELECT 1 FROM public.rooms WHERE id = '$room_two_moves' FOR UPDATE;" 0 &
 p1=$!
-sleep 1
+held
 outside=$(psql_exec -c "SET lock_timeout = '200ms'; $as_guest $(move two_moves third)" 2>&1 || true)
 wait "$p1"
 case "$outside" in
@@ -782,7 +793,7 @@ hold "$as_creator" "$(remove "$room_removed_alone" "$member_removed_alone")" & p
 hold "$as_member" "$(alone kept "$cycle_alone_removed")" & pids+=($!)
 hold "$as_creator" "$(again "$room_cycle_alone")" & pids+=($!)
 hold "$as_member" "$(alone before "$cycle_alone_cycle")" & pids+=($!)
-sleep 1
+held
 expect_waited "$as_creator $(alone second)" >"$answers" & pids+=($!)
 expect_waited "$as_member $(alone same)" >"$start_again" & pids+=($!)
 expect_refused "room_unavailable" "$as_member $(alone late "$cycle_removed_alone")" & pids+=($!)
@@ -790,9 +801,9 @@ expect_waited "$as_creator $(remove "$room_alone_removed" "$member_alone_removed
 expect_refused "cycle_closed" "$as_member $(alone closed "$cycle_cycle_alone")" & pids+=($!)
 expect_waited "$as_creator $(again "$room_alone_cycle")" >/dev/null & pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done
-hold "" "SELECT 1 FROM public.rooms WHERE id = '$room_alone_cycle' FOR UPDATE;" &
+hold "" "SELECT 1 FROM public.rooms WHERE id = '$room_alone_cycle' FOR UPDATE;" 0 &
 p1=$!
-sleep 1
+held
 outside=$(psql_exec -c "SET lock_timeout = '200ms'; $as_guest $(alone outside "$cycle_alone_cycle")" 2>&1 || true)
 wait "$p1"
 case "$outside" in
@@ -815,7 +826,7 @@ pids=()
 hold "$as_creator" "$unlist" & pids+=($!)
 hold "$as_member" "$(status dropped)" & pids+=($!)
 hold "$as_guest" "$(status planned)" & pids+=($!)
-sleep 1
+held
 expect_waited "$as_creator $(status watching)" >/dev/null & pids+=($!)
 expect_waited "$as_member $unlist" >"$answers" & pids+=($!)
 expect_waited "$as_guest $(status completed)" >/dev/null & pids+=($!)
