@@ -112,7 +112,9 @@ class _HistoryState extends ConsumerState<_History>
 
   void _focus(FocusNode node) =>
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !onTop(context) || node.context == null) return;
+        if (!mounted || !onTop(context)) return;
+        // What it was on may have left the page meanwhile.
+        if (!(node.context?.mounted ?? false)) return;
         node.requestFocus();
         Scrollable.ensureVisible(node.context!, alignment: 0.3).ignore();
       });
@@ -275,6 +277,8 @@ class _HistoryState extends ConsumerState<_History>
         ? _failure(
             error,
             key: 'history-retry',
+            // Alone on the page, it takes over from the one at the end.
+            focusNode: history == null ? _end : null,
             working: state.isLoading,
             onRetry: _retry,
           )

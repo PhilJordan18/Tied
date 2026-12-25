@@ -170,6 +170,8 @@ void main() {
     expect(find.text('6 À 9'), findsOneWidget);
     expect(find.text(fr.historyViewing(1)), findsNothing);
     expect(_said(tester, '2'), 'Épisodes 6 à 9, Lina et Noah, Aujourd’hui');
+    // On the web, each focusable one would be a stop of the Tab key.
+    expect(tester.getSemantics(_row('2')), isSemantics(isFocusable: false));
     expect(
       _said(tester, '1'),
       'Épisodes 1 et 3, Lina, Noah et toi, 19 déc. ${now.year - 1}',
@@ -444,6 +446,18 @@ void main() {
     }
   });
 
+  testWidgets('removed, then older ones asked for without the network: '
+      'nothing stays on screen', (tester) async {
+    final history = FakeHistory(_many(50));
+    final server = await _open(tester, history);
+    history.failures.addAll({'older': _gone, 'first': _gone});
+    server.failures['room'] = _offline;
+    await _press(tester, _olderButton);
+    expect(_row('s0'), findsNothing);
+    expect(find.text(fr.historyLoadError), findsOneWidget);
+    expect(_focusIn(tester, _retry), isTrue);
+  });
+
   testWidgets('an expired session offers to sign in again', (tester) async {
     final history = FakeHistory()
       ..failures['first'] = const DataFailure(FailureKind.authExpired);
@@ -481,8 +495,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(ribbon().time.value, HistoryRibbon.end);
     await tester.fling(_row('1'), const Offset(0, 400), 1000);
-    await tester.pump(const Duration(seconds: 1));
-    expect(ribbon().time.value, HistoryRibbon.end);
+    for (var i = 0; i < 40 && history.only('first').length < 2; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(history.only('first'), hasLength(2));
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(ribbon().time.value, HistoryRibbon.end);
+    }
     await tester.pumpAndSettle();
 
     await tester.pumpWidget(const SizedBox());
