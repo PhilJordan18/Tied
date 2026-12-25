@@ -97,14 +97,17 @@ start-up and shows why. There is no fallback to fixtures. With `supabase` the
 app starts, and sign-in, the display name
 ([#15](https://github.com/PhilJordan18/Tied/issues/15)), the rooms, their
 members and their links
-([#16](https://github.com/PhilJordan18/Tied/issues/16)) are real; titles,
-playlists and lists have no Supabase-backed data yet, so their pages show an
-error and a room shows no title.
+([#16](https://github.com/PhilJordan18/Tied/issues/16)), search
+([#33](https://github.com/PhilJordan18/Tied/issues/33)) and the page of a title
+([#34](https://github.com/PhilJordan18/Tied/issues/34)) are real; playlists and
+lists have no Supabase-backed data yet, so their pages show an error and a room
+shows no title.
 
 A web build meant for other people is made only by
 `python3 tool/ci/web_publication.py config/supabase.<name>.json`, which refuses
 fixtures, a local address, and the Supabase and TMDB keys that must stay secret. It publishes nothing: see
-[docs/web-hosting.md](docs/web-hosting.md).
+[docs/web-hosting.md](docs/web-hosting.md). For the phone apps, see
+[docs/distribution.md](docs/distribution.md).
 
 `TIED_PUBLIC_ADDRESS` is where people open Tied in a browser, for example
 `https://tied.example`: the start of an invitation link made on a phone.
