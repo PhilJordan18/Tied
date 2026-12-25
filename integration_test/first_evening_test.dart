@@ -311,7 +311,8 @@ class _Evening {
 
   Future<void> createRoom(String name) async {
     await open('/rooms');
-    await tap(key('rooms-create'));
+    // Its button has a key only once there is a room.
+    await tap(find.text(_labels.roomCreate));
     await type(key('room-name-field'), name);
     await tap(key('room-create'));
     await see(key('link-create'));
