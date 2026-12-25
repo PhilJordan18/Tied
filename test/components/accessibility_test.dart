@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/adaptive_shell.dart';
 import 'package:tied/app/app_routes.dart';
+import 'package:tied/app/screens/placeholder_screen.dart';
 import 'package:tied/app/tied_app.dart';
 import 'package:tied/components/availability_tag.dart';
 import 'package:tied/components/big_form.dart';
@@ -102,6 +103,15 @@ final Map<String, Widget> _subjects = {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: BackLink(
+            label: labels.shellBackLink(labels.shellRooms),
+            semanticsLabel: labels.shellBackToRooms,
+            onTap: () {},
+          ),
+        ),
+        PageHeading(title: labels.shellProfile),
         BigHeading(labels.shellProfile),
         BigFieldLabel(labels.shellProfile),
         Semantics(label: labels.shellProfile, child: const TextField()),
@@ -115,6 +125,11 @@ final Map<String, Widget> _subjects = {
           style: bigButtonStyle(theme, working: true),
           onPressed: null,
           child: ButtonStatus(labels.loadingLabel, done: true),
+        ),
+        FilledButton(
+          style: bigButtonStyle(theme, working: true),
+          onPressed: null,
+          child: ButtonStatus(labels.loadingLabel),
         ),
       ],
     );
@@ -135,6 +150,7 @@ final Map<String, Widget> _subjects = {
           onAction: () {},
         ),
         const LoadingSkeleton.rows(),
+        const LoadingSkeleton.card(),
       ],
     );
   }),
