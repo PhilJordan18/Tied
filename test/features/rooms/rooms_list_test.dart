@@ -1,4 +1,7 @@
 import 'package:flutter/services.dart';
+
+import '../../support/confirm_numbers.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -226,7 +229,7 @@ void main() {
     final container = _container(tester);
     await container
         .read(sessionsRepositoryProvider)
-        .confirmSession(
+        .confirmNumbers(
           roomId: Fx.lesCorbeaux,
           titleId: Fx.haikyu,
           episodes: {6, 7, 8, 9},

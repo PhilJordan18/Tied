@@ -27,6 +27,7 @@ import 'supabase/supabase_join_requests_repository.dart';
 import 'supabase/supabase_playlist_repository.dart';
 import 'supabase/supabase_profile_repository.dart';
 import 'supabase/supabase_rooms_repository.dart';
+import 'supabase/supabase_sessions_repository.dart';
 import 'supabase/supabase_title_import_repository.dart';
 import 'supabase/supabase_title_search_repository.dart';
 import 'supabase/supabase_work_repository.dart';
@@ -206,7 +207,7 @@ final sessionsRepositoryProvider = Provider<SessionsRepository>(
       fixturesInBuild
           ? FixtureSessionsRepository(ref.watch(fixtureStoreProvider))
           : noFixtures(),
-    DataSource.supabase => _notAvailable('sessions'),
+    DataSource.supabase => SupabaseSessionsRepository(Supabase.instance.client),
   },
 );
 

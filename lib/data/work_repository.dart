@@ -110,6 +110,28 @@ class Work {
       .fold(0, (sum, segment) => sum + segment.episodeCount);
 }
 
+/// An episode in the numbering of a work (#47): what a room confirms.
+class WorkEpisode {
+  const WorkEpisode({
+    required this.id,
+    required this.ordinal,
+    this.seasonNumber,
+    this.number,
+  });
+
+  final String id;
+
+  /// Its place in the whole work, from the first episode: the room's resume
+  /// point is one.
+  final int ordinal;
+
+  /// Null for a film.
+  final int? seasonNumber;
+
+  /// Episode n of its season, as shown to members. Null for a film.
+  final int? number;
+}
+
 abstract interface class WorkRepository {
   /// The work [workId] with its segments and relations. Throws only a
   /// `DataFailure`: `notFound` for an unknown id.
@@ -123,4 +145,8 @@ abstract interface class WorkRepository {
   /// when fewer numbers come back than the segment holds, rather than show a
   /// cut list as complete.
   Future<List<int?>> episodeNumbers(WorkSegment segment);
+
+  /// Every numbered episode of [workId], in order, specials left out. Throws a
+  /// `DataFailure` rather than return a cut list.
+  Future<List<WorkEpisode>> episodes(String workId);
 }

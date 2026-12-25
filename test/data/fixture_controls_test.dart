@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/confirm_numbers.dart';
+
 import 'package:tied/config/data_source.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_controls.dart';
@@ -66,7 +69,7 @@ void main() {
     await expectLater(
       container
           .read(sessionsRepositoryProvider)
-          .confirmSession(
+          .confirmNumbers(
             roomId: Fx.lesCorbeaux,
             titleId: Fx.haikyu,
             episodes: {6},

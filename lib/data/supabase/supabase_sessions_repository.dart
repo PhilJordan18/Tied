@@ -1,0 +1,231 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../data_errors.dart';
+import '../retry.dart';
+import '../sessions_repository.dart';
+import 'rows.dart';
+
+/// Confirming a session on Supabase (#46, #47). The history and the catch-up
+/// reads come with #48 and #52.
+class SupabaseSessionsRepository implements SessionsRepository {
+  const SupabaseSessionsRepository(this._client);
+
+  final SupabaseClient _client;
+
+  /// The API's default limit: a longer answer is cut without an error.
+  static const _page = 1000;
+
+  @override
+  Future<List<WatchSession>> sessions(String roomId, {String? titleId}) =>
+      throw const DataSourceNotAvailableError(
+        repository: 'sessions',
+        deliveredBy: '#48',
+      );
+
+  @override
+  Future<int?> resumeEpisode({
+    required String roomId,
+    required String titleId,
+  }) => throw const DataSourceNotAvailableError(
+    repository: 'sessions',
+    deliveredBy: '#48',
+  );
+
+  @override
+  Future<List<CatchUp>> catchUps(String memberId) =>
+      throw const DataSourceNotAvailableError(
+        repository: 'sessions',
+        deliveredBy: '#52',
+      );
+
+  @override
+  Future<ConfirmedSession> confirmSession({
+    required String roomId,
+    required String workId,
+    required String? cycleId,
+    required int resumeOrdinal,
+    required Set<String> episodeIds,
+    required Set<String> attendeeMembershipIds,
+    required String key,
+  }) => withRetry(() async {
+    try {
+      return rowOf<ConfirmedSession>(
+        await _client
+            .rpc<List<dynamic>>(
+              'confirm_watch_session',
+              params: {
+                'p_room_id': checkedUuid(roomId),
+                'p_work_id': checkedUuid(workId),
+                'p_cycle_id': cycleId == null ? null : checkedUuid(cycleId),
+                'p_confirmation_key': key,
+                'p_episode_ids': [for (final id in episodeIds) checkedUuid(id)],
+                'p_attendee_membership_ids': [
+                  for (final id in attendeeMembershipIds) checkedUuid(id),
+                ],
+                'p_resume_ordinal': resumeOrdinal,
+              },
+            )
+            .retry(enabled: false),
+        (row) => switch (row) {
+          {
+            'session_id': final String id,
+            'cycle_id': final String cycle,
+            'confirmed_at': final String at,
+            'episode_ids': final List<dynamic> episodes,
+            'attendee_names': final List<dynamic> names,
+            'resume_ordinal': final int? resume,
+            'already_recorded': final bool replay,
+          } =>
+            ConfirmedSession(
+              id: id,
+              cycleId: cycle,
+              confirmedAt: DateTime.parse(at),
+              episodeIds: [...episodes.whereType<String>()],
+              attendeeNames: [...names.whereType<String>()],
+              resumeOrdinal: resume,
+              alreadyRecorded: replay,
+            ),
+          _ => null,
+        },
+      );
+    } on PostgrestException catch (error) {
+      final refusal = switch (error.message) {
+        'room_progress_changed' => SessionRefusal.progressChanged,
+        'confirmation_key_conflict' => SessionRefusal.alreadySaved,
+        'room_archived' => SessionRefusal.archived,
+        'cycle_closed' => SessionRefusal.cycleClosed,
+        'invalid_attendee_admission' => SessionRefusal.attendeeLeft,
+        _ => null,
+      };
+      if (refusal == null) rethrow;
+      throw SessionRefused(
+        refusal,
+        savedSessionId: refusal == SessionRefusal.alreadySaved
+            ? switch (error.details) {
+                final String id when id.isNotEmpty => id,
+                _ => null,
+              }
+            : null,
+        cause: error,
+      );
+    }
+    // Sent again with the same key, it records nothing new.
+  }, idempotent: true);
+
+  @override
+  Future<Set<String>> lastAttendees(String roomId) => withRetry(
+    () async => {
+      ...rowsOf(
+        await _client
+            .rpc<List<dynamic>>(
+              'get_last_attendees',
+              params: {'p_room_id': checkedUuid(roomId)},
+            )
+            .retry(enabled: false),
+        (row) => switch (row) {
+          {'membership_id': final String id} => id,
+          _ => null,
+        },
+      ),
+    },
+    idempotent: true,
+  );
+
+  @override
+  Future<CycleProgress> cycleProgress(String? cycleId) async {
+    if (cycleId == null) return const CycleProgress();
+    final id = checkedUuid(cycleId);
+    return withRetry(() async {
+      final coveredCall = Future.value(
+        _client
+            .rpc<List<dynamic>>(
+              'get_cycle_progress',
+              params: {'p_cycle_id': id},
+            )
+            .retry(enabled: false),
+      );
+      final seenCall = _roomSeen(id);
+      await Future.wait(<Future<Object?>>[coveredCall, seenCall]);
+      return CycleProgress(
+        roomSeen: await seenCall,
+        coveredBy: {
+          for (final (membership, covered) in rowsOf(
+            await coveredCall,
+            (row) => switch (row) {
+              {
+                'membership_id': final String membership,
+                'covered_episode_ids': final List<dynamic> covered,
+              } =>
+                (membership, {...covered.whereType<String>()}),
+              _ => null,
+            },
+          ))
+            membership: covered,
+        },
+      );
+    }, idempotent: true);
+  }
+
+  /// The episodes of every session of the cycle, read page by page: a long
+  /// series can pass the API's limit.
+  Future<Set<String>> _roomSeen(String cycleId) async {
+    final sessions = await _all(
+      (from, to) => _client
+          .from('watch_sessions')
+          .select('id')
+          .eq('cycle_id', cycleId)
+          .order('id', ascending: true)
+          .range(from, to)
+          .count(CountOption.exact)
+          .retry(enabled: false),
+      'id',
+    );
+    final seen = <String>{};
+    // 100 at a time: the ids are part of the address.
+    for (var at = 0; at < sessions.length; at += 100) {
+      final chunk = sessions.skip(at).take(100).toList();
+      seen.addAll(
+        await _all(
+          (from, to) => _client
+              .from('watch_session_episodes')
+              .select('episode_id')
+              .inFilter('session_id', chunk)
+              .order('episode_id', ascending: true)
+              .order('session_id', ascending: true)
+              .range(from, to)
+              .count(CountOption.exact)
+              .retry(enabled: false),
+          'episode_id',
+        ),
+      );
+    }
+    return seen;
+  }
+
+  /// One column of every row, checked against the server's exact count.
+  Future<List<String>> _all(
+    Future<PostgrestResponse<PostgrestList>> Function(int from, int to) page,
+    String column,
+  ) async {
+    final found = <String>[];
+    for (var from = 0; ; from += _page) {
+      final answer = await page(from, from + _page - 1);
+      found.addAll(
+        rowsOf(
+          answer.data,
+          (row) => switch (row) {
+            final Map<String, dynamic> map when map[column] is String =>
+              map[column] as String,
+            _ => null,
+          },
+        ),
+      );
+      if (found.length >= answer.count || answer.data.isEmpty) {
+        if (found.length != answer.count) {
+          throw const DataFailure(FailureKind.unexpected);
+        }
+        return found;
+      }
+    }
+  }
+}
