@@ -217,7 +217,10 @@ SELECT is(
   ARRAY['alone a1 watching 4 | alone a3 watching 4 | B a3 watching 4', 'false'], 'removed: nothing of the room, and what they watch alone stays'
 );
 INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES ('40000000-0000-4000-8000-0000000000a0', '00000000-0000-4000-8000-0000000000e3', 'Phil');
-SELECT is(pg_temp.home('e3'), 'alone a1 watching 4 | A a2 finished | alone a3 watching 4 | B a3 watching 4', 'let in again: the room is back, once');
+SELECT is(
+  ARRAY[pg_temp.home('e3'), pg_temp.as_('e3', 'SELECT * FROM public.list_resumes()') -> 1 ->> 'member_count'],
+  ARRAY['alone a1 watching 4 | A a2 finished | alone a3 watching 4 | B a3 watching 4', '4'], 'let in again: the room is back, once, and they count once'
+);
 UPDATE public.rooms SET archived_at = clock_timestamp() WHERE name = 'A';
 SELECT is(ARRAY[pg_temp.home('e3'), pg_temp.home('e1')], ARRAY['alone a1 watching 4 | alone a3 watching 4 | B a3 watching 4', '-'], 'an archived room is not to resume');
 

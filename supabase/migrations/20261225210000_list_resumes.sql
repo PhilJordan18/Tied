@@ -1,6 +1,12 @@
 -- #22: what Home offers to resume, in one call. One card per room, one per title watched
 -- alone, the latest activity first.
--- To undo by hand: drop the function. Nothing is lost, it only reads.
+-- To undo by hand: drop the function and the two indexes. Nothing is lost.
+
+-- Read once per room and per call: without them, each read goes through the sessions and
+-- the viewings of everybody.
+CREATE INDEX watch_sessions_cycle_idx ON public.watch_sessions (cycle_id);
+CREATE INDEX viewings_catch_up_idx ON public.viewings (catch_up_target_viewing_id)
+  WHERE catch_up_target_viewing_id IS NOT NULL;
 
 -- Room cards: every room the caller is in now, archived ones apart; never cut by a limit.
 --   work_id to resume_ordinal: the title in progress, as get_current_title gives it.
