@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../components/big_form.dart';
 import '../../components/state_views.dart';
 import '../../data/data_errors.dart';
+import '../../components/poster.dart';
 import '../../data/playlist_repository.dart';
 import '../history/room_history_button.dart';
 import '../sessions/confirm_session_button.dart';
@@ -589,6 +590,9 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
             RoomCurrent(
               current: current,
               confirm: ConfirmSessionButton(roomId: widget.roomId),
+              posterFile: current == null
+                  ? null
+                  : _titles?.titles[current.workId]?.posterPath,
               title: current == null ? '' : _title(current.workId),
               next: next == null ? null : _title(next.workId),
               focus: _current,
@@ -717,7 +721,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     final ribbon = CustomPaint(
       painter: _RibbonPainter(lifted ? palette.accent : palette.surface),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 60),
+        constraints: const BoxConstraints(minHeight: 68),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             0,
@@ -757,6 +761,36 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                           ),
                         ),
                         const SizedBox(width: TiedSpacing.md),
+                        // Large text needs the width more (#204).
+                        if (MediaQuery.textScalerOf(context).scale(1) <=
+                            1.3) ...[
+                          Poster(
+                            file: _titles?.titles[entry.workId]?.posterPath,
+                            width: 38,
+                            height: 57,
+                            radius: TiedSpacing.xs,
+                            placeholder: Container(
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: palette.avatarFill,
+                                borderRadius: BorderRadius.circular(
+                                  TiedSpacing.xs,
+                                ),
+                              ),
+                              child: Text(
+                                title.characters
+                                    .take(1)
+                                    .toString()
+                                    .toUpperCase(),
+                                textScaler: TextScaler.noScaling,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: palette.onAvatar,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: TiedSpacing.md),
+                        ],
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
