@@ -1,11 +1,12 @@
 """Unit tests for the CI scripts. Run: python3 -m unittest discover tool/ci"""
-import base64, contextlib, io, json, os, pathlib, sys, tempfile, unittest
+import base64, contextlib, io, json, os, pathlib, struct, subprocess, sys, tempfile, unittest, zipfile
 from unittest import mock
+from xml.etree import ElementTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-import check_flutter_version, check_l10n, check_links, check_migrations, ci_ok, classify_changes, plugin_sets, redact, replay_failure, web_publication  # noqa: E402
+import android_publication, check_flutter_version, check_l10n, check_links, check_migrations, ci_ok, classify_changes, plugin_sets, redact, replay_failure, web_publication  # noqa: E402
 
 
 def on(found):
@@ -427,6 +428,104 @@ class WebPublication(unittest.TestCase):
                       {name: text for name, text in good.items() if name != '_headers'}):
             code, _, folder = self.run_command(self.values(), built)
             self.assertEqual((code, folder.exists()), (1, False))
+
+
+class AndroidPublication(unittest.TestCase):
+    URL = WebPublication.URL
+    token, values = WebPublication.token, WebPublication.values
+    APP = 'base/lib/arm64-v8a/libapp.so'
+
+    def library(self, text='', align=0x4000, bits=2):
+        """The smallest ELF file with one segment to load."""
+        header = b'\x7fELF' + bytes([bits, 1, 1]) + bytes(9)
+        header += struct.pack('<HHIQQQIHHHHHH', 3, 183, 1, 0, 64, 0, 0, 64, 56, 1, 0, 0, 0)
+        return header + struct.pack('<IIQQQQQQ', 1, 5, 0, 0, 0, 0, 0, align) + text.encode()
+
+    def bundle(self, owner='CN=Philippe', **files):
+        path = pathlib.Path(tempfile.mkdtemp()) / 'app.aab'
+        with zipfile.ZipFile(path, 'w') as archive:
+            for name, content in {self.APP: self.library(self.URL), **files}.items():
+                archive.writestr(name, content)
+        with mock.patch.object(android_publication, 'signer', return_value=owner):
+            return android_publication.bundle_problems(path, self.URL)
+
+    def test_a_phone_needs_the_public_address(self):
+        self.assertEqual(len(android_publication.values_problems(self.values())), 1)
+        self.assertEqual(android_publication.values_problems(self.values(TIED_PUBLIC_ADDRESS='https://tied.example')), [])
+        self.assertEqual(len(android_publication.values_problems(self.values(TIED_PUBLIC_ADDRESS='http://tied.example'))), 1)
+
+    def test_result_of_the_build(self):
+        self.assertEqual(self.bundle(), [])
+        for files in ({self.APP: self.library('nothing')},
+                      {self.APP: self.library(self.URL, align=0x1000)},
+                      {'base/assets/x.json': 'sb_' + 'secret_' + 'y' * 20},
+                      {'base/assets/x': self.token(role='service_role')},
+                      {'base/dex/x': web_publication.SAMPLES[0]}):
+            with self.subTest(files=list(files)):
+                self.assertEqual(len(self.bundle(**files)), 1)
+
+    def test_only_64_bit_libraries_need_large_pages(self):
+        self.assertEqual(self.bundle(**{'base/lib/armeabi-v7a/libx.so': self.library(align=0x1000, bits=1)}), [])
+
+    def test_a_missing_or_debug_signature_is_refused(self):
+        for owner in (None, 'C=US, O=Android, CN=Android Debug'):
+            with self.subTest(owner=owner):
+                self.assertEqual(len(self.bundle(owner=owner)), 1)
+
+    def test_the_owner_is_read_from_keytool(self):
+        for shown, owner in (('Signer #1:\n\nOwner: CN=Android Debug, O=Android\nIssuer: CN=x\n', 'CN=Android Debug, O=Android'),
+                             ('Not a signed jar file\n', None)):
+            with mock.patch.object(subprocess, 'run', return_value=mock.Mock(stdout=shown)):
+                self.assertEqual(android_publication.signer('app.aab'), owner)
+
+    def run_command(self, values, key=True, owner='CN=Philippe', late_failure=False):
+        """Runs the command with a false `flutter`; an earlier bundle is already there."""
+        root = pathlib.Path(tempfile.mkdtemp())
+        bundle = root / 'app.aab'
+        bundle.write_text('earlier', encoding='utf-8')
+        (root / 'android').mkdir()
+        if key:
+            (root / 'android' / 'key.properties').write_text('x', encoding='utf-8')
+        path = root / 'values.json'
+        path.write_text(json.dumps(values), encoding='utf-8')
+
+        def flutter(*_, **__):
+            self.assertFalse(bundle.exists(), 'the earlier bundle is gone before the new build starts')
+            with zipfile.ZipFile(bundle, 'w') as archive:
+                archive.writestr(self.APP, self.library(self.URL))
+            if late_failure:
+                raise subprocess.CalledProcessError(1, 'flutter')
+
+        with mock.patch.object(android_publication, 'ROOT', root), mock.patch.object(android_publication, 'BUNDLE', bundle), \
+                mock.patch.object(android_publication, 'signer', return_value=owner), \
+                mock.patch.object(subprocess, 'run', side_effect=flutter) as run, \
+                contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            try:
+                code = android_publication.main([str(path)])
+            except subprocess.CalledProcessError:
+                code = 'raised'
+            return code, run.called, bundle.exists()
+
+    def test_the_command(self):
+        good = self.values(TIED_PUBLIC_ADDRESS='https://tied.example')
+        self.assertEqual(self.run_command(good), (0, True, True))
+        self.assertEqual(self.run_command(self.values()), (1, False, False))
+        self.assertEqual(self.run_command(good, key=False), (1, False, False))
+        self.assertEqual(self.run_command(good, owner='CN=Android Debug'), (1, True, False))
+        self.assertEqual(self.run_command(good, late_failure=True), ('raised', True, False), 'nothing unchecked is left')
+
+    def test_the_session_stays_out_of_phone_backups(self):
+        # The sign-in session is in the default preferences until #128.
+        main = web_publication.ROOT / 'android' / 'app' / 'src' / 'main'
+        manifest = (main / 'AndroidManifest.xml').read_text(encoding='utf-8')
+        self.assertIn('android:allowBackup="false"', manifest)
+        self.assertIn('android:dataExtractionRules="@xml/data_extraction_rules"', manifest)
+        rules = ElementTree.parse(main / 'res' / 'xml' / 'data_extraction_rules.xml').getroot()
+        for mode in ('cloud-backup', 'device-transfer'):
+            with self.subTest(mode=mode):
+                self.assertEqual(rules.findall(mode + '/include'), [])
+                left_out = {rule.get('domain') for rule in rules.findall(mode + '/exclude') if rule.get('path') == '.'}
+                self.assertLessEqual({'root', 'file', 'database', 'sharedpref', 'external'}, left_out)
 
 
 if __name__ == '__main__':

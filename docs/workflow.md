@@ -89,7 +89,7 @@ Two workflows run on GitHub ([#75](https://github.com/PhilJordan18/Tied/issues/7
 | Dart logic or UI (everything not listed elsewhere, including a file nobody classified) | `dart` | CI script tests, format, `flutter analyze`, localisation, `flutter test --exclude-tags golden`, `flutter build web` |
 | Edge Function (`supabase/functions/`) | `functions` | In the folder of each function, with the Deno version of `supabase/functions/.dvmrc`: format, lint, types of `index.ts`, tests. A function without a test fails |
 | Migration or RLS (the rest of `supabase/`) | `supabase` | Migration file names, and a test file if a table is created; then, on the disposable local stack `tied-test`, the migrations apply at start and again after `db reset`, and the applied versions equal the files; last, the pgTAP tests of `supabase/tests/*.sql` and, for what needs two connections, `supabase/tests/two_connections.sh` |
-| `android/`, or a change in the set of native Android plugins | `android` | `flutter build apk --debug` on Linux |
+| `android/`, or a change in the set of native Android plugins | `android` | `flutter build apk --debug` on Linux. A change in `android/` also starts `dart`: a script test keeps the sign-in session out of phone backups |
 | `ios/`, or a change in the set of native iOS plugins | `ios` | `flutter build ios --debug --no-codesign` on macOS |
 | The CI itself (`.github/workflows/`, `.github/actions/`, `tool/ci/`) | `docs`, `dart`, `functions`, `supabase`, `android` | Every Linux check |
 | Always | `ci-ok` | The single result of the run |
