@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/tied_app.dart';
@@ -109,6 +110,22 @@ void main() {
       handle.dispose();
     });
   }
+
+  testWidgets('proposed: outlined, still there for another room, and it keeps '
+      'the keyboard focus', (tester) async {
+    await _open(tester, _twoRooms(), FakePlaylists());
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    final height = tester.getSize(_button).height;
+    await _press(tester, _room('r2'));
+    expect(tester.widget(_button), isA<OutlinedButton>());
+    expect(tester.getSize(_button).height, height);
+    expect(Focus.of(tester.element(find.byIcon(Icons.check))).hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(_enabled(tester, _room('r1')), isTrue);
+  });
 
   testWidgets('a taken room says by whom, and cannot be chosen', (
     tester,

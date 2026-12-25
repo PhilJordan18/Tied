@@ -73,6 +73,15 @@ class _ProposeToRoomState extends ConsumerState<ProposeToRoom> {
   /// Where it has just been proposed.
   String? _room;
 
+  /// One for both buttons: the focus stays when one replaces the other.
+  final _focus = FocusNode(debugLabel: 'propose-to-room');
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
   Future<void> _choose() async {
     final room = await showTiedSheet<Room>(
       context,
@@ -96,24 +105,35 @@ class _ProposeToRoomState extends ConsumerState<ProposeToRoom> {
       padding: const EdgeInsets.only(top: TiedSpacing.lg),
       width: SignInLayout.formWidth,
       child: TiedFocusRing(
-        child: FilledButton(
-          key: const ValueKey('propose-to-room'),
-          // Smaller once done: it holds the name of the room.
-          style: room == null
-              ? bigButtonStyle(theme)
-              : bigButtonStyle(theme).copyWith(
-                  textStyle: WidgetStatePropertyAll(
-                    theme.textTheme.titleMedium,
+        // Outlined once done: nothing is left to do first, but the title can
+        // still go to another room.
+        child: room == null
+            ? FilledButton(
+                key: const ValueKey('propose-to-room'),
+                focusNode: _focus,
+                style: bigButtonStyle(theme),
+                onPressed: _choose,
+                child: Text(
+                  labels.playlistProposeTo,
+                  textAlign: TextAlign.center,
+                ),
+              )
+            : OutlinedButton(
+                key: const ValueKey('propose-to-room'),
+                focusNode: _focus,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(64),
+                  textStyle: theme.textTheme.titleMedium,
+                ),
+                onPressed: _choose,
+                child: DefaultTextStyle.merge(
+                  textAlign: TextAlign.center,
+                  child: ButtonStatus(
+                    labels.playlistProposedIn(room),
+                    done: true,
                   ),
                 ),
-          onPressed: _choose,
-          child: DefaultTextStyle.merge(
-            textAlign: TextAlign.center,
-            child: room == null
-                ? Text(labels.playlistProposeTo)
-                : ButtonStatus(labels.playlistProposedIn(room), done: true),
-          ),
-        ),
+              ),
       ),
     );
   }
