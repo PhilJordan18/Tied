@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(25);
+SELECT plan(28);
 
 -- Lina created room A; Phil and Noah are members. Zoe is in no room. Ann signed in
 -- anonymously, and is a member of room A on purpose.
@@ -199,7 +199,20 @@ SELECT is(pg_temp.put('e5', 'a1', 'planned'), 'ok', 'a list needs no display nam
 SELECT throws_ok(
   $$ DELETE FROM public.profiles WHERE id = '00000000-0000-4000-8000-0000000000e5' $$, '23503',
   'update or delete on table "profiles" violates foreign key constraint "library_entries_member_id_fkey" on table "library_entries"',
-  'a profile does not take the list with it: erasure (#67) names it'
+  'an account that only has a list is not deleted without a word'
+);
+
+-- The erasure by hand (#67) keeps the profile: it has to name the table.
+SELECT is(pg_temp.put('e4', 'a2', 'planned'), 'ok', 'someone else has a list');
+UPDATE public.profiles SET display_name = NULL WHERE id = '00000000-0000-4000-8000-0000000000e3';
+SELECT is(
+  (SELECT string_agg(right(member_id::text, 2) || ' ' || n, ', ' ORDER BY member_id) FROM (SELECT member_id, count(*) AS n FROM public.library_entries GROUP BY 1) l),
+  'e3 5, e4 2, e5 1', 'taking the name off the profile leaves the list'
+);
+DELETE FROM public.library_entries WHERE member_id = '00000000-0000-4000-8000-0000000000e3';
+SELECT is(
+  (SELECT string_agg(right(member_id::text, 2) || ' ' || n, ', ' ORDER BY member_id) FROM (SELECT member_id, count(*) AS n FROM public.library_entries GROUP BY 1) l),
+  'e4 2, e5 1', 'deleted by name, it goes, and nobody else''s'
 );
 
 SELECT * FROM finish();
