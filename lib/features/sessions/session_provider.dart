@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/data_errors.dart';
+import '../../data/playlist_repository.dart';
 import '../../data/repository_providers.dart';
 import '../../data/sessions_repository.dart';
 import '../../data/work_repository.dart';
@@ -29,20 +29,26 @@ typedef TitleInProgress = ({
   TitleProgress state,
 });
 
-/// The title in progress of a room, or null when there is none.
-///
-/// shortcut: until the client read of #40 is on `dev`, nothing provides it
-/// here and tests override it; the pull request of #47 waits for that read,
-/// then maps `playlistProvider(roomId).current` (CurrentTitle: workId,
-/// cycleId, resume, state; only `toWatch` is watching, `unknown` is not).
+/// The title in progress of a room, or null when there is none, read from
+/// the server each time: invalidating it reads again.
 final titleInProgressProvider = FutureProvider.autoDispose
-    .family<TitleInProgress?, String>(
-      (ref, roomId) => throw const DataSourceNotAvailableError(
-        repository: 'currentTitle',
-        deliveredBy: '#40',
-      ),
-      retry: (_, _) => null,
-    );
+    .family<TitleInProgress?, String>((ref, roomId) async {
+      final current = await ref
+          .watch(playlistRepositoryProvider)
+          .current(roomId);
+      if (current == null) return null;
+      return (
+        workId: current.workId,
+        cycleId: current.cycleId,
+        resumeOrdinal: current.resume,
+        state: switch (current.state) {
+          TitleState.toWatch => TitleProgress.watching,
+          TitleState.upToDate => TitleProgress.upToDate,
+          // Not one the app knows: never offered as ready to confirm.
+          TitleState.finished || TitleState.unknown => TitleProgress.finished,
+        },
+      );
+    }, retry: (_, _) => null);
 
 /// Everything the confirmation screen reads before it can be used.
 typedef SessionSetup = ({

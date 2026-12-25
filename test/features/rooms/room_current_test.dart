@@ -100,6 +100,29 @@ FakePlaylists _watching({int? resume = 1}) =>
 void main() {
   setUpAll(loadTiedFonts);
 
+  testWidgets('a title to watch: confirming the evening is the one filled '
+      'button, for a member and for a creator alone (#47)', (tester) async {
+    final confirm = find.byKey(const ValueKey('session-confirm'));
+    await _open(tester, _watching(resume: 6));
+    expect(tester.widget(confirm), isA<FilledButton>());
+    expect(find.byType(FilledButton), findsOneWidget);
+    await _open(
+      tester,
+      _watching(resume: 6),
+      role: MemberRole.creator,
+      others: 0,
+    );
+    expect(tester.widget(confirm), isA<FilledButton>());
+    expect(find.byType(FilledButton), findsOneWidget);
+  });
+
+  testWidgets('an up to date title offers no confirmation (#47)', (
+    tester,
+  ) async {
+    await _open(tester, _two()..play('r1', 'z', state: TitleState.upToDate));
+    expect(find.byKey(const ValueKey('session-confirm')), findsNothing);
+  });
+
   for (final language in AppLanguage.values) {
     final labels = l10nOf(language);
 

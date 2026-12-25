@@ -24,6 +24,7 @@ class RoomCurrent extends StatelessWidget {
     required this.stopping,
     required this.onStart,
     required this.onOptions,
+    this.confirm,
   });
 
   final CurrentTitle? current;
@@ -40,6 +41,9 @@ class RoomCurrent extends StatelessWidget {
   /// Null while something else is sent.
   final VoidCallback? onStart;
   final VoidCallback? onOptions;
+
+  /// The way to confirm a session (#47), shown while the title is to watch.
+  final Widget? confirm;
 
   @override
   Widget build(BuildContext context) {
@@ -123,6 +127,8 @@ class RoomCurrent extends StatelessWidget {
               ),
           ],
         ),
+        if (confirm case final confirm? when state == TitleState.toWatch)
+          confirm,
         if (next case final next?)
           TiedFocusRing(
             child: FilledButton(

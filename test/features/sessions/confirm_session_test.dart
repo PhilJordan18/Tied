@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tied/app/tied_app.dart';
 import 'package:tied/data/repository_providers.dart';
-import 'package:tied/data/rooms_repository.dart';
 import 'package:tied/features/sessions/confirm_session_button.dart';
 import 'package:tied/l10n/app_localizations.dart';
 import 'package:tied/data/sessions_repository.dart';
@@ -17,9 +16,16 @@ import 'package:tied/data/work_repository.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/features/rooms/room_provider.dart';
 import 'package:tied/features/sessions/session_provider.dart';
+import 'package:tied/config/data_source.dart';
+import 'package:tied/data/fixtures/fixture_data.dart';
+import 'package:tied/data/playlist_repository.dart';
+import 'package:tied/features/rooms/room_current.dart';
+import 'package:tied/theme/appearance_mode.dart';
+import 'package:tied/theme/tied_theme.dart';
 import 'package:tied/session/session_gate.dart';
 
 import '../../app/support.dart';
+import '../../data/support.dart';
 import '../../support/l10n.dart';
 import '../rooms/support.dart';
 
@@ -596,58 +602,82 @@ void main() {
   });
 }
 
-Future<List<String>> _button(
-  WidgetTester tester, {
-  bool shown = true,
-  bool archived = false,
-  int? resume = 6,
-}) async {
-  final reads = <String>[];
+Future<void> _current(WidgetTester tester, TitleState? state) async {
   await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        playlistShownProvider.overrideWithValue(shown),
-        titleInProgressProvider.overrideWith((ref, roomId) async {
-          reads.add(roomId);
-          return FakeSessions(resume: resume).title;
-        }),
-      ],
-      child: MaterialApp(
-        localizationsDelegates: TiedApp.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        locale: AppLanguage.fr.locale,
-        home: Scaffold(
-          body: ConfirmSessionButton(
-            room: Room(id: 'r1', name: 'Les Corbeaux', archived: archived),
+    MaterialApp(
+      localizationsDelegates: TiedApp.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: AppLanguage.fr.locale,
+      theme: tiedTheme(AppearanceMode.noirEtBlanc),
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: RoomCurrent(
+            current: state == null
+                ? null
+                : CurrentTitle(
+                    id: 'e1',
+                    workId: 'w1',
+                    state: state,
+                    resume: state == TitleState.toWatch ? 6 : null,
+                  ),
+            title: 'Haikyu!!',
+            next: null,
+            focus: FocusNode(),
+            starting: false,
+            stopping: false,
+            onStart: null,
+            onOptions: null,
+            confirm: const ConfirmSessionButton(roomId: 'r1'),
           ),
         ),
       ),
     ),
   );
   await tester.pumpAndSettle();
-  return reads;
 }
 
 void buttonTests() {
-  testWidgets('the button shows for a title being watched', (tester) async {
-    await _button(tester);
+  testWidgets('the room page offers to confirm only while a title is to '
+      'watch', (tester) async {
+    await _current(tester, TitleState.toWatch);
     expect(_text(fr.sessionConfirm), findsOneWidget);
+    for (final state in [
+      null,
+      TitleState.upToDate,
+      TitleState.finished,
+      TitleState.unknown,
+    ]) {
+      await _current(tester, state);
+      expect(_text(fr.sessionConfirm), findsNothing, reason: '$state');
+    }
   });
 
-  testWidgets('no button and nothing read with the playlist off (QA 5)', (
-    tester,
-  ) async {
-    final reads = await _button(tester, shown: false);
-    expect(_text(fr.sessionConfirm), findsNothing);
-    expect(reads, isEmpty);
-  });
-
-  testWidgets('no button in an archived room, or for a finished title', (
-    tester,
-  ) async {
-    await _button(tester, archived: true);
-    expect(_text(fr.sessionConfirm), findsNothing);
-    await _button(tester, resume: null);
-    expect(_text(fr.sessionConfirm), findsNothing);
-  });
+  test(
+    'the title in progress is the one #40 reads, read again each time',
+    () async {
+      final container = containerOn(DataSource.fixtures);
+      addTearDown(container.dispose);
+      final playlists = container.read(playlistRepositoryProvider);
+      const room = Fx.lesCorbeaux;
+      expect(
+        await container.read(titleInProgressProvider(room).future),
+        isNull,
+      );
+      final [haikyu, _] = await playlists.playlist(room);
+      await playlists.start(room, haikyu.id);
+      expect(
+        await container.read(titleInProgressProvider(room).future),
+        isNull,
+        reason: 'kept until read again',
+      );
+      container.invalidate(titleInProgressProvider(room));
+      final title = (await container.read(
+        titleInProgressProvider(room).future,
+      ))!;
+      expect(
+        (title.workId, title.resumeOrdinal, title.state),
+        (Fx.haikyu, 6, TitleProgress.watching),
+      );
+    },
+  );
 }
