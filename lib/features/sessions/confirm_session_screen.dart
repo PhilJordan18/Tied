@@ -55,6 +55,28 @@ class _ConfirmSessionScreenState extends ConsumerState<ConfirmSessionScreen> {
   /// again, and when the title has just become finished meanwhile.
   SessionSetup? _shown;
 
+  /// The title was found finished, by someone else: the room page must not
+  /// keep offering it on the way back, however the screen is left.
+  var _nothingLeft = false;
+
+  late final ProviderContainer _container = ProviderScope.containerOf(
+    context,
+    listen: false,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Taken while mounted, for [dispose].
+    _container;
+  }
+
+  @override
+  void dispose() {
+    if (_nothingLeft) _readRoomAgainLater(_container, widget.roomId);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => RoomLoader(
     roomId: widget.roomId,
@@ -64,6 +86,7 @@ class _ConfirmSessionScreenState extends ConsumerState<ConfirmSessionScreen> {
       final setup = ref.watch(sessionSetupProvider(widget.roomId));
       final current = setup.hasValue && !setup.isLoading ? setup.value : null;
       if (current != null) _shown = current;
+      if (setup case AsyncData(value: null)) _nothingLeft = true;
       if (_shown case final shown?) {
         return _Confirmation(
           key: ValueKey(shown.title.workId),
@@ -120,6 +143,23 @@ BackLink _backLink(
   semanticsLabel: labels.roomBack(view.room.name),
   onTap: onRoom,
 );
+
+/// Reads the room, its title and its playlist again once the screen is gone.
+void _readRoomAgainLater(ProviderContainer container, String roomId) {
+  // After the tree is finalised, which no provider may change; not at all
+  // when the app itself is closing.
+  Future.microtask(() {
+    try {
+      container
+        ..invalidate(titleInProgressProvider(roomId))
+        ..invalidate(sessionSetupProvider(roomId));
+      container.read(readRoomAgainProvider)(roomId);
+      container.read(readPlaylistAgainProvider)(roomId);
+    } on StateError {
+      // The container went with the app: nothing is left to read again.
+    }
+  });
+}
 
 enum _Step { episodes, attendees }
 
@@ -235,23 +275,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
 
   @override
   void dispose() {
-    if (_sent) {
-      final roomId = widget.view.room.id;
-      final container = _container;
-      // After the tree is finalised, which no provider may change; not at
-      // all when the app itself is closing.
-      Future.microtask(() {
-        try {
-          container
-            ..invalidate(titleInProgressProvider(roomId))
-            ..invalidate(sessionSetupProvider(roomId));
-          container.read(readRoomAgainProvider)(roomId);
-          container.read(readPlaylistAgainProvider)(roomId);
-        } on StateError {
-          // The container went with the app: nothing is left to read again.
-        }
-      });
-    }
+    if (_sent) _readRoomAgainLater(_container, widget.view.room.id);
     super.dispose();
   }
 
@@ -1030,7 +1054,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
     final present = _present;
     final heading = _step == _Step.attendees
         ? [
-            labels.episodeCount(count),
+            _film ? labels.sessionFilm : labels.episodeCount(count),
             labels.sessionPeopleCount(present.length),
           ].join(labels.sessionSeparator)
         : labels.sessionEpisodes(count, _names(labels, _selection.selected));

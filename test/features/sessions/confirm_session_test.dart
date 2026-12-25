@@ -27,6 +27,7 @@ import 'package:tied/session/session_gate.dart';
 import '../../app/support.dart';
 import '../../data/support.dart';
 import '../../support/l10n.dart';
+import '../rooms/playlist_support.dart';
 import '../rooms/support.dart';
 
 final fr = l10nOf(AppLanguage.fr);
@@ -394,6 +395,18 @@ void main() {
     expect(_text(fr.sessionRoomFinished), findsOneWidget);
   });
 
+  testWidgets('a film is summed up as a film, not as one episode', (
+    tester,
+  ) async {
+    await _open(tester, FakeSessions(film: true, resume: 1, cycle: null));
+    final summary = [
+      fr.sessionFilm,
+      fr.sessionPeopleCount(3),
+    ].join(fr.sessionSeparator);
+    expect(_text(summary), findsWidgets);
+    expect(find.textContaining(fr.episodeCount(1)), findsNothing);
+  });
+
   testWidgets('two taps send one confirmation, on "Confirmer" and on '
       '"Réessayer"', (tester) async {
     final sessions = FakeSessions()
@@ -461,6 +474,29 @@ void main() {
     expect(sessions.sent.last.ordinals, {8, 9, 10, 11});
     expect(sessions.sent.last.resume, 8);
   });
+
+  for (final leave in ['button', 'elsewhere']) {
+    testWidgets('finished by someone else: back to the room ($leave), the '
+        'room is read again and no longer offers the session (QA, #212)', (
+      tester,
+    ) async {
+      final sessions = FakeSessions(resume: null);
+      await _open(tester, sessions);
+      expect(_text(fr.sessionNothingToConfirm), findsOneWidget);
+      expect(sessions.calls, isNot(contains('read room again')));
+      if (leave == 'button') {
+        await _press(tester, _text(fr.sessionBackToRoom));
+      } else {
+        GoRouter.of(tester.element(find.byType(Scaffold).first))
+            .go('/rooms/r1');
+        await tester.pumpAndSettle();
+      }
+      expect(
+        sessions.calls,
+        containsAll(['read room again', 'read list again']),
+      );
+    });
+  }
 
   testWidgets('a title that is up to date has nothing to confirm', (
     tester,
@@ -650,6 +686,37 @@ void buttonTests() {
       await _current(tester, state);
       expect(_text(fr.sessionConfirm), findsNothing, reason: '$state');
     }
+  });
+
+  test('the title in progress keeps the cycle #40 reads, and a state the '
+      'app does not know is never offered (QA, #212)', () async {
+    final playlists = FakePlaylists()
+      ..playing['r1'] = const CurrentTitle(
+        id: 'e1',
+        workId: 'w1',
+        state: TitleState.toWatch,
+        resume: 4,
+        cycleId: 'c1',
+      );
+    final container = ProviderContainer(
+      overrides: [playlistRepositoryProvider.overrideWithValue(playlists)],
+    );
+    addTearDown(container.dispose);
+    final title = (await container.read(titleInProgressProvider('r1').future))!;
+    expect(
+      (title.workId, title.cycleId, title.resumeOrdinal, title.state),
+      ('w1', 'c1', 4, TitleProgress.watching),
+    );
+    playlists.playing['r1'] = const CurrentTitle(
+      id: 'e1',
+      workId: 'w1',
+      state: TitleState.unknown,
+      resume: 4,
+      cycleId: 'c1',
+    );
+    container.invalidate(titleInProgressProvider('r1'));
+    final unknown = await container.read(titleInProgressProvider('r1').future);
+    expect(unknown!.state, isNot(TitleProgress.watching));
   });
 
   test(

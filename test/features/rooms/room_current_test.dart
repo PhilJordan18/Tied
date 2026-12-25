@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tied/features/sessions/confirm_session_screen.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/components/tied_knot.dart';
@@ -121,6 +122,15 @@ void main() {
   ) async {
     await _open(tester, _two()..play('r1', 'z', state: TitleState.upToDate));
     expect(find.byKey(const ValueKey('session-confirm')), findsNothing);
+  });
+
+  testWidgets('the button opens the confirmation of the evening (QA, #212)', (
+    tester,
+  ) async {
+    await _open(tester, _watching(resume: 6));
+    await tester.tap(find.byKey(const ValueKey('session-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ConfirmSessionScreen), findsOneWidget);
   });
 
   for (final language in AppLanguage.values) {
