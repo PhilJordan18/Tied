@@ -1721,6 +1721,21 @@
   "@orderLast": {
     "description": "Moves a title to the last place."
   },
+  "orderPickedUp": "Picked up: {title}, position {position} of {count}",
+  "@orderPickedUp": {
+    "description": "Announced only: the keyboard holds the title, and the arrows move it.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "position": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "orderPosition": "{title}, position {position} of {count}",
   "@orderPosition": {
     "description": "Announced only: where a title is after each move.",

@@ -9,6 +9,19 @@ import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 
+/// Scrolls the page only when the row that holds [inside] is off the screen.
+void revealIfHidden(BuildContext? inside) {
+  if (inside == null || !inside.mounted) return;
+  // Its place in the list, and not where it still slides from.
+  final row = inside.findAncestorStateOfType<_SlideState>()?.context ?? inside;
+  for (final policy in const [
+    ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+  ]) {
+    Scrollable.ensureVisible(row, alignmentPolicy: policy).ignore();
+  }
+}
+
 /// A title that waits: its name, and whether more than moves can be done.
 typedef OrderRow = ({PlaylistEntry entry, String title, bool options});
 
@@ -132,9 +145,14 @@ class _RoomOrderState extends State<RoomOrder> {
     final at = _at(id);
     final moved = widget.rows.indexWhere((row) => row.entry.id == id) != at;
     final after = at == 0 ? null : _order[at - 1].entry.id;
+    final keyboard = !_dragging;
     _measure();
     setState(_release);
-    if (moved) widget.onMove(id, after);
+    if (moved) {
+      widget.onMove(id, after);
+    } else if (keyboard) {
+      _say(id);
+    }
   }
 
   int _at(String id) => _order.indexWhere((row) => row.entry.id == id);
@@ -144,12 +162,18 @@ class _RoomOrderState extends State<RoomOrder> {
     _order.insert(to, row);
   }
 
-  void _say(String id) {
+  static bool _isEnter(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter;
+
+  void _say(String id, {bool pickedUp = false}) {
     final at = _at(id);
+    // It has left the list meanwhile.
+    if (at < 0) return;
+    final labels = AppLocalizations.of(context);
+    final say = pickedUp ? labels.orderPickedUp : labels.orderPosition;
     SemanticsService.sendAnnouncement(
       View.of(context),
-      AppLocalizations.of(context)
-          .orderPosition(_order[at].title, at + 1, _order.length),
+      say(_order[at].title, at + 1, _order.length),
       Directionality.of(context),
     ).ignore();
   }
@@ -218,10 +242,15 @@ class _RoomOrderState extends State<RoomOrder> {
     final key = event.logicalKey;
     final space = key == LogicalKeyboardKey.space;
     if (_lifted == null) {
-      if (!space) return KeyEventResult.ignored;
+      if (!space) {
+        // Held since the drop, Enter would open the sheet.
+        return event is KeyRepeatEvent && _isEnter(key)
+            ? KeyEventResult.handled
+            : KeyEventResult.ignored;
+      }
       if (event is KeyDownEvent && widget.canMove()) {
         setState(() => _lift(id));
-        _say(id);
+        _say(id, pickedUp: true);
       }
       return KeyEventResult.handled;
     }
@@ -236,13 +265,11 @@ class _RoomOrderState extends State<RoomOrder> {
       _say(id);
       _reveal(id);
     } else if (key == LogicalKeyboardKey.escape) {
+      _cancel();
       _order = [...widget.rows];
       _say(id);
-      _cancel();
       _reveal(id);
-    } else if (space ||
-        key == LogicalKeyboardKey.enter ||
-        key == LogicalKeyboardKey.numpadEnter) {
+    } else if (space || _isEnter(key)) {
       if (event is KeyDownEvent) _drop();
     } else {
       return KeyEventResult.ignored;
@@ -250,16 +277,8 @@ class _RoomOrderState extends State<RoomOrder> {
     return KeyEventResult.handled;
   }
 
-  /// Scrolls only when the title went off the screen.
   void _reveal(String id) => WidgetsBinding.instance.addPostFrameCallback((_) {
-    final row = _keys[id]?.currentContext;
-    if (row == null || !row.mounted) return;
-    for (final policy in const [
-      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-    ]) {
-      Scrollable.ensureVisible(row, alignmentPolicy: policy).ignore();
-    }
+    revealIfHidden(_keys[id]?.currentContext);
   });
 
   Widget _handle(OrderRow row) {
@@ -267,6 +286,9 @@ class _RoomOrderState extends State<RoomOrder> {
     final id = row.entry.id;
     final lifted = id == _lifted;
     final drag = widget.enabled;
+    final name = row.options
+        ? labels.orderHandleOptions(row.title)
+        : labels.orderHandle(row.title);
     return Listener(
       // The recognizer tells a cancelled drag as one that ends.
       onPointerCancel: (_) => _cancel(),
@@ -286,22 +308,26 @@ class _RoomOrderState extends State<RoomOrder> {
           },
           child: TiedFocusRing(
             color: lifted ? TiedTheme.of(context).palette.onAccent : null,
-            child: IconButton(
-              key: ValueKey('playlist-options-${row.entry.workId}'),
-              focusNode: widget.nodeOf(id),
-              mouseCursor: SystemMouseCursors.grab,
-              color: lifted ? TiedTheme.of(context).palette.onAccent : null,
-              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-              onPressed: drag
-                  ? () {
-                      if (_lifted == null) widget.onPressed(row.entry);
-                    }
-                  : null,
-              icon: Icon(
-                Icons.menu,
-                semanticLabel: row.options
-                    ? labels.orderHandleOptions(row.title)
-                    : labels.orderHandle(row.title),
+            // With a mouse only: a long press here starts a drag.
+            child: Tooltip(
+              message: name,
+              excludeFromSemantics: true,
+              triggerMode: TooltipTriggerMode.manual,
+              child: IconButton(
+                key: ValueKey('playlist-options-${row.entry.workId}'),
+                focusNode: widget.nodeOf(id),
+                mouseCursor: SystemMouseCursors.grab,
+                color: lifted ? TiedTheme.of(context).palette.onAccent : null,
+                constraints: const BoxConstraints.tightFor(
+                  width: 48,
+                  height: 48,
+                ),
+                onPressed: drag
+                    ? () {
+                        if (_lifted == null) widget.onPressed(row.entry);
+                      }
+                    : null,
+                icon: Icon(Icons.menu, semanticLabel: name),
               ),
             ),
           ),

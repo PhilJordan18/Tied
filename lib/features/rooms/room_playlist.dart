@@ -164,14 +164,14 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                 child: OutlinedButton(
                   key: ValueKey('playlist-${action.name}'),
                   onPressed: () => Navigator.of(context).pop(action),
-                  child: Text(words),
+                  child: Text(words, textAlign: TextAlign.center),
                 ),
               ),
             TiedFocusRing(
               child: OutlinedButton(
                 autofocus: true,
                 onPressed: () => Navigator.of(context).pop(),
-                child: Text(_labels.sheetClose),
+                child: Text(_labels.sheetClose, textAlign: TextAlign.center),
               ),
             ),
           ],
@@ -224,39 +224,61 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   }
 
   /// The order shows at once; it is the server's again after the answer.
-  Future<void> _move(String id, String? afterId) => _change(
-    start: () {
-      final entries = _entries ?? const <PlaylistEntry>[];
-      final ids = [for (final entry in entries) entry.id];
-      if (!ids.remove(id)) return;
-      final at = afterId == null ? 0 : ids.indexOf(afterId) + 1;
-      _wanted = ids..insert(at, id);
-      _note = null;
-      final entry = entries.firstWhere((e) => e.id == id);
-      _say(_labels.orderPosition(_title(entry.workId), at + 1, ids.length));
-    },
-    send: (playlists) => playlists.move(widget.roomId, id, afterId: afterId),
-    then: _handle(id),
-    after: (error) {
-      if (error case PlaylistRefused(refusal: PlaylistRefusal.changed)) {
-        return (
-          text: _labels.orderListChanged,
-          action: null,
-          onAction: null,
-          failed: false,
+  Future<void> _move(String id, String? afterId) async {
+    if (!_canMove()) return;
+    await _change(
+      start: () {
+        final entries = _entries ?? const <PlaylistEntry>[];
+        final ids = [for (final entry in entries) entry.id];
+        if (!ids.remove(id)) return;
+        final at = afterId == null ? 0 : ids.indexOf(afterId) + 1;
+        _wanted = ids..insert(at, id);
+        _note = null;
+      },
+      send: (playlists) => playlists.move(widget.roomId, id, afterId: afterId),
+      then: _handle(id),
+      after: (error) {
+        if (error case PlaylistRefused(refusal: PlaylistRefusal.changed)) {
+          return (
+            text: _labels.orderListChanged,
+            action: null,
+            onAction: null,
+            failed: false,
+          );
+        }
+        if (error is PlaylistRefused) return _refused;
+        final entries = _entries ?? const <PlaylistEntry>[];
+        final at = entries.indexWhere((e) => e.id == id);
+        // After a lost answer, the list tells whether it is in its place.
+        final placed =
+            at >= 0 && (at == 0 ? null : entries[at - 1].id) == afterId;
+        if (error == null || placed) {
+          // Not from an old list: the page then says that it is one.
+          if (at >= 0 && !ref.read(playlistProvider(widget.roomId)).hasError) {
+            _say(
+              _labels.orderPosition(
+                _title(entries[at].workId),
+                at + 1,
+                entries.length,
+              ),
+            );
+          }
+          return null;
+        }
+        return _failed(
+          _labels.orderNotChanged,
+          error,
+          () => _move(id, afterId),
         );
-      }
-      if (error is PlaylistRefused) return _refused;
-      if (error == null) return null;
-      // After a lost answer, the list tells whether it is in its place.
-      final entries = _entries ?? const <PlaylistEntry>[];
-      final at = entries.indexWhere((e) => e.id == id);
-      if (at >= 0 && (at == 0 ? null : entries[at - 1].id) == afterId) {
-        return null;
-      }
-      return _failed(_labels.orderNotChanged, error, () => _move(id, afterId));
-    },
-  );
+      },
+    );
+  }
+
+  /// One change at a time.
+  bool _canMove() {
+    if (_busy) _say(_labels.playlistSending);
+    return !_busy;
+  }
 
   Future<void> _options(PlaylistEntry entry) async {
     final title = _title(entry.workId);
@@ -502,9 +524,15 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
           // One of the two headings may not be on the page.
           _ => [?then, _heading, _current].firstWhere((n) => n.parent != null),
         };
+        if (_handles.containsValue(node)) {
+          // Someone who went on meanwhile stays where they are.
+          final now = FocusManager.instance.primaryFocus;
+          if (now != node && now != null && now is! FocusScopeNode) return;
+          node.requestFocus();
+          revealIfHidden(node.context);
+          return;
+        }
         node.requestFocus();
-        // Where a title was just put, the person sees it.
-        if (_handles.containsValue(node)) return;
         // Under a long list, what happened may be off screen.
         if (node.context case final line?) {
           Scrollable.ensureVisible(line, alignment: 0.5).ignore();
@@ -547,7 +575,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
       ),
       null => null,
     };
-    final propose = Text(labels.playlistPropose);
+    final propose = Text(labels.playlistPropose, textAlign: TextAlign.center);
     const proposeKey = ValueKey('playlist-propose');
     return Padding(
       padding: const EdgeInsets.only(top: TiedSpacing.xl),
@@ -608,7 +636,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                 ],
                 nodeOf: _handle,
                 enabled: _working == null && !_puttingBack,
-                canMove: () => !_busy,
+                canMove: _canMove,
                 onMove: _move,
                 onPressed: _options,
                 builder: (row, rank, handle, lifted) => _row(
@@ -672,8 +700,13 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
       TitleState.finished => _labels.playlistWatched,
       TitleState.toWatch || TitleState.unknown => null,
     };
-    return CustomPaint(
-      key: ValueKey(entry.id),
+    final onTap =
+        (handle != null || _actions(entry).isNotEmpty) &&
+            _working == null &&
+            !_puttingBack
+        ? () => _options(entry)
+        : null;
+    final ribbon = CustomPaint(
       painter: _RibbonPainter(lifted ? palette.accent : palette.surface),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 60),
@@ -764,9 +797,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                       width: 48,
                       height: 48,
                     ),
-                    onPressed: _working == null && !_puttingBack
-                        ? () => _options(entry)
-                        : null,
+                    onPressed: onTap,
                     icon: Icon(
                       Icons.more_horiz,
                       semanticLabel: _labels.playlistOptions(title),
@@ -776,6 +807,18 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
             ],
           ),
         ),
+      ),
+    );
+    // For a finger or a mouse. The button at the end is the one that Tab and a
+    // screen reader find.
+    return MouseRegion(
+      key: ValueKey(entry.id),
+      cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: onTap,
+        child: ribbon,
       ),
     );
   }
@@ -817,7 +860,8 @@ class _Moves extends StatelessWidget {
           ),
         ),
     ];
-    if (MediaQuery.textScalerOf(context).scale(16) > 21) {
+    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    if (MediaQuery.sizeOf(context).width / scale < 360) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TiedSpacing.sm,

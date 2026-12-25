@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,7 @@ import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/rooms_repository.dart';
 import 'package:tied/data/work_repository.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/rooms/room_provider.dart';
 import 'package:tied/session/session_gate.dart';
 import 'package:tied/theme/appearance_mode.dart';
 
@@ -277,6 +279,41 @@ void main() {
       });
     }
 
+    testWidgets('to the end of a long list: the page follows', (tester) async {
+      await _open(tester, _list(12));
+      await _choose(tester, 'a', _last);
+      expect(_focused(tester, 'a'), isTrue);
+      final handle = tester.getRect(_handle('a'));
+      expect(handle.top, greaterThan(60));
+      expect(handle.bottom, lessThan(797));
+    });
+
+    for (final (width, scale, columns) in [
+      (390.0, 1.0, 2),
+      (320.0, 1.3, 1),
+      (390.0, 2.0, 1),
+    ]) {
+      testWidgets('the moves at $width, text x$scale', (tester) async {
+        await _open(tester, _list(2), size: Size(width, 844), textScale: scale);
+        await _press(tester, _handle('a'));
+        final up = tester.getRect(find.byKey(_up));
+        final first = tester.getRect(find.byKey(_first));
+        expect(first.top == up.top ? 2 : 1, columns);
+      });
+    }
+
+    testWidgets('words on two lines are in the middle', (tester) async {
+      await _open(
+        tester,
+        _list(1)..add('r1', 'b', mine: true),
+        size: const Size(320, 844),
+        textScale: 2,
+      );
+      await _press(tester, _handle('b'));
+      final words = tester.widget<Text>(find.text(fr.playlistWithdrawMine));
+      expect(words.textAlign, TextAlign.center);
+    });
+
     testWidgets('the moves that change nothing are off', (tester) async {
       await _open(tester, _list(2));
       bool on(Key key) =>
@@ -314,6 +351,59 @@ void main() {
     });
   });
 
+  group('the row', () {
+    testWidgets('tapped anywhere, it opens the sheet', (tester) async {
+      await _open(tester, _list(2));
+      await _press(tester, find.text('Film a'));
+      expect(find.byKey(_down), findsOneWidget);
+    });
+
+    testWidgets('is no button of its own, and Tab stops on the handle only', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _open(tester, _list(2));
+      final row = tester.getSemantics(find.text('Film a'));
+      expect(row.getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
+      expect(row.flagsCollection.isButton, isFalse);
+      await _reach(tester, 'a');
+      await _key(tester, LogicalKeyboardKey.tab);
+      expect(_focused(tester, 'b'), isTrue);
+      semantics.dispose();
+    });
+
+    testWidgets('with nothing to do, it does nothing', (tester) async {
+      await _open(tester, _list(1));
+      await _press(tester, find.text('Film a'));
+      expect(find.text(fr.sheetClose), findsNothing);
+    });
+
+    testWidgets('with a mouse, the handle says its name', (tester) async {
+      await _open(tester, _list(2));
+      final mouse = await tester.createGesture(
+        kind: ui.PointerDeviceKind.mouse,
+      );
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(_handle('a')));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(find.text(fr.orderHandle('Film a')), findsOneWidget);
+    });
+
+    testWidgets('held a moment, it can still be dragged', (tester) async {
+      final playlists = _list(3);
+      await _open(tester, playlists);
+      final finger = await tester.startGesture(tester.getCenter(_handle('a')));
+      await tester.pump(const Duration(seconds: 1));
+      await finger.moveBy(const Offset(0, 30));
+      await finger.moveBy(const Offset(0, 38));
+      await tester.pump();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(playlists.moves, [('e0', 'e1')]);
+    });
+  });
+
   group('the keyboard', () {
     testWidgets('Space, arrows, Space', (tester) async {
       final playlists = _list(3);
@@ -326,7 +416,8 @@ void main() {
       // Already first.
       await _key(tester, LogicalKeyboardKey.arrowUp);
       expect(_said(tester), [
-        for (final at in [3, 2, 1, 1]) fr.orderPosition('Film c', at, 3),
+        fr.orderPickedUp('Film c', 3, 3),
+        for (final at in [2, 1, 1]) fr.orderPosition('Film c', at, 3),
       ]);
       expect(playlists.moves, isEmpty);
       await _key(tester, LogicalKeyboardKey.space);
@@ -353,6 +444,55 @@ void main() {
       await _reach(tester, 'a');
       await _key(tester, LogicalKeyboardKey.enter);
       expect(find.byKey(_up), findsOneWidget);
+    });
+
+    testWidgets('Enter held after a drop does not open the sheet', (
+      tester,
+    ) async {
+      await _open(tester, _list(3));
+      await _reach(tester, 'a');
+      await _key(tester, LogicalKeyboardKey.space);
+      tester.takeAnnouncements();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byKey(_up), findsNothing);
+      // Dropped where it was.
+      expect(_said(tester), [fr.orderPosition('Film a', 1, 3)]);
+    });
+
+    testWidgets('Escape when the title has left the list meanwhile', (
+      tester,
+    ) async {
+      final playlists = _list(3);
+      await _open(tester, playlists);
+      await _reach(tester, 'a');
+      await _key(tester, LogicalKeyboardKey.space);
+      playlists.lists['r1']!.removeAt(0);
+      ProviderScope.containerOf(tester.element(_handle('a')))
+          .read(readPlaylistAgainProvider)('r1');
+      await tester.pumpAndSettle();
+      expect(find.text('Film a'), findsOneWidget);
+      await _key(tester, LogicalKeyboardKey.escape);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Film a'), findsNothing);
+    });
+
+    testWidgets('someone who went on while it is sent stays there', (
+      tester,
+    ) async {
+      final playlists = _list(3)..holds['move'] = Completer();
+      await _open(tester, playlists);
+      await _reach(tester, 'a');
+      await _key(tester, LogicalKeyboardKey.space);
+      await _key(tester, LogicalKeyboardKey.arrowDown);
+      await _key(tester, LogicalKeyboardKey.space);
+      await _key(tester, LogicalKeyboardKey.tab);
+      expect(_focused(tester, 'c'), isTrue);
+      playlists.holds['move']!.complete();
+      await tester.pumpAndSettle();
+      expect(_focused(tester, 'c'), isTrue);
     });
 
     testWidgets('arrows alone move nothing', (tester) async {
@@ -490,9 +630,12 @@ void main() {
     ) async {
       final playlists = _list(3)..failures['move'] = _offline;
       await _open(tester, playlists);
+      tester.takeAnnouncements();
       await _choose(tester, 'c', _first);
       expect(_shown(tester, 3), 'abc');
       expect(find.text(fr.orderNotChanged), findsOneWidget);
+      // Never said to be where it is not.
+      expect(_said(tester), isEmpty);
       playlists.failures.clear();
       await _press(tester, find.text(fr.loadErrorRetry));
       expect(playlists.moves, [('e2', null), ('e2', null)]);
@@ -537,7 +680,9 @@ void main() {
       await _press(tester, _handle('c'));
       await tester.tap(find.byKey(_first));
       await tester.pumpAndSettle();
+      tester.takeAnnouncements();
       final finger = await _lift(tester, 'c', const Offset(0, 68));
+      expect(_said(tester), [fr.playlistSending]);
       expect(_shown(tester, 3), 'cab');
       await finger.up();
       await tester.tap(_handle('a'));

@@ -329,6 +329,7 @@
   "orderFirst": "En premier",
   "orderDown": "Descendre",
   "orderLast": "En dernier",
+  "orderPickedUp": "Pris : {title}, position {position} sur {count}",
   "orderPosition": "{title}, position {position} sur {count}",
   "orderNotChanged": "Ordre pas encore changé",
   "orderListChanged": "La liste a changé",
