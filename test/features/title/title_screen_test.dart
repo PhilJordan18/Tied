@@ -438,6 +438,8 @@ void main() {
   });
 
   final propose = find.byKey(const ValueKey('propose-to-room'));
+  // « J'ai regardé » (#49), after it in the same bar.
+  final watched = find.byKey(const ValueKey('watched-alone'));
   final corbeaux = find.byKey(const ValueKey('propose-room-${Fx.lesCorbeaux}'));
 
   testWidgets('no way to propose while the playlist is off', (tester) async {
@@ -526,7 +528,7 @@ void main() {
       final list = find.byType(ListView);
       final button = tester.getRect(propose);
       expect(tester.getRect(list).bottom, button.top - 14);
-      expect(button.right, size.width - 24);
+      expect(tester.getRect(watched).right, size.width - 24);
       if (size.width < 720) {
         expect(button.left, 24);
       } else {
@@ -559,7 +561,7 @@ void main() {
     await open(tester, Fx.haikyu);
     final off = tester.getRect(find.byType(ListView)).bottom;
     await open(tester, Fx.haikyu, playlist: true);
-    expect(off, tester.getRect(propose).bottom + 18);
+    expect(off, tester.getRect(watched).bottom + 18);
   });
 
   testWidgets('a season reached with Tab is clear of the button', (
