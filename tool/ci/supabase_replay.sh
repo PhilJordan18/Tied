@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Replays the migrations on the disposable Supabase stack `tied-test`, with the
 # commands of README.md, "Disposable database reset" (owner: #71), then runs the
-# database tests of supabase/tests/ (owners: #72, #73). Used by the
-# `supabase` job of ci.yml; runs the same way on a Mac with Docker.
+# database tests of supabase/tests/ (owners: #72, #73) and the demo data of
+# supabase/demo/ (#74). Used by the `supabase` job of ci.yml; runs the same way on a Mac with Docker.
 #
 #   tool/ci/supabase_replay.sh --environment   prints the tool versions
-#   tool/ci/supabase_replay.sh                 start, check, reset, check, test, stop
+#   tool/ci/supabase_replay.sh                 start, check, reset, check, test, demo data, stop
 #
 # Local only: a temporary work directory with no linked project, no secret.
 # The CLI prints local keys and database URLs: its output goes to a file, and
@@ -107,6 +107,40 @@ if [ -f supabase/tests/two_connections.sh ]; then
   fi
   python3 tool/ci/redact.py < "$log"
 fi
+
+# The demo data (#74), twice from an empty database: the same state each time. In
+# between, a second run is refused, and the permission tests pass on a filled database.
+demo() {
+  echo "+ demo data, $1"
+  if ! "${@:2}" > "$log" 2>&1; then
+    python3 tool/ci/redact.py < "$log"
+    echo "::error::supabase/demo/ failed: project."
+    return 1
+  fi
+  python3 tool/ci/redact.py < "$log"
+}
+demo_check() {
+  docker exec -i "supabase_db_$project" psql -U postgres -X -q -v ON_ERROR_STOP=1 < supabase/demo/check.sql
+}
+# A tripwire, not a proof: the accounts are its only direct write.
+writes=$(grep -iE '^ *(insert|update|delete|merge|truncate|copy|alter|drop)\b' supabase/demo/seed.sql || true)
+if [ "$writes" != "INSERT INTO auth.users (" ]; then
+  echo "::error::supabase/demo/seed.sql writes to a table other than auth.users: project."
+  exit 1
+fi
+run db reset
+demo "first run" tool/demo_seed.sh "$project"
+demo "check" demo_check
+if tool/demo_seed.sh "$project" > "$log" 2>&1 || ! grep -q 'already in this database' "$log"; then
+  echo "::error::a second run of tool/demo_seed.sh was not refused: project."
+  exit 1
+fi
+demo "check after the refused run" demo_check
+run test db "$work/supabase/tests/002_permissions.sql"
+grep -q 'Result: PASS' "$log" || { echo "::error::no permission test ran on the demo data."; exit 1; }
+run db reset
+demo "after a reset" tool/demo_seed.sh "$project"
+demo "check after a reset" demo_check
 
 run stop --project-id "$project" --no-backup
 echo "Stack $project stopped and removed."

@@ -52,7 +52,7 @@ flutter build web
 
 `flutter analyze` and `flutter test` are the validation commands for every change today; they run without Supabase. CI runs the same commands on each pull request, without the golden tests; see the CI policy in [docs/workflow.md](docs/workflow.md).
 
-Changes under `supabase/` start the `supabase` CI job, except `supabase/functions/`, which has its own (`functions`, Deno only). The `supabase` job replays the migrations on the disposable stack and runs the database tests of `supabase/tests/` with `tool/ci/supabase_replay.sh`, which also runs on a Mac with Docker. The job reads the Supabase CLI version from this file, so the commands below must keep pinning a single version.
+Changes under `supabase/` start the `supabase` CI job, except `supabase/functions/`, which has its own (`functions`, Deno only). The `supabase` job replays the migrations on the disposable stack and runs the database tests of `supabase/tests/`, then the demo data below, with `tool/ci/supabase_replay.sh`, which also runs on a Mac with Docker. The job reads the Supabase CLI version from this file, so the commands below must keep pinning a single version.
 
 ### Supabase environments
 
@@ -168,6 +168,40 @@ hosted deployment.
 
 Migration files use UTC `YYYYMMDDHHMMSS_description.sql` with a snake_case
 description. The first migration records a baseline without creating objects.
+
+### Demo data
+
+`tool/demo_seed.sh` fills a **local** stack with people, rooms and history
+([#74](https://github.com/PhilJordan18/Tied/issues/74)). With the disposable
+stack started as above:
+
+```bash
+tool/demo_seed.sh tied-test
+flutter run -d <simulator-id> --dart-define-from-file=config/supabase.test.json --dart-define=TIED_PLAYLIST=true
+```
+
+`config/supabase.test.json` must have `TIED_DATA_SOURCE` set to `supabase`.
+
+| Sign in as | What they see |
+|---|---|
+| `lina@example.test` | *Les Corbeaux* with Noah and Phil, at step S1 of [#1](https://github.com/PhilJordan18/Tied/issues/1), which she created: Sami asks to join. *Nous deux* with Phil |
+| `noah@example.test` | *Les Corbeaux* only |
+| `phil@example.test` | Both rooms; he created *Nous deux*, and once watched all of *Haikyu!!* alone |
+| `sami@example.test` | A request waiting for an answer |
+| `zoe@example.test` | Nothing yet |
+
+There is no password: ask for a code, then read it in the mail catcher
+(`http://127.0.0.1:55324`, or 54324 on the regular stack). These accounts exist
+only where the command was run, and it can only name a stack of this machine.
+
+The command adds and never deletes; a second run is refused. To start again,
+reset the disposable stack as above, then run it again. **On `tied-local`,
+`db reset` erases everything you keep there**: the command also accepts
+`tied-local`, but prefer the disposable stack.
+
+The data is in `supabase/demo/`, not in `supabase/seed.sql`, which the CLI plays
+by itself. `supabase/demo/check.sql` says what it must leave, and CI checks it.
+A migration that changes a function used there updates it in the same PR.
 
 ## Validation record
 
