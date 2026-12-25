@@ -6,6 +6,7 @@ import '../../components/big_form.dart';
 import '../../components/state_views.dart';
 import '../../data/data_errors.dart';
 import '../../data/playlist_repository.dart';
+import '../history/room_history_button.dart';
 import '../sessions/confirm_session_button.dart';
 import '../../data/repository_providers.dart';
 import '../../l10n/app_localizations.dart';
@@ -598,6 +599,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                   ? () => _currentOptions(current)
                   : null,
             ),
+          RoomHistoryButton(roomId: widget.roomId),
           if (_noteOnTop) ?note,
           if (!empty || current == null)
             Padding(

@@ -31,6 +31,7 @@ abstract final class AppPaths {
   static const String newRoom = '$rooms/$newRoomSegment';
   static const String membersSegment = 'members';
   static const String sessionSegment = 'session';
+  static const String historySegment = 'history';
   static const String requestsSegment = 'requests';
 
   static String room(String roomId) => '$rooms/$roomId';
@@ -38,6 +39,9 @@ abstract final class AppPaths {
 
   /// Confirming what the room watched (#47).
   static String session(String roomId) => '${room(roomId)}/$sessionSegment';
+
+  /// What the room watched together (#48).
+  static String history(String roomId) => '${room(roomId)}/$historySegment';
 
   /// A request of the signed-in person to join a room (#17).
   static String request(String requestId) =>

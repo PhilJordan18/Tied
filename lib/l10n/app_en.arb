@@ -2216,5 +2216,42 @@
   "sessionFilm": "Film",
   "@sessionFilm": {
     "description": "Under the title of a film."
+  },
+  "historyTitle": "Past sessions",
+  "@historyTitle": {
+    "description": "Opens what a room watched together, and names that page (#48)."
+  },
+  "historyNone": "Nothing watched together",
+  "@historyNone": {
+    "description": "The room has no past session."
+  },
+  "historyLoadError": "Sessions unavailable",
+  "@historyLoadError": {
+    "description": "The past sessions could not be read. Try again comes next to it."
+  },
+  "historyOlder": "Older",
+  "@historyOlder": {
+    "description": "Reads the sessions before the last one shown."
+  },
+  "historyViewing": "Viewing {number}",
+  "@historyViewing": {
+    "description": "Under a title the room watches again, from the second time on.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "historyFinished": "Finished",
+  "@historyFinished": {
+    "description": "The room has seen the whole title."
+  },
+  "historyToday": "Today",
+  "@historyToday": {
+    "description": "The day of a session."
+  },
+  "historyYouAlone": "You",
+  "@historyYouAlone": {
+    "description": "Who was there, when it was only the person reading."
   }
 }

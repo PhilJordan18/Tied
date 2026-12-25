@@ -197,6 +197,9 @@ class FixtureStore {
       workId: titleId,
       state: _stateOf(roomId, titleId),
       resume: _resumeOf(roomId, titleId),
+      cycleId: sessionsOf(roomId, titleId).isEmpty
+          ? null
+          : fixtureCycleId(roomId, titleId),
     );
   }
 

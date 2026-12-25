@@ -1,4 +1,5 @@
 import '../catalog_repository.dart';
+import '../history_repository.dart';
 import '../invitations_repository.dart';
 import '../join_requests_repository.dart';
 import '../library_repository.dart';
@@ -549,4 +550,84 @@ class FixtureSessionsRepository implements SessionsRepository {
       },
     );
   });
+}
+
+/// The past sessions of the sample rooms. The rules of the server apply to the
+/// sample viewer.
+class FixtureHistoryRepository implements HistoryRepository {
+  const FixtureHistoryRepository(this._store);
+
+  final FixtureStore _store;
+
+  @override
+  Future<List<PastSession>> sessions(
+    String roomId, {
+    required String? before,
+  }) => _store.answer(() {
+    _store.room(roomId);
+    final all = [
+      for (final session in _store.sessions)
+        if (session.roomId == roomId) session,
+    ]..sort((a, b) => b.confirmedAt.compareTo(a.confirmedAt));
+    final from = before == null ? 0 : all.indexWhere((s) => s.id == before) + 1;
+    if (before != null && from == 0) throw DataNotFoundError('session', before);
+    return [
+      for (final session in all.skip(from).take(HistoryRepository.pageSize))
+        PastSession(
+          id: session.id,
+          workId: session.titleId,
+          cycleId: fixtureCycleId(roomId, session.titleId),
+          cycleNumber: 1,
+          confirmedAt: session.confirmedAt,
+          episodes: session.episodes.toList()..sort(),
+          attended: session.attendeeIds.contains(Fx.phil),
+          others: [
+            for (final id in session.attendeeIds)
+              if (id != Fx.phil) _store.nameOf(id),
+          ]..sort(),
+        ),
+    ];
+  });
+
+  @override
+  Future<int?> resume(String cycleId) => _store.answer(() {
+    final (room, work) = _parts(cycleId);
+    return rules.resumeEpisode(
+      sessions: _store.sessionsOf(room, work),
+      episodeCount: _store.title(work).episodeCount,
+    );
+  });
+
+  @override
+  Future<List<int>> toCatchUp(String cycleId, {required String memberId}) =>
+      _store.answer(() {
+        final (room, work) = _parts(cycleId);
+        return rules
+            .catchUpEpisodes(
+              sessions: _store.sessionsOf(room, work),
+              memberId: memberId,
+              watched:
+                  _store.roomViewing(memberId, room, work)?.watched ?? const {},
+            )
+            .toList()
+          ..sort();
+      });
+
+  @override
+  Future<Map<String, PastWork>> works(Set<String> workIds) async {
+    final titles = await FixtureWorkRepository(_store).titles(workIds);
+    return {
+      for (final MapEntry(key: id, value: names) in titles.entries)
+        id: (
+          titles: names,
+          film: _store.title(id).kind == TitleKind.film,
+          airing: false,
+        ),
+    };
+  }
+
+  static (String, String) _parts(String cycleId) {
+    final [room, work] = cycleId.substring('fx-cycle-'.length).split('|');
+    return (room, work);
+  }
 }

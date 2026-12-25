@@ -420,5 +420,13 @@
   "sessionSkipConfirm": "Confirmer quand même",
   "sessionSkipChange": "Modifier",
   "sessionNothingToConfirm": "Aucun épisode à confirmer",
-  "sessionFilm": "Film"
+  "sessionFilm": "Film",
+  "historyTitle": "Séances passées",
+  "historyNone": "Rien vu ensemble",
+  "historyLoadError": "Séances indisponibles",
+  "historyOlder": "Plus anciennes",
+  "historyViewing": "Visionnage {number}",
+  "historyFinished": "Terminé",
+  "historyToday": "Aujourd’hui",
+  "historyYouAlone": "Toi"
 }
