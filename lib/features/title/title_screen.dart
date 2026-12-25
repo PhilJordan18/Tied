@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/screens/placeholder_screen.dart' show BackLink, PageHeading;
+import '../../components/poster.dart';
 import '../../components/dashed_border.dart';
 import '../../components/state_views.dart';
 import '../../data/catalog_repository.dart' show TitleKind;
@@ -333,7 +334,8 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// No image is loaded (#34, question 1): a plain tile with the title on it.
+/// The poster (#204), over a plain tile with the title on it, which stays
+/// while it loads, when there is none and when it fails.
 class _PosterTile extends StatelessWidget {
   const _PosterTile({required this.work});
 
@@ -370,10 +372,12 @@ class _PosterTile extends StatelessWidget {
     // Never below the minimum: a title written without spaces (Japanese) is
     // one long "word", and simply wraps where it must.
     if (size < _tileMinFont) size = _tileMinFont;
-    return ExcludeSemantics(
-      child: Container(
-        width: _tileWidth,
-        height: _tileHeight,
+    return Poster(
+      file: work.posterPath,
+      width: _tileWidth,
+      height: _tileHeight,
+      radius: TiedRadii.control,
+      placeholder: Container(
         padding: const EdgeInsets.all(TiedSpacing.sm),
         decoration: BoxDecoration(
           color: HSLColor.fromAHSL(1, hue, 0.45, 0.28).toColor(),

@@ -1,15 +1,25 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/tied_theme.dart';
+import 'poster.dart';
 import '../theme/tied_tokens.dart';
 
-/// A title in a list: a neutral tile with the initial of the title standing
-/// for the poster, the name, one line of detail and an optional tag, which
-/// goes under the text when the text is large. Posters come with the catalog.
+/// A title in a list: its poster, or a neutral tile with its initial, the
+/// name, one line of detail and an optional tag, which goes under the text
+/// when the text is large.
 class TitleRow extends StatelessWidget {
-  const TitleRow({super.key, required this.title, this.detail, this.trailing});
+  const TitleRow({
+    super.key,
+    required this.title,
+    this.posterFile,
+    this.detail,
+    this.trailing,
+  });
 
   final String title;
+
+  /// `poster_path` of the work; null shows the tile (#204).
+  final String? posterFile;
 
   /// Under the name: a text, or a label such as an episode range.
   final Widget? detail;
@@ -22,10 +32,12 @@ class TitleRow extends StatelessWidget {
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return Row(
       children: [
-        ExcludeSemantics(
-          child: Container(
-            width: 38,
-            height: 52,
+        Poster(
+          file: posterFile,
+          width: 38,
+          height: 57,
+          radius: TiedSpacing.xs,
+          placeholder: Container(
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: palette.avatarFill,

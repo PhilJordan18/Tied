@@ -68,6 +68,7 @@ class PrivacyScreen extends StatelessWidget {
                 ('Resend', labels.privacyServiceEmail),
                 ('Railway', labels.privacyServiceSite),
                 ('TMDB', labels.privacyServiceTitles),
+                ('TMDB', labels.privacyServicePosters),
                 ('Google Fonts', labels.privacyServiceFonts),
               ])
                 _Service(name: name, use: use),

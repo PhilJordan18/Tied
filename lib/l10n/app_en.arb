@@ -1387,11 +1387,15 @@
   "@privacyServiceTitles": {
     "description": "Use of TMDB, next to its name."
   },
+  "privacyServicePosters": "title posters",
+  "@privacyServicePosters": {
+    "description": "Second use of TMDB, next to its name: the posters the app asks TMDB for (#204)."
+  },
   "privacyServiceFonts": "some characters, such as Japanese",
   "@privacyServiceFonts": {
     "description": "Use of Google Fonts, next to its name."
   },
-  "privacyIpAddress": "Supabase, Railway and Google Fonts receive your device’s IP address.",
+  "privacyIpAddress": "Supabase, Railway, Google Fonts and TMDB receive your device’s IP address. TMDB also knows which poster is asked for.",
   "@privacyIpAddress": {
     "description": "Under the list of services."
   },

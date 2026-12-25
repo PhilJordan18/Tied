@@ -25,7 +25,9 @@ class SupabaseWorkRepository implements WorkRepository {
     final worksCall = Future.value(
       _client
           .from('works')
-          .select('id,kind,title,title_fr,original_title,first_date')
+          .select(
+            'id,kind,title,title_fr,original_title,first_date,poster_path',
+          )
           .eq('id', id)
           .retry(enabled: false),
     );
@@ -82,6 +84,10 @@ class SupabaseWorkRepository implements WorkRepository {
       titles: _titles(row),
       year: switch (row['first_date']) {
         final String date => DateTime.tryParse(date)?.year,
+        _ => null,
+      },
+      posterPath: switch (row['poster_path']) {
+        final String path => path,
         _ => null,
       },
       segments: rowsOf(

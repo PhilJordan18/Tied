@@ -87,6 +87,7 @@ class Work {
     required this.kind,
     required this.titles,
     this.year,
+    this.posterPath,
     this.segments = const [],
     this.relations = const [],
   });
@@ -97,6 +98,10 @@ class Work {
   final TitleKind kind;
   final WorkTitles titles;
   final int? year;
+
+  /// TMDB's file of the poster, such as `/abc.jpg`; null when there is none
+  /// or it was purged (#204).
+  final String? posterPath;
 
   /// In order of season, then part. Empty for a film.
   final List<WorkSegment> segments;
