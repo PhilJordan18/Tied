@@ -381,4 +381,18 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(tiles(tester), hasLength(1));
   });
+
+  testWidgets('a long word is written smaller on the tile, never cut', (
+    tester,
+  ) async {
+    await open(tester, Fx.haikyuFilm);
+    final tile = tiles(tester).single;
+    final base = Theme.of(tester.element(find.byWidget(tile)))
+        .textTheme
+        .headlineSmall!
+        .fontSize!;
+    // "DUMPSTER" does not fit at the base size.
+    expect(tile.style!.fontSize, lessThan(base));
+    expect(tile.style!.fontSize, greaterThanOrEqualTo(14));
+  });
 }
