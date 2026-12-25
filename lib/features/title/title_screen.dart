@@ -108,6 +108,7 @@ const Radius _barEnd = Radius.circular(7);
 
 const double _tileWidth = 100;
 const double _tileHeight = 150;
+const double _tileMinFont = 14;
 
 /// From this width the page shows two columns.
 const double _twoColumns = 720;
@@ -326,6 +327,9 @@ class _PosterTile extends StatelessWidget {
       if (fits < size) size = fits;
       painter.dispose();
     }
+    // Never below the minimum: a title written without spaces (Japanese) is
+    // one long "word", and simply wraps where it must.
+    if (size < _tileMinFont) size = _tileMinFont;
     return ExcludeSemantics(
       child: Container(
         width: _tileWidth,
@@ -497,7 +501,17 @@ class _Heading extends StatelessWidget {
       ),
     ),
   ];
-  return (count == 0 ? const SizedBox.shrink() : fold(0), rest);
+  if (count > 0) return (fold(0), rest);
+  // No numbered fold: the band behind the tile still needs a row of its own.
+  return (
+    lead == null
+        ? const SizedBox.shrink()
+        : _Leading(
+            lead: lead,
+            child: const SizedBox(height: _band),
+          ),
+    rest,
+  );
 }
 
 /// What the wide layout draws to the left of the first fold: the band behind
@@ -594,21 +608,32 @@ class _Band extends StatelessWidget {
       ),
     );
     final lead = this.lead;
-    if (lead == null) return band;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Positioned(
-          left: -lead.width,
-          width: lead.width,
-          top: 0,
-          bottom: 0,
-          child: ExcludeSemantics(child: lead.widget),
-        ),
-        band,
-      ],
-    );
+    return lead == null ? band : _Leading(lead: lead, child: band);
   }
+}
+
+/// [child] with the wide layout's band behind the tile drawn to its left,
+/// as tall as [child].
+class _Leading extends StatelessWidget {
+  const _Leading({required this.lead, required this.child});
+
+  final _Lead lead;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Positioned(
+        left: -lead.width,
+        width: lead.width,
+        top: 0,
+        bottom: 0,
+        child: ExcludeSemantics(child: lead.widget),
+      ),
+      child,
+    ],
+  );
 }
 
 /// The space between two folds: the ribbon on the side of the turn, a black
@@ -753,6 +778,7 @@ class _FoldState extends State<_Fold> {
                 Icon(
                   _open ? Icons.expand_less : Icons.expand_more,
                   color: palette.onAccent,
+                  applyTextScaling: true,
                 ),
               ],
             ),

@@ -342,4 +342,43 @@ void main() {
       isFalse,
     );
   });
+
+  // The tile is the only text that never scales.
+  Iterable<Text> tiles(WidgetTester tester) => tester
+      .widgetList<Text>(find.byType(Text))
+      .where((t) => t.textScaler == TextScaler.noScaling);
+
+  testWidgets('a title without spaces keeps a readable size on the tile', (
+    tester,
+  ) async {
+    final works = _Works(
+      (_) async => Work(
+        id: 'w1',
+        kind: TitleKind.series,
+        titles: WorkTitles(title: 'ハイキュー' * 8),
+        segments: const [
+          WorkSegment(id: 's1', seasonNumber: 1, episodeCount: 3),
+        ],
+      ),
+    );
+    await open(tester, 'w1', works: works);
+    expect(tester.takeException(), isNull);
+    expect(tiles(tester).single.style!.fontSize, greaterThanOrEqualTo(14));
+  });
+
+  testWidgets('a wide window keeps the tile when no season is numbered', (
+    tester,
+  ) async {
+    final works = _Works(
+      (_) async => const Work(
+        id: 'w1',
+        kind: TitleKind.series,
+        titles: WorkTitles(title: 'Only specials'),
+        segments: [WorkSegment(id: 's0', seasonNumber: 0, episodeCount: 2)],
+      ),
+    );
+    await open(tester, 'w1', works: works, size: const Size(1280, 800));
+    expect(tester.takeException(), isNull);
+    expect(tiles(tester), hasLength(1));
+  });
 }
