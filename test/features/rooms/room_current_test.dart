@@ -540,7 +540,7 @@ void main() {
     });
   });
 
-  for (final width in [320.0, 840.0]) {
+  for (final width in [320.0, 1070.0]) {
     testWidgets('a word is made smaller rather than cut in two ($width)', (
       tester,
     ) async {
