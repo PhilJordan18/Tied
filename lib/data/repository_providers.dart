@@ -182,12 +182,10 @@ final joinRequestsRepositoryProvider = Provider<JoinRequestsRepository>(
   },
 );
 
-/// Whether what a room watches can be read. Until playlists, sessions and
-/// titles have a Supabase-backed repository, a room shows no title, and never
-/// says that nothing is playing (#16).
-final roomTitlesAvailableProvider = Provider<bool>(
-  (ref) => ref.watch(dataSourceProvider) == DataSource.fixtures,
-);
+/// Whether what a room watches is read. Off, a room shows no title, and
+/// never says that nothing is playing (#16). On with both sources since
+/// `list_resumes()` (#213); tests turn it off.
+final roomTitlesAvailableProvider = Provider<bool>((_) => true);
 
 /// The start of an invitation link, or null when the build does not say.
 final publicAddressProvider = Provider<Uri?>(
