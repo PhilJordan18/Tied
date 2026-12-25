@@ -12,6 +12,7 @@ import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
+import 'propose_to_room.dart';
 import 'work_provider.dart';
 
 /// The page of a title (#34): one ribbon per work, one fold per season or
@@ -22,6 +23,8 @@ class TitleScreen extends ConsumerStatefulWidget {
     required this.workId,
     required this.onSearch,
     required this.onWork,
+    required this.onNewRoom,
+    required this.onNameNeeded,
     required this.onSignIn,
   });
 
@@ -30,6 +33,10 @@ class TitleScreen extends ConsumerStatefulWidget {
 
   /// A related work was chosen.
   final ValueChanged<String> onWork;
+
+  /// Proposing it (#38) needs a room, and a display name.
+  final VoidCallback onNewRoom;
+  final VoidCallback onNameNeeded;
   final VoidCallback onSignIn;
 
   @override
@@ -60,7 +67,17 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
     // A refresh keeps the page on screen until the new read arrives.
     final loaded = work.value;
     if (loaded != null) {
-      return _Page(work: loaded, back: back, onWork: widget.onWork);
+      return _Page(
+        work: loaded,
+        back: back,
+        propose: ProposeToRoom(
+          workId: widget.workId,
+          onNewRoom: widget.onNewRoom,
+          onNameNeeded: widget.onNameNeeded,
+          onSignIn: widget.onSignIn,
+        ),
+        onWork: widget.onWork,
+      );
     }
     return ListView(
       children: [
@@ -128,10 +145,16 @@ enum _Side {
 }
 
 class _Page extends StatelessWidget {
-  const _Page({required this.work, required this.back, required this.onWork});
+  const _Page({
+    required this.work,
+    required this.back,
+    required this.propose,
+    required this.onWork,
+  });
 
   final Work work;
   final Widget back;
+  final Widget propose;
   final ValueChanged<String> onWork;
 
   @override
@@ -174,7 +197,7 @@ class _Page extends StatelessWidget {
           return ListView(
             children: [
               _Header(back: back, work: work),
-              _Heading(work: work, strip: true),
+              _Heading(work: work, propose: propose, strip: true),
               first,
               ...rest,
             ],
@@ -201,7 +224,7 @@ class _Page extends StatelessWidget {
                     ),
                     child: Align(alignment: Alignment.topLeft, child: back),
                   ),
-                  right: _Heading(work: work, strip: false),
+                  right: _Heading(work: work, propose: propose, strip: false),
                 ),
                 _Columns(
                   left: const SizedBox.shrink(),
@@ -354,9 +377,14 @@ class _PosterTile extends StatelessWidget {
 /// The title, the original title and "Série · 2014". On a phone the ribbon
 /// comes down on their right ([strip]), so they leave that place free.
 class _Heading extends StatelessWidget {
-  const _Heading({required this.work, required this.strip});
+  const _Heading({
+    required this.work,
+    required this.propose,
+    required this.strip,
+  });
 
   final Work work;
+  final Widget propose;
   final bool strip;
 
   @override
@@ -398,6 +426,7 @@ class _Heading extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
+            propose,
           ],
         ),
       ),

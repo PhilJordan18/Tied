@@ -294,6 +294,10 @@ GoRouter createAppRouter({
                         workId: titleId,
                         onSearch: () => context.go(AppPaths.discover),
                         onWork: (id) => context.go(AppPaths.title(id)),
+                        onNewRoom: () => context.go(AppPaths.newRoom),
+                        onNameNeeded: () => context.go(
+                          AppPaths.nameFrom(AppPaths.title(titleId)),
+                        ),
                         onSignIn: () => signOut(context),
                       ),
                     ),

@@ -1,8 +1,12 @@
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tied/app/app_routes.dart';
 import 'package:tied/data/catalog_repository.dart' show TitleKind;
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
+import 'package:tied/data/playlist_repository.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/title_import_repository.dart';
 import 'package:tied/data/work_repository.dart';
@@ -11,6 +15,8 @@ import 'package:tied/features/language/app_language.dart';
 import '../../app/support.dart';
 import '../../support/fonts.dart';
 import '../../support/l10n.dart';
+import '../rooms/playlist_support.dart';
+import '../rooms/support.dart' show FakeServer;
 
 final fr = l10nOf(AppLanguage.fr);
 final en = l10nOf(AppLanguage.en);
@@ -72,6 +78,8 @@ void main() {
     TitleImportRepository? imports,
     Size size = const Size(390, 844),
     double textScale = 1,
+    bool playlist = false,
+    List<Override> overrides = const [],
   }) => pumpApp(
     tester,
     language: language,
@@ -79,6 +87,8 @@ void main() {
     size: size,
     textScale: textScale,
     overrides: [
+      playlistShownProvider.overrideWithValue(playlist),
+      ...overrides,
       if (works != null) workRepositoryProvider.overrideWithValue(works),
       if (imports != null)
         titleImportRepositoryProvider.overrideWithValue(imports),
@@ -385,4 +395,104 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(tiles(tester), hasLength(1));
   });
+
+  final propose = find.byKey(const ValueKey('propose-to-room'));
+  final corbeaux = find.byKey(const ValueKey('propose-room-${Fx.lesCorbeaux}'));
+
+  testWidgets('no way to propose while the playlist is off', (tester) async {
+    await open(tester, Fx.eightySix);
+    expect(propose, findsNothing);
+  });
+
+  testWidgets('by screen reader: proposed from its page, the title is in the '
+      'room', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(
+      tester,
+      Fx.eightySix,
+      playlist: true,
+      size: const Size(390, 1400),
+    );
+    tester.semantics.tap(find.semantics.byLabel(fr.playlistProposeTo));
+    await tester.pumpAndSettle();
+    tester.semantics.tap(find.semantics.byLabel('Les Corbeaux'));
+    await tester.pumpAndSettle();
+    expect(find.text(fr.playlistProposedIn('Les Corbeaux')), findsOneWidget);
+    GoRouter.of(tester.element(propose)).go('/rooms/${Fx.lesCorbeaux}');
+    await tester.pumpAndSettle();
+    expect(find.text('86 EIGHTY-SIX'), findsOneWidget);
+    expect(find.text(fr.playlistByYou), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('without a display name, its page comes first and leads back', (
+    tester,
+  ) async {
+    final playlists = FakePlaylists()
+      ..failures['propose'] = const PlaylistRefused(
+        PlaylistRefusal.displayNameRequired,
+      );
+    await open(
+      tester,
+      Fx.eightySix,
+      playlist: true,
+      overrides: [
+        playlistRepositoryProvider.overrideWithValue(playlists),
+        profileRepositoryProvider.overrideWithValue(FakeProfiles()),
+      ],
+    );
+    await tester.tap(propose);
+    await tester.pumpAndSettle();
+    await tester.tap(corbeaux);
+    await tester.pumpAndSettle();
+    expect(
+      GoRouter.of(tester.element(find.byType(TextField))).state.uri.toString(),
+      AppPaths.nameFrom(AppPaths.title(Fx.eightySix)),
+    );
+  });
+
+  testWidgets('in no room: the page that creates one', (tester) async {
+    await open(
+      tester,
+      Fx.eightySix,
+      playlist: true,
+      overrides: [
+        roomsRepositoryProvider.overrideWithValue(FakeServer()),
+        playlistRepositoryProvider.overrideWithValue(FakePlaylists()),
+      ],
+    );
+    await tester.tap(propose);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(fr.roomCreate));
+    await tester.pumpAndSettle();
+    expect(location(tester), '/rooms/new');
+  });
+
+  for (final (name, size, scale) in [
+    ('a phone', const Size(390, 844), 1.0),
+    ('a small phone, text doubled', const Size(320, 640), 2.0),
+    ('a wide window', const Size(1280, 800), 1.0),
+  ]) {
+    testWidgets('$name: the button is whole, clear of the ribbon, and covers '
+        'nothing', (tester) async {
+      await open(
+        tester,
+        Fx.haikyu,
+        playlist: true,
+        size: size,
+        textScale: scale,
+      );
+      await tester.ensureVisible(propose);
+      await tester.pumpAndSettle();
+      final button = tester.getRect(propose);
+      expect(button.width, lessThanOrEqualTo(420));
+      if (size.width < 720) {
+        // The ribbon: 52 wide, 24 from the right edge.
+        expect(button.right, lessThanOrEqualTo(size.width - 24 - 52));
+      }
+      final firstFold = tester.getRect(fold('${Fx.haikyu}/1/1'));
+      expect(button.bottom, lessThanOrEqualTo(firstFold.top));
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

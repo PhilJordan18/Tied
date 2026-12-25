@@ -13,6 +13,7 @@ import '../../session/name_gate.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
+import '../auth/sign_in_layout.dart' show SignInLayout;
 import '../rooms/confirm_sheet.dart';
 import '../rooms/room_playlist.dart' show NoteBox;
 import '../rooms/room_provider.dart';
@@ -90,8 +91,9 @@ class _ProposeToRoomState extends ConsumerState<ProposeToRoom> {
     if (!ref.watch(playlistShownProvider)) return const SizedBox.shrink();
     final labels = AppLocalizations.of(context);
     final room = _room;
-    return SizedBox(
-      width: double.infinity,
+    return Container(
+      padding: const EdgeInsets.only(top: TiedSpacing.lg),
+      width: SignInLayout.formWidth,
       child: TiedFocusRing(
         child: FilledButton(
           key: const ValueKey('propose-to-room'),
