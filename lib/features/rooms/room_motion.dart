@@ -110,6 +110,9 @@ class NewRoomMotion extends _RibbonMotion {
 /// The knot of a room: the ribbon of its creator, and one strand for each
 /// other member. While its link is live, one more place lies open (#16);
 /// someone who asks holds it by a strand that is not tied yet (#17).
+///
+/// With a playlist (#40), every member has a strand, and the ribbon is the title
+/// they watch: it ties in when one starts, with the next episode written on it.
 class RoomMotion extends _RibbonMotion {
   RoomMotion(super.vsync);
 
@@ -120,6 +123,8 @@ class RoomMotion extends _RibbonMotion {
   late final AnimationController _open = _number();
   late final AnimationController _asking = _number();
   late final AnimationController _slots = _number();
+  late final AnimationController _title = _number();
+  String? _episode;
   int? _count;
   int _others = 0;
   String _asker = '';
@@ -127,7 +132,20 @@ class RoomMotion extends _RibbonMotion {
 
   /// [open] is how far the free place reaches: all the way for a live link.
   /// [asker] is the initial of the first person who asks, or null.
-  void show({required int others, required double open, String? asker}) {
+  /// [watching] is whether a title is in progress, or null without a playlist.
+  void show({
+    required int others,
+    required double open,
+    String? asker,
+    bool? watching,
+    String episode = '',
+  }) {
+    if (watching != null) others++;
+    _to(_title, watching ?? true ? 1 : 0, 1400);
+    if (episode != _episode) {
+      _episode = episode;
+      notifyListeners();
+    }
     final before = _count;
     _count = others;
     _others = math.min(others, mostStrands);
@@ -158,6 +176,9 @@ class RoomMotion extends _RibbonMotion {
   @override
   KnotPose get value => KnotPose(
     vertical: _tied.value.clamp(0, 1),
+    horizontal: _title.value.clamp(0, 1),
+    word: _title.value < 1 || (_episode ?? '').isEmpty ? null : _episode,
+    written: (_episode ?? '').length.toDouble(),
     people: _others,
     slots: math.max(1, _slots.value),
     open: _open.value.clamp(0, 1),

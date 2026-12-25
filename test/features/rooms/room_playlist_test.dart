@@ -110,7 +110,7 @@ void main() {
         for (final name in names) tester.getTopLeft(find.text(name)).dy,
       ];
       expect(tops, [...tops]..sort());
-      expect(playlists.calls, ['playlist', 'titles']);
+      expect(playlists.calls, ['current', 'playlist', 'titles']);
     });
   }
 
@@ -150,10 +150,13 @@ void main() {
     expect(find.byType(FilledButton), findsOneWidget);
   });
 
-  testWidgets('a member has options on their own title only', (tester) async {
+  testWidgets('a member withdraws their own title only', (tester) async {
     await _open(tester, _two());
-    expect(_options('a'), findsOneWidget);
-    expect(_options('b'), findsNothing);
+    await _press(tester, _options('b'));
+    expect(_withdraw, findsNothing);
+    await _press(tester, find.text(fr.sheetClose));
+    await _press(tester, _options('a'));
+    expect(_withdraw, findsOneWidget);
   });
 
   testWidgets('by screen reader: withdraw mine, then put it back at the end', (

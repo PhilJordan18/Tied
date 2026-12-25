@@ -138,6 +138,8 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
     final live = works(newest);
     final link = this.link;
     final playlist = ref.watch(playlistShownProvider);
+    final titles = playlist ? ref.watch(playlistProvider(roomId)).value : null;
+    final resume = titles?.current?.resume ?? 1;
     final alone = view.members.length == 1;
     final requests = view.creator
         ? ref.watch(joinRequestsProvider(widget.roomId)).value ?? const []
@@ -152,6 +154,8 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
       asker: link != null || requests.isEmpty
           ? null
           : initialOf(requests.first.displayName),
+      watching: playlist ? titles?.current != null : null,
+      episode: resume > 1 ? '$resume' : '',
     );
     final line = live && requests.isNotEmpty
         ? null // The way to end the link is with the requests.
@@ -284,7 +288,8 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
                           buildLinkProblem(),
                           buildCreateLink(
                             labels.roomInvite,
-                            secondary: playlist && !alone,
+                            secondary:
+                                playlist && (!alone || titles?.next != null),
                           ),
                         ],
                       ],
