@@ -27,7 +27,7 @@ class SessionSelection {
   /// [resume] is the resume point the screen sends: the first ordinal when
   /// nothing was watched, 0 when the title is finished.
   factory SessionSelection.start(List<WorkEpisode> episodes, int resume) {
-    assert(episodes.isNotEmpty, 'a work to confirm has episodes');
+    assert(episodes.isNotEmpty);
     final ordinals = [for (final e in episodes) e.ordinal];
     final at = ordinals.contains(resume) ? resume : ordinals.last;
     return SessionSelection._(
