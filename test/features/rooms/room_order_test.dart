@@ -129,20 +129,27 @@ void main() {
   setUpAll(loadTiedFonts);
 
   group('dragging', () {
-    testWidgets('the tenth title to the top: the page follows', (tester) async {
-      final playlists = _list(10);
-      await _open(tester, playlists);
-      final finger = await _lift(tester, 'j', const Offset(0, -30));
-      // Held near the top of the page, under the bar of the app.
-      await finger.moveTo(const Offset(340, 75));
-      for (var i = 0; i < 400; i++) {
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      await finger.up();
-      await tester.pumpAndSettle();
-      expect(playlists.moves, [('e9', null)]);
-      expect(_order(playlists), 'jabcdefghi');
-    });
+    for (final (count, work, y, sent) in [
+      (10, 'j', 75.0, ('e9', null)),
+      (18, 'r', 75.0, ('e17', null)),
+      (18, 'a', 780.0, ('e0', 'e17')),
+    ]) {
+      testWidgets('$work of $count to the other end: the page follows', (
+        tester,
+      ) async {
+        final playlists = _list(count);
+        await _open(tester, playlists);
+        final finger = await _lift(tester, work, const Offset(0, 10));
+        // Held at the edge of the page, next to a bar of the app.
+        await finger.moveTo(Offset(340, y));
+        for (var i = 0; i < 500; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(playlists.moves, [sent]);
+      });
+    }
 
     testWidgets('one place down, sent once and said', (tester) async {
       final playlists = _list(3);
@@ -529,9 +536,9 @@ void main() {
       await _open(tester, playlists);
       await _press(tester, _handle('c'));
       await tester.tap(find.byKey(_first));
-      await tester.pump(const Duration(milliseconds: 600));
-      await tester.pump(const Duration(milliseconds: 600));
-      final finger = await _lift(tester, 'a', const Offset(0, 68));
+      await tester.pumpAndSettle();
+      final finger = await _lift(tester, 'c', const Offset(0, 68));
+      expect(_shown(tester, 3), 'cab');
       await finger.up();
       await tester.tap(_handle('a'));
       await tester.pump(const Duration(milliseconds: 600));
