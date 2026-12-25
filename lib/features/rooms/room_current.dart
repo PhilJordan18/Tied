@@ -82,72 +82,80 @@ class RoomCurrent extends StatelessWidget {
         math.min(media.size.width, _Poster.pane) -
         2 * TiedSpacing.xl -
         (beside ? poster.width + TiedSpacing.lg : 0);
-    final heading = Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          // Around the focus: the heading itself is then the focused node.
-          child: MergeSemantics(
-            child: TiedFocusRing(
-              child: Focus(
-                focusNode: focus,
-                skipTraversal: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: TiedSpacing.md,
-                  children: [
-                    _Poster(
-                      current == null
-                          ? labels.currentNone
-                          : finished
-                          ? labels.currentFinished(title)
-                          : title,
-                      beside:
-                          2 * TiedSpacing.xl +
-                          (options ? 48 : 0) +
-                          (beside ? poster.width + TiedSpacing.lg : 0),
-                      // Smaller before it wraps, but no word is cut.
-                      floor: beside ? TiedTypeScale.screenTitle : null,
-                    ),
-                    if (stopping)
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          labels.currentStopping,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: TiedTheme.of(context).palette.onSurfaceMuted,
-                          ),
-                        ),
-                      )
-                    else if (status != null)
-                      Semantics(
-                        label: status,
-                        excludeSemantics: true,
-                        child: _ResumePill(
-                          status,
-                          room: beside ? column : null,
-                        ),
-                      ),
-                  ],
+    // Beside the poster the options sit by the title only, and the pill
+    // under it takes the whole column (UI & Design, #204).
+    final optionsBeside = beside && options;
+    final named = MergeSemantics(
+      child: TiedFocusRing(
+        child: Focus(
+          focusNode: focus,
+          skipTraversal: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: TiedSpacing.md,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(right: optionsBeside ? 48 : 0),
+                child: _Poster(
+                  current == null
+                      ? labels.currentNone
+                      : finished
+                      ? labels.currentFinished(title)
+                      : title,
+                  beside:
+                      2 * TiedSpacing.xl +
+                      (options ? 48 : 0) +
+                      (beside ? poster.width + TiedSpacing.lg : 0),
+                  // Smaller before it wraps, but no word is cut.
+                  floor: beside ? TiedTypeScale.screenTitle : null,
                 ),
               ),
-            ),
+              if (stopping)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    labels.currentStopping,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: TiedTheme.of(context).palette.onSurfaceMuted,
+                    ),
+                  ),
+                )
+              else if (status != null)
+                Semantics(
+                  label: status,
+                  excludeSemantics: true,
+                  child: _ResumePill(status, room: beside ? column : null),
+                ),
+            ],
           ),
         ),
-        if (options)
-          TiedFocusRing(
-            child: IconButton(
-              key: const ValueKey('current-options'),
-              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-              onPressed: onOptions,
-              icon: Icon(
-                Icons.more_horiz,
-                semanticLabel: labels.playlistOptions(title),
-              ),
-            ),
-          ),
-      ],
+      ),
     );
+    final optionsButton = TiedFocusRing(
+      child: IconButton(
+        key: const ValueKey('current-options'),
+        constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+        onPressed: onOptions,
+        icon: Icon(
+          Icons.more_horiz,
+          semanticLabel: labels.playlistOptions(title),
+        ),
+      ),
+    );
+    final heading = optionsBeside
+        ? Stack(
+            children: [
+              named,
+              Positioned(top: 0, right: 0, child: optionsButton),
+            ],
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: named),
+              if (options) optionsButton,
+            ],
+          );
     final actions = [
       if (confirm case final confirm? when state == TitleState.toWatch) confirm,
       if (next case final next?)

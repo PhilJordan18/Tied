@@ -17,17 +17,24 @@ import 'support.dart';
 final fr = l10nOf(AppLanguage.fr);
 final _confirm = find.byKey(const ValueKey('session-confirm'));
 
+Future<void> _openIn(
+  WidgetTester tester,
+  FakePlaylists playlists,
+  AppLanguage language,
+) => _open(tester, playlists, language: language);
+
 Future<void> _open(
   WidgetTester tester,
   FakePlaylists playlists, {
   Size size = const Size(375, 667),
   double textScale = 1,
+  AppLanguage language = AppLanguage.fr,
 }) {
   final server = FakeServer()
     ..addRoom('r1', 'Les Corbeaux', role: MemberRole.member, others: 2);
   return pumpApp(
     tester,
-    language: AppLanguage.fr,
+    language: language,
     location: '/rooms/r1',
     session: MemorySessionGate(server.viewer),
     size: size,
@@ -152,6 +159,17 @@ void main() {
   double pillSize(WidgetTester tester, String label) {
     final text = tester.widget<Text>(find.text(label.toUpperCase()));
     return text.textScaler!.scale(22);
+  }
+
+  for (final language in AppLanguage.values) {
+    testWidgets('at 375 "Reprise · épisode 10" stays on one line beside the '
+        'options ($language)', (tester) async {
+      await _openIn(tester, _room(), language);
+      final labels = l10nOf(language);
+      final label = find.text(labels.resumeEpisode(10).toUpperCase());
+      final size = tester.widget<Text>(label).textScaler!.scale(22);
+      expect(tester.getSize(label).height, lessThan(2 * size));
+    });
   }
 
   testWidgets('at 360 the resume pill gets smaller, never under 18, before '
