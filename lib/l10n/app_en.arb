@@ -1667,6 +1667,18 @@
   "@playlistStart": {
     "description": "Button of the options of a title that waits."
   },
+  "playlistByWhy": "{by} · {why}",
+  "@playlistByWhy": {
+    "description": "Line of a title that cannot be started: playlistBy, then playlistUpToDate or playlistWatched.",
+    "placeholders": {
+      "by": {
+        "type": "String"
+      },
+      "why": {
+        "type": "String"
+      }
+    }
+  },
   "playlistUpToDate": "up to date",
   "@playlistUpToDate": {
     "description": "After playlistBy: the room has watched everything out so far."

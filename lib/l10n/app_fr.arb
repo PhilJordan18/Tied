@@ -320,6 +320,7 @@
   "currentBack": "À suivre : {title}",
   "currentNotStopped": "Pas encore arrêté",
   "playlistStart": "Commencer ce titre",
+  "playlistByWhy": "{by} · {why}",
   "playlistUpToDate": "à jour",
   "playlistWatched": "déjà vu",
   "playlistTitle": "À suivre",

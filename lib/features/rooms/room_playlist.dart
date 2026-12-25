@@ -582,7 +582,9 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                               )
                             else
                               Text(
-                                why == null ? by : '$by · $why',
+                                why == null
+                                    ? by
+                                    : _labels.playlistByWhy(by, why),
                                 style: muted,
                               ),
                           ],
