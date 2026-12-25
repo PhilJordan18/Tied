@@ -6,7 +6,7 @@
 
 BEGIN;
 
-SELECT plan(14);
+SELECT plan(15);
 
 -- Lina created room A, where Noah is a member. Noah created room B.
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
@@ -99,6 +99,8 @@ SELECT is(
 -- 3. Unblocked, deleted, unknown
 -- ---------------------------------------------------------------------------
 
+UPDATE auth.users SET banned_until = 'infinity' WHERE id = '00000000-0000-4000-8000-0000000000f2';
+SELECT is(pg_temp.caller('f2'), '[{"me": null, "rooms": 0}]', 'a block without an end');
 UPDATE auth.users SET banned_until = NULL WHERE id = '00000000-0000-4000-8000-0000000000f2';
 SELECT is(
   ARRAY[pg_temp.caller('f2'), pg_temp.tables('f2', false), pg_temp.operations('f2', true)], ARRAY['[{"me": "f2", "rooms": 2}]', NULL, NULL], 'unblocked: everything is back at once'
