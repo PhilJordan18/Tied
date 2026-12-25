@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -78,6 +79,9 @@ class _HistoryState extends ConsumerState<_History>
   final _changedNote = FocusNode();
   final _session = FocusNode();
 
+  /// The button at the end, for older ones or to try again.
+  final _end = FocusNode();
+
   /// The session that [_session] is on.
   String? _focused;
   bool _reading = false;
@@ -94,6 +98,7 @@ class _HistoryState extends ConsumerState<_History>
     _heading.dispose();
     _changedNote.dispose();
     _session.dispose();
+    _end.dispose();
     super.dispose();
   }
 
@@ -112,6 +117,17 @@ class _HistoryState extends ConsumerState<_History>
         Scrollable.ensureVisible(node.context!, alignment: 0.3).ignore();
       });
 
+  static bool _closed(Object? error) =>
+      error is DataFailure && error.kind == FailureKind.notFound;
+
+  /// A failure that was on screen already: its words have not changed, so
+  /// nothing else says it.
+  void _sayFailed() => SemanticsService.sendAnnouncement(
+    View.of(context),
+    AppLocalizations.of(context).historyLoadError,
+    Directionality.of(context),
+  ).ignore();
+
   Future<void> _again() async {
     setState(() {
       _changed = false;
@@ -129,9 +145,10 @@ class _HistoryState extends ConsumerState<_History>
   Future<void> _retry() async {
     if (ref.read(roomHistoryProvider(_roomId)).isLoading) return;
     await _again();
-    if (mounted && !ref.read(roomHistoryProvider(_roomId)).hasError) {
-      _focus(_heading);
-    }
+    if (!mounted) return;
+    ref.read(roomHistoryProvider(_roomId)).hasError
+        ? _sayFailed()
+        : _focus(_heading);
   }
 
   Future<void> _older() async {
@@ -144,6 +161,7 @@ class _HistoryState extends ConsumerState<_History>
       _reading = true;
       _changed = false;
     });
+    final failedBefore = _olderFailure != null;
     OlderSessions? outcome;
     Object? failure;
     try {
@@ -152,7 +170,7 @@ class _HistoryState extends ConsumerState<_History>
       failure = error;
     }
     if (!mounted) return;
-    if (failure case DataFailure(kind: FailureKind.notFound)) {
+    if (_closed(failure)) {
       ref.invalidate(roomProvider(_roomId));
     }
     final now = ref.read(history).value;
@@ -170,9 +188,13 @@ class _HistoryState extends ConsumerState<_History>
       _focused = (first ?? now?.sessions.lastOrNull)?.id;
     });
     if (_changed) {
-      _focus(_changedNote);
+      // Nothing left: the page itself says it.
+      _focus(now!.sessions.isEmpty ? _heading : _changedNote);
     } else if (outcome == OlderSessions.added) {
       _focus(_session);
+    } else if (failure != null) {
+      _focus(_end);
+      if (failedBefore) _sayFailed();
     }
   }
 
@@ -200,13 +222,15 @@ class _HistoryState extends ConsumerState<_History>
     final provider = roomHistoryProvider(_roomId);
     ref.listen(provider, (_, now) {
       // The room may be closed to them: its page says it.
-      if (now.error case DataFailure(kind: FailureKind.notFound)
-          when !now.isLoading) {
+      if (_closed(now.error) && !now.isLoading) {
         ref.invalidate(roomProvider(_roomId));
       }
     });
     final state = ref.watch(provider);
-    final history = state.value;
+    // Closed to them: nothing stays, even if the room cannot be read again.
+    final history = _closed(state.error) || _closed(_olderFailure)
+        ? null
+        : state.value;
     if (history != null) _tieIn();
     return RefreshIndicator(
       onRefresh: _again,
@@ -225,7 +249,7 @@ class _HistoryState extends ConsumerState<_History>
                     width: sizes.column,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: _body(context, state, sizes),
+                      children: _body(context, state, history, sizes),
                     ),
                   ),
                 ),
@@ -241,13 +265,15 @@ class _HistoryState extends ConsumerState<_History>
   List<Widget> _body(
     BuildContext context,
     AsyncValue<RoomHistory> state,
+    RoomHistory? history,
     _Sizes sizes,
   ) {
     final labels = AppLocalizations.of(context);
-    final history = state.value;
-    final failed = state.hasError
+    final error =
+        state.error ?? (_closed(_olderFailure) ? _olderFailure : null);
+    final failed = error != null
         ? _failure(
-            state.error!,
+            error,
             key: 'history-retry',
             working: state.isLoading,
             onRetry: _retry,
@@ -360,6 +386,7 @@ class _HistoryState extends ConsumerState<_History>
         _failure(
           failure,
           key: 'history-older',
+          focusNode: _end,
           working: _reading,
           onRetry: _older,
         ),
@@ -368,6 +395,7 @@ class _HistoryState extends ConsumerState<_History>
         TiedFocusRing(
           child: OutlinedButton(
             key: const ValueKey('history-older'),
+            focusNode: _end,
             // Still pressable while it reads, so that it keeps the focus.
             onPressed: _older,
             child: _reading
@@ -384,6 +412,7 @@ class _HistoryState extends ConsumerState<_History>
     required String key,
     required bool working,
     required VoidCallback onRetry,
+    FocusNode? focusNode,
   }) {
     final labels = AppLocalizations.of(context);
     final (action, onPressed) = switch (failureAction(error)) {
@@ -408,6 +437,7 @@ class _HistoryState extends ConsumerState<_History>
         TiedFocusRing(
           child: OutlinedButton(
             key: ValueKey(key),
+            focusNode: focusNode,
             onPressed: onPressed,
             child: working ? ButtonStatus(labels.loadingLabel) : Text(action),
           ),
@@ -469,30 +499,30 @@ class _HistoryState extends ConsumerState<_History>
                         .copyWith(color: palette.onAccent, height: 1),
               ),
               if (viewing > 1)
-                Text(
+                _Words(
                   labels.historyViewing(viewing),
-                  style: theme.textTheme.bodyMedium?.copyWith(
+                  style: theme.textTheme.bodyMedium!.copyWith(
                     color: palette.onAccent,
                   ),
                 ),
               if (status != null)
-                Text(
+                _Words(
                   status,
-                  style: theme.textTheme.titleMedium?.copyWith(
+                  style: theme.textTheme.titleMedium!.copyWith(
                     color: palette.onAccent,
                   ),
                 ),
               if (missed.isNotEmpty)
-                Text(
+                _Words(
                   labels.forYouCatchUp(
                     film ? labels.sessionFilm : labels.episodeNumbers(missed),
                   ),
-                  semanticsLabel: labels.forYouCatchUp(
+                  said: labels.forYouCatchUp(
                     film
                         ? labels.sessionFilm
                         : labels.episodeNumbersSpoken(missed),
                   ),
-                  style: theme.textTheme.bodyMedium?.copyWith(
+                  style: theme.textTheme.bodyMedium!.copyWith(
                     color: palette.onAccent,
                   ),
                 ),
@@ -637,9 +667,9 @@ class _HistoryState extends ConsumerState<_History>
                 style: theme.textTheme.headlineMedium!.copyWith(height: 1),
               ),
               if (line.isNotEmpty)
-                Text(
+                _Words(
                   line,
-                  style: theme.textTheme.bodyMedium?.copyWith(
+                  style: theme.textTheme.bodyMedium!.copyWith(
                     color: palette.onSurfaceMuted,
                   ),
                 ),
@@ -778,28 +808,33 @@ class _HistoryState extends ConsumerState<_History>
 /// Words of which none is cut in two: one that is wider than its place makes
 /// them all smaller.
 class _Words extends StatelessWidget {
-  const _Words(this.words, {required this.style, this.said, this.most});
+  const _Words(this.words, {required this.style, this.said})
+    : header = false,
+      most = double.infinity;
 
   /// The name of a title, in capitals.
   _Words.title(String title, {required TextStyle style})
-    : this(title.toUpperCase(), style: style, said: title, most: 1.5);
+    : this._(title.toUpperCase(), style, title);
+
+  const _Words._(this.words, this.style, this.said) : header = true, most = 1.5;
 
   final String words;
   final TextStyle style;
 
-  /// What a screen reader says of a title. Null for other words.
+  /// What a screen reader says when it is not [words].
   final String? said;
+  final bool header;
 
   /// How much larger they get at most.
-  final double? most;
+  final double most;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    header: said != null,
+    header: header,
     child: LayoutBuilder(
       builder: (context, constraints) {
         final scaler = MediaQuery.textScalerOf(context)
-            .clamp(maxScaleFactor: most ?? double.infinity);
+            .clamp(maxScaleFactor: most);
         final painter = TextPainter(
           text: TextSpan(text: words, style: style),
           textScaler: scaler,

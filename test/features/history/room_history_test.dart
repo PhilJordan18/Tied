@@ -378,6 +378,13 @@ void main() {
     expect(find.text(fr.loadErrorRetry), findsOneWidget);
     expect(_row('s0'), findsOneWidget);
     expect(_row('old'), findsNothing);
+    expect(_focusIn(tester, _olderButton), isTrue);
+    tester.takeAnnouncements();
+    await _press(tester, _olderButton);
+    expect(tester.takeAnnouncements().map((said) => said.message), [
+      fr.historyLoadError,
+    ], reason: 'the words on screen have not changed');
+    expect(_focusIn(tester, _olderButton), isTrue);
     history.failures.clear();
     await _press(tester, _olderButton);
     expect(find.text(fr.historyLoadError), findsNothing);
@@ -405,6 +412,36 @@ void main() {
     await _press(tester, _olderButton);
     expect(find.text(fr.roomClosedTitle.toUpperCase()), findsOneWidget);
     expect(_row('s0'), findsNothing);
+  });
+
+  testWidgets('the end of the list has moved and nothing is left', (
+    tester,
+  ) async {
+    final history = FakeHistory(_many(50));
+    await _open(tester, history);
+    history.all = [];
+    await _press(tester, _olderButton);
+    expect(find.text(fr.historyNone), findsOneWidget);
+    expect(_focusOn(find.text(fr.historyTitle.toUpperCase())), isTrue);
+  });
+
+  testWidgets('removed while the page is open: pulled down, it closes; '
+      'without the network nothing stays on screen either', (tester) async {
+    for (final lost in [false, true]) {
+      final history = FakeHistory([past('1')]);
+      await tester.pumpWidget(const SizedBox());
+      final server = await _open(tester, history);
+      history.failures['first'] = _gone;
+      server.all.clear();
+      if (lost) server.failures['room'] = _offline;
+      await tester.fling(_row('1'), const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      expect(_row('1'), findsNothing, reason: 'lost: $lost');
+      expect(
+        find.text(fr.roomClosedTitle.toUpperCase()),
+        lost ? findsNothing : findsOneWidget,
+      );
+    }
   });
 
   testWidgets('an expired session offers to sign in again', (tester) async {
@@ -512,13 +549,21 @@ void main() {
     await _open(
       tester,
       FakeHistory([
-        past('1', others: ['Maximilienne'], at: DateTime.now()),
-      ]),
-      current: _title('a1'),
+        past('1', cycle: 'a2', others: ['Maximilienne'], at: DateTime.now()),
+        past('2', cycle: 'b2'),
+      ])..missed = [6],
+      current: _title('a2'),
       size: const Size(320, 900),
       textScale: 2,
     );
-    for (final words in [fr.historyToday, 'Maximilienne et toi']) {
+    for (final words in [
+      fr.historyToday,
+      'Maximilienne et toi',
+      fr.historyViewing(2),
+      '${fr.historyViewing(2)} · ${fr.historyFinished}',
+      fr.resumeEpisode(10),
+      fr.forYouCatchUp('6'),
+    ]) {
       final text = tester.renderObject<RenderParagraph>(
         find.descendant(of: find.text(words), matching: find.byType(RichText)),
       );
