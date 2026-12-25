@@ -335,6 +335,7 @@ void main() {
             'title': 'Haikyu!!',
             'title_fr': null,
             'original_title': null,
+            'poster_path': '/haikyu.jpg',
           },
       ]),
     });
@@ -348,6 +349,7 @@ void main() {
     final titles = await works.titles(ids);
     expect(titles.keys, [_work]);
     expect(titles[_work]!.shown('fr'), 'Haikyu!!');
+    expect(titles[_work]!.posterPath, '/haikyu.jpg');
     expect(sent, hasLength(2));
     final asked = [
       for (final request in sent)
@@ -357,7 +359,7 @@ void main() {
     expect(asked.first.union(asked.last), ids);
     expect(
       sent.first.url.queryParameters['select'],
-      'id,title,title_fr,original_title',
+      'id,title,title_fr,original_title,poster_path',
     );
   });
 }

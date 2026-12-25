@@ -146,7 +146,7 @@ class SupabaseWorkRepository implements WorkRepository {
         Future.value(
           _client
               .from('works')
-              .select('id,title,title_fr,original_title')
+              .select('id,title,title_fr,original_title,poster_path')
               .inFilter('id', ids.skip(from).take(100).toList())
               .retry(enabled: false),
         ),
@@ -276,6 +276,10 @@ class SupabaseWorkRepository implements WorkRepository {
     },
     originalTitle: switch (row['original_title']) {
       final String title => title,
+      _ => null,
+    },
+    posterPath: switch (row['poster_path']) {
+      final String path => path,
       _ => null,
     },
   );

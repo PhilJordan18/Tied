@@ -337,7 +337,8 @@ Canvas board `HF-Composants` — « L2 · Composants ».
 
 - **Anatomy.** Poster 2:3, one badge at most (top left), title and one context line under the image, outside it.
 - **States.** Loaded; the tile is the loading state, and stays when there is no poster, when it fails and offline, with no skeleton and no layout shift. The image fades in once (150 ms, none when already in memory or with reduced animations), cropped to 2:3, never stretched (#204).
-- **Hero.** The poster fills the block; the plate carries room name, title, both markers and at most two buttons. The plate takes the mode's background, so text contrast never depends on the image.
+- **Room page (#204).** The poster of the title in progress, 104 × 156 on a phone and 180 × 270 from the rail layout, sits beside the title; to its right, 16 px away and 12 px apart: title and options, the resume pill, then "Confirmer la séance" or "Commencer …". The title gets smaller to stay on one line, down to 34 px, then wraps; a single word wider than the room goes below 34 rather than being cut. Beside the poster the pill keeps 12 px at its sides and its letters get smaller, down to 18 px, before taking two lines. Under 360 px of width or above a text scale of 1.3, the poster goes above at the same size. No poster: the neutral tile with the initial. "Séances passées" (#48) stays under it, full width.
+- **Playlist rows (#204).** A 38 × 57 poster between the rank and the text, minimum height 68; above a text scale of 1.3 it leaves the row.
 - **Posters.** TMDB posters (#29, #204); the flat colour tile stays as the placeholder.
 
 ### 8. Champ · Field
