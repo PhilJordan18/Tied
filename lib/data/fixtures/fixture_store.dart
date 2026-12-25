@@ -151,6 +151,25 @@ class FixtureStore {
     ];
   }
 
+  void move(String roomId, String entryId, String? afterId) {
+    final ids = [for (final entry in playlistOf(roomId)) entry.id];
+    if (!ids.contains(entryId)) {
+      throw const PlaylistRefused(PlaylistRefusal.unavailable);
+    }
+    if (afterId != null && !ids.contains(afterId)) {
+      throw const PlaylistRefused(PlaylistRefusal.changed);
+    }
+    if (afterId == entryId) return;
+    final moved = playlist.firstWhere((e) => e.id == entryId);
+    playlist.remove(moved);
+    playlist.insert(
+      afterId == null
+          ? playlist.indexWhere((e) => e.roomId == roomId).clamp(0, 1 << 30)
+          : playlist.indexWhere((e) => e.id == afterId) + 1,
+      moved,
+    );
+  }
+
   int? _resumeOf(String roomId, String titleId) => rules.resumeEpisode(
     sessions: sessionsOf(roomId, titleId),
     episodeCount: title(titleId).episodeCount,

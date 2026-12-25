@@ -86,6 +86,30 @@ class FakePlaylists implements PlaylistRepository, WorkRepository {
     () => lists[roomId]?.removeWhere((e) => e.id == entryId),
   );
 
+  /// What was sent: the title, and the one it goes after.
+  final List<(String, String?)> moves = [];
+
+  /// Also what a call whose answer was lost does.
+  void place(String roomId, String entryId, String? afterId) {
+    final list = lists[roomId]!;
+    final entry = list.where((e) => e.id == entryId).firstOrNull;
+    if (entry == null) {
+      throw const PlaylistRefused(PlaylistRefusal.unavailable);
+    }
+    if (afterId != null && !list.any((e) => e.id == afterId)) {
+      throw const PlaylistRefused(PlaylistRefusal.changed);
+    }
+    if (afterId == entryId) return;
+    list.remove(entry);
+    list.insert(list.indexWhere((e) => e.id == afterId) + 1, entry);
+  }
+
+  @override
+  Future<void> move(String roomId, String entryId, {required String? afterId}) {
+    moves.add((entryId, afterId));
+    return _answer('move', () => place(roomId, entryId, afterId));
+  }
+
   @override
   Future<CurrentTitle?> current(String roomId) =>
       _answer('current', () => playing[roomId]);

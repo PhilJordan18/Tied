@@ -161,6 +161,34 @@ void main() {
     });
   });
 
+  for (final after in [_work, null]) {
+    test('moving always says after which title ($after)', () async {
+      final (playlists, sent) = _on(() => http.Response('', 204));
+      await playlists.move(_room, _entry, afterId: after);
+      expect(sent.single.url.path, '/rest/v1/rpc/move_title');
+      expect(jsonDecode(sent.single.body), {
+        'p_room_id': _room,
+        'p_entry_id': _entry,
+        'p_after_entry_id': after,
+      });
+    });
+  }
+
+  for (final (code, message, refusal) in [
+    ('23514', 'playlist_changed', PlaylistRefusal.changed),
+    ('22023', 'proposal_unavailable', PlaylistRefusal.unavailable),
+    ('23514', 'room_archived', PlaylistRefusal.unavailable),
+  ]) {
+    test('move: $message is said once', () async {
+      final (playlists, sent) = _on(() => _refusal(code, message));
+      await expectLater(
+        playlists.move(_room, _entry, afterId: null),
+        _refused(refusal),
+      );
+      expect(sent, hasLength(1));
+    });
+  }
+
   for (final (inProgress, stopped) in [(true, true), (false, false)]) {
     test('stopping sends what the page showed ($inProgress)', () async {
       final (playlists, sent) = _on(() => _ok(stopped));
@@ -297,6 +325,8 @@ void main() {
       () => playlists.proposedIn('nope'),
       () => playlists.current('nope'),
       () => playlists.start(_room, 'nope'),
+      () => playlists.move(_room, 'nope', afterId: null),
+      () => playlists.move(_room, _entry, afterId: 'nope'),
       () => playlists.stop(_room, 'nope', inProgress: true),
     ]) {
       await expectLater(call(), _fails(FailureKind.notFound));

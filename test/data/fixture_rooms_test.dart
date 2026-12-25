@@ -199,4 +199,31 @@ void main() {
       expect(await waiting(), isEmpty, reason: 'the finished one has left');
     },
   );
+
+  test('a title is moved after another one, or first', () async {
+    final playlists = containerOn(DataSource.fixtures)
+        .read(playlistRepositoryProvider);
+    const room = Fx.lesCorbeaux;
+    Future<List<String>> order() async => [
+      for (final entry in await playlists.playlist(room)) entry.workId,
+    ];
+    final [haikyu, film] = await playlists.playlist(room);
+    await playlists.move(room, film.id, afterId: null);
+    expect(await order(), [Fx.pancreas, Fx.haikyu]);
+    await playlists.move(room, film.id, afterId: haikyu.id);
+    await playlists.move(room, film.id, afterId: haikyu.id);
+    await playlists.move(room, film.id, afterId: film.id);
+    expect(await order(), [Fx.haikyu, Fx.pancreas]);
+    Matcher refused(PlaylistRefusal refusal) => throwsA(
+      isA<PlaylistRefused>().having((e) => e.refusal, 'refusal', refusal),
+    );
+    await expectLater(
+      playlists.move(room, film.id, afterId: 'gone'),
+      refused(PlaylistRefusal.changed),
+    );
+    await expectLater(
+      playlists.move(room, 'gone', afterId: 'gone'),
+      refused(PlaylistRefusal.unavailable),
+    );
+  });
 }

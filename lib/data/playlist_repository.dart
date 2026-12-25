@@ -77,6 +77,9 @@ enum PlaylistRefusal {
   /// Not theirs, or the room has started it.
   notWithdrawable,
 
+  /// The title above the place that was chosen has left (#39).
+  changed,
+
   /// The room is archived, the work is gone, or the playlist is not what the
   /// page showed any more.
   unavailable,
@@ -100,6 +103,10 @@ abstract interface class PlaylistRepository {
   /// Takes an entry out. Done too when it had already left. Throws
   /// [PlaylistRefused].
   Future<void> withdraw(String roomId, String entryId);
+
+  /// Puts a title that waits just after [afterId], or first when it is null.
+  /// Sent again, it gives the same order. Throws [PlaylistRefused].
+  Future<void> move(String roomId, String entryId, {required String? afterId});
 
   /// What the room is watching, or null.
   Future<CurrentTitle?> current(String roomId);
