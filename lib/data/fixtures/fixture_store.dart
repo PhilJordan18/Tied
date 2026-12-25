@@ -6,6 +6,7 @@ import '../library_repository.dart';
 import '../playlist_repository.dart';
 import '../rooms_repository.dart';
 import '../sessions_repository.dart';
+import '../solo_repository.dart';
 import 'fixture_controls.dart';
 import 'fixture_data.dart';
 import 'progress_rules.dart' as rules;
@@ -52,6 +53,8 @@ class FixtureStore {
   final List<Viewing> viewings = [...Fx.viewings];
   final Map<String, WatchSession> _sessionsByKey = {};
   final Map<String, String> _soloViewingsByKey = {};
+  final Map<String, ({Set<String> asked, SoloRecording answer})> _aloneByKey =
+      {};
 
   /// Every repository answer goes through here: the delay and the failure of
   /// [controls] apply to all of them alike, and only a [DataFailure] gets out.
@@ -510,6 +513,69 @@ class FixtureStore {
     );
     _soloViewingsByKey[idempotencyKey] = viewing.id;
     return viewing;
+  }
+
+  /// The newest viewing the sample viewer has alone of [titleId], or null.
+  Viewing? _alone(String titleId) => viewings
+      .where(
+        (viewing) =>
+            viewing.memberId == Fx.phil &&
+            viewing.titleId == titleId &&
+            viewing.context is SoloContext,
+      )
+      .fold<Viewing?>(
+        null,
+        (newest, viewing) =>
+            newest == null || viewing.startedOn.isAfter(newest.startedOn)
+            ? viewing
+            : newest,
+      );
+
+  SoloSeen seenOf(String titleId) => SoloSeen(
+    all: {
+      for (final viewing in viewings)
+        if (viewing.memberId == Fx.phil && viewing.titleId == titleId)
+          for (final episode in viewing.watched)
+            fixtureEpisodeId(titleId, episode),
+    },
+    alone: {
+      for (final episode in _alone(title(titleId).id)?.watched ?? const <int>{})
+        fixtureEpisodeId(titleId, episode),
+    },
+  );
+
+  SoloRecording recordAlone(String titleId, Set<String> ids, String key) {
+    if (_aloneByKey[key] case (:final asked, :final answer)) {
+      return asked.length == ids.length && asked.containsAll(ids)
+          ? answer
+          : throw const DataFailure(FailureKind.refused);
+    }
+    final episodes = {for (final id in ids) int.parse(id.split('#').last)};
+    _checkEpisodes(titleId, episodes);
+    final before = _alone(titleId);
+    final watched = {...?before?.watched, ...episodes};
+    final updated = Viewing(
+      id: before?.id ?? 'fx-viewing-${viewings.length + 1}',
+      memberId: Fx.phil,
+      titleId: titleId,
+      context: const SoloContext(),
+      startedOn: before?.startedOn ?? _clock(),
+      watched: Set.unmodifiable(watched),
+      rating: before?.rating,
+    );
+    before == null
+        ? viewings.add(updated)
+        : viewings[viewings.indexOf(before)] = updated;
+    final answer = SoloRecording(
+      covered: {for (final n in watched) fixtureEpisodeId(titleId, n)},
+      added: {
+        for (final n in episodes)
+          if (!(before?.watched.contains(n) ?? false))
+            fixtureEpisodeId(titleId, n),
+      },
+    );
+    _aloneByKey[key] = (asked: ids, answer: answer);
+    return answer;
   }
 
   void _checkEpisodes(String titleId, Set<int> episodes) {

@@ -19,6 +19,7 @@ import '../features/rooms/room_screen.dart';
 import '../data/repository_providers.dart';
 import '../features/rooms/rooms_list_screen.dart';
 import '../features/search/title_search_screen.dart';
+import '../features/solo/solo_screen.dart';
 import '../features/title/title_screen.dart';
 import '../l10n/app_localizations.dart';
 import 'screens/link_pages.dart';
@@ -348,8 +349,31 @@ GoRouter createAppRouter({
                           AppPaths.nameFrom(AppPaths.title(titleId)),
                         ),
                         onSignIn: () => signOut(context),
+                        onWatched: (at) =>
+                            context.go(AppPaths.watched(titleId, at: at)),
                       ),
                     ),
+                    routes: [
+                      GoRoute(
+                        path: AppPaths.watchedSegment,
+                        builder: (context, state) => checked(
+                          context,
+                          state,
+                          (titleId) =>
+                              ProviderScope.containerOf(context)
+                                  .read(playlistShownProvider)
+                              ? SoloScreen(
+                                  key: ValueKey(titleId),
+                                  workId: titleId,
+                                  at: episodeIn(state.uri),
+                                  onTitle: () =>
+                                      context.go(AppPaths.title(titleId)),
+                                  onSignIn: () => signOut(context),
+                                )
+                              : notFound(context),
+                        ),
+                      ),
+                    ],
                   ),
               ],
             ),
@@ -427,6 +451,7 @@ String pageName(AppLocalizations labels, String path) =>
       AppLinkKind.discover ||
       AppLinkKind.searchResult ||
       AppLinkKind.title => labels.shellDiscover,
+      AppLinkKind.watched => labels.soloWatched,
       AppLinkKind.myList => labels.shellMyList,
       AppLinkKind.profile => labels.shellProfile,
       AppLinkKind.appearance => labels.shellAppearance,

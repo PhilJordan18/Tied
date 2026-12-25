@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/semantics.dart';
@@ -15,6 +14,7 @@ import '../../components/member_avatars.dart';
 import '../../components/state_views.dart';
 import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
+import '../../data/request_key.dart';
 import '../../data/rooms_repository.dart';
 import '../../data/sessions_repository.dart';
 import '../../data/work_repository.dart';
@@ -26,6 +26,7 @@ import '../../theme/tied_tokens.dart';
 import '../rooms/confirm_sheet.dart' show ChoiceSheet, showTiedSheet;
 import '../rooms/room_loader.dart';
 import '../rooms/room_provider.dart';
+import '../solo/solo_provider.dart';
 import 'session_provider.dart';
 import 'session_selection.dart';
 
@@ -152,7 +153,9 @@ void _readRoomAgainLater(ProviderContainer container, String roomId) {
     try {
       container
         ..invalidate(titleInProgressProvider(roomId))
-        ..invalidate(sessionSetupProvider(roomId));
+        ..invalidate(sessionSetupProvider(roomId))
+        // The episodes seen, on the page of a title open elsewhere (#49).
+        ..invalidate(soloProvider);
       container.read(readRoomAgainProvider)(roomId);
       container.read(readPlaylistAgainProvider)(roomId);
     } on StateError {
@@ -212,7 +215,7 @@ class _Confirmation extends ConsumerStatefulWidget {
 class _ConfirmationState extends ConsumerState<_Confirmation> {
   /// One per draft: trying again, or changing the selection after an error,
   /// sends the same one, so the server never records a second session (#46).
-  late final String _key = _newKey();
+  late final String _key = newRequestKey();
 
   late SessionSelection _selection;
   late Set<String> _attendees;
@@ -309,11 +312,6 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
     final here = {for (final m in widget.view.members) m.membershipId};
     final last = _setup.lastAttendees.intersection(here);
     return last.isEmpty ? here : last;
-  }
-
-  static String _newKey() {
-    final random = Random.secure();
-    return base64Url.encode([for (var i = 0; i < 18; i++) random.nextInt(256)]);
   }
 
   // ---------------------------------------------------------------------------
