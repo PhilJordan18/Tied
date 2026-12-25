@@ -10,11 +10,20 @@ enum RelationType { sequel, sideStory, recapFilm, alternativeVersion, spinOff }
 /// The names a work goes by. Every field may be missing: a work whose TMDB
 /// values were purged (#32) keeps no title at all.
 class WorkTitles {
-  const WorkTitles({this.title, this.titleFr, this.originalTitle});
+  const WorkTitles({
+    this.title,
+    this.titleFr,
+    this.originalTitle,
+    this.posterPath,
+  });
 
   final String? title;
   final String? titleFr;
   final String? originalTitle;
+
+  /// TMDB's file of the poster, read with the names for the room (#204);
+  /// null when there is none or it was purged.
+  final String? posterPath;
 
   /// The French title in French when there is one, else the main title. Null
   /// means unknown: the screen writes so, it never shows an empty name.

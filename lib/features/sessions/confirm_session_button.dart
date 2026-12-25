@@ -20,7 +20,11 @@ class ConfirmSessionButton extends StatelessWidget {
       key: const ValueKey('session-confirm'),
       style: bigButtonStyle(Theme.of(context)),
       onPressed: () => context.go(AppPaths.session(roomId)),
-      child: Text(AppLocalizations.of(context).sessionConfirm),
+      // Centred also on two lines (UI & Design, #204).
+      child: Text(
+        AppLocalizations.of(context).sessionConfirm,
+        textAlign: TextAlign.center,
+      ),
     ),
   );
 }

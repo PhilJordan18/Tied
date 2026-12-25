@@ -16,7 +16,7 @@ RULES = (
     ('ci', ('.github/workflows/', '.github/actions/', 'tool/ci/')),
     # Before `supabase`: the replay of the migrations does not read the functions.
     ('functions', ('supabase/functions/',)),
-    ('supabase', ('supabase/',)),
+    ('supabase', ('supabase/', 'tool/demo_seed.sh')),
     ('android', ('android/',)),
     ('ios', ('ios/',)),
     ('docs', ('docs/', '.github/', '.claude/', '.agents/', '.codex/', 'tool/check_design_docs.py')),
