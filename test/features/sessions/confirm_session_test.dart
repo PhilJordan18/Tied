@@ -116,6 +116,12 @@ class FakeSessions implements SessionsRepository, WorkRepository {
   Future<Set<String>> lastAttendees(String roomId) async => last;
 
   @override
+  Future<String?> confirmation({
+    required String roomId,
+    required String key,
+  }) async => null;
+
+  @override
   Future<CycleProgress> cycleProgress(String? cycleId) async => progress;
 
   @override

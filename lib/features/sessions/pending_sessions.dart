@@ -1,0 +1,160 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/data_errors.dart';
+import '../../data/repository_providers.dart';
+import '../../data/sessions_repository.dart';
+import '../rooms/room_provider.dart';
+import 'pending_session_store.dart';
+import 'session_provider.dart';
+
+/// Where waiting evenings are kept. `main` overrides it with the device store
+/// opened before the first frame; without an override they last for the
+/// process only.
+final pendingSessionStoreProvider = Provider<PendingSessionStore>(
+  (ref) => MemoryPendingSessionStore(),
+);
+
+/// The waiting evenings of the signed-in member, by room (#50).
+final pendingSessionsProvider =
+    NotifierProvider<PendingSessions, Map<String, PendingSession>>(
+      PendingSessions.new,
+    );
+
+class PendingSessions extends Notifier<Map<String, PendingSession>> {
+  String? get _member => ref.read(sessionGateProvider).currentMemberId;
+
+  @override
+  Map<String, PendingSession> build() {
+    final member = ref.watch(sessionGateProvider).currentMemberId;
+    if (member == null) return const {};
+    return ref.read(pendingSessionStoreProvider).read(member);
+  }
+
+  /// Keeps [session] before it is sent. Returns false when the device could
+  /// not keep it: the evening is still sent, without promising to keep it.
+  Future<bool> keep(PendingSession session) async {
+    final member = _member;
+    if (member == null) return false;
+    try {
+      await ref.read(pendingSessionStoreProvider).write(member, session);
+    } on Object {
+      return false;
+    }
+    state = {...state, session.roomId: session};
+    return true;
+  }
+
+  /// Once the server has answered, whatever it said.
+  Future<void> forget(String roomId) async {
+    final member = _member;
+    if (member == null) return;
+    state = {...state}..remove(roomId);
+    try {
+      await ref.read(pendingSessionStoreProvider).remove(member, roomId);
+    } on Object {
+      // Left on the device: the next send gets the server's answer again.
+    }
+  }
+
+  /// Only after the person agreed to sign out.
+  Future<void> forgetAll() async {
+    final member = _member;
+    if (member == null) return;
+    state = const {};
+    await ref.read(pendingSessionStoreProvider).clear(member);
+  }
+}
+
+/// Where sending a waiting evening again stands, for its room's page.
+enum PendingSendState {
+  idle,
+  sending,
+
+  /// Tied could not be reached: the evening still waits, nothing is lost.
+  noNetwork,
+
+  /// The server has it, sent now or by the first attempt.
+  saved,
+
+  /// Someone confirmed meanwhile: the evening waits, to be reviewed.
+  roomMoved,
+
+  /// The server refused for good (archived, cycle closed, someone left).
+  refused,
+
+  /// The room is no longer open to this person; the server cannot say
+  /// whether the evening was saved.
+  unavailable,
+}
+
+final pendingSendProvider =
+    NotifierProvider.family<PendingSend, PendingSendState, String>(
+      PendingSend.new,
+    );
+
+class PendingSend extends Notifier<PendingSendState> {
+  PendingSend(this.roomId);
+
+  final String roomId;
+
+  /// The refusal behind [PendingSendState.refused].
+  SessionRefusal? refusal;
+
+  @override
+  PendingSendState build() => PendingSendState.idle;
+
+  /// Sends the waiting evening again, same key, same content (#46).
+  Future<void> send() async {
+    final pending = ref.read(pendingSessionsProvider)[roomId];
+    if (pending == null || state == PendingSendState.sending) return;
+    state = PendingSendState.sending;
+    final waiting = ref.read(pendingSessionsProvider.notifier);
+    try {
+      await ref
+          .read(sessionsRepositoryProvider)
+          .confirmSession(
+            roomId: pending.roomId,
+            workId: pending.workId,
+            cycleId: pending.cycleId,
+            resumeOrdinal: pending.resumeOrdinal,
+            episodeIds: pending.episodeIds,
+            attendeeMembershipIds: pending.attendeeMembershipIds,
+            key: pending.key,
+          );
+      await waiting.forget(roomId);
+      _answer(PendingSendState.saved);
+    } on SessionRefused catch (refused) {
+      switch (refused.refusal) {
+        // The same key with other content: the first attempt is saved.
+        case SessionRefusal.alreadySaved:
+          await waiting.forget(roomId);
+          _answer(PendingSendState.saved);
+        case SessionRefusal.progressChanged:
+          _answer(PendingSendState.roomMoved);
+        case SessionRefusal.archived ||
+            SessionRefusal.cycleClosed ||
+            SessionRefusal.attendeeLeft:
+          refusal = refused.refusal;
+          await waiting.forget(roomId);
+          _answer(PendingSendState.refused);
+      }
+    } on DataFailure catch (failure) {
+      _answer(switch (failure.kind) {
+        // Kept until the person leaves the page that says so.
+        FailureKind.notFound => PendingSendState.unavailable,
+        _ => PendingSendState.noNetwork,
+      });
+    }
+  }
+
+  void _answer(PendingSendState answer) {
+    if (!ref.mounted) return;
+    state = answer;
+    if (answer != PendingSendState.noNetwork) {
+      // Something was written or refused: the room reads its resume again.
+      ref.invalidate(titleInProgressProvider(roomId));
+      ref.read(readRoomAgainProvider)(roomId);
+      ref.read(readPlaylistAgainProvider)(roomId);
+    }
+  }
+}

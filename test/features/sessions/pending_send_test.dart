@@ -1,0 +1,148 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tied/data/data_errors.dart';
+import 'package:tied/data/repository_providers.dart';
+import 'package:tied/data/sessions_repository.dart';
+import 'package:tied/features/rooms/room_provider.dart';
+import 'package:tied/features/sessions/pending_session_store.dart';
+import 'package:tied/features/sessions/pending_sessions.dart';
+import 'package:tied/session/session_gate.dart';
+
+/// Answers each send with the next of [answers]: a [ConfirmedSession], or an
+/// error to throw.
+class _Server implements SessionsRepository {
+  final answers = <Object>[];
+  final keys = <String>[];
+
+  @override
+  Future<ConfirmedSession> confirmSession({
+    required String roomId,
+    required String workId,
+    required String? cycleId,
+    required int resumeOrdinal,
+    required Set<String> episodeIds,
+    required Set<String> attendeeMembershipIds,
+    required String key,
+  }) async {
+    keys.add(key);
+    final answer = answers.removeAt(0);
+    if (answer is ConfirmedSession) return answer;
+    throw answer;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final _saved = ConfirmedSession(
+  id: 's1',
+  cycleId: 'c1',
+  confirmedAt: DateTime.utc(2026, 12, 25),
+  episodeIds: const ['e6'],
+  attendeeNames: const ['Lina'],
+  resumeOrdinal: 7,
+  alreadyRecorded: true,
+);
+
+PendingSession _evening(String key) => PendingSession(
+  roomId: 'r1',
+  roomName: 'Les Corbeaux',
+  workId: 'w1',
+  cycleId: 'c1',
+  resumeOrdinal: 6,
+  episodeIds: const {'e6'},
+  episodeNumbers: const [6],
+  film: false,
+  attendeeMembershipIds: const {'m1'},
+  key: key,
+  createdAt: DateTime.utc(2026, 12, 25),
+);
+
+void main() {
+  late _Server server;
+  late MemoryPendingSessionStore store;
+  late ProviderContainer container;
+
+  setUp(() async {
+    server = _Server();
+    store = MemoryPendingSessionStore();
+    await store.write('me', _evening('k1'));
+    container = ProviderContainer(
+      overrides: [
+        sessionGateProvider.overrideWithValue(MemorySessionGate('me')),
+        sessionsRepositoryProvider.overrideWithValue(server),
+        pendingSessionStoreProvider.overrideWithValue(store),
+        // The room re-read after an answer is not under test here.
+        readRoomAgainProvider.overrideWithValue((_) {}),
+        readPlaylistAgainProvider.overrideWithValue((_) {}),
+      ],
+    );
+    addTearDown(container.dispose);
+  });
+
+  Future<PendingSendState> send() async {
+    await container.read(pendingSendProvider('r1').notifier).send();
+    return container.read(pendingSendProvider('r1'));
+  }
+
+  test('no network: the evening still waits; again: saved with the same '
+      'key, then gone from the device', () async {
+    server.answers
+      ..add(const DataFailure(FailureKind.offline))
+      ..add(_saved);
+    expect(await send(), PendingSendState.noNetwork);
+    expect(store.read('me'), contains('r1'));
+    expect(await send(), PendingSendState.saved);
+    expect(server.keys, ['k1', 'k1']);
+    expect(store.read('me'), isEmpty);
+    expect(container.read(pendingSessionsProvider), isEmpty);
+  });
+
+  test('an expired session erases nothing (QA condition 4)', () async {
+    server.answers.add(const DataFailure(FailureKind.authExpired));
+    await send();
+    expect(store.read('me'), contains('r1'));
+  });
+
+  test('the same key with other content: the first attempt is the one '
+      'saved', () async {
+    server.answers.add(const SessionRefused(SessionRefusal.alreadySaved));
+    expect(await send(), PendingSendState.saved);
+    expect(store.read('me'), isEmpty);
+  });
+
+  test(
+    'someone confirmed meanwhile: the evening waits, to be reviewed',
+    () async {
+      server.answers.add(const SessionRefused(SessionRefusal.progressChanged));
+      expect(await send(), PendingSendState.roomMoved);
+      expect(store.read('me'), contains('r1'));
+    },
+  );
+
+  test('refused for good: said, then the evening goes', () async {
+    server.answers.add(const SessionRefused(SessionRefusal.archived));
+    expect(await send(), PendingSendState.refused);
+    expect(
+      container.read(pendingSendProvider('r1').notifier).refusal,
+      SessionRefusal.archived,
+    );
+    expect(store.read('me'), isEmpty);
+  });
+
+  test(
+    'no longer in the room: kept until the page that says so is left',
+    () async {
+      server.answers.add(const DataFailure(FailureKind.notFound));
+      expect(await send(), PendingSendState.unavailable);
+      expect(store.read('me'), contains('r1'));
+    },
+  );
+
+  test('nothing waiting: nothing is sent', () async {
+    await store.remove('me', 'r1');
+    container.invalidate(pendingSessionsProvider);
+    expect(await send(), PendingSendState.idle);
+    expect(server.keys, isEmpty);
+  });
+}

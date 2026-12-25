@@ -489,6 +489,13 @@ class FixtureStore {
 
   bool hasSessionKey(String key) => _sessionsByKey.containsKey(key);
 
+  /// The id of the session of [roomId] recorded under [key], or null.
+  String? sessionIdByKey(String roomId, String key) =>
+      switch (_sessionsByKey[key]) {
+        final session? when session.roomId == roomId => session.id,
+        _ => null,
+      };
+
   /// The person behind an admission of [roomId], or null when it is not open.
   String? memberOf(String roomId, String membershipId) {
     for (final member in members(roomId)) {

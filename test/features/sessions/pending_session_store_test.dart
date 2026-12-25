@@ -13,6 +13,8 @@ PendingSession _evening({
   cycleId: null,
   resumeOrdinal: 6,
   episodeIds: episodes,
+  episodeNumbers: const [6, 7],
+  film: false,
   attendeeMembershipIds: const {'m1', 'm2'},
   key: key,
   createdAt: DateTime.utc(2026, 12, 25, 21),
@@ -37,6 +39,8 @@ void main() {
     expect(read.roomName, 'Les Corbeaux');
     expect(read.sameContent(_evening()), isTrue);
     expect(read.createdAt, DateTime.utc(2026, 12, 25, 21));
+    expect(read.episodeNumbers, [6, 7]);
+    expect(read.film, isFalse);
   });
 
   test('one per room: a second evening replaces the first', () async {

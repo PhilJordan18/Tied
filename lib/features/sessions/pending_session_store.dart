@@ -12,6 +12,8 @@ class PendingSession {
     required this.cycleId,
     required this.resumeOrdinal,
     required this.episodeIds,
+    required this.episodeNumbers,
+    required this.film,
     required this.attendeeMembershipIds,
     required this.key,
     required this.createdAt,
@@ -26,6 +28,13 @@ class PendingSession {
   final String? cycleId;
   final int resumeOrdinal;
   final Set<String> episodeIds;
+
+  /// What the card says: "Épisodes 6 à 9", or "Film" when [film].
+  final List<int> episodeNumbers;
+  final bool film;
+
+  /// Membership ids only: names are read from the room when shown, and never
+  /// kept on the device (QA, #50).
   final Set<String> attendeeMembershipIds;
 
   /// The confirmation key: sent again unchanged, the server records nothing
@@ -48,6 +57,8 @@ class PendingSession {
     'cycle_id': cycleId,
     'resume_ordinal': resumeOrdinal,
     'episode_ids': [...episodeIds],
+    'episode_numbers': episodeNumbers,
+    'film': film,
     'attendee_membership_ids': [...attendeeMembershipIds],
     'key': key,
     'created_at': createdAt.toUtc().toIso8601String(),
@@ -63,6 +74,8 @@ class PendingSession {
       'cycle_id': final String? cycleId,
       'resume_ordinal': final int resumeOrdinal,
       'episode_ids': final List<dynamic> episodes,
+      'episode_numbers': final List<dynamic> numbers,
+      'film': final bool film,
       'attendee_membership_ids': final List<dynamic> attendees,
       'key': final String key,
       'created_at': final String createdAt,
@@ -75,6 +88,8 @@ class PendingSession {
         cycleId: cycleId,
         resumeOrdinal: resumeOrdinal,
         episodeIds: {...episodes.whereType<String>()},
+        episodeNumbers: [...numbers.whereType<int>()],
+        film: film,
         attendeeMembershipIds: {...attendees.whereType<String>()},
         key: key,
         createdAt: DateTime.parse(createdAt),

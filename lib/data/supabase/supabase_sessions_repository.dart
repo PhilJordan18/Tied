@@ -113,6 +113,19 @@ class SupabaseSessionsRepository implements SessionsRepository {
   }, idempotent: true);
 
   @override
+  Future<String?> confirmation({required String roomId, required String key}) =>
+      withRetry(() async {
+        // Owned by Infrastructure (#50): one uuid, or null.
+        final id = await _client
+            .rpc<Object?>(
+              'get_confirmation',
+              params: {'p_room_id': checkedUuid(roomId), 'p_key': key},
+            )
+            .retry(enabled: false);
+        return id is String && id.isNotEmpty ? id : null;
+      }, idempotent: true);
+
+  @override
   Future<Set<String>> lastAttendees(String roomId) => withRetry(
     () async => {
       ...rowsOf(
