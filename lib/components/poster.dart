@@ -109,7 +109,6 @@ class PosterImage extends StatelessWidget {
             // Fills the 2:3 place; a poster of another shape is cropped,
             // never stretched.
             fit: BoxFit.cover,
-            gaplessPlayback: true,
             excludeFromSemantics: true,
             frameBuilder: (context, child, frame, synchronous) =>
                 synchronous || still

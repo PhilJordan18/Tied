@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tied/components/poster.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/app_routes.dart';
@@ -208,6 +209,34 @@ void main() {
     await tester.tap(find.text(fr.loadErrorRetry));
     await tester.pumpAndSettle();
     expect(find.text('SHOW'), findsWidgets);
+  });
+
+  testWidgets('the title page shows the poster of the work, and the tile '
+      'of a purged one (#204)', (tester) async {
+    for (final (path, wide) in [
+      ('/show.jpg', false),
+      (null, false),
+      ('/show.jpg', true),
+    ]) {
+      final works = _Works(
+        (_) async => Work(
+          id: 'w1',
+          kind: TitleKind.series,
+          titles: const WorkTitles(title: 'Show'),
+          posterPath: path,
+          segments: _series.segments,
+        ),
+      );
+      await open(
+        tester,
+        'w1',
+        works: works,
+        size: wide ? const Size(1280, 900) : const Size(390, 844),
+      );
+      final poster = tester.widget<Poster>(find.byType(Poster));
+      expect(poster.file, path, reason: wide ? 'wide' : 'phone');
+      expect(tester.getSize(find.byType(Poster)), const Size(100, 150));
+    }
   });
 
   testWidgets('unknown values are written as unknown, never left out', (

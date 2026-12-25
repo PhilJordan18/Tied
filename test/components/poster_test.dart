@@ -28,6 +28,78 @@ Widget _place(Widget child, {bool still = false, bool reduce = false}) =>
       ),
     );
 
+/// A 1 × 1 transparent PNG.
+final _pixel = Uint8List.fromList(const [
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0B,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0x60,
+  0x00,
+  0x02,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x7A,
+  0x5E,
+  0xAB,
+  0x3F,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
+]);
+
 const _tile = ColoredBox(color: Color(0xFF444444), child: Text('F'));
 
 void main() {
@@ -138,6 +210,29 @@ void main() {
       ),
       isFalse,
     );
+  });
+
+  testWidgets('a place reused for another title shows the tile, not the '
+      'last poster, until the new one answers', (tester) async {
+    final first = MemoryImage(_pixel);
+    Widget place(ImageProvider image) => _place(
+      SizedBox(
+        width: 38,
+        height: 57,
+        child: PosterImage(image: image, radius: 4, placeholder: _tile),
+      ),
+      still: true,
+    );
+    await tester.runAsync(() async {
+      await tester.pumpWidget(place(first));
+      await precacheImage(first, tester.element(find.byType(PosterImage)));
+    });
+    await tester.pump();
+    RawImage shown() => tester.widget<RawImage>(find.byType(RawImage));
+    expect(shown().image, isNotNull);
+    await tester.pumpWidget(place(_Never()));
+    expect(shown().image, isNull);
+    expect(find.text('F'), findsOneWidget);
   });
 
   testWidgets('a poster of another shape is cropped, never stretched', (
