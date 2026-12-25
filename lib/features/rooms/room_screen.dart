@@ -264,7 +264,10 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
                             onSignIn: signInAgain,
                           ),
                         if (line != null) ...[
-                          const SizedBox(height: TiedSpacing.sm),
+                          // It introduces the invitation, not the playlist.
+                          SizedBox(
+                            height: playlist ? TiedSpacing.xl : TiedSpacing.sm,
+                          ),
                           Text(
                             line,
                             style: theme.textTheme.bodyLarge?.copyWith(
@@ -273,7 +276,11 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
                           ),
                         ],
                         if (view.creator) ...[
-                          const SizedBox(height: TiedSpacing.xl),
+                          SizedBox(
+                            height: playlist && line != null
+                                ? TiedSpacing.md
+                                : TiedSpacing.xl,
+                          ),
                           buildLinkProblem(),
                           buildCreateLink(
                             labels.roomInvite,
