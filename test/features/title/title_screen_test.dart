@@ -14,6 +14,7 @@ import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/title_import_repository.dart';
 import 'package:tied/data/work_repository.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/title/title_screen.dart';
 
 import '../../app/support.dart';
 import '../../support/fonts.dart';
@@ -392,9 +393,14 @@ void main() {
     );
   });
 
-  // The tile is the only text that never scales.
+  // On the page, the tile is the only text that never scales.
   Iterable<Text> tiles(WidgetTester tester) => tester
-      .widgetList<Text>(find.byType(Text))
+      .widgetList<Text>(
+        find.descendant(
+          of: find.byType(TitleScreen),
+          matching: find.byType(Text),
+        ),
+      )
       .where((t) => t.textScaler == TextScaler.noScaling);
 
   testWidgets('a title without spaces keeps a readable size on the tile', (

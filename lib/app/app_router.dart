@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../components/member_avatars.dart' show initialOf;
 import '../session/name_gate.dart';
 import '../session/session_gate.dart';
 import 'adaptive_shell.dart';
@@ -51,6 +52,8 @@ GoRouter createAppRouter({
 }) {
   // For a page of a tab that takes the whole window.
   final root = GlobalKey<NavigatorState>();
+  // One for the life of the router: who is signed in, and their name.
+  final person = Listenable.merge([session, name]);
   Widget scoped(Widget page) => SystemBackScope(back: back, child: page);
   Widget notFound(BuildContext context) => NotFoundScreen(
     labels: AppLocalizations.of(context),
@@ -75,7 +78,7 @@ GoRouter createAppRouter({
     );
     return scoped(
       ListenableBuilder(
-        listenable: Listenable.merge([session, name]),
+        listenable: person,
         builder: (context, _) => PrivacyPage(
           wayOut: wayOut(),
           // Read again: a missing name may be known since, unsaid (#15).
@@ -93,7 +96,7 @@ GoRouter createAppRouter({
     navigatorKey: root,
     initialLocation: initialLocation,
     overridePlatformDefaultLocation: ignoreLaunchAddress,
-    refreshListenable: Listenable.merge([session, name]),
+    refreshListenable: person,
     redirect: (context, state) => appRedirect(
       state.uri,
       signedIn: session.currentMemberId != null,
@@ -143,19 +146,24 @@ GoRouter createAppRouter({
           return Title(
             title: labels.pageTitle(pageName(labels, state.uri.path)),
             color: Theme.of(context).colorScheme.surface,
-            child: AdaptiveShell(
-              labels: labels,
-              destinations: destinations,
-              current: current,
-              profileCurrent: index == profileBranchIndex,
-              // Choosing the current destination again returns to its root.
-              onDestination: (destination) => navigationShell.goBranch(
-                destination.index,
-                initialLocation: destination == current,
-              ),
-              onProfile: () => navigationShell.goBranch(
-                profileBranchIndex,
-                initialLocation: index == profileBranchIndex,
+            child: ListenableBuilder(
+              listenable: person,
+              builder: (context, child) => AdaptiveShell(
+                labels: labels,
+                destinations: destinations,
+                current: current,
+                profileCurrent: index == profileBranchIndex,
+                profileInitial: initialOf(name.name),
+                // Choosing the current destination again returns to its root.
+                onDestination: (destination) => navigationShell.goBranch(
+                  destination.index,
+                  initialLocation: destination == current,
+                ),
+                onProfile: () => navigationShell.goBranch(
+                  profileBranchIndex,
+                  initialLocation: index == profileBranchIndex,
+                ),
+                child: child!,
               ),
               child: navigationShell,
             ),
