@@ -80,12 +80,14 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     super.dispose();
   }
 
-  /// What can take focus in the page on screen, in reading order. Pages kept
-  /// alive by the other branches are off stage and left out.
+  /// What can take focus in the page on screen, in reading order. Left out:
+  /// the pages kept alive by the other branches, which are off stage, and
+  /// those under this one, which are hidden but not off stage (#10).
   List<FocusNode> _contentStops() {
     bool onStage(FocusNode node) {
       final context = node.context;
       if (context == null) return false;
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
       var visible = true;
       context.visitAncestorElements((element) {
         final widget = element.widget;

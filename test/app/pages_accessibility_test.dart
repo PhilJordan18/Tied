@@ -31,6 +31,8 @@ void main() {
       AppPaths.discover,
       AppPaths.title(Fx.haikyu),
       AppPaths.title(Fx.haikyuFilm),
+      AppPaths.watched(Fx.haikyu),
+      AppPaths.watched(Fx.haikyuFilm),
       AppPaths.profile,
       AppPaths.rename,
       AppPaths.appearance,

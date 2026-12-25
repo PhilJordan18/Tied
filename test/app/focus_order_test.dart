@@ -103,6 +103,49 @@ void main() {
         expect(navigation, isNot(contains(await _tab(tester))));
       });
 
+      testWidgets('Tab never stops on the page hidden under this one', (
+        tester,
+      ) async {
+        // Reached from the page before: opened by its address, a page does not
+        // show the fault.
+        for (final (from, control) in [
+          (room, _fr.historyTitle),
+          (AppPaths.title(Fx.haikyu), _fr.soloWatched),
+          (AppPaths.profile, _fr.shellAppearance),
+        ]) {
+          await tester.pumpWidget(const SizedBox());
+          await open(tester, from);
+          await _enter(tester, control);
+          final path = location(tester);
+          expect(path, isNot(from));
+          await _tab(tester);
+          final first = FocusManager.instance.primaryFocus!;
+          for (var i = 0; ; i++) {
+            expect(i, lessThan(80), reason: path);
+            await _tab(tester);
+            final at = FocusManager.instance.primaryFocus!;
+            expect(
+              ModalRoute.of(at.context!)?.isCurrent ?? true,
+              isTrue,
+              reason: '$path, stop ${i + 2}: ${at.rect}',
+            );
+            if (at == first) break;
+          }
+        }
+      });
+
+      testWidgets('after "Done" on what was watched alone, the next Tab '
+          'enters the title', (tester) async {
+        await open(tester, AppPaths.title(Fx.haikyu));
+        await _enter(tester, _fr.soloWatched);
+        expect(location(tester), startsWith(AppPaths.watched(Fx.haikyu)));
+        await _enter(tester, 'Confirmer');
+        await _enter(tester, _fr.sessionDone);
+        expect(location(tester), AppPaths.title(Fx.haikyu));
+        expect(navigation, isNot(contains(_focused(tester))));
+        expect(navigation, isNot(contains(await _tab(tester))));
+      });
+
       testWidgets('a destination keeps the focus', (tester) async {
         await open(tester, AppPaths.rooms);
         await _enter(tester, _fr.shellDiscover);

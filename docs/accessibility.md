@@ -12,6 +12,7 @@ A new screen starts from the shared components and the theme, adds its address t
 | **Names.** Everything that can be touched has a name, in French and in English. An icon alone has one too. A field is its own node: it does not cover the button under it. | the texts of [lib/l10n](../lib/l10n) | the same two |
 | **Visible focus.** With the keyboard, the control in use has the ring of the design. A tap shows none. | [tied_focus_ring.dart](../lib/theme/tied_focus_ring.dart) | [adaptive_shell_test.dart](../test/app/adaptive_shell_test.dart) |
 | **Order.** Tab follows the page: the profile button, the page, then the bar. A group of choices is one stop, and the arrows move in it. A page that is not on screen has no stop. | [adaptive_shell.dart](../lib/app/adaptive_shell.dart), [tied_choice_group.dart](../lib/theme/tied_choice_group.dart) | [tied_app_test.dart](../test/app/tied_app_test.dart) |
+| **After a change of page.** The next Tab enters the page, Shift+Tab goes to the profile button before it. A page that takes the focus by itself keeps it; a destination of the bar keeps it too. An open sheet holds the focus, then gives it back. | [adaptive_shell.dart](../lib/app/adaptive_shell.dart) | [focus_order_test.dart](../test/app/focus_order_test.dart) |
 | **Where the focus goes.** Never lost. After a deletion, it goes to the next line, then to the list; after more is loaded, to the first new line; after an error, where the person can correct or try again. A button that is disabled while it works cannot keep the focus: it goes back to the field before it, or the screen gives it back. | each screen | [room_playlist_test.dart](../test/features/rooms/room_playlist_test.dart), [room_history_test.dart](../test/features/history/room_history_test.dart), [sign_in_screen_test.dart](../test/features/auth/sign_in_screen_test.dart), [name_screen_test.dart](../test/features/name/name_screen_test.dart) |
 | **No drag needed.** What is reordered by dragging can also be moved with buttons and with the keyboard. | [room_order.dart](../lib/features/rooms/room_order.dart) | [room_order_test.dart](../test/features/rooms/room_order_test.dart) |
 | **Announcements.** Loading, an error, and the result of an action are read out once, without moving the focus. | [state_views.dart](../lib/components/state_views.dart), `ButtonStatus` in [big_form.dart](../lib/components/big_form.dart) | [components_test.dart](../test/components/components_test.dart) |
@@ -23,6 +24,7 @@ A new screen starts from the shared components and the theme, adds its address t
 ## Known gaps
 
 - **"Confirmer la séance"** does not follow this page everywhere: [#222](https://github.com/PhilJordan18/Tied/issues/222).
+- **Going back** does not find the control that opened the page: the next Tab starts at the top of the page. [#226](https://github.com/PhilJordan18/Tied/issues/226).
 - **Pull to refresh** on the rooms, a room and its past sessions has no button of its own.
 - **Search results** are dimmed under 4.5 to 1 while the next search runs. They come back with its answer.
 
