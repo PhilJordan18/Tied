@@ -123,7 +123,7 @@ demo_check() {
   docker exec -i "supabase_db_$project" psql -U postgres -X -q -v ON_ERROR_STOP=1 < supabase/demo/check.sql
 }
 # A tripwire, not a proof: the accounts are its only direct write.
-writes=$(grep -iE '^ *(insert|update|delete|merge|truncate|copy|alter|drop)\b' supabase/demo/seed.sql)
+writes=$(grep -iE '^ *(insert|update|delete|merge|truncate|copy|alter|drop)\b' supabase/demo/seed.sql || true)
 if [ "$writes" != "INSERT INTO auth.users (" ]; then
   echo "::error::supabase/demo/seed.sql writes to a table other than auth.users: project."
   exit 1

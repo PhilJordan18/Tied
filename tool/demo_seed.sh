@@ -5,8 +5,8 @@
 #   tool/demo_seed.sh tied-local    the regular local stack
 #
 # It adds, and never deletes: on a stack that already has the demo accounts it stops
-# and changes nothing. It only knows the database container of these two stacks on
-# this machine, so there is no way to point it at a hosted project.
+# and changes nothing. It only knows the database container of these two stacks in
+# the current Docker context, so there is no way to point it at a hosted project.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
