@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tied/data/fixtures/fixture_store.dart';
 import 'package:tied/config/data_source.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
@@ -182,14 +183,21 @@ void main() {
       );
 
       await playlists.start(room, film.id);
+      final watching = (await playlists.current(room))!;
+      final phil = container
+          .read(fixtureStoreProvider)
+          .members(room)
+          .firstWhere((member) => member.id == Fx.phil);
       await container
           .read(sessionsRepositoryProvider)
           .confirmSession(
             roomId: room,
-            titleId: Fx.pancreas,
-            episodes: {1},
-            attendeeIds: {Fx.phil},
-            idempotencyKey: 'film',
+            workId: Fx.pancreas,
+            cycleId: watching.cycleId,
+            resumeOrdinal: watching.resume!,
+            episodeIds: {fixtureEpisodeId(Fx.pancreas, 1)},
+            attendeeMembershipIds: {phil.membershipId},
+            key: 'film',
           );
       final over = (await playlists.current(room))!;
       expect((over.state, over.resume), (TitleState.finished, null));

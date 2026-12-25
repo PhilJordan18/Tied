@@ -79,6 +79,30 @@ class FixtureWorkRepository implements WorkRepository {
     return [for (var i = 0; i < found.episodeCount; i++) first + i];
   });
 
+  @override
+  Future<List<WorkEpisode>> episodes(String workId) => _store.answer(() {
+    final title = _store.title(workId);
+    if (title.kind == TitleKind.special) {
+      throw DataNotFoundError('work', workId);
+    }
+    if (title.seasons.isEmpty) {
+      return [
+        for (var i = 1; i <= title.episodeCount; i++)
+          WorkEpisode(id: fixtureEpisodeId(workId, i), ordinal: i),
+      ];
+    }
+    return [
+      for (final season in title.seasons)
+        for (var i = season.firstEpisode; i <= season.lastEpisode; i++)
+          WorkEpisode(
+            id: fixtureEpisodeId(workId, i),
+            ordinal: i,
+            seasonNumber: season.number,
+            number: i - season.firstEpisode + 1,
+          ),
+    ];
+  });
+
   Work _work(String workId) {
     final title = _store.title(workId);
     if (title.kind == TitleKind.special) {
@@ -433,19 +457,96 @@ class FixtureSessionsRepository implements SessionsRepository {
   });
 
   @override
-  Future<WatchSession> confirmSession({
+  Future<ConfirmedSession> confirmSession({
     required String roomId,
-    required String titleId,
-    required Set<int> episodes,
-    required Set<String> attendeeIds,
-    required String idempotencyKey,
-  }) => _store.answer(
-    () => _store.confirmSession(
+    required String workId,
+    required String? cycleId,
+    required int resumeOrdinal,
+    required Set<String> episodeIds,
+    required Set<String> attendeeMembershipIds,
+    required String key,
+  }) => _store.answer(() {
+    final room = _store.room(roomId);
+    final ordinals = {
+      for (final id in episodeIds)
+        if (id.split('#') case [final work, final n] when work == workId)
+          int.tryParse(n) ??
+              (throw const InvalidDataRequestError('Unknown episode.'))
+        else
+          throw const InvalidDataRequestError('Unknown episode.'),
+    };
+    final attendees = {
+      for (final id in attendeeMembershipIds)
+        _store.memberOf(roomId, id) ??
+            (throw const SessionRefused(SessionRefusal.attendeeLeft)),
+    };
+    int? resume() => rules.resumeEpisode(
+      sessions: _store.sessionsOf(roomId, workId),
+      episodeCount: _store.title(workId).episodeCount,
+    );
+    // A replay is recognised before anything else, as on the server.
+    final known = _store.sessionsOf(roomId, workId).isNotEmpty;
+    final now = resume();
+    final replay = _store.hasSessionKey(key);
+    if (!replay) {
+      if (room.archived) throw const SessionRefused(SessionRefusal.archived);
+      if ((known ? now ?? 0 : 1) != resumeOrdinal) {
+        throw const SessionRefused(SessionRefusal.progressChanged);
+      }
+    }
+    final (:session, replay: again) = _store.confirmSession(
       roomId: roomId,
-      titleId: titleId,
-      episodes: episodes,
-      attendeeIds: attendeeIds,
-      idempotencyKey: idempotencyKey,
-    ),
-  );
+      titleId: workId,
+      episodes: ordinals,
+      attendeeIds: attendees,
+      idempotencyKey: key,
+    );
+    return ConfirmedSession(
+      id: session.id,
+      cycleId: fixtureCycleId(roomId, workId),
+      confirmedAt: session.confirmedAt,
+      episodeIds: [
+        for (final n in session.episodes.toList()..sort())
+          fixtureEpisodeId(workId, n),
+      ],
+      attendeeNames: [for (final id in session.attendeeIds) _store.nameOf(id)]
+        ..sort(),
+      resumeOrdinal: resume(),
+      alreadyRecorded: again,
+    );
+  });
+
+  @override
+  Future<Set<String>> lastAttendees(String roomId) => _store.answer(() {
+    final mine = _store.sessions.where((s) => s.roomId == roomId);
+    if (mine.isEmpty) return const <String>{};
+    final last = mine.reduce(
+      (a, b) => b.confirmedAt.isBefore(a.confirmedAt) ? a : b,
+    );
+    return {
+      for (final member in _store.members(roomId))
+        if (last.attendeeIds.contains(member.id)) member.membershipId,
+    };
+  });
+
+  @override
+  Future<CycleProgress> cycleProgress(String? cycleId) => _store.answer(() {
+    if (cycleId == null) return const CycleProgress();
+    final [roomId, workId] = cycleId.substring('fx-cycle-'.length).split('|');
+    return CycleProgress(
+      roomSeen: {
+        for (final session in _store.sessionsOf(roomId, workId))
+          for (final n in session.episodes) fixtureEpisodeId(workId, n),
+      },
+      coveredBy: {
+        for (final member in _store.members(roomId))
+          member.membershipId: {
+            for (final n
+                in _store.roomViewing(member.id, roomId, workId)?.watched ??
+                    const <int>{})
+              fixtureEpisodeId(workId, n),
+          },
+      },
+    );
+  });
 }

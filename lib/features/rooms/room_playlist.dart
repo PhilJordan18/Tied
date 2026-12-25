@@ -6,6 +6,7 @@ import '../../components/big_form.dart';
 import '../../components/state_views.dart';
 import '../../data/data_errors.dart';
 import '../../data/playlist_repository.dart';
+import '../sessions/confirm_session_button.dart';
 import '../../data/repository_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/tied_focus_ring.dart';
@@ -586,6 +587,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
           if (current != null || next != null)
             RoomCurrent(
               current: current,
+              confirm: ConfirmSessionButton(roomId: widget.roomId),
               title: current == null ? '' : _title(current.workId),
               next: next == null ? null : _title(next.workId),
               focus: _current,
@@ -659,7 +661,11 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
           SizedBox(
             width: double.infinity,
             child: TiedFocusRing(
-              child: widget.proposeFirst && next == null
+              // One filled button: confirming a session comes first (#47).
+              child:
+                  widget.proposeFirst &&
+                      next == null &&
+                      current?.state != TitleState.toWatch
                   ? FilledButton(
                       key: proposeKey,
                       style: bigButtonStyle(theme),

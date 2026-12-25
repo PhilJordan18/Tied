@@ -198,4 +198,8 @@ class FakePlaylists implements PlaylistRepository, WorkRepository {
   @override
   Future<List<int?>> episodeNumbers(WorkSegment segment) =>
       throw const DataFailure(FailureKind.notFound);
+
+  @override
+  Future<List<WorkEpisode>> episodes(String workId) =>
+      throw const DataFailure(FailureKind.notFound);
 }

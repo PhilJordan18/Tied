@@ -12,7 +12,6 @@ void main() {
   final providers = <String, ProviderListenable<Object>>{
     'catalog': catalogRepositoryProvider,
     'library': libraryRepositoryProvider,
-    'sessions': sessionsRepositoryProvider,
   };
 
   test('fixtures: each provider gives the fixture class', () {

@@ -1,4 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../support/confirm_numbers.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/config/data_source.dart';
 import 'package:tied/data/data_errors.dart';
@@ -40,7 +43,7 @@ void main() {
   }
 
   Future<WatchSession> confirmSixToNine({String key = 'key-6-9'}) {
-    return sessions.confirmSession(
+    return sessions.confirmNumbers(
       roomId: room,
       titleId: title,
       episodes: {6, 7, 8, 9},
@@ -50,7 +53,7 @@ void main() {
   }
 
   Future<void> confirmTenWithEveryone() {
-    return sessions.confirmSession(
+    return sessions.confirmNumbers(
       roomId: room,
       titleId: title,
       episodes: {10},
@@ -230,14 +233,20 @@ void main() {
 
   group('refused writes change nothing', () {
     Future<void> expectRefused(Future<Object?> write) async {
-      await expectLater(write, throwsA(isA<InvalidDataRequestError>()));
+      // A rule says no, whichever: the server's own refusals included (#47).
+      await expectLater(
+        write,
+        throwsA(
+          isA<DataFailure>().having((f) => f.kind, 'kind', FailureKind.refused),
+        ),
+      );
       expect(await sessions.sessions(room), hasLength(1));
       expect((await roomViewing(Fx.phil)).watched, {1, 2, 3, 4, 5});
     }
 
     test('an attendee who is not a member of the room', () async {
       await expectRefused(
-        sessions.confirmSession(
+        sessions.confirmNumbers(
           roomId: Fx.nousDeux,
           titleId: title,
           episodes: {1},
@@ -250,7 +259,7 @@ void main() {
 
     test('no attendee, no episode, or an episode outside the title', () async {
       await expectRefused(
-        sessions.confirmSession(
+        sessions.confirmNumbers(
           roomId: room,
           titleId: title,
           episodes: {6},
@@ -259,7 +268,7 @@ void main() {
         ),
       );
       await expectRefused(
-        sessions.confirmSession(
+        sessions.confirmNumbers(
           roomId: room,
           titleId: title,
           episodes: {},
@@ -268,7 +277,7 @@ void main() {
         ),
       );
       await expectRefused(
-        sessions.confirmSession(
+        sessions.confirmNumbers(
           roomId: room,
           titleId: title,
           episodes: {85, 86},
@@ -296,7 +305,7 @@ void main() {
 
     test('an unknown room or title', () async {
       await expectLater(
-        sessions.confirmSession(
+        sessions.confirmNumbers(
           roomId: 'fx-room-none',
           titleId: title,
           episodes: {6},
@@ -314,7 +323,7 @@ void main() {
 
   test('a member who starts a title in a room session gets a new room '
       'viewing; a film the room finished has no resume point', () async {
-    await sessions.confirmSession(
+    await sessions.confirmNumbers(
       roomId: Fx.nousDeux,
       titleId: Fx.pancreas,
       episodes: {1},

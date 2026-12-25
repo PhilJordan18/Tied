@@ -12,6 +12,7 @@ import '../features/language/language_screen.dart';
 import '../features/name/rename_screen.dart';
 import '../features/rooms/new_room_screen.dart' show leaveNewRoom;
 import '../features/rooms/room_members_screen.dart';
+import '../features/sessions/confirm_session_screen.dart';
 import '../features/rooms/room_screen.dart';
 import '../data/repository_providers.dart';
 import '../features/rooms/rooms_list_screen.dart';
@@ -264,6 +265,26 @@ GoRouter createAppRouter({
                         ),
                         routes: [
                           GoRoute(
+                            path: AppPaths.sessionSegment,
+                            builder: (context, state) => checked(
+                              context,
+                              state,
+                              (roomId) =>
+                                  // With the playlist off, the page does not
+                                  // exist (#47, QA condition 5).
+                                  ProviderScope.containerOf(context)
+                                      .read(playlistShownProvider)
+                                  ? ConfirmSessionScreen(
+                                      key: ValueKey(roomId),
+                                      roomId: roomId,
+                                      onRooms: () => context.go(AppPaths.rooms),
+                                      onRoom: () =>
+                                          context.go(AppPaths.room(roomId)),
+                                    )
+                                  : notFound(context),
+                            ),
+                          ),
+                          GoRoute(
                             path: AppPaths.membersSegment,
                             builder: (context, state) => checked(
                               context,
@@ -373,6 +394,7 @@ String pageName(AppLocalizations labels, String path) =>
       AppLinkKind.rooms || AppLinkKind.room => labels.shellRooms,
       AppLinkKind.newRoom => labels.roomNewTitle,
       AppLinkKind.members => labels.membersTitle,
+      AppLinkKind.session => labels.sessionConfirm,
       AppLinkKind.request => labels.waitTitle,
       AppLinkKind.discover ||
       AppLinkKind.searchResult ||

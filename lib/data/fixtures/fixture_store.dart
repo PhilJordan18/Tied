@@ -10,6 +10,13 @@ import 'fixture_controls.dart';
 import 'fixture_data.dart';
 import 'progress_rules.dart' as rules;
 
+/// The id of an episode of the fixtures: its work and its ordinal.
+String fixtureEpisodeId(String workId, int ordinal) => '$workId#$ordinal';
+
+/// The id of the one cycle a fixture room has of a title.
+String fixtureCycleId(String roomId, String workId) =>
+    'fx-cycle-$roomId|$workId';
+
 /// The in-memory state shared by the five fixture repositories, so that a
 /// confirmed session is seen at once by the library and the catch-ups.
 ///
@@ -415,7 +422,10 @@ class FixtureStore {
     return null;
   }
 
-  WatchSession confirmSession({
+  /// The session recorded under [idempotencyKey], and whether it was there
+  /// already. The same key with another selection is refused, as on the
+  /// server (#46).
+  ({WatchSession session, bool replay}) confirmSession({
     required String roomId,
     required String titleId,
     required Set<int> episodes,
@@ -423,7 +433,21 @@ class FixtureStore {
     required String idempotencyKey,
   }) {
     final recorded = _sessionsByKey[idempotencyKey];
-    if (recorded != null) return recorded;
+    if (recorded != null) {
+      final same =
+          recorded.titleId == titleId &&
+          recorded.episodes.length == episodes.length &&
+          recorded.episodes.containsAll(episodes) &&
+          recorded.attendeeIds.length == attendeeIds.length &&
+          recorded.attendeeIds.containsAll(attendeeIds);
+      if (!same) {
+        throw SessionRefused(
+          SessionRefusal.alreadySaved,
+          savedSessionId: recorded.id,
+        );
+      }
+      return (session: recorded, replay: true);
+    }
     final members = memberIds(roomId);
     _checkEpisodes(titleId, episodes);
     if (attendeeIds.isEmpty) {
@@ -431,9 +455,7 @@ class FixtureStore {
     }
     final strangers = attendeeIds.where((id) => !members.contains(id));
     if (strangers.isNotEmpty) {
-      throw InvalidDataRequestError(
-        'Not members of the room: ${strangers.join(', ')}.',
-      );
+      throw const SessionRefused(SessionRefusal.attendeeLeft);
     }
     final session = WatchSession(
       id: 'fx-session-${sessions.length + 1}',
@@ -448,7 +470,17 @@ class FixtureStore {
       _addToRoomViewing(attendee, roomId, titleId, episodes, solo: false);
     }
     _sessionsByKey[idempotencyKey] = session;
-    return session;
+    return (session: session, replay: false);
+  }
+
+  bool hasSessionKey(String key) => _sessionsByKey.containsKey(key);
+
+  /// The person behind an admission of [roomId], or null when it is not open.
+  String? memberOf(String roomId, String membershipId) {
+    for (final member in members(roomId)) {
+      if (member.membershipId == membershipId) return member.id;
+    }
+    return null;
   }
 
   Viewing recordSoloViewing({

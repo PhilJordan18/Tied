@@ -1883,5 +1883,334 @@
   "sheetCancel": "Cancel",
   "@sheetCancel": {
     "description": "Button that closes a sheet without choosing."
+  },
+  "sessionConfirm": "Confirm session",
+  "@sessionConfirm": {
+    "description": "Title of the screen that records what the room watched (#47), and its main button."
+  },
+  "sessionHowFar": "How far did you get?",
+  "@sessionHowFar": {
+    "description": "Heading of the first step: which episodes were watched."
+  },
+  "sessionTapLast": "Tap the last episode watched",
+  "@sessionTapLast": {
+    "description": "Under the heading of the first step."
+  },
+  "sessionUpTo": "Up to",
+  "@sessionUpTo": {
+    "description": "Mode: the range runs from the room's resume point to the episode tapped."
+  },
+  "sessionSingle": "Single episode",
+  "@sessionSingle": {
+    "description": "Mode: one episode alone."
+  },
+  "sessionAdjust": "Adjust",
+  "@sessionAdjust": {
+    "description": "Opens the two steppers that set the range without the grid."
+  },
+  "sessionFrom": "From",
+  "@sessionFrom": {
+    "description": "Stepper of the first episode of the range."
+  },
+  "sessionTo": "To",
+  "@sessionTo": {
+    "description": "Stepper of the last episode of the range."
+  },
+  "sessionEarlier": "Earlier",
+  "@sessionEarlier": {
+    "description": "Button of a stepper that moves to the episode before."
+  },
+  "sessionLater": "Later",
+  "@sessionLater": {
+    "description": "Button of a stepper that moves to the episode after."
+  },
+  "sessionApplyRange": "Apply range",
+  "@sessionApplyRange": {
+    "description": "Closes the steppers."
+  },
+  "sessionContinue": "Continue",
+  "@sessionContinue": {
+    "description": "From the episodes to who was there."
+  },
+  "sessionBackToEpisodes": "Back to episodes",
+  "@sessionBackToEpisodes": {
+    "description": "Spoken label of the link from who was there back to the episodes."
+  },
+  "sessionSeparator": " · ",
+  "@sessionSeparator": {
+    "description": "Between the parts of one line of the confirmation screen: title, episodes, people."
+  },
+  "sessionEpisodesStep": "Episodes",
+  "@sessionEpisodesStep": {
+    "description": "Back link from who was there to the episodes."
+  },
+  "sessionWho": "Who was there?",
+  "@sessionWho": {
+    "description": "Heading of the second step."
+  },
+  "sessionYou": "you",
+  "@sessionYou": {
+    "description": "After the person's own name in the list."
+  },
+  "sessionAbsentCatchUp": "{count, plural, one{Not there: episode {episodes} to catch up} other{Not there: episodes {episodes} to catch up}}",
+  "@sessionAbsentCatchUp": {
+    "description": "Written in place when someone is unchecked; count is how many episodes, episodes their formatted list.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "episodes": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionAbsentNothing": "Not there: nothing to catch up",
+  "@sessionAbsentNothing": {
+    "description": "Written in place when someone unchecked had already seen these episodes."
+  },
+  "sessionPeopleCount": "{count, plural, one{{count} person} other{{count} people}}",
+  "@sessionPeopleCount": {
+    "description": "How many people were there.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionEpisodes": "{count, plural, one{Episode {episodes}} other{Episodes {episodes}}}",
+  "@sessionEpisodes": {
+    "description": "Heading of the summary; episodes is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "episodes": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionResumesAt": "the room will resume at episode {episode}",
+  "@sessionResumesAt": {
+    "description": "In the summary, before confirming.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionWillFinish": "the room will have finished the title",
+  "@sessionWillFinish": {
+    "description": "In the summary when this session reaches the last episode."
+  },
+  "sessionOfSeason": "{episodes} of season {season}",
+  "@sessionOfSeason": {
+    "description": "Episode numbers inside one season of a title that has several.",
+    "placeholders": {
+      "episodes": {
+        "type": "String"
+      },
+      "season": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionSpan": "{first} to {last}",
+  "@sessionSpan": {
+    "description": "A range whose ends are in two seasons.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionSeason": "Season {season}",
+  "@sessionSeason": {
+    "description": "Above the grid.",
+    "placeholders": {
+      "season": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionPreviousSeason": "Previous season",
+  "@sessionPreviousSeason": {
+    "description": "Shows the grid of the season before."
+  },
+  "sessionNextSeason": "Next season",
+  "@sessionNextSeason": {
+    "description": "Shows the grid of the season after."
+  },
+  "sessionJumpTo": "Episodes {first} to {last}",
+  "@sessionJumpTo": {
+    "description": "A button of the row that jumps in a long season.",
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionCell": "Episode {number}, {state}",
+  "@sessionCell": {
+    "description": "What a screen reader says for a cell of the grid.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionCellSelected": "selected",
+  "@sessionCellSelected": {
+    "description": "State of a cell."
+  },
+  "sessionCellRoomSeen": "seen by the room",
+  "@sessionCellRoomSeen": {
+    "description": "State of a cell."
+  },
+  "sessionCellNotMine": "seen by the room, not by you",
+  "@sessionCellNotMine": {
+    "description": "State of a cell."
+  },
+  "sessionCellNotSeen": "not seen",
+  "@sessionCellNotSeen": {
+    "description": "State of a cell."
+  },
+  "sessionNobody": "Check at least one person.",
+  "@sessionNobody": {
+    "description": "Under the button, which is disabled, when nobody is checked."
+  },
+  "sessionSaving": "Saving…",
+  "@sessionSaving": {
+    "description": "The button while the session is sent."
+  },
+  "sessionSaved": "Session saved",
+  "@sessionSaved": {
+    "description": "Once the server recorded it."
+  },
+  "sessionRoomResumes": "The room resumes at episode {episode}",
+  "@sessionRoomResumes": {
+    "description": "After saving.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionRoomFinished": "The room has finished this title",
+  "@sessionRoomFinished": {
+    "description": "After saving the last episode."
+  },
+  "sessionDone": "Done",
+  "@sessionDone": {
+    "description": "Goes back to the room."
+  },
+  "sessionNotSaved": "Not saved yet",
+  "@sessionNotSaved": {
+    "description": "The session did not reach Tied."
+  },
+  "sessionRetryOnce": "Trying again records one session only, even if the first attempt went through.",
+  "@sessionRetryOnce": {
+    "description": "Under Not saved yet."
+  },
+  "sessionRetry": "Try again",
+  "@sessionRetry": {
+    "description": "Sends the same session again."
+  },
+  "sessionChange": "Change selection",
+  "@sessionChange": {
+    "description": "Unlocks the selection after a failure."
+  },
+  "sessionAlreadyNoted": "Already recorded",
+  "@sessionAlreadyNoted": {
+    "description": "Someone else confirmed meanwhile."
+  },
+  "sessionAlreadyNotedBody": "Someone confirmed a session meanwhile. The room now resumes at episode {episode}.",
+  "@sessionAlreadyNotedBody": {
+    "description": "Under Already recorded.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionAlreadyNotedFinished": "Someone confirmed a session meanwhile. The room has finished this title.",
+  "@sessionAlreadyNotedFinished": {
+    "description": "Under Already recorded, when the title is finished."
+  },
+  "sessionAlreadySaved": "A session was already saved",
+  "@sessionAlreadySaved": {
+    "description": "The key had been recorded with an earlier selection."
+  },
+  "sessionAlreadySavedBody": "Your first selection was saved, not your change.",
+  "@sessionAlreadySavedBody": {
+    "description": "Under A session was already saved."
+  },
+  "sessionArchived": "This room is archived",
+  "@sessionArchived": {
+    "description": "No session can be added."
+  },
+  "sessionArchivedBody": "No session can be added to it.",
+  "@sessionArchivedBody": {
+    "description": "Under This room is archived."
+  },
+  "sessionCycleClosed": "This viewing is over",
+  "@sessionCycleClosed": {
+    "description": "The cycle was closed meanwhile."
+  },
+  "sessionCycleClosedBody": "The room's creator can start a new one.",
+  "@sessionCycleClosedBody": {
+    "description": "Under This viewing is over."
+  },
+  "sessionAttendeeLeft": "Someone left the room",
+  "@sessionAttendeeLeft": {
+    "description": "An attendee left meanwhile; nothing was saved."
+  },
+  "sessionAttendeeLeftBody": "Check who was there again.",
+  "@sessionAttendeeLeftBody": {
+    "description": "Under Someone left the room."
+  },
+  "sessionBackToRoom": "Back to the room",
+  "@sessionBackToRoom": {
+    "description": "Leaves the screen."
+  },
+  "sessionSkipTitle": "{count, plural, one{Episode {episodes} will count for nobody} other{Episodes {episodes} will count for nobody}}",
+  "@sessionSkipTitle": {
+    "description": "Asked before confirming a range that starts after the resume point; count is how many are skipped, episodes their formatted list.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "episodes": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionSkipBody": "The room will resume after this session as if nothing had been skipped.",
+  "@sessionSkipBody": {
+    "description": "Under the question about skipped episodes."
+  },
+  "sessionSkipConfirm": "Confirm anyway",
+  "@sessionSkipConfirm": {
+    "description": "Confirms with the skip."
+  },
+  "sessionSkipChange": "Change",
+  "@sessionSkipChange": {
+    "description": "Goes back to the selection."
+  },
+  "sessionNothingToConfirm": "No episode to confirm",
+  "@sessionNothingToConfirm": {
+    "description": "The room has no title in progress, or it is finished or up to date."
+  },
+  "sessionFilm": "Film",
+  "@sessionFilm": {
+    "description": "Under the title of a film."
   }
 }

@@ -45,6 +45,10 @@ class _Works implements WorkRepository {
   Future<List<int?>> episodeNumbers(WorkSegment segment) =>
       onNumbers?.call(segment) ??
       Future.value([for (var i = 1; i <= segment.episodeCount; i++) i]);
+
+  @override
+  Future<List<WorkEpisode>> episodes(String workId) =>
+      throw UnimplementedError('not read by the title page');
 }
 
 class _Imports implements TitleImportRepository {

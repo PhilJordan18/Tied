@@ -184,6 +184,50 @@ class SupabaseWorkRepository implements WorkRepository {
     return numbers;
   }, idempotent: true);
 
+  @override
+  Future<List<WorkEpisode>> episodes(String workId) => withRetry(() async {
+    final id = checkedUuid(workId);
+    final found = <WorkEpisode>[];
+    for (var from = 0; ; from += _page) {
+      final page = await _client
+          .from('episodes')
+          .select('id,ordinal,season_number,episode_number')
+          .eq('work_id', id)
+          .not('ordinal', 'is', null)
+          .order('ordinal', ascending: true)
+          .range(from, from + _page - 1)
+          .count(CountOption.exact)
+          .retry(enabled: false);
+      found.addAll(
+        rowsOf(
+          page.data,
+          (row) => switch (row) {
+            {
+              'id': final String episode,
+              'ordinal': final int ordinal,
+              'season_number': final int? season,
+              'episode_number': final int? number,
+            } =>
+              WorkEpisode(
+                id: episode,
+                ordinal: ordinal,
+                seasonNumber: season,
+                number: number,
+              ),
+            _ => null,
+          },
+        ),
+      );
+      // The API cuts a long answer without an error (#47, QA condition 2).
+      if (found.length >= page.count || page.data.isEmpty) {
+        if (found.length != page.count) {
+          throw const DataFailure(FailureKind.unexpected);
+        }
+        return found;
+      }
+    }
+  }, idempotent: true);
+
   /// How many episodes each segment of [workId] holds. A signed-in person
   /// may read named columns only, so an embedded `count` is refused: the
   /// segment of every episode is read in pages and checked against the

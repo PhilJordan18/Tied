@@ -1,3 +1,4 @@
+import 'data_errors.dart';
 import 'episode_ranges.dart';
 
 /// One confirmed viewing by the room, with its attendees.
@@ -56,14 +57,97 @@ abstract interface class SessionsRepository {
   /// entries are left out.
   Future<List<CatchUp>> catchUps(String memberId);
 
-  /// Confirms one session: the shared session and a viewing for each
-  /// attendee, as one action. Replaying it with the same [idempotencyKey]
-  /// returns the session already recorded and creates nothing.
-  Future<WatchSession> confirmSession({
+  /// Confirms one session of the title [workId] in progress (#46, #47): the
+  /// shared session and a viewing for each attendee, as one action.
+  ///
+  /// [cycleId] and [resumeOrdinal] are what the screen showed: the cycle as
+  /// read (null before the first session), and the resume point, which is the
+  /// first ordinal when nothing was watched and 0 when the title is finished.
+  /// Sending the same [key] again returns the session already recorded and
+  /// creates nothing. Throws [SessionRefused] when trying again is no help.
+  Future<ConfirmedSession> confirmSession({
     required String roomId,
-    required String titleId,
-    required Set<int> episodes,
-    required Set<String> attendeeIds,
-    required String idempotencyKey,
+    required String workId,
+    required String? cycleId,
+    required int resumeOrdinal,
+    required Set<String> episodeIds,
+    required Set<String> attendeeMembershipIds,
+    required String key,
   });
+
+  /// The admissions, open now, of the people of the room's latest session,
+  /// whatever its title. Empty before the first session, or when they all
+  /// left.
+  Future<Set<String>> lastAttendees(String roomId);
+
+  /// What the room and each person in it have seen of [cycleId]. Empty when
+  /// [cycleId] is null: nothing was watched yet.
+  Future<CycleProgress> cycleProgress(String? cycleId);
+}
+
+/// What a confirmation recorded, as the server answered it.
+class ConfirmedSession {
+  const ConfirmedSession({
+    required this.id,
+    required this.cycleId,
+    required this.confirmedAt,
+    required this.episodeIds,
+    required this.attendeeNames,
+    required this.resumeOrdinal,
+    required this.alreadyRecorded,
+  });
+
+  final String id;
+  final String cycleId;
+  final DateTime confirmedAt;
+  final List<String> episodeIds;
+
+  /// As stored with the session.
+  final List<String> attendeeNames;
+
+  /// Where the room resumes now; null when the title is finished.
+  final int? resumeOrdinal;
+
+  /// The same key had been recorded already: nothing new was written.
+  final bool alreadyRecorded;
+}
+
+/// What a room and the people in it have seen of one cycle.
+class CycleProgress {
+  const CycleProgress({this.roomSeen = const {}, this.coveredBy = const {}});
+
+  /// Episodes confirmed in a session of the cycle.
+  final Set<String> roomSeen;
+
+  /// Episodes each person in the room now has seen, by admission.
+  final Map<String, Set<String>> coveredBy;
+}
+
+/// Why a confirmation was not recorded, when trying again is no help.
+enum SessionRefusal {
+  /// Someone confirmed meanwhile: the room's resume point moved.
+  progressChanged,
+
+  /// This key was recorded already, with another selection: the first one is
+  /// what is saved.
+  alreadySaved,
+
+  /// The room is archived.
+  archived,
+
+  /// The viewing was closed meanwhile.
+  cycleClosed,
+
+  /// An attendee left the room meanwhile.
+  attendeeLeft,
+}
+
+class SessionRefused extends DataFailure {
+  const SessionRefused(this.refusal, {this.savedSessionId, Object? cause})
+    : super(FailureKind.refused, cause);
+
+  final SessionRefusal refusal;
+
+  /// For [SessionRefusal.alreadySaved], when the server says which.
+  final String? savedSessionId;
 }

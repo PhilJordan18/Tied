@@ -6,6 +6,7 @@ import '../../app/system_back.dart';
 import '../../components/big_form.dart' show ButtonStatus;
 import '../../components/member_avatars.dart';
 import '../../components/state_views.dart';
+import '../../data/playlist_repository.dart';
 import '../../data/join_requests_repository.dart';
 import '../../data/repository_providers.dart';
 import '../../l10n/app_localizations.dart';
@@ -293,7 +294,12 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
                           buildCreateLink(
                             labels.roomInvite,
                             secondary:
-                                playlist && (!alone || titles?.next != null),
+                                playlist &&
+                                (!alone ||
+                                    titles?.next != null ||
+                                    // Confirming a session comes first (#47).
+                                    titles?.current?.state ==
+                                        TitleState.toWatch),
                           ),
                         ],
                       ],

@@ -8,6 +8,7 @@ enum AppLinkKind {
   newRoom,
   room,
   members,
+  session,
   request,
   discover,
   searchResult,
@@ -51,6 +52,7 @@ AppLink? parseAppLink(Uri uri) {
       id,
     ),
     ['rooms', _, AppPaths.membersSegment] => withId(AppLinkKind.members),
+    ['rooms', _, AppPaths.sessionSegment] => withId(AppLinkKind.session),
     ['discover'] => page(AppLinkKind.discover),
     ['discover', AppPaths.searchResultSegment] => page(
       AppLinkKind.searchResult,
