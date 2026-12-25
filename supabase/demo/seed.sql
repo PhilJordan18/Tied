@@ -1,4 +1,5 @@
--- #74: demo people, rooms and history for a LOCAL stack. Run by tool/demo_seed.sh.
+-- #74: demo people, rooms and history for a LOCAL stack. Run by tool/demo_seed.sh;
+-- never paste it into a hosted project.
 -- Les Corbeaux is at step S1 of the acceptance scenario (#1).
 --
 -- The rows of auth.users are the only ones written here. Everything else goes through

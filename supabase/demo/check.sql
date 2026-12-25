@@ -15,6 +15,7 @@ $$;
 CREATE FUNCTION pg_temp.numbers(p_ids uuid[]) RETURNS text LANGUAGE sql AS $$
   SELECT COALESCE(string_agg(e.ordinal::text, ' ' ORDER BY e.ordinal), '-') FROM public.episodes e WHERE e.id = ANY (p_ids)
 $$;
+GRANT EXECUTE ON FUNCTION pg_temp.numbers(uuid[]) TO authenticated;
 
 -- Everything one person sees, one line per fact.
 CREATE FUNCTION pg_temp.seen(p_who text) RETURNS text LANGUAGE plpgsql AS $$
@@ -31,8 +32,12 @@ BEGIN
     UNION ALL
     SELECT '', 2, 'waits for: ' || q.room_name FROM public.my_join_requests() q
     UNION ALL
-    SELECT r.name, 3, r.name || ': ' || (SELECT string_agg(m.display_name || ' ' || m.role, ', ' ORDER BY m.display_name) FROM public.list_room_members(r.id) m)
+    SELECT r.name, 2, r.name || ': ' || (SELECT string_agg(m.display_name || ' ' || m.role, ', ' ORDER BY m.display_name) FROM public.list_room_members(r.id) m)
     FROM public.rooms r
+    UNION ALL
+    -- Only the creator may ask who waits.
+    SELECT r.name, 3, 'asks to join: ' || CASE WHEN m.role = 'creator' THEN (SELECT string_agg(q.display_name, ', ') FROM public.list_join_requests(r.id) q) END
+    FROM public.rooms r, public.list_room_members(r.id) m WHERE m.member_id = auth.uid()
     UNION ALL
     SELECT r.name, 4, format('in progress: %s, by %s, resumes at %s, %s', w.title, c.proposer_display_name, c.resume_ordinal, c.state)
     FROM public.rooms r, public.get_current_title(r.id) c JOIN public.works w ON w.id = c.work_id
@@ -50,7 +55,7 @@ BEGIN
     FROM public.rooms r, public.list_room_sessions(r.id, NULL) WITH ORDINALITY
       h(session_id, work_id, cycle_id, cycle_number, confirmed_at, episode_ordinals, attended, other_attendee_names, n)
       JOIN public.works w ON w.id = h.work_id
-  ) facts;
+  ) facts WHERE line IS NOT NULL;
   RESET ROLE;
   RETURN v_seen;
 END;
@@ -59,7 +64,7 @@ $$;
 DO $$
 DECLARE
   v_corbeaux CONSTANT text := '
-Les Corbeaux: Lina creator, Noah member, Phil member
+Les Corbeaux: Lina creator, Noah member, Phil member%s
 in progress: Haikyu!!, by Lina, resumes at 6, watching
 waiting: I Want to Eat Your Pancreas by Noah ready
 Lina: 1 2 3 4 5 / to catch up: -
@@ -74,12 +79,11 @@ Lina: 1 2 / to catch up: 3
 Phil: 1 2 3 / to catch up: -
 evening: 86 EIGHTY-SIX 3, with ';
   v_expected jsonb := jsonb_build_object(
-    'lina', 'name: Lina' || v_corbeaux || 'Noah Phil' || v_deux || 'Phil, not there
+    'lina', 'name: Lina' || format(v_corbeaux, E'\nasks to join: Sami') || 'Noah Phil' || v_deux || 'Phil, not there
 evening: 86 EIGHTY-SIX 1 2, with Phil, there',
-    'noah', 'name: Noah' || v_corbeaux || 'Lina Phil, there',
-    -- What Phil watched alone changes neither the resume point nor his gap.
+    'noah', 'name: Noah' || format(v_corbeaux, '') || 'Lina Phil, there',
     'phil', 'name: Phil
-alone: Haikyu!!, 85 episodes' || v_corbeaux || 'Lina Noah' || v_deux || 'nobody else, there
+alone: Haikyu!!, 85 episodes' || format(v_corbeaux, '') || 'Lina Noah' || v_deux || 'nobody else, there
 evening: 86 EIGHTY-SIX 1 2, with Lina, there',
     'sami', 'name: Sami
 waits for: Les Corbeaux',
@@ -99,6 +103,18 @@ BEGIN
     (SELECT count(*) FROM public.join_requests WHERE closed_at IS NULL)));
   IF v_text <> '5 accounts, 2 rooms, 4 titles, 3 sessions, 6 viewings, 1 open requests' THEN
     RAISE EXCEPTION 'demo data: found %', v_text;
+  END IF;
+
+  -- The whole series Phil watched alone hides nothing in the room: if Lina and Noah
+  -- watch 6-9 without him (S2 of #1), he has 6-9 to catch up. Undone with the rest.
+  PERFORM pg_temp.become('lina');
+  PERFORM public.confirm_watch_session(r.id, c.work_id, c.cycle_id, 'demo-check',
+    ARRAY(SELECT e.id FROM public.episodes e WHERE e.work_id = c.work_id AND e.ordinal BETWEEN 6 AND 9),
+    ARRAY(SELECT m.membership_id FROM public.list_room_members(r.id) m WHERE m.display_name <> 'Phil'), c.resume_ordinal)
+  FROM public.rooms r, public.get_current_title(r.id) c WHERE r.name = 'Les Corbeaux';
+  RESET ROLE;
+  IF pg_temp.seen('phil') NOT LIKE '%resumes at 10,%Phil: 1 2 3 4 5 / to catch up: 6 7 8 9%' THEN
+    RAISE EXCEPTION E'demo data: 6-9 watched without Phil, found\n%', pg_temp.seen('phil');
   END IF;
   RAISE NOTICE 'Demo data as described: %.', v_text;
 END;

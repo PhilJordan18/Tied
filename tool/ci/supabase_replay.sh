@@ -112,29 +112,35 @@ fi
 # between, a second run is refused, and the permission tests pass on a filled database.
 demo() {
   echo "+ demo data, $1"
-  if ! { tool/demo_seed.sh "$project" &&
-    docker exec -i "supabase_db_$project" psql -U postgres -X -q -v ON_ERROR_STOP=1 < supabase/demo/check.sql; } > "$log" 2>&1; then
+  if ! "${@:2}" > "$log" 2>&1; then
     python3 tool/ci/redact.py < "$log"
     echo "::error::supabase/demo/ failed: project."
     return 1
   fi
   python3 tool/ci/redact.py < "$log"
 }
-# The accounts are its only direct write; the rest goes through the app's functions.
-if [ "$(grep -icE '^ *(insert|update|delete|merge|truncate|copy|alter|drop)\b' supabase/demo/seed.sql)" != 1 ]; then
+demo_check() {
+  docker exec -i "supabase_db_$project" psql -U postgres -X -q -v ON_ERROR_STOP=1 < supabase/demo/check.sql
+}
+# A tripwire, not a proof: the accounts are its only direct write.
+writes=$(grep -iE '^ *(insert|update|delete|merge|truncate|copy|alter|drop)\b' supabase/demo/seed.sql)
+if [ "$writes" != "INSERT INTO auth.users (" ]; then
   echo "::error::supabase/demo/seed.sql writes to a table other than auth.users: project."
   exit 1
 fi
 run db reset
-demo "first run"
+demo "first run" tool/demo_seed.sh "$project"
+demo "check" demo_check
 if tool/demo_seed.sh "$project" > "$log" 2>&1 || ! grep -q 'already in this database' "$log"; then
   echo "::error::a second run of tool/demo_seed.sh was not refused: project."
   exit 1
 fi
+demo "check after the refused run" demo_check
 run test db "$work/supabase/tests/002_permissions.sql"
 grep -q 'Result: PASS' "$log" || { echo "::error::no permission test ran on the demo data."; exit 1; }
 run db reset
-demo "after a reset"
+demo "after a reset" tool/demo_seed.sh "$project"
+demo "check after a reset" demo_check
 
 run stop --project-id "$project" --no-backup
 echo "Stack $project stopped and removed."
