@@ -37,18 +37,39 @@ class RoomPlaylist extends ConsumerStatefulWidget {
   ConsumerState<RoomPlaylist> createState() => _RoomPlaylistState();
 }
 
-/// What the line under the list says, and what its button does.
-typedef _Note = ({String text, String? action, VoidCallback? onAction});
+/// What the line under the list says, and what its button does. [failed]: it
+/// already says that something went wrong.
+typedef _Note = ({
+  String text,
+  String? action,
+  VoidCallback? onAction,
+  bool failed,
+});
+
+/// Where the focus goes in a line: its button, or its text without one. Not one
+/// node for both: a node keeps what its last widget made of it.
+class _NoteFocus {
+  final text = FocusNode(debugLabel: 'playlist-note');
+  final button = FocusNode(debugLabel: 'playlist-note-action');
+
+  FocusNode of(_Note note) => note.action == null ? text : button;
+
+  void dispose() {
+    text.dispose();
+    button.dispose();
+  }
+}
 
 class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   final _heading = FocusNode(debugLabel: 'playlist');
-  final _noteFocus = FocusNode(debugLabel: 'playlist-note');
+  final _noteFocus = _NoteFocus();
+  final _errorFocus = _NoteFocus();
 
   /// The entry being taken out, or null.
   String? _leaving;
 
-  /// Proposing again, or reading the list again.
-  bool _working = false;
+  bool _puttingBack = false;
+  bool _reading = false;
   bool _busy = false;
   _Note? _note;
 
@@ -56,6 +77,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   void dispose() {
     _heading.dispose();
     _noteFocus.dispose();
+    _errorFocus.dispose();
     super.dispose();
   }
 
@@ -125,15 +147,16 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
       return (
         text: _labels.playlistWithdrawn(title),
         action: entry.mine ? _labels.playlistPutBack : null,
-        onAction: entry.mine ? () => _putBack(entry.workId, title) : null,
+        onAction: entry.mine ? () => _putBack(entry.workId) : null,
+        failed: false,
       );
     },
   );
 
-  Future<void> _putBack(String workId, String title) {
+  Future<void> _putBack(String workId) {
     String? taken;
     return _change(
-      start: () => _working = true,
+      start: () => _puttingBack = true,
       send: (playlists) async {
         try {
           await playlists.propose(widget.roomId, workId);
@@ -150,6 +173,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
             text: _labels.playlistAlreadyBy(name),
             action: null,
             onAction: null,
+            failed: false,
           );
         }
         if (error is PlaylistRefused) return _refused;
@@ -159,21 +183,28 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
           return _failed(
             _labels.playlistNotProposed,
             error,
-            () => _putBack(workId, title),
+            () => _putBack(workId),
           );
         }
-        SemanticsService.sendAnnouncement(
-          View.of(context),
-          title,
-          Directionality.of(context),
-        ).ignore();
+        final room = ref.read(roomProvider(widget.roomId)).value?.room.name;
+        if (room != null) {
+          SemanticsService.sendAnnouncement(
+            View.of(context),
+            _labels.playlistProposedIn(room),
+            Directionality.of(context),
+          ).ignore();
+        }
         return null;
       },
     );
   }
 
-  _Note get _refused =>
-      (text: _labels.playlistNotPossible, action: null, onAction: null);
+  _Note get _refused => (
+    text: _labels.playlistNotPossible,
+    action: null,
+    onAction: null,
+    failed: false,
+  );
 
   _Note _failed(String text, Object error, VoidCallback again) =>
       switch (failureAction(error)) {
@@ -181,13 +212,20 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
           text: text,
           action: _labels.loadErrorRetry,
           onAction: again,
+          failed: true,
         ),
         FailureAction.signIn => (
           text: text,
           action: _labels.errorSignInAgain,
           onAction: widget.onSignIn,
+          failed: true,
         ),
-        FailureAction.leave => (text: text, action: null, onAction: null),
+        FailureAction.leave => (
+          text: text,
+          action: null,
+          onAction: null,
+          failed: true,
+        ),
       };
 
   /// Sends one change at a time, then reads the list again, also after a
@@ -214,7 +252,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     _busy = false;
     setState(() {
       _leaving = null;
-      _working = false;
+      _puttingBack = false;
       _note = after(failure);
     });
     _focus();
@@ -231,21 +269,37 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   Future<void> _readAgain() async {
     if (_busy) return;
     _busy = true;
-    setState(() => _working = true);
+    setState(() => _reading = true);
     ref.invalidate(playlistProvider(widget.roomId));
     await _settled();
     if (!mounted) return;
     _busy = false;
-    setState(() => _working = false);
+    setState(() => _reading = false);
     _focus();
   }
 
   /// The button that was pressed is gone, or could not keep the focus.
   void _focus() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted || !onTop(context)) return;
-    final failed = ref.read(playlistProvider(widget.roomId)).hasError;
-    (_note != null || failed ? _noteFocus : _heading).requestFocus();
+    final node = switch ((_note, _loadError)) {
+      (final note?, _) => _noteFocus.of(note),
+      (_, final error?) => _errorFocus.of(error),
+      _ => _heading,
+    };
+    node.requestFocus();
+    // Under a long list, what happened may be off screen.
+    if (node.context case final line?) {
+      Scrollable.ensureVisible(line, alignment: 0.5).ignore();
+    }
   });
+
+  /// Said too when a change went through but the list on screen is the old one.
+  _Note? get _loadError {
+    final error = ref.read(playlistProvider(widget.roomId)).error;
+    return error == null || (_note?.failed ?? false)
+        ? null
+        : _failed(_labels.playlistLoadError, error, _readAgain);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -261,11 +315,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     });
     final state = ref.watch(list);
     final entries = state.value?.entries;
-    final note =
-        _note ??
-        (state.hasError
-            ? _failed(labels.playlistLoadError, state.error!, _readAgain)
-            : null);
+    final idle = _leaving == null && !_puttingBack && !_reading;
     final propose = Text(labels.playlistPropose);
     const proposeKey = ValueKey('playlist-propose');
     return Padding(
@@ -303,15 +353,19 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                   _row(theme, index + 1, entry),
               ],
             ),
-          if (note != null)
+          if (_note case final note?)
             _NoteCard(
               note: note,
               focus: _noteFocus,
-              working: !_working
-                  ? null
-                  : _note == null
-                  ? labels.loadingLabel
-                  : labels.playlistSending,
+              enabled: idle,
+              working: _puttingBack ? labels.playlistSending : null,
+            ),
+          if (_loadError case final error?)
+            _NoteCard(
+              note: error,
+              focus: _errorFocus,
+              enabled: idle,
+              working: _reading ? labels.loadingLabel : null,
             ),
           SizedBox(
             width: double.infinity,
@@ -402,7 +456,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                       width: 48,
                       height: 48,
                     ),
-                    onPressed: _leaving == null && !_working
+                    onPressed: _leaving == null && !_puttingBack
                         ? () => _options(entry)
                         : null,
                     icon: Icon(
@@ -424,11 +478,13 @@ class _NoteCard extends StatelessWidget {
   const _NoteCard({
     required this.note,
     required this.focus,
+    required this.enabled,
     required this.working,
   });
 
   final _Note note;
-  final FocusNode focus;
+  final _NoteFocus focus;
+  final bool enabled;
 
   /// What the button says while it works, or null.
   final String? working;
@@ -465,7 +521,7 @@ class _NoteCard extends StatelessWidget {
           note.action == null
               ? TiedFocusRing(
                   child: Focus(
-                    focusNode: focus,
+                    focusNode: focus.text,
                     skipTraversal: true,
                     child: text,
                   ),
@@ -475,12 +531,19 @@ class _NoteCard extends StatelessWidget {
             TiedFocusRing(
               child: TextButton(
                 key: const ValueKey('playlist-note-action'),
-                focusNode: focus,
+                focusNode: focus.button,
                 style: TextButton.styleFrom(
                   backgroundColor: palette.onSurface,
                   foregroundColor: palette.background,
+                  // The words are the news, unless another title is leaving.
+                  disabledBackgroundColor: working == null
+                      ? palette.background
+                      : palette.onSurface,
+                  disabledForegroundColor: working == null
+                      ? palette.onSurfaceMuted
+                      : palette.background,
                 ),
-                onPressed: working == null ? note.onAction : null,
+                onPressed: enabled ? note.onAction : null,
                 child: working == null ? Text(action) : ButtonStatus(working!),
               ),
             ),

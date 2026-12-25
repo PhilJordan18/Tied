@@ -68,6 +68,9 @@ Future<void> _press(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+bool _focused(WidgetTester tester, String text) =>
+    Focus.of(tester.element(find.text(text))).hasPrimaryFocus;
+
 /// Mine is "a"; Lina's is "b".
 FakePlaylists _two({bool creator = false}) => FakePlaylists()
   ..add('r1', 'a', by: 'Phil', mine: true)
@@ -291,6 +294,94 @@ void main() {
       Focus.of(tester.element(find.text(fr.playlistPutBack))).hasFocus,
       isTrue,
     );
+  });
+
+  testWidgets('the focus goes to a line without a button, and the next button '
+      'stays in the Tab order', (tester) async {
+    final playlists = _two(creator: true);
+    await _open(tester, playlists, role: MemberRole.creator);
+    await _press(tester, _options('a'));
+    await _press(tester, _withdraw);
+    playlists.add('r1', 'a', canWithdraw: true);
+    await _press(tester, _putBack);
+    expect(_focused(tester, fr.playlistAlreadyBy('Lina')), isTrue);
+    await _press(tester, _options('b'));
+    await _press(tester, _withdraw);
+    expect(_focused(tester, fr.playlistWithdrawn('Film b')), isTrue);
+    await _press(tester, _options('a'));
+    playlists.failures['withdraw'] = _offline;
+    await _press(tester, _withdraw);
+    final again = Focus.of(tester.element(find.text(fr.loadErrorRetry)));
+    expect(again.hasFocus, isTrue);
+    expect(again.skipTraversal, isFalse);
+  });
+
+  testWidgets('what the button says while it sends can be read', (
+    tester,
+  ) async {
+    final playlists = _two();
+    await _open(tester, playlists);
+    await _press(tester, _options('a'));
+    await _press(tester, _withdraw);
+    playlists.holds['propose'] = Completer();
+    await tester.tap(_putBack);
+    // The colours change over a moment.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final text = tester.renderObject<RenderParagraph>(
+      find.text(fr.playlistSending),
+    );
+    final button = tester.widget<Material>(
+      find.descendant(of: _putBack, matching: find.byType(Material)),
+    );
+    expect(text.text.style!.color, isNot(button.color));
+    expect(text.text.style!.color!.a, 1);
+    playlists.holds['propose']!.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+    'withdrawn, but the list could not be read again: both are said',
+    (tester) async {
+      final playlists = _two();
+      await _open(tester, playlists);
+      await _press(tester, _options('a'));
+      playlists.failures['playlist'] = _offline;
+      await _press(tester, _withdraw);
+      expect(find.text(fr.playlistWithdrawn('Film a')), findsOneWidget);
+      expect(find.text(fr.playlistLoadError), findsOneWidget);
+      playlists.failures.clear();
+      await _press(tester, find.text(fr.loadErrorRetry));
+      expect(find.text('Film a'), findsNothing);
+      expect(find.text(fr.playlistLoadError), findsNothing);
+    },
+  );
+
+  testWidgets('the first of ten: what happened comes on screen', (
+    tester,
+  ) async {
+    final playlists = _two();
+    for (var i = 0; i < 8; i++) {
+      playlists.add('r1', '$i');
+    }
+    await _open(tester, playlists, size: const Size(390, 600));
+    await _press(tester, _options('a'));
+    await _press(tester, _withdraw);
+    expect(tester.getRect(_putBack).bottom, lessThan(600));
+  });
+
+  testWidgets('while another title leaves, the line waits', (tester) async {
+    final playlists = _two(creator: true)..add('r1', 'c', mine: true);
+    await _open(tester, playlists, role: MemberRole.creator);
+    await _press(tester, _options('a'));
+    await _press(tester, _withdraw);
+    playlists.holds['withdraw'] = Completer();
+    await _press(tester, _options('c'));
+    await tester.tap(_withdraw);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.widget<ButtonStyleButton>(_putBack).enabled, isFalse);
+    playlists.holds['withdraw']!.complete();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('beside the knot, the ribbons stop at the edge of their pane', (

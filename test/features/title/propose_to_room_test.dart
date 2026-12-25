@@ -175,6 +175,21 @@ void main() {
     expect(find.text(fr.playlistProposedIn('Nous deux')), findsOneWidget);
   });
 
+  testWidgets('the connection drops: not proposed, and the rooms stay', (
+    tester,
+  ) async {
+    final playlists = FakePlaylists();
+    await _open(tester, _twoRooms(), playlists);
+    await _press(tester, _button);
+    playlists.failures
+      ..['propose'] = _offline
+      ..['proposedIn'] = _offline;
+    await _press(tester, _room('r2'));
+    expect(find.text(fr.playlistNotProposed), findsOneWidget);
+    expect(find.text(fr.playlistRoomsError), findsNothing);
+    expect(_room('r2'), findsOneWidget);
+  });
+
   testWidgets('one request at a time; closing meanwhile says nothing', (
     tester,
   ) async {
@@ -237,6 +252,10 @@ void main() {
     playlists.failures.clear();
     await _press(tester, find.text(fr.loadErrorRetry));
     expect(_room('r1'), findsOneWidget);
+    expect(
+      Focus.of(tester.element(find.text(fr.sheetCancel))).hasPrimaryFocus,
+      isTrue,
+    );
   });
 
   testWidgets('switched off, there is no button', (tester) async {

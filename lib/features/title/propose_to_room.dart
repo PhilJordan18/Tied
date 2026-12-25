@@ -198,7 +198,10 @@ class _RoomPickerState extends ConsumerState<_RoomPicker> {
     }
     // The room that was pressed could not keep the focus.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) (_again.context == null ? _close : _again).requestFocus();
+      if (!mounted) return;
+      final node = _again.context == null ? _close : _again;
+      node.requestFocus();
+      Scrollable.ensureVisible(node.context!).ignore();
     });
   }
 
@@ -214,7 +217,8 @@ class _RoomPickerState extends ConsumerState<_RoomPicker> {
     return ChoiceSheet(
       title: none ? labels.playlistNoRoom : labels.playlistWhichRoom,
       children: [
-        if (loadError != null)
+        // After a failed proposal the rooms already read stay.
+        if (loadError != null && choices == null)
           StateCard(
             title: labels.playlistRoomsError,
             message: failureText(labels, loadError),
@@ -223,7 +227,11 @@ class _RoomPickerState extends ConsumerState<_RoomPicker> {
                 : labels.loadErrorRetry,
             onAction: failureAction(loadError) == FailureAction.signIn
                 ? () => _leaveFor(widget.onSignIn)
-                : () => ref.invalidate(provider),
+                : () {
+                    // This button goes away.
+                    _close.requestFocus();
+                    ref.invalidate(provider);
+                  },
           )
         else if (choices == null)
           const LoadingSkeleton.rows(count: 2)
