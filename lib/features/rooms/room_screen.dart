@@ -170,8 +170,12 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
       child: RefreshIndicator(
         onRefresh: _refresh,
         child: ScrollConfiguration(
-          behavior: ScrollConfiguration.of(context)
-              .copyWith(physics: const AlwaysScrollableScrollPhysics()),
+          behavior: ScrollConfiguration.of(context).copyWith(
+            // Without a parent, nothing brings the page back after a pull.
+            physics: AlwaysScrollableScrollPhysics(
+              parent: ScrollConfiguration.of(context).getScrollPhysics(context),
+            ),
+          ),
           child: SignInLayout(
             knot: _motion,
             back: link == null

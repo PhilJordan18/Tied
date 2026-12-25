@@ -354,6 +354,29 @@ void main() {
     expect(find.text('1 demande'), findsOneWidget);
   });
 
+  for (final (name, height) in [('short', 1400.0), ('long', 480.0)]) {
+    testWidgets(
+      'a $name page pulled down reads the room again and comes back',
+      (tester) async {
+        final server = _server();
+        await _open(tester, server, size: Size(390, height));
+        final page = Scrollable.of(
+          tester.element(find.byKey(const ValueKey('room-members'))),
+        ).position;
+        expect(page.maxScrollExtent, height == 480 ? isPositive : 0);
+        server.calls.clear();
+        await tester.fling(find.byType(TiedKnot), const Offset(0, 400), 1000);
+        await tester.pumpAndSettle();
+        expect(server.calls, contains('room'));
+        expect(page.pixels, 0);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+      }),
+    );
+  }
+
   testWidgets('by keyboard: the focus stays with the requests', (tester) async {
     final server = _server();
     await _open(tester, server);
