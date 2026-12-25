@@ -4,7 +4,7 @@ import '../playlist_repository.dart';
 import '../retry.dart';
 import 'rows.dart';
 
-/// The playlist of a room on Supabase (#38).
+/// The playlist of a room on Supabase (#38, #40).
 class SupabasePlaylistRepository implements PlaylistRepository {
   const SupabasePlaylistRepository(this._client);
 
@@ -26,6 +26,8 @@ class SupabasePlaylistRepository implements PlaylistRepository {
           'proposer_display_name': final String name,
           'proposed_by_me': final bool mine,
           'can_withdraw': final bool canWithdraw,
+          'can_stop': final bool canStop,
+          'state': final String state,
         } =>
           PlaylistEntry(
             id: id,
@@ -33,6 +35,8 @@ class SupabasePlaylistRepository implements PlaylistRepository {
             proposerName: name,
             mine: mine,
             canWithdraw: canWithdraw,
+            canStop: canStop,
+            state: _state(state),
           ),
         _ => null,
       },
@@ -73,6 +77,74 @@ class SupabasePlaylistRepository implements PlaylistRepository {
   );
 
   @override
+  Future<CurrentTitle?> current(String roomId) =>
+      withRetry<CurrentTitle?>(() async {
+        final rows = await _client
+            .rpc<List<dynamic>>(
+              'get_current_title',
+              params: {'p_room_id': checkedUuid(roomId)},
+            )
+            .retry(enabled: false);
+        if (rows.isEmpty) return null;
+        return rowOf<CurrentTitle>(
+          rows,
+          (row) => switch (row) {
+            {
+              'entry_id': final String id,
+              'work_id': final String workId,
+              'resume_ordinal': final int? resume,
+              'state': final String state,
+            } =>
+              CurrentTitle(
+                id: id,
+                workId: workId,
+                state: _state(state),
+                resume: resume,
+              ),
+            _ => null,
+          },
+        );
+      }, idempotent: true);
+
+  @override
+  Future<void> start(String roomId, String entryId) => _change(
+    () => _client
+        .rpc<List<dynamic>>(
+          'start_title',
+          params: {
+            'p_room_id': checkedUuid(roomId),
+            'p_entry_id': checkedUuid(entryId),
+          },
+        )
+        .retry(enabled: false),
+  );
+
+  @override
+  Future<bool> stop(
+    String roomId,
+    String entryId, {
+    required bool inProgress,
+  }) => _change(
+    () => _client
+        .rpc<bool>(
+          'stop_title',
+          params: {
+            'p_room_id': checkedUuid(roomId),
+            'p_entry_id': checkedUuid(entryId),
+            'p_in_progress': inProgress,
+          },
+        )
+        .retry(enabled: false),
+  );
+
+  static TitleState _state(String state) => switch (state) {
+    'ready' || 'watching' => TitleState.toWatch,
+    'up_to_date' => TitleState.upToDate,
+    'finished' => TitleState.finished,
+    _ => TitleState.unknown,
+  };
+
+  @override
   Future<Map<String, String>> proposedIn(String workId) => withRetry(
     () async => {
       for (final (room, name) in rowsOf(
@@ -95,19 +167,24 @@ class SupabasePlaylistRepository implements PlaylistRepository {
     idempotent: true,
   );
 
-  /// Both changes can be sent twice.
+  /// Every change can be sent twice.
   /// shortcut: a retry that lands after the title was taken out puts it back,
   /// until `propose_title` takes a request key.
-  Future<void> _change(Future<Object?> Function() send) => withRetry(() async {
+  Future<T> _change<T>(Future<T> Function() send) => withRetry(() async {
     try {
-      await send();
+      return await send();
     } on PostgrestException catch (error) {
       final refusal = switch (error.message) {
         'title_already_proposed' => PlaylistRefusal.alreadyProposed,
         'display_name_required' => PlaylistRefusal.displayNameRequired,
         'proposal_not_yours' ||
         'title_already_started' => PlaylistRefusal.notWithdrawable,
-        'room_archived' || 'work_unavailable' => PlaylistRefusal.unavailable,
+        'room_archived' ||
+        'work_unavailable' ||
+        'proposal_unavailable' ||
+        'title_in_progress' ||
+        'title_already_finished' ||
+        'title_not_started' => PlaylistRefusal.unavailable,
         _ => null,
       };
       if (refusal == null) rethrow;

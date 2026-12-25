@@ -1,5 +1,37 @@
 import 'data_errors.dart';
 
+/// Where a room is with a title (#40).
+enum TitleState {
+  /// There is an episode to watch, or none is known yet.
+  toWatch,
+
+  /// Everything out was watched, and more may come.
+  upToDate,
+  finished,
+
+  /// Not one the app knows: the title is never offered as ready to start.
+  unknown,
+}
+
+/// The title a room is watching (#40).
+class CurrentTitle {
+  const CurrentTitle({
+    required this.id,
+    required this.workId,
+    required this.state,
+    required this.resume,
+  });
+
+  /// The entry it had in the playlist.
+  final String id;
+  final String workId;
+  final TitleState state;
+
+  /// The next episode, or null when there is none. 1 also when the room has
+  /// watched nothing yet.
+  final int? resume;
+}
+
 /// One proposed title in a room's ordered playlist (#38).
 class PlaylistEntry {
   const PlaylistEntry({
@@ -8,6 +40,8 @@ class PlaylistEntry {
     required this.proposerName,
     required this.mine,
     required this.canWithdraw,
+    required this.canStop,
+    required this.state,
   });
 
   final String id;
@@ -22,9 +56,13 @@ class PlaylistEntry {
   /// From the server. It decides whether the action is shown, never whether it
   /// is allowed.
   final bool canWithdraw;
+
+  /// The same, for a title the room has already started.
+  final bool canStop;
+  final TitleState state;
 }
 
-/// Why a title was not proposed or taken out, when trying again is no help.
+/// Why a change was not made, when trying again is no help.
 enum PlaylistRefusal {
   /// Someone else proposed it first.
   alreadyProposed,
@@ -35,7 +73,8 @@ enum PlaylistRefusal {
   /// Not theirs, or the room has started it.
   notWithdrawable,
 
-  /// The room is archived, or the work is gone.
+  /// The room is archived, the work is gone, or the playlist is not what the
+  /// page showed any more.
   unavailable,
 }
 
@@ -57,6 +96,18 @@ abstract interface class PlaylistRepository {
   /// Takes an entry out. Done too when it had already left. Throws
   /// [PlaylistRefused].
   Future<void> withdraw(String roomId, String entryId);
+
+  /// What the room is watching, or null.
+  Future<CurrentTitle?> current(String roomId);
+
+  /// Starts a title that waits. Sent again, it changes nothing. Throws
+  /// [PlaylistRefused].
+  Future<void> start(String roomId, String entryId);
+
+  /// Stops a title. [inProgress] is what the page showed. False when that was
+  /// no longer so, and then nothing changes: it does not say that the title has
+  /// left. Throws [PlaylistRefused].
+  Future<bool> stop(String roomId, String entryId, {required bool inProgress});
 
   /// The rooms of the person where [workId] is proposed or in progress, each
   /// with the name of who proposed it.

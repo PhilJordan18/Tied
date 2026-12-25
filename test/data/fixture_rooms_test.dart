@@ -152,4 +152,51 @@ void main() {
     final titles = await works.titles({Fx.eightySix, 'fx-title-none'});
     expect(titles.keys, [Fx.eightySix]);
   });
+
+  test(
+    'one title in progress per room: started, finished or stopped',
+    () async {
+      final container = containerOn(DataSource.fixtures);
+      final playlists = container.read(playlistRepositoryProvider);
+      const room = Fx.lesCorbeaux;
+      final refused = throwsA(isA<PlaylistRefused>());
+      Future<List<String>> waiting() async => [
+        for (final entry in await playlists.playlist(room)) entry.workId,
+      ];
+      expect(await playlists.current(room), isNull);
+      final [haikyu, film] = await playlists.playlist(room);
+
+      await playlists.start(room, film.id);
+      await playlists.start(room, film.id);
+      expect((await playlists.current(room))!.workId, Fx.pancreas);
+      expect(await waiting(), [Fx.haikyu]);
+      await expectLater(playlists.start(room, haikyu.id), refused);
+
+      expect(await playlists.stop(room, film.id, inProgress: false), isFalse);
+      expect(await playlists.stop(room, film.id, inProgress: true), isTrue);
+      expect(await playlists.stop(room, film.id, inProgress: true), isFalse);
+      expect(await waiting(), [Fx.pancreas, Fx.haikyu], reason: 'not watched');
+      await expectLater(
+        playlists.stop(room, film.id, inProgress: false),
+        refused,
+      );
+
+      await playlists.start(room, film.id);
+      await container
+          .read(sessionsRepositoryProvider)
+          .confirmSession(
+            roomId: room,
+            titleId: Fx.pancreas,
+            episodes: {1},
+            attendeeIds: {Fx.phil},
+            idempotencyKey: 'film',
+          );
+      final over = (await playlists.current(room))!;
+      expect((over.state, over.resume), (TitleState.finished, null));
+      await playlists.start(room, haikyu.id);
+      final now = (await playlists.current(room))!;
+      expect((now.workId, now.resume), (Fx.haikyu, 6));
+      expect(await waiting(), isEmpty, reason: 'the finished one has left');
+    },
+  );
 }

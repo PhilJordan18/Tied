@@ -338,6 +338,22 @@ class FixturePlaylistRepository implements PlaylistRepository {
       _store.answer(() => _store.withdraw(roomId, entryId));
 
   @override
+  Future<CurrentTitle?> current(String roomId) =>
+      _store.answer(() => _store.currentOf(roomId));
+
+  @override
+  Future<void> start(String roomId, String entryId) =>
+      _store.answer(() => _store.start(roomId, entryId));
+
+  @override
+  Future<bool> stop(
+    String roomId,
+    String entryId, {
+    required bool inProgress,
+  }) =>
+      _store.answer(() => _store.stop(roomId, entryId, inProgress: inProgress));
+
+  @override
   Future<Map<String, String>> proposedIn(String workId) => _store.answer(
     () => {
       for (final entry in _store.playlist)
