@@ -114,7 +114,7 @@ SELECT set_eq(
     'call confirm_watch_session(uuid,uuid,uuid,text,uuid[],uuid[],integer) -> TABLE(session_id uuid, cycle_id uuid, confirmed_at timestamp with time zone, episode_ids uuid[], attendee_names text[], resume_ordinal integer, already_recorded boolean)',
     'call get_last_attendees(uuid) -> TABLE(membership_id uuid)',
     'call list_room_sessions(uuid,uuid) -> TABLE(session_id uuid, work_id uuid, cycle_id uuid, cycle_number integer, confirmed_at timestamp with time zone, episode_ordinals integer[], attended boolean, other_attendee_names text[])',
-    'call record_solo_viewing(uuid,uuid[],text,uuid) -> uuid',
+    'call record_solo_viewing(uuid,uuid[],text,uuid) -> TABLE(viewing_id uuid, episode_ids uuid[], added_episode_ids uuid[], already_recorded boolean)',
     'call propose_title(uuid,uuid) -> TABLE(entry_id uuid, "position" integer, created_at timestamp with time zone, already_proposed boolean)',
     'call withdraw_title(uuid,uuid) -> boolean',
     'call list_playlist(uuid) -> TABLE(entry_id uuid, work_id uuid, proposer_display_name text, created_at timestamp with time zone, proposed_by_me boolean, can_withdraw boolean, can_stop boolean, state text)',
@@ -535,9 +535,9 @@ SELECT is(
   'viewing_episode_coverage.source_session_id is not returned'
 );
 SELECT is(
-  pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT request_key FROM public.viewings $q$) ->> 'message',
-  'permission denied for table viewings',
-  'viewings.request_key is not returned'
+  pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT request_key FROM public.solo_recordings $q$) ->> 'message',
+  'permission denied for table solo_recordings',
+  'solo_recordings is not returned'
 );
 SELECT is(
   pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT invitation_id FROM public.memberships $q$) ->> 'message',
@@ -625,8 +625,8 @@ SELECT is(
   'removed member: every room operation is refused, a replay of a known key included'
 );
 SELECT is(
-  pg_temp.run_as('00000000-0000-4000-8000-000000000033', $q$ SELECT public.record_solo_viewing('10000000-0000-4000-8000-000000000031', ARRAY['20000000-0000-4000-8000-000000000304','20000000-0000-4000-8000-000000000390']::uuid[], 'p1', '70000000-0000-4000-8000-000000000031') AS id $q$),
-  (SELECT jsonb_build_array(jsonb_build_object('id', id)) FROM public.viewings WHERE request_key = 'p1'),
+  pg_temp.run_as('00000000-0000-4000-8000-000000000033', $q$ SELECT viewing_id AS id, already_recorded AS known FROM public.record_solo_viewing('10000000-0000-4000-8000-000000000031', ARRAY['20000000-0000-4000-8000-000000000304','20000000-0000-4000-8000-000000000390']::uuid[], 'p1', '70000000-0000-4000-8000-000000000031') $q$),
+  (SELECT jsonb_build_array(jsonb_build_object('id', viewing_id, 'known', true)) FROM public.solo_recordings WHERE request_key = 'p1'),
   'resending his own catch-up returns his own viewing, which he can read anyway'
 );
 SELECT is(

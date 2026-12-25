@@ -435,6 +435,22 @@ BEGIN
 END;
 $$;
 
+-- Records alone as one person; returns the viewing. The operation itself is tested in
+-- 012_solo_viewing.sql.
+CREATE FUNCTION pg_temp.solo(p_actor uuid, p_work uuid, p_episodes uuid[], p_key text, p_cycle uuid DEFAULT NULL)
+RETURNS uuid LANGUAGE plpgsql AS $$
+DECLARE
+  v_viewing uuid;
+BEGIN
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', p_actor)::text, true);
+  PERFORM set_config('request.jwt.claim.sub', p_actor::text, true);
+  SELECT viewing_id INTO v_viewing FROM public.record_solo_viewing(p_work, p_episodes, p_key, p_cycle);
+  PERFORM set_config('request.jwt.claims', '', true);
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+  RETURN v_viewing;
+END;
+$$;
+
 -- Start cycle 1 for Haikyu in Room 1 and Room 2.
 SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001') AS cycle_r1_c1 \gset
 SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000003') AS cycle_r2_c1 \gset
@@ -533,7 +549,7 @@ WHERE kind = 'room'
   AND cycle_id = :'cycle_r1_c1' \gset
 
 -- S7: Unlinked complete solo viewing (1-10) does NOT reduce Phil's gap.
-SELECT public.record_solo_viewing(
+SELECT pg_temp.solo(
   '00000000-0000-4000-8000-000000000003',
   '10000000-0000-4000-8000-000000000001',
   ARRAY[
@@ -573,7 +589,7 @@ SELECT is(
 );
 
 -- S6: Separate linked solo viewing covering 6 and 7 reduces gap to 8-9, resume stays 11.
-SELECT public.record_solo_viewing(
+SELECT pg_temp.solo(
   '00000000-0000-4000-8000-000000000003',
   '10000000-0000-4000-8000-000000000001',
   ARRAY[
@@ -596,7 +612,7 @@ SELECT is(public.get_cycle_resume_ordinal(:'cycle_r1_c1'), 11, 'S6: room resume 
 
 -- Solo idempotency: same key/payload replays, conflict fails.
 SELECT is(
-  public.record_solo_viewing(
+  pg_temp.solo(
     '00000000-0000-4000-8000-000000000003',
     '10000000-0000-4000-8000-000000000001',
     ARRAY['20000000-0000-4000-8000-000000000007'::uuid, '20000000-0000-4000-8000-000000000006'::uuid],
@@ -609,7 +625,7 @@ SELECT is(
 
 SELECT throws_ok(
   format(
-    $$ SELECT public.record_solo_viewing(
+    $$ SELECT pg_temp.solo(
          '00000000-0000-4000-8000-000000000003',
          '10000000-0000-4000-8000-000000000001',
          ARRAY['20000000-0000-4000-8000-000000000008'::uuid],
@@ -631,7 +647,7 @@ SELECT is(
   0,
   'Mia never attended: no viewing exists before the catch-up'
 );
-SELECT public.record_solo_viewing(
+SELECT pg_temp.solo(
   '00000000-0000-4000-8000-000000000009',
   '10000000-0000-4000-8000-000000000001',
   (SELECT array_agg(id) FROM public.episodes WHERE work_id = '10000000-0000-4000-8000-000000000001' AND ordinal IN (6, 7)),
@@ -649,7 +665,7 @@ SELECT results_eq(
   $$ VALUES ('room', '50000000-0000-4000-8000-000000000005'::uuid), ('solo', NULL::uuid) $$,
   'one room viewing is created for the open admission, next to the solo viewing'
 );
-SELECT public.record_solo_viewing(
+SELECT pg_temp.solo(
   '00000000-0000-4000-8000-000000000009',
   '10000000-0000-4000-8000-000000000001',
   (SELECT array_agg(id) FROM public.episodes WHERE work_id = '10000000-0000-4000-8000-000000000001' AND ordinal = 8),
@@ -665,7 +681,7 @@ SELECT is(
 -- A catch-up needs an open admission to the room of the cycle.
 SELECT throws_ok(
   format(
-    $$ SELECT public.record_solo_viewing(
+    $$ SELECT pg_temp.solo(
          '00000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001',
          ARRAY['20000000-0000-4000-8000-000000000006'::uuid], 'outsider-catch-up', %L::uuid
        ) $$,
@@ -676,7 +692,7 @@ SELECT throws_ok(
   'a non-member cannot attach a catch-up to a room cycle'
 );
 SELECT throws_ok(
-  $$ SELECT public.record_solo_viewing(
+  $$ SELECT pg_temp.solo(
        '00000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001',
        ARRAY['20000000-0000-4000-8000-000000000006'::uuid], 'unknown-cycle', gen_random_uuid()
      ) $$,
@@ -686,7 +702,7 @@ SELECT throws_ok(
 );
 SELECT throws_ok(
   format(
-    $$ SELECT public.record_solo_viewing(
+    $$ SELECT pg_temp.solo(
          '00000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000002',
          ARRAY['20000000-0000-4000-8000-000000000201'::uuid], 'phil-wrong-work', %L::uuid
        ) $$,
@@ -967,7 +983,7 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   format(
-    $$ SELECT public.record_solo_viewing(
+    $$ SELECT pg_temp.solo(
          '00000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001',
          ARRAY['20000000-0000-4000-8000-000000000008'::uuid], 'phil-removed-catch-up', %L::uuid
        ) $$,
@@ -1000,7 +1016,7 @@ SELECT is(public.get_cycle_resume_ordinal(:'cycle_r1_c1'), 11, 'first cycle hist
 
 SELECT throws_ok(
   format(
-    $$ SELECT public.record_solo_viewing(
+    $$ SELECT pg_temp.solo(
          '00000000-0000-4000-8000-000000000003',
          '10000000-0000-4000-8000-000000000001',
          ARRAY['20000000-0000-4000-8000-000000000008'::uuid],
