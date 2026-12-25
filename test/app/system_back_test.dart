@@ -98,6 +98,7 @@ void main() {
     (_room, '/rooms'),
     ('/rooms/new', '/rooms'),
     ('/me/appearance', '/me'),
+    ('/me/privacy', '/me'),
     ('/me/language', '/me'),
     (_title, '/discover'),
     (_invite, '/rooms'),

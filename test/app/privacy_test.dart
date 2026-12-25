@@ -23,6 +23,11 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _androidBack(WidgetTester tester) async {
+  await tester.binding.handlePopRoute();
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(loadTiedFonts);
 
@@ -39,8 +44,10 @@ void main() {
         );
       }
     }
-    expect(safeFrom('/privacy'), isNull);
-    expect(safeFrom('/privacy/'), isNull);
+    for (final page in ['/privacy', '/sign-in/privacy', '/me/privacy']) {
+      expect(safeFrom(page), isNull);
+      expect(safeFrom('$page/'), isNull);
+    }
     expect(
       appRedirect(
         Uri.parse('/sign-in?from=%2Fprivacy'),
@@ -49,6 +56,37 @@ void main() {
       ),
       '/',
     );
+  });
+
+  test('the pages on top of the sign-in and the profile are for the person '
+      'who can see what is below', () {
+    String? to(String at, {required bool signedIn, required NameState name}) =>
+        appRedirect(Uri.parse(at), signedIn: signedIn, name: name);
+    const signIn = '/sign-in/privacy?from=%2Finvite#k1';
+    expect(to(signIn, signedIn: false, name: NameState.unknown), isNull);
+    // As the sign-in itself: nothing moves while the name is awaited.
+    expect(to(signIn, signedIn: true, name: NameState.awaited), isNull);
+    for (final name in [
+      NameState.unknown,
+      NameState.absent,
+      NameState.present,
+    ]) {
+      expect(
+        to(signIn, signedIn: true, name: name),
+        '/privacy?from=%2Finvite#k1',
+      );
+    }
+
+    expect(
+      to('/me/privacy', signedIn: false, name: NameState.unknown),
+      '/privacy',
+    );
+    for (final name in NameState.values) {
+      expect(
+        to('/me/privacy', signedIn: true, name: name),
+        name == NameState.absent ? '/privacy' : isNull,
+      );
+    }
   });
 
   test('the way out keeps what was asked for, and nothing hostile', () {
@@ -80,7 +118,7 @@ void main() {
       auth: FixtureAuthClient(memberIdOf: (_) => Fx.phil),
     );
     await _tap(tester, _link);
-    expect(location(tester), '/privacy?from=%2Finvite#k1');
+    expect(location(tester), '/sign-in/privacy?from=%2Finvite#k1');
     expect(heading(tester), 'Tes données');
     expect(bar, findsNothing, reason: 'the whole window');
 
@@ -109,11 +147,169 @@ void main() {
   testWidgets('from the profile, and back to it', (tester) async {
     await pumpApp(tester, language: AppLanguage.en, location: '/me');
     await _tap(tester, _row);
-    expect(location(tester), '/privacy');
+    expect(location(tester), '/me/privacy');
     expect(heading(tester), 'Your data');
+    expect(bar, findsNothing, reason: 'the whole window');
     await _tap(tester, find.bySemanticsLabel('Back to Profile'));
     expect(location(tester), '/me');
   });
+
+  for (final (how, back) in [
+    ('its control', (WidgetTester t) => _tap(t, find.byType(BackLink))),
+    ('Android back', _androidBack),
+  ]) {
+    testWidgets('$how: the address typed at sign-in is still there', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        language: AppLanguage.fr,
+        location: '/sign-in?from=%2Finvite#k1',
+        session: MemorySessionGate(),
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('auth-email')),
+        'noah@example.com',
+      );
+      await _tap(tester, _link);
+      expect(heading(tester), 'Tes données');
+      await back(tester);
+      expect(location(tester), '/sign-in?from=%2Finvite#k1');
+      expect(find.text('noah@example.com'), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('$how: the profile and the other tabs are as they were', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        language: AppLanguage.fr,
+        location: '/discover',
+        size: const Size(390, 400),
+        session: MemorySessionGate(Fx.phil),
+      );
+      await tester.enterText(find.byType(TextField), 'haik');
+      await tester.pumpAndSettle();
+      await tester.tap(nav('profile'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        _row,
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      final before = tester.getRect(_row);
+      final scrolled = tester
+          .state<ScrollableState>(
+            find.ancestor(of: _row, matching: find.byType(Scrollable)).first,
+          )
+          .position
+          .pixels;
+      expect(scrolled, greaterThan(0));
+
+      await tester.tap(_row);
+      await tester.pumpAndSettle();
+      expect(heading(tester), 'Tes données');
+      await back(tester);
+      expect(location(tester), '/me');
+      expect(tester.getRect(_row), before);
+      await tester.tap(nav('discover'));
+      await tester.pumpAndSettle();
+      expect(find.text('haik'), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }
+
+  testWidgets('the page below is not read, and the focus returns to the link', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      session: MemorySessionGate(),
+    );
+    final request = find.bySemanticsLabel('Recevoir un code');
+    expect(request, findsOneWidget);
+    Focus.of(tester.element(find.text('Tes données'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(heading(tester), 'Tes données');
+    expect(request, findsNothing);
+    await _tap(tester, find.byType(BackLink));
+    expect(
+      Focus.of(tester.element(find.text('Tes données'))).hasPrimaryFocus,
+      isTrue,
+    );
+  });
+
+  for (final (at, session, parent) in [
+    ('/sign-in/privacy?from=%2Finvite#k1', null, '/sign-in?from=%2Finvite#k1'),
+    ('/me/privacy', Fx.phil, '/me'),
+  ]) {
+    testWidgets('$at opened directly shows the page, with a way back', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        language: AppLanguage.fr,
+        location: at,
+        session: MemorySessionGate(session),
+      );
+      expect(location(tester), at);
+      expect(heading(tester), 'Tes données');
+      await _tap(tester, find.byType(BackLink));
+      expect(location(tester), parent);
+    });
+  }
+
+  testWidgets('/me/privacy signed out is the public page', (tester) async {
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: '/me/privacy',
+      session: MemorySessionGate(),
+    );
+    expect(location(tester), '/privacy');
+    expect(heading(tester), 'Tes données');
+  });
+
+  for (final (who, name, parent) in [
+    ('a name', 'Phil', '/me'),
+    ('no name', null, '/name?from=%2Finvite#k1'),
+  ]) {
+    testWidgets('/sign-in/privacy signed in with $who is the public page', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        language: AppLanguage.fr,
+        location: '/sign-in/privacy?from=%2Finvite#k1',
+        session: MemorySessionGate(Fx.phil),
+        profiles: FakeProfiles(name),
+      );
+      expect(location(tester), '/privacy?from=%2Finvite#k1');
+      await _tap(tester, find.byType(BackLink));
+      expect(location(tester), parent);
+    });
+  }
+
+  testWidgets('a session that ends on the page: back leads to sign-in, never '
+      'to the profile', (tester) async {
+    final session = MemorySessionGate(Fx.phil);
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: '/me',
+      session: session,
+    );
+    await _tap(tester, _row);
+    session.signOut();
+    await tester.pumpAndSettle();
+    expect(location(tester), '/privacy');
+    expect(heading(tester), 'Tes données');
+    await _androidBack(tester);
+    expect(location(tester), '/sign-in?from=%2F');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('without a name yet, back leads to the name page, still on the '
       'way to the invitation', (tester) async {

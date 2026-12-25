@@ -1423,7 +1423,7 @@
   "@privacyQuestion": {
     "description": "Under privacyQuestionTitle. No address: the page is public."
   },
-  "privacyBackToSignIn": "Back to sign-in",
+  "privacyBackToSignIn": "Back to Sign in",
   "@privacyBackToSignIn": {
     "description": "Screen-reader label of the back control when nobody is signed in."
   },
