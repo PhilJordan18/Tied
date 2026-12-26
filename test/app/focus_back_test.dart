@@ -10,6 +10,8 @@ import 'package:tied/data/repository_providers.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/session/session_gate.dart';
 import 'package:tied/theme/tied_focus_ring.dart';
+import 'package:tied/theme/tied_theme.dart';
+import 'package:tied/theme/appearance_mode.dart';
 
 import '../support/l10n.dart';
 import '../support/touch.dart';
@@ -244,6 +246,7 @@ void main() {
   ) async {
     Future<void> show(String address, Widget page) => tester.pumpWidget(
       MaterialApp(
+        theme: tiedTheme(AppearanceMode.noirEtBlanc),
         home: AdaptiveShell(
           labels: _fr,
           current: AppDestination.rooms,
