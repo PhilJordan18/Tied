@@ -43,7 +43,7 @@ Enable RLS on every table in the exposed schema and deny client table operations
 **What #73 opens** (`20261222070000_room_permissions.sql`). The exact list of columns and functions is asserted by `supabase/tests/002_permissions.sql`; a card that opens something else adds it there.
 
 - **Tables**: the client role reads named columns only, filtered by row policies. A client names its columns: `select=*` is refused on any table that has a closed column. No client role writes a table, and nobody without a session reads anything.
-- **Reads that need more than the caller's own rows**: `list_room_members`, `get_cycle_progress`, `get_cycle_resume`, `get_last_attendees`, `list_room_sessions`, `list_playlist`, `get_current_title`, `list_resumes`.
+- **Reads that need more than the caller's own rows**: `list_room_members`, `get_cycle_progress`, `get_cycle_resume`, `get_last_attendees`, `list_room_sessions`, `list_playlist`, `get_current_title`, `list_resumes`, `get_confirmation`.
 - **The caller's own rows, from a table that stays closed**: `list_library`.
 - **Writes**: `set_my_display_name`, `start_next_cycle`, `confirm_watch_session`, `record_solo_viewing`, `propose_title`, `withdraw_title`, `start_title`, `stop_title`, `move_title`, `set_library_status`, `remove_from_library`. The caller comes from Auth. The versions that take a caller ID are never granted.
 - **Confirm a session** (#46, `20261223180000_confirm_session.sql`): `confirm_watch_session(room, work, cycle, key, episodes, attendees, resume point)` returns the session, its cycle and date, its episodes, the attendees' names, the room's resume point now (null when finished) and `already_recorded`.
@@ -51,6 +51,11 @@ Enable RLS on every table in the exposed schema and deny client table operations
   - **Cycle sent**: null when the app knows none. The first confirmation of a title opens its first cycle, for any member. A first cycle opened meanwhile is used. A re-watch opened meanwhile gives `room_progress_changed`, and only closed cycles give `cycle_closed`.
   - **Key**: up to 200 characters, kept by a draft even when its selection changes. `confirmation_key_conflict` gives the ID of the saved session in the error detail.
   - `get_last_attendees(room)` gives the admissions, open now, of the people in the room's latest session, whatever its title.
+- **Was that evening saved?** (#50, `20261226130000_get_confirmation.sql`): `get_confirmation(room, key)` returns the ID of the session the caller saved with this key, or null. It writes nothing.
+  - Null for an unknown key and for someone else's: the two are not told apart. It means "not there now": a request still on its way has not reached the database.
+  - If the save has reached the database and is not finished, the call waits for it, then answers with its result.
+  - The person is recognised by their account: let in again, they find their own evening. An archived room still answers.
+  - `room_unavailable` for someone who is not in the room now, whatever the key, even if they had saved it. An empty key or one over 200 characters is refused as in `confirm_watch_session`.
 - **Watching alone** (#49, `20261225090000_solo_viewing.sql`): `record_solo_viewing(work, episodes, key, cycle)` returns the viewing, the episodes it covers now, `added_episode_ids` and `already_recorded`.
   - **Without a cycle**, the episodes join the caller's latest solo viewing of that title that is not a catch-up, or open it. An episode already there adds nothing and keeps its first date. A solo re-watch is #53.
   - **Several such viewings of one title can exist**: recorded before this migration, or once #53 is there. Nothing merges them, and no reader may assume that there is only one (#21).

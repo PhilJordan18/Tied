@@ -112,6 +112,7 @@ SELECT set_eq(
     'call set_my_display_name(text) -> TABLE(id uuid, display_name text)',
     'call start_next_cycle(uuid,uuid) -> uuid',
     'call confirm_watch_session(uuid,uuid,uuid,text,uuid[],uuid[],integer) -> TABLE(session_id uuid, cycle_id uuid, confirmed_at timestamp with time zone, episode_ids uuid[], attendee_names text[], resume_ordinal integer, already_recorded boolean)',
+    'call get_confirmation(uuid,text) -> uuid',
     'call get_last_attendees(uuid) -> TABLE(membership_id uuid)',
     'call list_room_sessions(uuid,uuid) -> TABLE(session_id uuid, work_id uuid, cycle_id uuid, cycle_number integer, confirmed_at timestamp with time zone, episode_ordinals integer[], attended boolean, other_attendee_names text[])',
     'call record_solo_viewing(uuid,uuid[],text,uuid) -> TABLE(viewing_id uuid, episode_ids uuid[], added_episode_ids uuid[], already_recorded boolean)',
