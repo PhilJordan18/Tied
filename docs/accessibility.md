@@ -53,4 +53,4 @@ Rooms, a room, propose a title from the search, "I watched it", start a title, c
 | The ring could not be seen on the chosen episode of "I watched it" | fixed in [#10](https://github.com/PhilJordan18/Tied/issues/10), after this build |
 | After "Start", the next Tab went back to the top of the page | fixed in #10, after this build |
 | Ticking a person in "Confirm the session" moved the focus to the person before; no ring on the arrows and the people | [#222](https://github.com/PhilJordan18/Tied/issues/222) |
-| "Who was there?" opens with the focus on "Confirm session", below the people: a second Enter confirms without them being read | open, reported to QA |
+| "Who was there?" opens with the focus on "Confirm session", below the people: a second Enter confirms without them being read | [#228](https://github.com/PhilJordan18/Tied/issues/228) |
