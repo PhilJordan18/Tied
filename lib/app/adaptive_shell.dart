@@ -194,12 +194,10 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
         ? (at + 1) % order.length
         : (at <= 0 ? order.length - 1 : at - 1);
     final node = order[next];
-    // The navigation is forgotten on the way into the page. When that page
-    // closes, Flutter gives the focus to the last control it remembers: the
-    // one that opened the page (#226).
-    if (page.contains(node) &&
-        order.contains(current) &&
-        !page.contains(current)) {
+    // A control of the navigation is forgotten once left. When a page closes,
+    // Flutter gives the focus to the last control it remembers: the one that
+    // opened the page, not the last one passed on the way (#226).
+    if (order.contains(current) && !page.contains(current)) {
       current.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
     }
     node.requestFocus();
