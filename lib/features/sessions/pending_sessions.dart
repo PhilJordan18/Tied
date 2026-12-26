@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
+import '../../data/request_key.dart';
 import '../../data/sessions_repository.dart';
 import '../rooms/room_provider.dart';
 import 'pending_session_store.dart';
@@ -56,6 +57,25 @@ class PendingSessions extends Notifier<Map<String, PendingSession>> {
     }
   }
 
+  /// The key to send [draft] with (QA condition 3 of #50). The same content
+  /// keeps the waiting evening's key. Other content gets a new key only once
+  /// the server says the first key is not there; if it is, the evening was
+  /// saved and [PendingKey.saved] says so. Throws [DataFailure] when the
+  /// server does not answer: nothing changes then.
+  Future<PendingKey> keyFor(PendingSession draft) async {
+    final waiting = state[draft.roomId];
+    if (waiting == null) return PendingKey.send(newRequestKey());
+    if (waiting.sameContent(draft)) return PendingKey.send(waiting.key);
+    final saved = await ref
+        .read(sessionsRepositoryProvider)
+        .confirmation(roomId: draft.roomId, key: waiting.key);
+    if (saved != null) {
+      await forget(draft.roomId);
+      return PendingKey.saved(saved);
+    }
+    return PendingKey.send(newRequestKey());
+  }
+
   /// Only after the person agreed to sign out.
   Future<void> forgetAll() async {
     final member = _member;
@@ -63,6 +83,24 @@ class PendingSessions extends Notifier<Map<String, PendingSession>> {
     state = const {};
     await ref.read(pendingSessionStoreProvider).clear(member);
   }
+}
+
+/// What [PendingSessions.keyFor] decided: a key to send with, or the id of
+/// the session the waiting evening already became.
+sealed class PendingKey {
+  const PendingKey();
+  const factory PendingKey.send(String key) = PendingKeySend;
+  const factory PendingKey.saved(String sessionId) = PendingKeySaved;
+}
+
+final class PendingKeySend extends PendingKey {
+  const PendingKeySend(this.key);
+  final String key;
+}
+
+final class PendingKeySaved extends PendingKey {
+  const PendingKeySaved(this.sessionId);
+  final String sessionId;
 }
 
 /// Where sending a waiting evening again stands, for its room's page.

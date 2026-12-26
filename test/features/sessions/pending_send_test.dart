@@ -185,4 +185,60 @@ void main() {
       expect(store.read('me'), contains('r1'));
     });
   });
+
+  group('the key when the evening changes (QA condition 3)', () {
+    PendingSession draft({Set<String> episodes = const {'e6'}}) =>
+        PendingSession(
+          roomId: 'r1',
+          roomName: 'Les Corbeaux',
+          workId: 'w1',
+          cycleId: 'c1',
+          resumeOrdinal: 6,
+          episodeIds: episodes,
+          episodeNumbers: const [6],
+          film: false,
+          attendeeMembershipIds: const {'m1'},
+          key: '',
+          createdAt: DateTime.utc(2026, 12, 25),
+        );
+    PendingSessions waiting() =>
+        container.read(pendingSessionsProvider.notifier);
+
+    test('same content: the same key, nothing asked', () async {
+      final key = await waiting().keyFor(draft());
+      expect((key as PendingKeySend).key, 'k1');
+      expect(server.keys, isEmpty);
+    });
+
+    test('other content, the first key not there: a new key', () async {
+      final key = await waiting().keyFor(draft(episodes: {'e6', 'e7'}));
+      expect(server.keys, ['k1'], reason: 'the server was asked first');
+      expect((key as PendingKeySend).key, isNot('k1'));
+      expect(store.read('me'), contains('r1'), reason: 'kept until sent');
+    });
+
+    test('other content, the first key arrived: saved, no new key', () async {
+      server.found = 's0';
+      final key = await waiting().keyFor(draft(episodes: {'e6', 'e7'}));
+      expect((key as PendingKeySaved).sessionId, 's0');
+      expect(store.read('me'), isEmpty);
+    });
+
+    test('other content, no answer: no new key, nothing erased', () async {
+      server.found = const DataFailure(FailureKind.offline);
+      await expectLater(
+        waiting().keyFor(draft(episodes: {'e6', 'e7'})),
+        throwsA(isA<DataFailure>()),
+      );
+      expect(store.read('me'), contains('r1'));
+    });
+
+    test('nothing waiting: a new key, nothing asked', () async {
+      await store.remove('me', 'r1');
+      container.invalidate(pendingSessionsProvider);
+      final key = await waiting().keyFor(draft());
+      expect((key as PendingKeySend).key, isNotEmpty);
+      expect(server.keys, isEmpty);
+    });
+  });
 }
