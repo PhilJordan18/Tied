@@ -46,7 +46,7 @@
 # 16. A person's list (#21), on two devices: a status against a removal, in both orders,
 #    and two first statuses. The last one wins, without an error.
 # 17. An evening looked for (#50) while it is being saved: found once it is; not found when the
-#    save is undone; and refused to someone removed meanwhile.
+#    save is undone; and refused to someone removed meanwhile. Nobody outside waits.
 # 18. A block (#183) set while a member waits to withdraw someone else's title: refused, and
 #    the title stays.
 # A refusal counts only with the message it should have, and a concurrent call
@@ -853,19 +853,24 @@ look() { echo "SELECT coalesce(public.get_confirmation('$1', 'gc')::text, 'null'
 pids=()
 hold "$as_member" "$(save "$room_kept" "$member_kept")" & pids+=($!)
 # This one fails at its COMMIT, so the save is undone.
-(! hold "$as_member" "$(save "$room_undone" "$member_undone")
-  CREATE TEMP TABLE twice (n integer UNIQUE DEFERRABLE INITIALLY DEFERRED); INSERT INTO twice VALUES (1), (1);" 2>/dev/null) & pids+=($!)
+if hold "$as_member" "$(save "$room_undone" "$member_undone")
+  CREATE TEMP TABLE twice (n integer UNIQUE DEFERRABLE INITIALLY DEFERRED); INSERT INTO twice VALUES (1), (1);" 2>/dev/null; then echo "FAIL: the save was not undone"; exit 1; fi & pids+=($!)
 hold "$as_creator" "$(save "$room_out" "$member_out") $(remove "$room_out" "$member_out")" & pids+=($!)
 held
 expect_waited "$as_member $(look "$room_kept")" >"$answers" & pids+=($!)
 expect_waited "$as_member $(look "$room_undone")" >"$start_again" & pids+=($!)
 expect_refused "room_unavailable" "$as_member $(look "$room_out")" & pids+=($!)
+outside=$(psql_exec -c "SET lock_timeout = '200ms'; $as_guest $(look "$room_kept")" 2>&1 || true)
 for pid in "${pids[@]}"; do wait "$pid"; done
 saved=$(psql_exec -c "SELECT id FROM public.watch_sessions WHERE room_id = '$room_kept' AND confirmation_key = 'gc';")
 if [ -z "$saved" ] || [ "$(cat "$answers") $(cat "$start_again")" != "$saved null" ]; then
   echo "FAIL: expected $saved then null, got: $(cat "$answers") $(cat "$start_again")"
   exit 1
 fi
+case "$outside" in
+  *room_unavailable*) ;;
+  *) echo "FAIL: someone outside should be refused without waiting, got: $outside"; exit 1 ;;
+esac
 echo "PASS: the answer waits for the save, and says what became of it."
 
 echo "[18/18] Test: a block set while a call waits..."

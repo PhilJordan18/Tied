@@ -42,7 +42,7 @@ END;
 $$;
 -- The evening of one person: a room, a key and an episode.
 CREATE FUNCTION pg_temp.confirm(p_who text, p_room integer, p_key text, p_episode integer) RETURNS text LANGUAGE sql AS $$
-  SELECT pg_temp.as_(p_who, format('SELECT session_id FROM public.confirm_watch_session(%L, %L, (SELECT id FROM public.collective_cycles WHERE room_id = %1$L), %L, %L, %L, %L)',
+  SELECT pg_temp.as_(p_who, format('SELECT session_id FROM public.confirm_watch_session(%1$L, %2$L, (SELECT id FROM public.collective_cycles WHERE room_id = %1$L), %3$L, %4$L, %5$L, %6$L)',
     '40000000-0000-4000-8000-0000000000a' || p_room, '10000000-0000-4000-8000-0000000000a1', p_key,
     '{20000000-0000-4000-8000-0000000000a' || p_episode || '}', '{50000000-0000-4000-8000-0000000000' || p_room || '1}', p_episode))
 $$;
