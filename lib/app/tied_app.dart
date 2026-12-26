@@ -49,6 +49,36 @@ class TiedApp extends ConsumerStatefulWidget {
     GlobalWidgetsLocalizations.delegate,
   ];
 
+  /// Flutter's own shortcuts, except that a held key presses a control once:
+  /// its repeats would press the control that has the focus next (#228). They
+  /// are left alone rather than swallowed, or a held space would no longer be
+  /// typed in a field.
+  @visibleForTesting
+  static Map<ShortcutActivator, Intent> get shortcuts => {
+    for (final MapEntry(:key, :value) in WidgetsApp.defaultShortcuts.entries)
+      if (key is SingleActivator && activates(value))
+        SingleActivator(
+          key.trigger,
+          control: key.control,
+          shift: key.shift,
+          alt: key.alt,
+          meta: key.meta,
+          numLock: key.numLock,
+          includeRepeats: false,
+        ): value
+      else
+        key: value,
+  };
+
+  /// Whether [intent] can press a control. On the web, Space presses it or
+  /// else scrolls.
+  @visibleForTesting
+  static bool activates(Intent intent) => switch (intent) {
+    ActivateIntent() || ButtonActivateIntent() => true,
+    PrioritizedIntents(:final orderedIntents) => orderedIntents.any(activates),
+    _ => false,
+  };
+
   @override
   ConsumerState<TiedApp> createState() => _TiedAppState();
 }
@@ -88,6 +118,7 @@ class _TiedAppState extends ConsumerState<TiedApp> {
       onGenerateTitle: (context) => AppLocalizations.of(context).appName,
       // The banner would sit on the avatar, at the top right.
       debugShowCheckedModeBanner: false,
+      shortcuts: TiedApp.shortcuts,
       routerConfig: _router,
       onNavigationNotification: _back.onNavigationNotification,
       // The language the person chose; null follows the device.
