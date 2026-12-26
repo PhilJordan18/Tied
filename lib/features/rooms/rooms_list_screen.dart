@@ -321,9 +321,14 @@ class _RoomCard extends ConsumerWidget {
                     ),
                     if (room.titlesKnown)
                       const SizedBox(height: TiedSpacing.md),
-                    if (room.currentTitle case final title?)
+                    if ((room.titles?.shown(
+                              Localizations.localeOf(context).languageCode,
+                            ) ??
+                            room.currentTitle)
+                        case final title?)
                       TitleRow(
                         title: title,
+                        posterFile: room.titles?.posterPath,
                         detail: resume == null
                             ? null
                             : Text(labels.resumeEpisode(resume)),
