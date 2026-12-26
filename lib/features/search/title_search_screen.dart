@@ -31,9 +31,22 @@ typedef SearchPlaceKept = ({double offset, String? row});
 
 class SearchPlace extends Notifier<SearchPlaceKept> {
   @override
-  SearchPlaceKept build() => (offset: 0, row: null);
+  SearchPlaceKept build() {
+    // Forgotten with the person, like the search itself.
+    final gate = ref.watch(sessionGateProvider);
+    final member = gate.currentMemberId;
+    void onSession() {
+      if (gate.currentMemberId != member) ref.invalidateSelf();
+    }
+
+    gate.addListener(onSession);
+    ref.onDispose(() => gate.removeListener(onSession));
+    return (offset: 0, row: null);
+  }
 
   void keep(SearchPlaceKept place) => state = place;
+
+  void used() => state = (offset: state.offset, row: null);
 }
 
 /// The Discover tab: search for a title (#33). Animated works first, the
@@ -80,9 +93,13 @@ class _TitleSearchScreenState extends ConsumerState<TitleSearchScreen> {
     _scroll = ScrollController(
       initialScrollOffset: ref.read(searchPlaceProvider).offset,
     );
+    // Once: a later search, or a later visit, may find the same title.
+    final place = ref.read(searchPlaceProvider.notifier);
     _left = ref.read(searchPlaceProvider).row;
-    // Once: a later search may find the same title.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _left = null);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _left = null;
+      place.used();
+    });
   }
 
   @override

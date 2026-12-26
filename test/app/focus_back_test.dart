@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,6 +56,26 @@ Future<void> _press(
 ) async {
   final area = touchAreas(tester).firstWhere((a) => a.label.startsWith(label));
   await tester.tapAt(area.rect.center, kind: kind);
+  await tester.pumpAndSettle();
+}
+
+/// What a screen reader does: neither a touch nor a key.
+Future<void> _readerTap(WidgetTester tester, String label) async {
+  final node = find.semantics
+      .byPredicate(
+        (node) =>
+            node.label.startsWith(label) &&
+            node.getSemanticsData().hasAction(SemanticsAction.tap),
+      )
+      .evaluate()
+      .first;
+  tester.binding.platformDispatcher.onSemanticsActionEvent!(
+    SemanticsActionEvent(
+      type: SemanticsAction.tap,
+      nodeId: node.id,
+      viewId: tester.view.viewId,
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -184,12 +205,39 @@ void main() {
   testWidgets('a screen reader that opens a page and comes back moves no '
       'focus', (tester) async {
     await _open(tester, _room);
-    tester.semantics.tap(find.semantics.byLabel(_fr.historyTitle));
-    await tester.pumpAndSettle();
+    // A keyboard was used before, on another control.
+    await _tabTo(tester, _fr.roomSeeMembers);
+    await _readerTap(tester, _fr.historyTitle);
     expect(location(tester), AppPaths.history(Fx.lesCorbeaux));
-    await _browser(tester, _room);
+    await _readerTap(tester, 'Retour');
+    expect(location(tester), _room);
     expect(_focused(tester), isNull);
     expect(_ring(tester), isFalse);
+  }, variant: _computer);
+
+  testWidgets('a mouse gives no ring back to the navigation', (tester) async {
+    await _open(tester, AppPaths.profile);
+    await _enter(tester, _fr.shellRooms);
+    expect(_focused(tester), _fr.shellRooms);
+    await _press(tester, 'Les Corbeaux', PointerDeviceKind.mouse);
+    expect(location(tester), _room);
+    await _press(tester, _fr.shellBackToRooms, PointerDeviceKind.mouse);
+    expect(location(tester), AppPaths.rooms);
+    expect(_focused(tester), isNull);
+    expect(_ring(tester), isFalse);
+  }, variant: _computer);
+
+  testWidgets('a field that a page opens with keeps the focus after a tap', (
+    tester,
+  ) async {
+    await _open(tester, AppPaths.rooms);
+    await _press(tester, _fr.roomCreate, PointerDeviceKind.mouse);
+    expect(location(tester), AppPaths.newRoom);
+    expect(
+      FocusManager.instance.primaryFocus!.context!
+          .findAncestorWidgetOfExactType<TextField>(),
+      isNotNull,
+    );
   }, variant: _computer);
 
   testWidgets('another visit of the same room starts at its top', (
@@ -237,8 +285,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_focused(tester), 'dialog');
     await _browser(tester, _room);
-    if (find.text('dialog').evaluate().isNotEmpty) {
-      expect(_focused(tester), 'dialog');
-    }
+    expect(location(tester), _room);
+    expect(_focused(tester), 'dialog');
   }, variant: _computer);
 }

@@ -135,16 +135,15 @@ void main() {
         }
       });
 
-      testWidgets('after "Done" on what was watched alone, the next Tab '
-          'enters the title', (tester) async {
+      testWidgets('after "Done" on what was watched alone, the focus is on '
+          'the button that opened it', (tester) async {
         await open(tester, AppPaths.title(Fx.haikyu));
         await _enter(tester, _fr.soloWatched);
         expect(location(tester), startsWith(AppPaths.watched(Fx.haikyu)));
         await _enter(tester, 'Confirmer');
         await _enter(tester, _fr.sessionDone);
         expect(location(tester), AppPaths.title(Fx.haikyu));
-        expect(navigation, isNot(contains(_focused(tester))));
-        expect(navigation, isNot(contains(await _tab(tester))));
+        expect(_focused(tester), _fr.soloWatched);
       });
 
       testWidgets('after "Start" the focus is on the title, and Tab goes on '

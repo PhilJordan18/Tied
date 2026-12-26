@@ -1,9 +1,10 @@
 import 'dart:async' show scheduleMicrotask;
 import 'dart:math' as math;
-import 'dart:ui' show SemanticsRole;
+import 'dart:ui' show SemanticsAction, SemanticsActionEvent, SemanticsRole;
 
 import 'package:flutter/gestures.dart'
     show GestureBinding, PointerDownEvent, PointerEvent;
+import 'package:flutter/semantics.dart' show SemanticsBinding;
 import 'package:flutter/services.dart' show HardwareKeyboard, KeyEvent;
 import 'package:material_ui/material_ui.dart';
 
@@ -78,11 +79,16 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   /// Whether Tab has already been used in the frame.
   bool _keyboardUsed = false;
 
-  /// Whether the last thing used was a finger or a mouse.
+  /// Whether the last thing used was a finger, a mouse or a screen reader,
+  /// and not the keyboard.
   bool _pointer = false;
 
   void _onPointer(PointerEvent event) {
     if (event is PointerDownEvent) _pointer = true;
+  }
+
+  void _onScreenReader(SemanticsActionEvent event) {
+    if (event.type == SemanticsAction.tap) _pointer = true;
   }
 
   bool _onKey(KeyEvent event) => _pointer = false;
@@ -92,6 +98,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     super.initState();
     // On the whole window: a page can cover this frame.
     GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
+    SemanticsBinding.instance.addSemanticsActionListener(_onScreenReader);
     HardwareKeyboard.instance.addHandler(_onKey);
   }
 
@@ -101,7 +108,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     if (widget.address == oldWidget.address || !_pointer) return;
     // Flutter gives the focus back to the control a page had when it was left.
     // That is where a person with a keyboard was; a ring would come from
-    // nowhere for one who changed page with a finger or a mouse (#226).
+    // nowhere for one who changed page in another way (#226).
     _forgetControl();
     // Flutter moves the focus after the frame.
     WidgetsBinding.instance.addPostFrameCallback(
@@ -111,12 +118,17 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     );
   }
 
-  /// Takes the focus from a control of the page. A field keeps it: the person
-  /// is writing there.
+  /// Takes the focus from a control of the page or of the navigation. A field
+  /// keeps it: the person is writing there.
   void _forgetControl() {
     final current = FocusManager.instance.primaryFocus;
+    final ours = [
+      ..._destinationNodes.values,
+      _profileNode,
+      ..._contentNode.descendants,
+    ];
     if (current is FocusScopeNode ||
-        !_contentNode.descendants.contains(current) ||
+        !ours.contains(current) ||
         current!.context?.findAncestorWidgetOfExactType<EditableText>() !=
             null) {
       return;
@@ -127,6 +139,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   @override
   void dispose() {
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+    SemanticsBinding.instance.removeSemanticsActionListener(_onScreenReader);
     HardwareKeyboard.instance.removeHandler(_onKey);
     for (final node in _destinationNodes.values) {
       node.dispose();
@@ -233,9 +246,13 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     final hadFocus = node.hasPrimaryFocus;
     action();
     if (!hadFocus) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) node.requestFocus();
-    });
+    // After the page has given its own focus: the search gives it to the
+    // result that was opened (#226).
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => scheduleMicrotask(() {
+        if (mounted) node.requestFocus();
+      }),
+    );
   }
 
   void _openDestination(AppDestination destination) => _activate(
