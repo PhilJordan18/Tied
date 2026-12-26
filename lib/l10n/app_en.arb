@@ -2451,5 +2451,12 @@
         "type": "int"
       }
     }
-  }
+  },
+  "pendingSend": "Send the session",
+  "pendingSaved": "Saved",
+  "pendingNoNetwork": "No network",
+  "pendingErase": "Erase",
+  "pendingRoomMoved": "The room has moved on",
+  "pendingReview": "Review the session",
+  "pendingTag": "Session to send"
 }

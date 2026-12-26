@@ -30,6 +30,19 @@ class _Server implements SessionsRepository {
     throw answer;
   }
 
+  /// What `get_confirmation` answers: a session id, null, or an error.
+  Object? found;
+
+  @override
+  Future<String?> confirmation({
+    required String roomId,
+    required String key,
+  }) async {
+    keys.add(key);
+    if (found case final Exception failure) throw failure;
+    return found as String?;
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -78,6 +91,8 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
+    // The room's page, which keeps the answer while it is shown.
+    container.listen(pendingSendProvider('r1'), (_, _) {});
   });
 
   Future<PendingSendState> send() async {
@@ -144,5 +159,30 @@ void main() {
     container.invalidate(pendingSessionsProvider);
     expect(await send(), PendingSendState.idle);
     expect(server.keys, isEmpty);
+  });
+
+  group('erase asks the server first (QA condition 3)', () {
+    Future<PendingSendState> erase() async {
+      await container.read(pendingSendProvider('r1').notifier).erase();
+      return container.read(pendingSendProvider('r1'));
+    }
+
+    test('absent: the evening goes, nothing said', () async {
+      expect(await erase(), PendingSendState.idle);
+      expect(server.keys, ['k1']);
+      expect(store.read('me'), isEmpty);
+    });
+
+    test('it had arrived: said saved, then gone', () async {
+      server.found = 's1';
+      expect(await erase(), PendingSendState.saved);
+      expect(store.read('me'), isEmpty);
+    });
+
+    test('no answer: never erased silently', () async {
+      server.found = const DataFailure(FailureKind.offline);
+      expect(await erase(), PendingSendState.noNetwork);
+      expect(store.read('me'), contains('r1'));
+    });
   });
 }

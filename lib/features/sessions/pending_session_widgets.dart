@@ -1,0 +1,190 @@
+import 'package:flutter/semantics.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/app_routes.dart';
+import '../../components/dashed_border.dart';
+import '../../components/big_form.dart' show bigButtonStyle;
+import '../../l10n/app_localizations.dart';
+import '../../l10n/episode_format.dart';
+import '../../data/sessions_repository.dart' show SessionRefusal;
+import '../../theme/tied_focus_ring.dart';
+import '../../theme/tied_tokens.dart';
+import '../rooms/confirm_sheet.dart';
+import '../rooms/room_provider.dart';
+import 'pending_session_store.dart';
+import 'pending_sessions.dart';
+
+/// Whether [PendingSessionCard] has something to show: an evening that
+/// waits, or what became of the last one sent.
+bool pendingSessionShown(WidgetRef ref, String roomId) =>
+    ref.watch(pendingSessionsProvider).containsKey(roomId) ||
+    switch (ref.watch(pendingSendProvider(roomId))) {
+      PendingSendState.saved ||
+      PendingSendState.refused ||
+      PendingSendState.noNetwork ||
+      PendingSendState.roomMoved => true,
+      _ => false,
+    };
+
+/// The room's evening that the server has not answered yet (#50): what was
+/// watched and who was there, and what can be done with it. Nothing when no
+/// evening waits.
+class PendingSessionCard extends ConsumerWidget {
+  const PendingSessionCard({super.key, required this.roomId});
+
+  final String roomId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pending = ref.watch(
+      pendingSessionsProvider.select((all) => all[roomId]),
+    );
+    final send = ref.watch(pendingSendProvider(roomId));
+    ref.listen(pendingSendProvider(roomId), (_, now) {
+      if (now == PendingSendState.saved) {
+        SemanticsService.sendAnnouncement(
+          View.of(context),
+          AppLocalizations.of(context).pendingSaved,
+          Directionality.of(context),
+        ).ignore();
+      }
+    });
+    final labels = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final status = switch (send) {
+      PendingSendState.saved => labels.pendingSaved,
+      PendingSendState.noNetwork => labels.pendingNoNetwork,
+      PendingSendState.roomMoved => labels.pendingRoomMoved,
+      PendingSendState.refused => switch (ref
+          .read(pendingSendProvider(roomId).notifier)
+          .refusal) {
+        SessionRefusal.archived => labels.sessionArchived,
+        SessionRefusal.cycleClosed => labels.sessionCycleClosed,
+        _ => labels.sessionAttendeeLeft,
+      },
+      _ => null,
+    };
+    if (pending == null) {
+      return status == null
+          ? const SizedBox.shrink()
+          : Text(status, style: theme.textTheme.bodyMedium);
+    }
+    final names = {
+      for (final member
+          in ref.watch(roomProvider(roomId)).value?.members ?? const [])
+        member.membershipId: member.displayName,
+    };
+    final watched = pending.film
+        ? labels.sessionFilm
+        : labels.sessionEpisodes(
+            pending.episodeNumbers.length,
+            labels.episodeNumbers(pending.episodeNumbers),
+          );
+    final who = labels.listOf([
+      for (final id in pending.attendeeMembershipIds) ?names[id],
+    ]);
+    return DashedBorder(
+      color: theme.colorScheme.outline,
+      radius: TiedRadii.card,
+      child: TiedFocusRing(
+        child: InkWell(
+          key: ValueKey('pending-session-$roomId'),
+          borderRadius: BorderRadius.circular(TiedRadii.card),
+          onTap: send == PendingSendState.sending
+              ? null
+              : () => _choices(context, ref, pending),
+          child: Padding(
+            padding: const EdgeInsets.all(TiedSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: TiedSpacing.xs,
+              children: [
+                Text(labels.sessionNotSaved, style: theme.textTheme.titleSmall),
+                Text(
+                  who.isEmpty
+                      ? watched
+                      : '$watched${labels.sessionSeparator}$who',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                if (send == PendingSendState.sending)
+                  Text(labels.playlistSending)
+                else if (status != null)
+                  Text(status, style: theme.textTheme.bodyMedium),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _choices(
+    BuildContext context,
+    WidgetRef ref,
+    PendingSession pending,
+  ) async {
+    final labels = AppLocalizations.of(context);
+    final send = ref.read(pendingSendProvider(roomId).notifier);
+    await showTiedSheet<void>(
+      context,
+      ChoiceSheet(
+        title: labels.sessionNotSaved,
+        children: [
+          FilledButton(
+            key: const ValueKey('pending-send'),
+            autofocus: true,
+            onPressed: () {
+              Navigator.of(context).pop();
+              send.send();
+            },
+            child: Text(labels.pendingSend),
+          ),
+          OutlinedButton(
+            key: const ValueKey('pending-erase'),
+            onPressed: () {
+              Navigator.of(context).pop();
+              send.erase();
+            },
+            child: Text(labels.pendingErase),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(labels.sheetClose),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Envoyer la séance" in place of "Confirmer la séance" while an evening of
+/// the room waits, and "Revoir la séance" once someone confirmed meanwhile.
+/// Null when nothing waits: the page keeps its usual button.
+Widget? pendingSessionButton(
+  BuildContext context,
+  WidgetRef ref,
+  String roomId,
+) {
+  if (!ref.watch(pendingSessionsProvider).containsKey(roomId)) return null;
+  final labels = AppLocalizations.of(context);
+  final send = ref.watch(pendingSendProvider(roomId));
+  final moved = send == PendingSendState.roomMoved;
+  return TiedFocusRing(
+    child: FilledButton(
+      key: const ValueKey('pending-send-button'),
+      style: bigButtonStyle(Theme.of(context)),
+      onPressed: switch (send) {
+        PendingSendState.sending => null,
+        // Reviewing opens the confirm screen with what was chosen (#50).
+        _ when moved => () => context.go(AppPaths.session(roomId)),
+        _ => ref.read(pendingSendProvider(roomId).notifier).send,
+      },
+      child: Text(
+        moved ? labels.pendingReview : labels.pendingSend,
+        textAlign: TextAlign.center,
+      ),
+    ),
+  );
+}

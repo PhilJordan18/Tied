@@ -452,5 +452,12 @@
   "soloNextOfSeason": "Ensuite · saison {season}, épisode {number}",
   "soloBack": "Retour à {title}",
   "soloRangeSpoken": "Épisodes regardés : {range}",
-  "soloSpanOfSeasons": "du {first} de la saison {from} au {last} de la saison {to}"
+  "soloSpanOfSeasons": "du {first} de la saison {from} au {last} de la saison {to}",
+  "pendingSend": "Envoyer la séance",
+  "pendingSaved": "C’est noté",
+  "pendingNoNetwork": "Pas de réseau",
+  "pendingErase": "Effacer",
+  "pendingRoomMoved": "Le salon a avancé",
+  "pendingReview": "Revoir la séance",
+  "pendingTag": "Séance à envoyer"
 }

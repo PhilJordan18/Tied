@@ -87,10 +87,10 @@ enum PendingSendState {
   unavailable,
 }
 
-final pendingSendProvider =
-    NotifierProvider.family<PendingSend, PendingSendState, String>(
-      PendingSend.new,
-    );
+/// Kept while the room's page shows it: "C’est noté" does not come back on
+/// the next visit.
+final pendingSendProvider = NotifierProvider.autoDispose
+    .family<PendingSend, PendingSendState, String>(PendingSend.new);
 
 class PendingSend extends Notifier<PendingSendState> {
   PendingSend(this.roomId);
@@ -141,6 +141,27 @@ class PendingSend extends Notifier<PendingSendState> {
     } on DataFailure catch (failure) {
       _answer(switch (failure.kind) {
         // Kept until the person leaves the page that says so.
+        FailureKind.notFound => PendingSendState.unavailable,
+        _ => PendingSendState.noNetwork,
+      });
+    }
+  }
+
+  /// Erases the waiting evening, once the server has said whether its key
+  /// arrived: arrived, it is said saved; absent, it goes; not known, it stays.
+  Future<void> erase() async {
+    final pending = ref.read(pendingSessionsProvider)[roomId];
+    if (pending == null || state == PendingSendState.sending) return;
+    state = PendingSendState.sending;
+    try {
+      final saved = await ref
+          .read(sessionsRepositoryProvider)
+          .confirmation(roomId: roomId, key: pending.key);
+      await ref.read(pendingSessionsProvider.notifier).forget(roomId);
+      if (saved != null) return _answer(PendingSendState.saved);
+      if (ref.mounted) state = PendingSendState.idle;
+    } on DataFailure catch (failure) {
+      _answer(switch (failure.kind) {
         FailureKind.notFound => PendingSendState.unavailable,
         _ => PendingSendState.noNetwork,
       });
