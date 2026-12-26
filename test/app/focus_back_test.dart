@@ -215,6 +215,17 @@ void main() {
     expect(_ring(tester), isFalse);
   }, variant: _computer);
 
+  testWidgets('a mouse used before the keyboard changes nothing', (
+    tester,
+  ) async {
+    await _open(tester, AppPaths.rooms);
+    await _press(tester, 'Les Corbeaux', PointerDeviceKind.mouse);
+    await _enter(tester, _fr.historyTitle);
+    await _enter(tester, 'Retour');
+    expect(location(tester), _room);
+    expect(_focused(tester), _fr.historyTitle);
+  }, variant: _computer);
+
   testWidgets('a mouse gives no ring back to the navigation', (tester) async {
     await _open(tester, AppPaths.profile);
     await _enter(tester, _fr.shellRooms);

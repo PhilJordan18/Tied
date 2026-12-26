@@ -76,7 +76,7 @@ class _TitleSearchScreenState extends ConsumerState<TitleSearchScreen> {
   String? _language;
 
   /// The key of the result the person left from with the keyboard.
-  String? _left;
+  late final String? _left;
 
   TitleSearchController get _search => ref.read(titleSearchProvider.notifier);
 
@@ -93,13 +93,10 @@ class _TitleSearchScreenState extends ConsumerState<TitleSearchScreen> {
     _scroll = ScrollController(
       initialScrollOffset: ref.read(searchPlaceProvider).offset,
     );
-    // Once: a later search, or a later visit, may find the same title.
+    // Once: a later visit may find the same title.
     final place = ref.read(searchPlaceProvider.notifier);
     _left = ref.read(searchPlaceProvider).row;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _left = null;
-      place.used();
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => place.used());
   }
 
   @override
@@ -170,13 +167,10 @@ class _TitleSearchScreenState extends ConsumerState<TitleSearchScreen> {
   /// page is gone or someone else is signed in (QA condition 6).
   Future<void> _open(TitleSearchResult result) async {
     if (_opening != null) return;
-    final focus = FocusManager.instance;
-    final row = focus.highlightMode == FocusHighlightMode.traditional
-        ? focus.primaryFocus?.context
-              ?.findAncestorWidgetOfExactType<_ResultRow>()
-              ?.result
-              .key
-        : null;
+    final row = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<_ResultRow>()
+        ?.result
+        .key;
     final member = ref.read(sessionGateProvider).currentMemberId;
     setState(() {
       _opening = result.key;
