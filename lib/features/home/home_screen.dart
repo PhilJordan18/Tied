@@ -622,24 +622,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         child: Row(
           children: [
             Expanded(
-              child: TextField(
-                key: const ValueKey('home-query'),
-                controller: _query,
-                focusNode: _queryFocus,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _search(),
-                inputFormatters: [
-                  LengthLimitingTextInputFormatter(searchMaxLength),
-                ],
-                decoration: InputDecoration(
-                  labelText: _labels.searchTitle,
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: TiedSpacing.lg,
-                    vertical: TiedSpacing.sm,
+              child: Semantics(
+                // Its own node: without it the field covers the button for a
+                // screen reader (#10).
+                container: true,
+                child: TextField(
+                  key: const ValueKey('home-query'),
+                  controller: _query,
+                  focusNode: _queryFocus,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _search(),
+                  inputFormatters: [
+                    LengthLimitingTextInputFormatter(searchMaxLength),
+                  ],
+                  decoration: InputDecoration(
+                    labelText: _labels.searchTitle,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: TiedSpacing.lg,
+                      vertical: TiedSpacing.sm,
+                    ),
                   ),
                 ),
               ),
@@ -652,6 +657,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   constraints: const BoxConstraints.tightFor(
                     width: 48,
                     height: 48,
+                  ),
+                  style: IconButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   ),
                   onPressed: _search,
                   icon: Icon(Icons.search, semanticLabel: _labels.homeSearch),
