@@ -142,6 +142,9 @@ class _NameFormState extends ConsumerState<NameForm> {
       children: [
         BigFieldLabel(labels.nameFieldLabel),
         Semantics(
+          // Its own node: without it the field covers the button for a screen
+          // reader (#10).
+          container: true,
           label: labels.nameFieldLabel,
           validationResult: problem == null
               ? SemanticsValidationResult.none

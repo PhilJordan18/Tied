@@ -222,6 +222,16 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
   late _Step _step;
   var _adjusting = false;
   var _phase = _Phase.editing;
+
+  /// One for the main button, whatever it says: the focus stays on it.
+  final _main = FocusNode();
+  final _previousSeason = FocusNode();
+  final _nextSeason = FocusNode();
+
+  /// Around the page, and around the controls of the step.
+  final _page = FocusNode(canRequestFocus: false, skipTraversal: true);
+  final _controls = FocusNode(canRequestFocus: false, skipTraversal: true);
+  final _noticeKey = GlobalKey();
   DataFailure? _failure;
   _Notice? _notice;
   ConfirmedSession? _saved;
@@ -279,6 +289,11 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
   @override
   void dispose() {
     if (_sent) _readRoomAgainLater(_container, widget.view.room.id);
+    _main.dispose();
+    _previousSeason.dispose();
+    _nextSeason.dispose();
+    _page.dispose();
+    _controls.dispose();
     super.dispose();
   }
 
@@ -304,6 +319,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
     if (widget.finishedMeanwhile && _notice == _Notice.alreadyNoted) {
       _notice = _Notice.finishedMeanwhile;
     }
+    if (_page.hasFocus) _focusNext(() => _usable ? null : _next);
   }
 
   /// The people of the last session who are still here; everyone when there
@@ -449,7 +465,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
         key: _key,
       );
       if (!mounted) return;
-      setState(() {
+      _change(() {
         _phase = _Phase.saved;
         _saved = saved;
       });
@@ -466,7 +482,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
         // The room page says it is no longer available once read again.
         ref.invalidate(roomProvider(widget.view.room.id));
       }
-      setState(() {
+      _change(() {
         if (failureAction(failure) == FailureAction.retry) {
           _phase = _Phase.failed;
           _failure = failure;
@@ -507,6 +523,11 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
         _Notice.attendeeLeft => _Step.attendees,
         _ => _step,
       };
+    });
+    // The step starts again under the notice: both are at the top.
+    if (_page.hasFocus) _focusNext(() => _firstControl ?? _next);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_noticeKey.currentContext case final context?) _show(context);
     });
   }
 
@@ -561,9 +582,9 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
     final notice = _notice;
     final VoidCallback? back = switch ((_phase, _step, _adjusting)) {
       (_Phase.sending, _, _) => () {},
-      (_, _, true) => () => setState(() => _adjusting = false),
+      (_, _, true) => () => _change(() => _adjusting = false),
       (_Phase.editing || _Phase.failed, _Step.attendees, _) when !_film =>
-        () => setState(() => _step = _Step.episodes),
+        () => _change(() => _step = _Step.episodes),
       _ => null,
     };
     final Widget body;
@@ -604,7 +625,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
         child: ConstrainedBox(
           // From 600 px, a centred column (P6, frame 10).
           constraints: const BoxConstraints(maxWidth: 560),
-          child: body,
+          child: Focus(focusNode: _page, child: body),
         ),
       ),
     );
@@ -632,6 +653,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
               const SizedBox(height: TiedSpacing.sm),
               if (notice != null) ...[
                 StateCard(
+                  key: _noticeKey,
                   title: _noticeText(labels, notice).title,
                   message: _noticeText(labels, notice).body,
                   actionLabel: _stale && widget.rereadError != null
@@ -643,7 +665,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
                 ),
                 const SizedBox(height: TiedSpacing.md),
               ],
-              top,
+              Focus(focusNode: _controls, child: top),
             ],
           ),
         ),
@@ -757,12 +779,15 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
           const SizedBox(height: TiedSpacing.sm),
           Row(
             children: [
-              IconButton(
-                tooltip: labels.sessionPreviousSeason,
-                onPressed: at > 0 && !_locked
-                    ? () => _showSeason(seasons[at - 1])
-                    : null,
-                icon: const Icon(Icons.chevron_left),
+              TiedFocusRing(
+                child: IconButton(
+                  focusNode: _previousSeason,
+                  tooltip: labels.sessionPreviousSeason,
+                  onPressed: at > 0 && !_locked
+                      ? () => _showSeason(seasons[at - 1], last: at == 1)
+                      : null,
+                  icon: const Icon(Icons.chevron_left),
+                ),
               ),
               Expanded(
                 child: Text(
@@ -771,12 +796,18 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
                   style: theme.textTheme.titleMedium,
                 ),
               ),
-              IconButton(
-                tooltip: labels.sessionNextSeason,
-                onPressed: at < seasons.length - 1 && !_locked
-                    ? () => _showSeason(seasons[at + 1])
-                    : null,
-                icon: const Icon(Icons.chevron_right),
+              TiedFocusRing(
+                child: IconButton(
+                  focusNode: _nextSeason,
+                  tooltip: labels.sessionNextSeason,
+                  onPressed: at < seasons.length - 1 && !_locked
+                      ? () => _showSeason(
+                          seasons[at + 1],
+                          last: at == seasons.length - 2,
+                        )
+                      : null,
+                  icon: const Icon(Icons.chevron_right),
+                ),
               ),
             ],
           ),
@@ -789,10 +820,57 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
 
   /// Another season is only shown: a tap there moves the end of the range
   /// into it, so a range still runs across seasons (QA condition 1).
-  void _showSeason(int season) => setState(() {
-    _season = season;
-    _window = null;
-  });
+  void _showSeason(int season, {required bool last}) {
+    final (used, other) = _previousSeason.hasFocus
+        ? (_previousSeason, _nextSeason)
+        : (_nextSeason, _previousSeason);
+    final keyboard = used.hasFocus;
+    setState(() {
+      _season = season;
+      _window = null;
+    });
+    // The arrow used is off at the last season: the focus stays in the pair.
+    if (keyboard && last) _focusNext(() => other);
+  }
+
+  /// Gives the focus to a control that the next frame shows or switches on,
+  /// and brings it on screen.
+  void _focusNext(FocusNode? Function() node) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final next = mounted ? node() : null;
+        if (next?.context case final context?) {
+          next!.requestFocus();
+          _show(context);
+        }
+      });
+
+  void _show(BuildContext context) {
+    for (final edge in [
+      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    ]) {
+      Scrollable.ensureVisible(context, alignmentPolicy: edge);
+    }
+  }
+
+  /// [setState] for a change that moves, removes or switches off the control
+  /// in use: the keyboard stays on it, or goes to the next one, in sight.
+  void _change(VoidCallback change) {
+    if (_page.hasFocus) {
+      _focusNext(() => _usable ? FocusManager.instance.primaryFocus : _next);
+    }
+    setState(change);
+  }
+
+  /// Whether the control that had the focus is still there and on.
+  bool get _usable =>
+      _page.traversalDescendants.contains(FocusManager.instance.primaryFocus);
+
+  FocusNode? get _firstControl => _controls.traversalDescendants.firstOrNull;
+
+  FocusNode? get _next => _page.traversalDescendants.contains(_main)
+      ? _main
+      : _page.traversalDescendants.firstOrNull;
 
   /// At most this many cells at once: a long season is reached by tens.
   static const _windowSize = 30;
@@ -825,6 +903,8 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
             final na = a.number ?? a.ordinal;
             final nb = b.number ?? b.ordinal;
             return TiedFocusRing(
+              // The list cuts what is outside it.
+              inside: true,
               child: OutlinedButton(
                 onPressed: _locked
                     ? null
@@ -874,6 +954,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
               children: [
                 for (final e in shown)
                   _Cell(
+                    key: ValueKey(e.ordinal),
                     number: e.number ?? e.ordinal,
                     state: selected.contains(e.ordinal)
                         ? _CellState.selected
@@ -953,17 +1034,19 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
           ),
         ],
         const SizedBox(height: TiedSpacing.md),
-        CheckboxListTile(
-          value: single,
-          title: Text(labels.sessionSingle),
-          subtitle: Text(_whereNext(labels)),
-          onChanged: _locked
-              ? null
-              : (on) => setState(
-                  () => _selection = _selection.withMode(
-                    on ?? false ? SelectionMode.single : SelectionMode.upTo,
+        TiedFocusRing(
+          child: CheckboxListTile(
+            value: single,
+            title: Text(labels.sessionSingle),
+            subtitle: Text(_whereNext(labels)),
+            onChanged: _locked
+                ? null
+                : (on) => setState(
+                    () => _selection = _selection.withMode(
+                      on ?? false ? SelectionMode.single : SelectionMode.upTo,
+                    ),
                   ),
-                ),
+          ),
         ),
       ],
     );
@@ -1077,28 +1160,32 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
     final nobody = _step == _Step.attendees && present.isEmpty;
     final Widget button = switch ((_step, _adjusting, _phase)) {
       (_Step.episodes, true, _) => FilledButton(
+        focusNode: _main,
         style: bigButtonStyle(theme),
-        onPressed: () => setState(() => _adjusting = false),
+        onPressed: () => _change(() => _adjusting = false),
         child: Text(labels.sessionApplyRange),
       ),
       (_Step.episodes, false, _) => FilledButton(
+        focusNode: _main,
         style: bigButtonStyle(theme),
-        onPressed: _stale
-            ? null
-            : () => setState(() => _step = _Step.attendees),
+        onPressed: _stale ? null : () => _change(() => _step = _Step.attendees),
         child: Text(labels.sessionContinue),
       ),
       (_, _, _Phase.sending) => FilledButton(
-        style: bigButtonStyle(theme, working: true),
-        onPressed: null,
+        focusNode: _main,
+        style: bigButtonStyle(theme),
+        // Still pressable, so that it keeps the focus: it sends nothing more.
+        onPressed: _send,
         child: ButtonStatus(labels.sessionSaving),
       ),
       (_, _, _Phase.failed) => FilledButton(
+        focusNode: _main,
         style: bigButtonStyle(theme),
         onPressed: _send,
         child: Text(labels.sessionRetry),
       ),
       _ => FilledButton(
+        focusNode: _main,
         style: bigButtonStyle(theme),
         onPressed: nobody || _stale ? null : _confirm,
         child: Text(labels.sessionConfirm),
@@ -1149,7 +1236,10 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
                     child: OutlinedButton(
                       onPressed: _locked
                           ? null
-                          : () => setState(() => _adjusting = true),
+                          : () {
+                              setState(() => _adjusting = true);
+                              _focusNext(() => _firstControl);
+                            },
                       child: Text(labels.sessionAdjust),
                     ),
                   ),
@@ -1158,7 +1248,8 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
           ),
         ),
         const SizedBox(height: TiedSpacing.md),
-        TiedFocusRing(child: button),
+        // The key keeps the ring when the card above comes and goes.
+        TiedFocusRing(key: const ValueKey('session-main'), child: button),
         if (nobody)
           Padding(
             padding: const EdgeInsets.only(top: TiedSpacing.xs),
@@ -1171,10 +1262,13 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
               child: OutlinedButton(
                 // The key stays: if the first send went through, the server
                 // answers with a conflict, never a second session.
-                onPressed: () => setState(() {
-                  _phase = _Phase.editing;
-                  _failure = null;
-                }),
+                onPressed: () {
+                  setState(() {
+                    _phase = _Phase.editing;
+                    _failure = null;
+                  });
+                  _focusNext(() => _main);
+                },
                 child: Text(labels.sessionChange),
               ),
             ),
@@ -1202,6 +1296,7 @@ enum _CellState { selected, roomSeen, notMine, notSeen }
 /// outline and mark, never by colour alone (notes §3).
 class _Cell extends StatelessWidget {
   const _Cell({
+    super.key,
     required this.number,
     required this.state,
     required this.palette,
@@ -1222,19 +1317,24 @@ class _Cell extends StatelessWidget {
       _CellState.roomSeen => (palette.avatarFill, palette.onAvatar),
       _ => (palette.background, palette.onSurface),
     };
-    // Grows with the text, and shrinks to fit the 48 px square.
-    final text = FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '$number',
-            style: theme.textTheme.titleMedium?.copyWith(color: ink),
-          ),
-          if (state == _CellState.roomSeen)
-            Icon(Icons.check, size: 14, color: ink),
-        ],
+    // Grows with the text, and shrinks to fit the 48 px square, clear of its
+    // outline.
+    final text = Padding(
+      padding: const EdgeInsets.all(TiedSpacing.xs),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '$number',
+              style: theme.textTheme.titleMedium?.copyWith(color: ink),
+            ),
+            // The room saw it; dashes add "not you".
+            if (state == _CellState.roomSeen || state == _CellState.notMine)
+              Icon(Icons.check, size: 14, color: ink),
+          ],
+        ),
       ),
     );
     final shape = switch (state) {
@@ -1246,7 +1346,7 @@ class _Cell extends StatelessWidget {
       _CellState.notSeen => DecoratedBox(
         decoration: BoxDecoration(
           border: Border.all(
-            color: palette.outline,
+            color: palette.onSurfaceMuted,
             width: TiedSizes.stateOutline,
           ),
           borderRadius: BorderRadius.circular(TiedRadii.control),
@@ -1287,7 +1387,7 @@ class _Cell extends StatelessWidget {
 
 /// One end of the range, moved one episode at a time, its value read out at
 /// each change.
-class _Stepper extends StatelessWidget {
+class _Stepper extends StatefulWidget {
   const _Stepper({
     required this.label,
     required this.value,
@@ -1301,7 +1401,38 @@ class _Stepper extends StatelessWidget {
   final VoidCallback? onLater;
 
   @override
+  State<_Stepper> createState() => _StepperState();
+}
+
+class _StepperState extends State<_Stepper> {
+  final _earlier = FocusNode();
+  final _later = FocusNode();
+
+  @override
+  void didUpdateWidget(_Stepper old) {
+    super.didUpdateWidget(old);
+    // The button used is now off: the focus stays in the pair.
+    final next = _earlier.hasFocus && widget.onEarlier == null
+        ? _later
+        : _later.hasFocus && widget.onLater == null
+        ? _earlier
+        : null;
+    if (next == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) next.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _earlier.dispose();
+    _later.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final _Stepper(:label, :value, :onEarlier, :onLater) = widget;
     final labels = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return Material(
@@ -1319,33 +1450,45 @@ class _Stepper extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                IconButton.outlined(
-                  tooltip: [
-                    labels.sessionEarlier,
-                    label,
-                  ].join(labels.sessionSeparator),
-                  onPressed: onEarlier,
-                  icon: const Icon(Icons.remove),
-                ),
-                Semantics(
-                  liveRegion: true,
-                  label: label,
-                  value: value,
-                  excludeSemantics: true,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: TiedSpacing.md,
-                    ),
-                    child: Text(value, style: theme.textTheme.headlineSmall),
+                TiedFocusRing(
+                  child: IconButton.outlined(
+                    tooltip: [
+                      labels.sessionEarlier,
+                      label,
+                    ].join(labels.sessionSeparator),
+                    focusNode: _earlier,
+                    onPressed: onEarlier,
+                    icon: const Icon(Icons.remove),
                   ),
                 ),
-                IconButton.outlined(
-                  tooltip: [
-                    labels.sessionLater,
-                    label,
-                  ].join(labels.sessionSeparator),
-                  onPressed: onLater,
-                  icon: const Icon(Icons.add),
+                Flexible(
+                  child: Semantics(
+                    liveRegion: true,
+                    label: label,
+                    value: value,
+                    excludeSemantics: true,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: TiedSpacing.md,
+                      ),
+                      child: Text(
+                        value,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall,
+                      ),
+                    ),
+                  ),
+                ),
+                TiedFocusRing(
+                  child: IconButton.outlined(
+                    tooltip: [
+                      labels.sessionLater,
+                      label,
+                    ].join(labels.sessionSeparator),
+                    focusNode: _later,
+                    onPressed: onLater,
+                    icon: const Icon(Icons.add),
+                  ),
                 ),
               ],
             ),
@@ -1377,6 +1520,7 @@ class _AttendeeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context);
     final palette = TiedTheme.of(context).palette;
+    final fill = Theme.of(context).colorScheme.surfaceContainer;
     final tile = CheckboxListTile(
       value: checked,
       controlAffinity: ListTileControlAffinity.leading,
@@ -1389,18 +1533,21 @@ class _AttendeeRow extends StatelessWidget {
       ),
       subtitle: checked ? null : Text(consequence),
     );
-    return checked
-        ? Material(
-            color: Theme.of(context).colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(TiedRadii.card),
-            clipBehavior: Clip.antiAlias,
-            child: tile,
-          )
-        : DashedBorder(
-            color: palette.onSurfaceMuted,
-            radius: TiedRadii.card,
-            child: tile,
-          );
+    return TiedFocusRing(
+      radius: TiedRadii.card,
+      // The same widgets both ways, or the line loses the keyboard when its box
+      // changes; the dashes of a ticked line are the colour of its fill.
+      child: DashedBorder(
+        color: checked ? fill : palette.onSurfaceMuted,
+        radius: TiedRadii.card,
+        child: Material(
+          color: checked ? fill : palette.background,
+          borderRadius: BorderRadius.circular(TiedRadii.card),
+          clipBehavior: Clip.antiAlias,
+          child: tile,
+        ),
+      ),
+    );
   }
 }
 

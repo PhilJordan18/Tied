@@ -203,8 +203,8 @@ abstract final class TiedSpacing {
   static const double xl = 24;
 }
 
-/// Sizes of what is drawn. Whether every hit area must reach 48 × 48 is
-/// settled by the accessibility baseline (#10).
+/// Sizes of what is drawn. The area to touch is at least 48 × 48 around it
+/// (`docs/accessibility.md`): Material adds the room to its own buttons.
 abstract final class TiedSizes {
   static const double button = 48;
   static const double smallButton = 44;

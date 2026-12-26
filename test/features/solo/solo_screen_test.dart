@@ -377,13 +377,20 @@ void main() {
   });
 
   testWidgets('the focus stays on the main button to the end', (tester) async {
-    final solo = FakeSolo()..failure = offline;
+    final solo = FakeSolo()
+      ..failure = offline
+      ..hold = Completer();
     await open(tester, solo);
     for (var i = 0; i < 40 && !_focusedIn(confirm); i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
     }
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    // A frame without the answer: a button switched off here loses the focus.
+    await tester.pump();
+    await tester.pump();
+    expect(_focusedIn(confirm), isTrue, reason: 'while it is sent');
+    solo.hold!.complete();
     await tester.pumpAndSettle();
     expect(find.text('Pas encore enregistré'), findsOneWidget);
     expect(_focusedIn(confirm), isTrue);

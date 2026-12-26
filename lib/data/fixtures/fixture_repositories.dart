@@ -569,8 +569,6 @@ class FixtureResumesRepository implements ResumesRepository {
   );
 }
 
-/// The past sessions of the sample rooms. The rules of the server apply to the
-/// sample viewer.
 class FixtureSoloRepository implements SoloRepository {
   const FixtureSoloRepository(this._store);
 
@@ -588,6 +586,8 @@ class FixtureSoloRepository implements SoloRepository {
   }) => _store.answer(() => _store.recordAlone(workId, episodeIds, key));
 }
 
+/// The past sessions of the sample rooms. The rules of the server apply to the
+/// sample viewer.
 class FixtureHistoryRepository implements HistoryRepository {
   const FixtureHistoryRepository(this._store);
 

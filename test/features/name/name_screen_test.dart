@@ -13,6 +13,8 @@ import 'package:tied/session/session_gate.dart';
 
 import '../../app/support.dart';
 import '../../support/fonts.dart';
+import '../../support/l10n.dart';
+import '../../support/touch.dart';
 
 const _room = '/rooms/${Fx.nousDeux}';
 const _nameFromRoom = '/name?from=%2Frooms%2F${Fx.nousDeux}';
@@ -158,6 +160,53 @@ void main() {
     // Earlier, the web engine takes the focus away again.
     expect(drawn, isTrue);
     expect(focus.hasFocus, isTrue);
+  });
+
+  testWidgets('sent from the button with the keyboard, after a '
+      'failure the field has the focus', (tester) async {
+    final profiles = FakeProfiles();
+    await _open(tester, profiles);
+    await tester.enterText(_field, 'Phil');
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    Finder focused() => find.ancestor(
+      of: find.byElementPredicate(
+        (e) => e == FocusManager.instance.primaryFocus?.context,
+      ),
+      matching: _save,
+    );
+    expect(focused(), findsOneWidget);
+    profiles
+      ..failure = const DataFailure(FailureKind.offline)
+      ..hold = Completer();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    // While it waits the button is disabled: it cannot keep the focus.
+    await tester.pump();
+    await tester.pump();
+    expect(focused(), findsNothing);
+    profiles.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(_field).focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('on the profile, a screen reader finds the button apart from the '
+      'field', (tester) async {
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: '/me/name',
+      session: MemorySessionGate(Fx.phil),
+      profiles: FakeProfiles('Phil'),
+    );
+    expect(touchProblems(tester), isEmpty);
+    final button = tester.getRect(_save).center;
+    expect(
+      [
+        for (final area in touchAreas(tester))
+          if (area.rect.contains(button)) area.label,
+      ],
+      [l10nOf(AppLanguage.fr).nameSave],
+    );
   });
 
   testWidgets('nothing visible, or too much, is said under the field and not '
