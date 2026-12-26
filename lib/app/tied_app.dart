@@ -1,6 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -105,6 +105,7 @@ class _TiedAppState extends ConsumerState<TiedApp> {
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_heldEnter);
     _back.start(
       _router,
       ref.read(sessionGateProvider),
@@ -112,8 +113,21 @@ class _TiedAppState extends ConsumerState<TiedApp> {
     );
   }
 
+  /// Enter kept down submits a field once (#232). A field does not go through
+  /// the shortcuts: a repeat said to be handled here never reaches it. An
+  /// on-screen Enter is not a repeat. The physical key counts too: an input
+  /// method changes the other one.
+  /// A field of several lines, were there one, would not add lines either.
+  bool _heldEnter(KeyEvent event) =>
+      event is KeyRepeatEvent &&
+      (event.logicalKey == LogicalKeyboardKey.enter ||
+          event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+          event.physicalKey == PhysicalKeyboardKey.enter ||
+          event.physicalKey == PhysicalKeyboardKey.numpadEnter);
+
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_heldEnter);
     _back.dispose();
     _router.dispose();
     super.dispose();
