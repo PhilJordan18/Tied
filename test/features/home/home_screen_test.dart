@@ -106,7 +106,7 @@ void main() {
       expect(find.text('HAIKYU'), findsOneWidget);
       expect(find.text('REPRISE · ÉPISODE 6'), findsOneWidget);
       expect(onRibbon(tester), '6');
-      expect(says(_main, 'Noter une séance'), findsOneWidget);
+      expect(says(_main, 'Confirmer la séance'), findsOneWidget);
       expect(server.calls, ['resumes', 'works', 'members']);
       await tap(tester, _main);
       expect(location(tester), AppPaths.session('room-Corbeaux'));
@@ -120,6 +120,7 @@ void main() {
       expect(find.text('SOLO'), findsOneWidget);
       expect(find.text('REPRISE · ÉPISODE 9'), findsOneWidget);
       expect(server.count('members'), 0);
+      expect(says(_main, 'J’ai regardé'), findsOneWidget);
       await tap(tester, _main);
       expect(location(tester), AppPaths.watched('frieren'));
     });
@@ -150,7 +151,7 @@ void main() {
       expect(find.text('YOUR NAME'), findsOneWidget);
       expect(find.textContaining('ÉPISODE'), findsNothing);
       expect(onRibbon(tester), isNull);
-      expect(says(_main, 'Noter une séance'), findsOneWidget);
+      expect(says(_main, 'Confirmer la séance'), findsOneWidget);
     });
 
     for (final (missed, words) in [
@@ -273,7 +274,7 @@ void main() {
       server.holds.remove('start')!.complete();
       await tester.pumpAndSettle();
       expect(find.text('FRIEREN'), findsOneWidget);
-      expect(says(_main, 'Noter une séance'), findsOneWidget);
+      expect(says(_main, 'Confirmer la séance'), findsOneWidget);
     });
 
     testWidgets('no longer possible: read again, said, nothing else started', (
@@ -589,7 +590,7 @@ void main() {
       expect(find.text('TITRE INCONNU'), findsOneWidget);
       expect(find.text('REPRISE · ÉPISODE 6'), findsOneWidget);
       expect(find.byType(MemberAvatarStack), findsNothing);
-      expect(says(_main, 'Noter une séance'), findsOneWidget);
+      expect(says(_main, 'Confirmer la séance'), findsOneWidget);
     });
 
     testWidgets('a later read that fails keeps the cards and says it', (
@@ -707,6 +708,8 @@ void main() {
             alone('film'),
             for (var i = 0; i < 3; i++) alone('w$i', resume: 3),
           ];
+          await check();
+          server.cards = [alone('long', resume: 128)];
           await check();
           server
             ..cards = []

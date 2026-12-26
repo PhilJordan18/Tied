@@ -2456,10 +2456,6 @@
   "@homeSolo": {
     "description": "Home: above a title the person watches alone, where a room has its name."
   },
-  "homeRecord": "Save a session",
-  "@homeRecord": {
-    "description": "Home: the main button. It opens the page that records what was watched."
-  },
   "homeAlso": "Also in progress",
   "@homeAlso": {
     "description": "Home: above the other titles to resume."

@@ -700,11 +700,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final (String label, VoidCallback onPressed) = switch (first) {
       _ when _starting => (_labels.currentStarting, () {}),
       Resume(room: null, :final workId!) => (
-        _labels.homeRecord,
+        _labels.soloWatched,
         () => widget.onWatched(workId),
       ),
       Resume(state: TitleState.toWatch) => (
-        _labels.homeRecord,
+        _labels.sessionConfirm,
         () => widget.onRoomSession(room!.id),
       ),
       _ when next != null => (
