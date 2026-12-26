@@ -93,7 +93,8 @@ void main() {
         await _enter(tester, _fr.shellBackToRooms);
         expect(location(tester), AppPaths.rooms);
         expect(navigation, isNot(contains(_focused(tester))));
-        expect(await _tab(tester), startsWith('Les Corbeaux'));
+        expect(_focused(tester), startsWith('Les Corbeaux'));
+        expect(navigation, isNot(contains(await _tab(tester))));
 
         await _enter(tester, _fr.shellProfileAndSettings);
         await _enter(tester, _fr.shellAppearance);

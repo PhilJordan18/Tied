@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/components/poster.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tied/app/app_routes.dart';
 import 'package:tied/data/catalog_repository.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
@@ -318,6 +320,50 @@ void main() {
     expect(imports.calls.single.key, _animated.key);
     semantics.dispose();
   });
+
+  for (final keyboard in [true, false]) {
+    testWidgets('back from a title opened with '
+        '${keyboard ? 'the keyboard: the focus is on its result' : 'a finger: '
+                  'nothing has the focus'}', (tester) async {
+      await open(tester);
+      await answered(tester);
+      bool focused(TitleSearchResult result) {
+        final at = FocusManager.instance.primaryFocus?.context;
+        return at != null &&
+            find
+                .descendant(
+                  of: row(result),
+                  matching: find.byElementPredicate((e) => e == at),
+                )
+                .evaluate()
+                .isNotEmpty;
+      }
+
+      if (keyboard) {
+        for (var i = 0; !focused(_live); i++) {
+          expect(i, lessThan(20));
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pumpAndSettle();
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      } else {
+        await tester.tap(row(_live));
+      }
+      await tester.pump();
+      imports.calls.single.answer.complete(Fx.haikyu);
+      await tester.pumpAndSettle();
+      expect(location(tester), AppPaths.title(Fx.haikyu));
+      await tester.binding.handlePushRoute(AppPaths.discover);
+      await tester.pumpAndSettle();
+      expect(focused(_live), keyboard);
+      expect(focused(_animated), isFalse);
+      // Once: the same title found by a later search does not take it.
+      await search(tester, 'pancreas 2');
+      source.answer(1, [_live, _animated]);
+      await tester.pumpAndSettle();
+      expect(focused(_live), isFalse);
+    });
+  }
 
   testWidgets('back from a title finds the list where it was', (tester) async {
     await open(tester);

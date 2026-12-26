@@ -21,16 +21,19 @@ import 'title_search_controller.dart';
 const int searchMaxLength = 100;
 
 /// Where the list of results was when a title opened: the page is rebuilt
-/// on the way back, and the person finds the row they left.
-final searchOffsetProvider = NotifierProvider<SearchOffset, double>(
-  SearchOffset.new,
+/// on the way back, and the person finds the row they left. With the keyboard,
+/// the focus is on that row again (#226). In memory only.
+final searchPlaceProvider = NotifierProvider<SearchPlace, SearchPlaceKept>(
+  SearchPlace.new,
 );
 
-class SearchOffset extends Notifier<double> {
-  @override
-  double build() => 0;
+typedef SearchPlaceKept = ({double offset, String? row});
 
-  void keep(double offset) => state = offset;
+class SearchPlace extends Notifier<SearchPlaceKept> {
+  @override
+  SearchPlaceKept build() => (offset: 0, row: null);
+
+  void keep(SearchPlaceKept place) => state = place;
 }
 
 /// The Discover tab: search for a title (#33). Animated works first, the
@@ -59,6 +62,9 @@ class _TitleSearchScreenState extends ConsumerState<TitleSearchScreen> {
   bool _lastComposing = false;
   String? _language;
 
+  /// The key of the result the person left from with the keyboard.
+  String? _left;
+
   TitleSearchController get _search => ref.read(titleSearchProvider.notifier);
 
   bool get _composing =>
@@ -72,8 +78,11 @@ class _TitleSearchScreenState extends ConsumerState<TitleSearchScreen> {
       ..addListener(_changed);
     _lastText = _field.text;
     _scroll = ScrollController(
-      initialScrollOffset: ref.read(searchOffsetProvider),
+      initialScrollOffset: ref.read(searchPlaceProvider).offset,
     );
+    _left = ref.read(searchPlaceProvider).row;
+    // Once: a later search may find the same title.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _left = null);
   }
 
   @override
@@ -144,6 +153,13 @@ class _TitleSearchScreenState extends ConsumerState<TitleSearchScreen> {
   /// page is gone or someone else is signed in (QA condition 6).
   Future<void> _open(TitleSearchResult result) async {
     if (_opening != null) return;
+    final focus = FocusManager.instance;
+    final row = focus.highlightMode == FocusHighlightMode.traditional
+        ? focus.primaryFocus?.context
+              ?.findAncestorWidgetOfExactType<_ResultRow>()
+              ?.result
+              .key
+        : null;
     final member = ref.read(sessionGateProvider).currentMemberId;
     setState(() {
       _opening = result.key;
@@ -153,7 +169,10 @@ class _TitleSearchScreenState extends ConsumerState<TitleSearchScreen> {
       final id = await ref.read(titleImportRepositoryProvider).open(result.key);
       if (!mounted || !_stillFor(member)) return;
       _search.leave();
-      ref.read(searchOffsetProvider.notifier).keep(_scroll.offset);
+      ref.read(searchPlaceProvider.notifier).keep((
+        offset: _scroll.offset,
+        row: row == result.key ? row : null,
+      ));
       setState(() => _opening = null);
       widget.onOpen(id);
     } on DataFailure catch (failure) {
@@ -226,6 +245,7 @@ class _TitleSearchScreenState extends ConsumerState<TitleSearchScreen> {
         _Body(
           state: state,
           opening: _opening,
+          left: _left,
           failed: _failed,
           onOpen: _open,
           onRetry: () => _search.retry(languageCode: _language!),
@@ -270,6 +290,7 @@ class _Body extends StatelessWidget {
   const _Body({
     required this.state,
     required this.opening,
+    required this.left,
     required this.failed,
     required this.onOpen,
     required this.onRetry,
@@ -278,6 +299,7 @@ class _Body extends StatelessWidget {
 
   final TitleSearchState state;
   final String? opening;
+  final String? left;
   final ({String key, DataFailure failure})? failed;
   final ValueChanged<TitleSearchResult> onOpen;
   final VoidCallback onRetry;
@@ -330,6 +352,7 @@ class _Body extends StatelessWidget {
             _ResultRow(
               result: result,
               opening: opening == result.key,
+              autofocus: left == result.key,
               failure: failed?.key == result.key ? failed!.failure : null,
               onOpen: onOpen,
             ),
@@ -348,6 +371,7 @@ class _Body extends StatelessWidget {
               _ResultRow(
                 result: result,
                 opening: opening == result.key,
+                autofocus: left == result.key,
                 failure: failed?.key == result.key ? failed!.failure : null,
                 onOpen: onOpen,
               ),
@@ -362,12 +386,14 @@ class _ResultRow extends StatelessWidget {
   const _ResultRow({
     required this.result,
     required this.opening,
+    required this.autofocus,
     required this.failure,
     required this.onOpen,
   });
 
   final TitleSearchResult result;
   final bool opening;
+  final bool autofocus;
   final DataFailure? failure;
   final ValueChanged<TitleSearchResult> onOpen;
 
@@ -402,6 +428,7 @@ class _ResultRow extends StatelessWidget {
         excludeSemantics: true,
         child: InkWell(
           key: ObjectKey(result),
+          autofocus: autofocus,
           borderRadius: BorderRadius.circular(TiedRadii.card),
           onTap: () => onOpen(result),
           child: Padding(

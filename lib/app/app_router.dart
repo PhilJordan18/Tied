@@ -155,6 +155,7 @@ GoRouter createAppRouter({
                 current: current,
                 profileCurrent: index == profileBranchIndex,
                 profileInitial: initialOf(name.name),
+                address: state.uri.path,
                 // Choosing the current destination again returns to its root.
                 onDestination: (destination) => navigationShell.goBranch(
                   destination.index,
