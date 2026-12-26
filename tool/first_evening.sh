@@ -111,7 +111,13 @@ else
   # The same address and the same profile: the next launch finds its storage.
   options=(-d web-server --web-port="$web_port" --browser-name=chrome --headless
     --driver-port="$driver_port" --web-browser-flag="--user-data-dir=$work/browser")
-  [ -z "${CHROME:-}" ] || options+=(--chrome-binary="$CHROME")
+  if [ -n "${CHROME:-}" ]; then
+    # Given a profile, chromedriver asks for no first page, and headless Chromium then
+    # opens none: the session would never start.
+    printf '#!/bin/sh\nexec "%s" "$@" about:blank\n' "$CHROME" > "$work/chrome"
+    chmod +x "$work/chrome"
+    options+=(--chrome-binary="$work/chrome")
+  fi
 fi
 
 for launch in 1 2 3; do
