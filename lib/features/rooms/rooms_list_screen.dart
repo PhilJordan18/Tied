@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/screens/placeholder_screen.dart' show PageHeading;
+import '../../components/dashed_border.dart';
 import '../../components/episode_range_label.dart';
 import '../../components/member_avatars.dart';
 import '../../components/state_views.dart';
@@ -13,6 +14,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
+import '../sessions/pending_sessions.dart';
 import 'paste_link.dart';
 import 'room_provider.dart';
 import 'rooms_list_provider.dart';
@@ -117,6 +119,17 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
                       onAction: () => ref.invalidate(myJoinRequestsProvider),
                     ),
                   ),
+                // A room left behind with an evening waiting: said here, or
+                // nobody would learn it (#50, QA condition 4).
+                for (final gone in ref.watch(pendingSessionsProvider).values)
+                  if (!rooms.any((room) => room.id == gone.roomId))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: TiedSpacing.md),
+                      child: _GoneRoomCard(
+                        name: gone.roomName,
+                        onTap: () => widget.onRoom(gone.roomId),
+                      ),
+                    ),
                 for (final request in waiting)
                   Padding(
                     padding: const EdgeInsets.only(bottom: TiedSpacing.md),
@@ -206,6 +219,12 @@ class _RoomCard extends ConsumerWidget {
                         runSpacing: TiedSpacing.xs,
                         children: [
                           Text(room.name, style: theme.textTheme.titleLarge),
+                          if (ref.watch(
+                            pendingSessionsProvider.select(
+                              (all) => all.containsKey(room.id),
+                            ),
+                          ))
+                            PendingTag(label: labels.pendingTag),
                           if (requests > 0)
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -262,6 +281,75 @@ class _RoomCard extends ConsumerWidget {
                         style: theme.textTheme.titleSmall,
                       ),
                     ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A dashed tag: something on this device that the server does not have
+/// (#50). The words say it, not only the dashes.
+class PendingTag extends StatelessWidget {
+  const PendingTag({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return DashedBorder(
+      color: theme.colorScheme.outline,
+      radius: TiedRadii.card,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: TiedSpacing.md,
+          vertical: TiedSpacing.xs,
+        ),
+        child: Text(label, style: theme.textTheme.titleSmall),
+      ),
+    );
+  }
+}
+
+/// The room no longer in the list, with "Envoi non confirmé". It opens the
+/// page that says the room is no longer open (#50).
+class _GoneRoomCard extends StatelessWidget {
+  const _GoneRoomCard({required this.name, required this.onTap});
+
+  final String name;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return TiedFocusRing(
+      radius: TiedRadii.card,
+      child: MergeSemantics(
+        child: Material(
+          color: theme.colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(TiedRadii.card),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(TiedSpacing.lg),
+              child: Semantics(
+                button: true,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: TiedSpacing.sm,
+                  runSpacing: TiedSpacing.xs,
+                  children: [
+                    Text(name, style: theme.textTheme.titleLarge),
+                    PendingTag(label: labels.pendingUnconfirmed),
                   ],
                 ),
               ),
