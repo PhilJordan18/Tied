@@ -43,7 +43,7 @@ Enable RLS on every table in the exposed schema and deny client table operations
 **What #73 opens** (`20261222070000_room_permissions.sql`). The exact list of columns and functions is asserted by `supabase/tests/002_permissions.sql`; a card that opens something else adds it there.
 
 - **Tables**: the client role reads named columns only, filtered by row policies. A client names its columns: `select=*` is refused on any table that has a closed column. No client role writes a table, and nobody without a session reads anything.
-- **Reads that need more than the caller's own rows**: `list_room_members`, `get_cycle_progress`, `get_cycle_resume`, `get_last_attendees`, `list_room_sessions`, `list_playlist`, `get_current_title`, `list_resumes`.
+- **Reads that need more than the caller's own rows**: `list_room_members`, `get_cycle_progress`, `get_cycle_resume`, `get_last_attendees`, `list_room_sessions`, `list_playlist`, `get_current_title`, `list_resumes`, `get_confirmation`.
 - **The caller's own rows, from a table that stays closed**: `list_library`.
 - **Writes**: `set_my_display_name`, `start_next_cycle`, `confirm_watch_session`, `record_solo_viewing`, `propose_title`, `withdraw_title`, `start_title`, `stop_title`, `move_title`, `set_library_status`, `remove_from_library`. The caller comes from Auth. The versions that take a caller ID are never granted.
 - **Confirm a session** (#46, `20261223180000_confirm_session.sql`): `confirm_watch_session(room, work, cycle, key, episodes, attendees, resume point)` returns the session, its cycle and date, its episodes, the attendees' names, the room's resume point now (null when finished) and `already_recorded`.
@@ -51,6 +51,11 @@ Enable RLS on every table in the exposed schema and deny client table operations
   - **Cycle sent**: null when the app knows none. The first confirmation of a title opens its first cycle, for any member. A first cycle opened meanwhile is used. A re-watch opened meanwhile gives `room_progress_changed`, and only closed cycles give `cycle_closed`.
   - **Key**: up to 200 characters, kept by a draft even when its selection changes. `confirmation_key_conflict` gives the ID of the saved session in the error detail.
   - `get_last_attendees(room)` gives the admissions, open now, of the people in the room's latest session, whatever its title.
+- **Was that evening saved?** (#50, `20261226130000_get_confirmation.sql`): `get_confirmation(room, key)` returns the ID of the session the caller saved with this key, or null. It writes nothing.
+  - Null for an unknown key and for someone else's: the two are not told apart. It means "not there now", never "will not be saved": a request still on its way has not reached the database. The same goes for an error. Sending the evening again with the same key never saves it twice; it can still be refused, as any confirmation.
+  - If the save already holds its key and is not finished, the call waits for it, then answers with its result.
+  - The person is recognised by their account: let in again, they find their own evening. An archived room still answers.
+  - `room_unavailable` for someone who is not in the room now, whatever the key, even if they had saved it. An empty key or one over 200 characters is refused as in `confirm_watch_session`.
 - **Watching alone** (#49, `20261225090000_solo_viewing.sql`): `record_solo_viewing(work, episodes, key, cycle)` returns the viewing, the episodes it covers now, `added_episode_ids` and `already_recorded`.
   - **Without a cycle**, the episodes join the caller's latest solo viewing of that title that is not a catch-up, or open it. An episode already there adds nothing and keeps its first date. A solo re-watch is #53.
   - **Several such viewings of one title can exist**: recorded before this migration, or once #53 is there. Nothing merges them, and no reader may assume that there is only one (#21).
@@ -103,7 +108,7 @@ Enable RLS on every table in the exposed schema and deny client table operations
   - Operations answer `not_authenticated`, and tables give no row, titles included. An unban gives everything back at once. A call already running when the ban is set ends, or is refused and changes nothing.
   - `current_actor_id()` makes the check. **Every new policy and operation must read the caller from it**, never from `auth.uid()`.
   - The caller can become nobody during a call that waits for a lock. Compare with `IS DISTINCT FROM`, never `<>`, or read the caller once at the start.
-  - `is_active_account(account)` answers about anyone, for the service role only. An Edge Function that serves people asks it, and refuses when it gets no answer. `catalog` does not yet: until their access token ends, one hour at most, a blocked person can still search TMDB, read a title there and import it.
+  - `is_active_account(account)` answers about anyone, for the service role only. An Edge Function that serves people asks it, and refuses when it gets no answer. `catalog` asks it before every operation (#183, slice 2): `false` is a 401, no clear answer a 503.
 - **Catalog from TMDB** (#32, `20261223200000_catalog_import.sql`), for the service role only. Rules: the [plan](https://github.com/PhilJordan18/Tied/issues/32#issuecomment-8000195930), revision 7.
   - `catalog_import_work(payload)` creates a title, or refreshes it when it is due: `refresh_due_at` (fetch + 5 months) has passed, or it is airing and was fetched more than 24 hours ago. Known episodes keep their Tied ID and ordinal; new ones come after them.
   - **Renumbered**: a payload that cannot be placed without moving known episodes, seasons or breaks writes nothing. The work opens as stored, with an open issue.

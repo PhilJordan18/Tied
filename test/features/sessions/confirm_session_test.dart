@@ -10,6 +10,7 @@ import 'package:tied/data/data_errors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tied/app/tied_app.dart';
+import 'package:tied/components/dashed_border.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/features/sessions/confirm_session_button.dart';
 import 'package:tied/l10n/app_localizations.dart';
@@ -264,6 +265,17 @@ Future<void> _enter(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// A key kept down: one press, then its repeats, each after a frame.
+Future<void> _hold(WidgetTester tester, LogicalKeyboardKey key) async {
+  await tester.sendKeyDownEvent(key);
+  await tester.pumpAndSettle();
+  for (var i = 0; i < 3; i++) {
+    await tester.sendKeyRepeatEvent(key);
+    await tester.pumpAndSettle();
+  }
+  await tester.sendKeyUpEvent(key);
+}
+
 /// The keyboard is on [what], with its ring, inside the 320 x 640 window.
 void _expectSeen(WidgetTester tester, Finder what, {String? reason}) {
   _expectRing(what, reason: reason);
@@ -346,6 +358,65 @@ void accessibilityTests() {
     expect(_text(fr.sessionSaved), findsOneWidget);
   });
 
+  for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space]) {
+    testWidgets('keyboard: ${key.keyLabel} held on "Change" confirms nothing '
+        '(#228)', (tester) async {
+      final sessions = FakeSessions()
+        ..failures.add(const DataFailure(FailureKind.offline));
+      await _open(tester, sessions);
+      await _continue(tester);
+      await _tabTo(tester, _button(fr.sessionConfirm));
+      await _enter(tester);
+      await _tabTo(tester, _button(fr.sessionChange));
+      await _hold(tester, key);
+      _expectRing(_button(fr.sessionConfirm));
+      expect(sessions.sent, hasLength(1));
+    });
+
+    testWidgets('keyboard: ${key.keyLabel} held on "Continue" leads to the '
+        'first person, who stays ticked (#228)', (tester) async {
+      final sessions = FakeSessions();
+      await _open(tester, sessions, size: _small, textScale: 2);
+      await _tabTo(tester, _button(fr.sessionContinue));
+      await _hold(tester, key);
+      final first = find.byType(CheckboxListTile).first;
+      Color? dashes() => tester
+          .widget<DashedBorder>(
+            find.ancestor(of: first, matching: find.byType(DashedBorder)),
+          )
+          .color;
+      _expectSeen(tester, first);
+      expect(dashes(), isNull);
+      expect(tester.widget<CheckboxListTile>(first).value, isTrue);
+      expect(sessions.sent, isEmpty);
+      // Pressed again, it answers.
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(first).value, isFalse);
+      expect(dashes(), isNotNull);
+    });
+  }
+
+  testWidgets('keyboard: "Continue" says the question, and shows it above the '
+      'first person', (tester) async {
+    await _open(tester, FakeSessions(), size: _small);
+    await _tabTo(tester, _button(fr.sessionContinue));
+    tester.takeAnnouncements();
+    await _enter(tester);
+    expect(tester.takeAnnouncements().map((a) => a.message), [fr.sessionWho]);
+    _expectSeen(tester, find.byType(CheckboxListTile).first);
+    expect(_text(fr.sessionWho).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('"Continue" pressed with a finger gives the focus to nobody', (
+    tester,
+  ) async {
+    await _open(tester, FakeSessions());
+    await _continue(tester);
+    expect(_focused(find.byType(CheckboxListTile)), isFalse);
+    expect(tester.takeAnnouncements(), isEmpty);
+  });
+
   testWidgets('keyboard: "Adjust" leads to its first control, and applying '
       'to the button that follows', (tester) async {
     await _open(tester, FakeSessions(resume: 6));
@@ -377,6 +448,7 @@ void accessibilityTests() {
     await _enter(tester);
     _expectSeen(tester, _button(fr.sessionContinue), reason: 'applied');
     await _enter(tester);
+    await _tabTo(tester, _button(fr.sessionConfirm));
     _expectSeen(tester, _button(fr.sessionConfirm), reason: 'continued');
     await _enter(tester);
     _expectSeen(tester, _button(fr.sessionRetry), reason: 'failed');
@@ -494,8 +566,12 @@ void accessibilityTests() {
       _expectRing(find.byTooltip(arrow));
     }
     await _enter(tester);
-    // The last season: the arrow used is off.
+    // The last season: the arrow used is off. The same at the first one.
     _expectRing(find.byTooltip(fr.sessionPreviousSeason));
+    await _enter(tester);
+    _expectRing(find.byTooltip(fr.sessionPreviousSeason));
+    await _enter(tester);
+    _expectRing(find.byTooltip(fr.sessionNextSeason));
     await _tabTo(tester, _button(fr.sessionAdjust));
     await _enter(tester);
     for (final control in [
