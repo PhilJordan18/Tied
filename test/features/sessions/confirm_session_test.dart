@@ -117,11 +117,20 @@ class FakeSessions implements SessionsRepository, WorkRepository {
   @override
   Future<Set<String>> lastAttendees(String roomId) async => last;
 
+  /// What the server says about a key: the session it became, or null.
+  Object? Function(String key) confirmed = (_) => null;
+  final List<String> asked = [];
+
   @override
   Future<String?> confirmation({
     required String roomId,
     required String key,
-  }) async => null;
+  }) async {
+    asked.add(key);
+    final answer = confirmed(key);
+    if (answer is Exception) throw answer;
+    return answer as String?;
+  }
 
   @override
   Future<CycleProgress> cycleProgress(String? cycleId) async => progress;
@@ -850,6 +859,64 @@ void main() {
     expect(store.read(FakeServer().viewer), isEmpty);
   });
 
+  group('an evening already waiting with other content (QA condition 3)', () {
+    Future<MemoryPendingSessionStore> waiting() async {
+      final store = MemoryPendingSessionStore();
+      await store.write(
+        FakeServer().viewer,
+        PendingSession(
+          roomId: 'r1',
+          roomName: 'Les Corbeaux',
+          workId: 'w1',
+          cycleId: 'cycle-1',
+          resumeOrdinal: 6,
+          episodeIds: const {'ep-6', 'ep-7', 'ep-8', 'ep-9'},
+          episodeNumbers: const [6, 7, 8, 9],
+          film: false,
+          attendeeMembershipIds: const {'m-gone'},
+          key: 'k0',
+          createdAt: DateTime.utc(2026, 12, 25),
+        ),
+      );
+      return store;
+    }
+
+    testWidgets('not on the server: sent with a new key', (tester) async {
+      final store = await waiting();
+      final sessions = FakeSessions();
+      await _open(tester, sessions, pending: store);
+      await _continue(tester);
+      await _confirm(tester);
+      expect(sessions.asked, ['k0']);
+      expect(sessions.sent.single.key, isNot('k0'));
+      expect(_text(fr.sessionSaved), findsOneWidget);
+      expect(store.read(FakeServer().viewer), isEmpty);
+    });
+
+    testWidgets('it arrived after all: says so, sends nothing', (tester) async {
+      final store = await waiting();
+      final sessions = FakeSessions()..confirmed = (_) => 's0';
+      await _open(tester, sessions, pending: store);
+      await _continue(tester);
+      await _confirm(tester);
+      expect(sessions.calls, isNot(contains('confirm')));
+      expect(_text(fr.sessionAlreadySaved), findsOneWidget);
+      expect(store.read(FakeServer().viewer), isEmpty);
+    });
+
+    testWidgets('no answer: nothing sent, the evening stays', (tester) async {
+      final store = await waiting();
+      final sessions = FakeSessions()
+        ..confirmed = (_) => const DataFailure(FailureKind.offline);
+      await _open(tester, sessions, pending: store);
+      await _continue(tester);
+      await _confirm(tester);
+      expect(sessions.calls, isNot(contains('confirm')));
+      expect(_text(fr.sessionNotSaved), findsOneWidget);
+      expect(store.read(FakeServer().viewer)['r1']?.key, 'k0');
+    });
+  });
+
   testWidgets('a key already used for another selection says the first one '
       'was saved, with the way back (QA 3)', (tester) async {
     final sessions = FakeSessions()
@@ -879,7 +946,10 @@ void main() {
     await _confirm(tester);
     expect(sessions.sent.last.resume, 9);
     expect(sessions.sent.last.ordinals, {9});
-    expect(sessions.sent.first.key, sessions.sent.last.key);
+    // Other content: a new key, once the server said the first one is not
+    // there (QA condition 3 of #50).
+    expect(sessions.asked, [sessions.sent.first.key]);
+    expect(sessions.sent.last.key, isNot(sessions.sent.first.key));
   });
 
   testWidgets('nobody checked: nothing can be sent', (tester) async {

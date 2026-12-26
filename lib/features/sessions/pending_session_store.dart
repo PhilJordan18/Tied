@@ -42,6 +42,20 @@ class PendingSession {
   final String key;
   final DateTime createdAt;
 
+  PendingSession withKey(String key) => PendingSession(
+    roomId: roomId,
+    roomName: roomName,
+    workId: workId,
+    cycleId: cycleId,
+    resumeOrdinal: resumeOrdinal,
+    episodeIds: episodeIds,
+    episodeNumbers: episodeNumbers,
+    film: film,
+    attendeeMembershipIds: attendeeMembershipIds,
+    key: key,
+    createdAt: createdAt,
+  );
+
   /// The same evening: what the server compares under one key.
   bool sameContent(PendingSession other) =>
       roomId == other.roomId &&

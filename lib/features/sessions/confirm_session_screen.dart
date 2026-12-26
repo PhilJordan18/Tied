@@ -215,13 +215,10 @@ class _Confirmation extends ConsumerStatefulWidget {
 }
 
 class _ConfirmationState extends ConsumerState<_Confirmation> {
-  /// One per draft: trying again, or changing the selection after an error,
-  /// sends the same one, so the server never records a second session (#46).
-  /// An evening that waits on the device keeps its key (#50): if it had
-  /// arrived, the server says so instead of saving other content.
-  late final String _key =
-      ref.read(pendingSessionsProvider)[widget.view.room.id]?.key ??
-      newRequestKey();
+  /// The key of the last send, so trying again never records a second
+  /// session (#46). While an evening waits on the device, its key is decided
+  /// by [PendingSessions.keyFor] instead (#50, QA condition 3).
+  String? _key;
 
   late SessionSelection _selection;
   late Set<String> _attendees;
@@ -462,26 +459,38 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
     final sessions = ref.read(sessionsRepositoryProvider);
     final waiting = ref.read(pendingSessionsProvider.notifier);
     final roomId = widget.view.room.id;
-    // Written before it is sent (#50); a device that cannot keep it still
-    // sends.
-    await waiting.keep(
-      PendingSession(
-        roomId: roomId,
-        roomName: widget.view.room.name,
-        workId: _setup.title.workId,
-        cycleId: _setup.title.cycleId,
-        resumeOrdinal: _selection.resume,
-        episodeIds: {for (final e in _selection.selected) e.id},
-        episodeNumbers: [
-          for (final e in _selection.selected) e.number ?? e.ordinal,
-        ],
-        film: _film,
-        attendeeMembershipIds: _attendees,
-        key: _key,
-        createdAt: DateTime.now().toUtc(),
-      ),
+    final draft = PendingSession(
+      roomId: roomId,
+      roomName: widget.view.room.name,
+      workId: _setup.title.workId,
+      cycleId: _setup.title.cycleId,
+      resumeOrdinal: _selection.resume,
+      episodeIds: {for (final e in _selection.selected) e.id},
+      episodeNumbers: [
+        for (final e in _selection.selected) e.number ?? e.ordinal,
+      ],
+      film: _film,
+      attendeeMembershipIds: _attendees,
+      key: '',
+      createdAt: DateTime.now().toUtc(),
     );
     try {
+      if (ref.read(pendingSessionsProvider).containsKey(roomId)) {
+        switch (await waiting.keyFor(draft)) {
+          case PendingKeySend(:final key):
+            _key = key;
+          case PendingKeySaved(:final sessionId):
+            // The first send arrived after all: say so, save nothing else.
+            throw SessionRefused(
+              SessionRefusal.alreadySaved,
+              savedSessionId: sessionId,
+            );
+        }
+      }
+      final key = _key ??= newRequestKey();
+      // Written before it is sent (#50); a device that cannot keep it still
+      // sends.
+      await waiting.keep(draft.withKey(key));
       final saved = await sessions.confirmSession(
         roomId: widget.view.room.id,
         workId: _setup.title.workId,
@@ -489,7 +498,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
         resumeOrdinal: _selection.resume,
         episodeIds: {for (final e in _selection.selected) e.id},
         attendeeMembershipIds: _attendees,
-        key: _key,
+        key: key,
       );
       await waiting.forget(roomId);
       if (!mounted) return;
