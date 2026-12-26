@@ -6,6 +6,8 @@ import 'package:tied/data/fixtures/fixture_auth_client.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/sessions/pending_session_store.dart';
+import 'package:tied/features/sessions/pending_sessions.dart';
 import 'package:tied/features/language/interface_language_provider.dart';
 import 'package:tied/features/language/interface_language_store.dart';
 import 'package:tied/session/auth_session_gate.dart';
@@ -26,6 +28,7 @@ Future<FixtureAuthClient> _pump(
   WidgetTester tester, {
   String location = '/',
   String? signedInAs,
+  PendingSessionStore? pending,
 }) async {
   setWindow(tester, const Size(390, 844));
   final client = FixtureAuthClient(
@@ -46,6 +49,8 @@ Future<FixtureAuthClient> _pump(
           ),
           authClientProvider.overrideWithValue(client),
           sessionGateProvider.overrideWithValue(session),
+          if (pending != null)
+            pendingSessionStoreProvider.overrideWithValue(pending),
         ],
         child: TiedApp(initialLocation: location, restarted: restarted),
       ),
@@ -137,6 +142,59 @@ void main() {
     expect(_signInPage, findsOneWidget);
     expect(_app(tester), isNot(same(app)));
     expect(find.textContaining('Nous deux'), findsNothing);
+  });
+
+  testWidgets('an evening waiting to be sent: the sign-out asks first, and '
+      'keeps it unless the person goes on (#50)', (tester) async {
+    final store = MemoryPendingSessionStore();
+    await store.write(
+      Fx.phil,
+      PendingSession(
+        roomId: Fx.nousDeux,
+        roomName: 'Nous deux',
+        workId: 'w1',
+        cycleId: null,
+        resumeOrdinal: 1,
+        episodeIds: const {'e1'},
+        episodeNumbers: const [1],
+        film: false,
+        attendeeMembershipIds: const {'m1'},
+        key: 'k1',
+        createdAt: DateTime.utc(2026, 12, 25),
+      ),
+    );
+    final client = await _pump(
+      tester,
+      location: _room,
+      signedInAs: Fx.phil,
+      pending: store,
+    );
+    await tester.tap(find.bySemanticsLabel('Profile and settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('auth-sign-out')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign out?'), findsOneWidget);
+    expect(
+      find.text('1 session not saved yet. Tied won’t be able to send it.'),
+      findsOneWidget,
+    );
+    expect(
+      Focus.of(tester.element(find.text('Keep my session'))).hasFocus,
+      isTrue,
+    );
+
+    await tester.tap(find.text('Keep my session'));
+    await tester.pumpAndSettle();
+    expect(client.currentMemberId, Fx.phil);
+    expect(store.read(Fx.phil), hasLength(1));
+
+    await tester.tap(find.byKey(const ValueKey('auth-sign-out')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('sheet-confirm')));
+    await tester.pumpAndSettle();
+    expect(client.currentMemberId, isNull);
+    expect(_signInPage, findsOneWidget);
+    expect(store.read(Fx.phil), isEmpty);
   });
 
   testWidgets('A → B without a sign-out in between discards everything too', (

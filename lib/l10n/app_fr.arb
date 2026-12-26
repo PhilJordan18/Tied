@@ -459,5 +459,8 @@
   "pendingErase": "Effacer",
   "pendingRoomMoved": "Le salon a avancé",
   "pendingReview": "Revoir la séance",
-  "pendingTag": "Séance à envoyer"
+  "pendingTag": "Séance à envoyer",
+  "signOutTitle": "Te déconnecter ?",
+  "signOutPendingBody": "{count, plural, one{{count} séance pas encore enregistrée. Tied ne pourra plus l’envoyer.} other{{count} séances pas encore enregistrées. Tied ne pourra plus les envoyer.}}",
+  "signOutKeep": "{count, plural, one{Garder ma séance} other{Garder mes séances}}"
 }

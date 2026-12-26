@@ -2458,5 +2458,27 @@
   "pendingErase": "Erase",
   "pendingRoomMoved": "The room has moved on",
   "pendingReview": "Review the session",
-  "pendingTag": "Session to send"
+  "pendingTag": "Session to send",
+  "signOutTitle": "Sign out?",
+  "@signOutTitle": {
+    "description": "Sheet opened by Sign out while sessions wait on this device to be sent (#50)."
+  },
+  "signOutPendingBody": "{count, plural, one{{count} session not saved yet. Tied won’t be able to send it.} other{{count} sessions not saved yet. Tied won’t be able to send them.}}",
+  "@signOutPendingBody": {
+    "description": "Text of the sign-out sheet. Never say erased: the first attempt may have gone through.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "signOutKeep": "{count, plural, one{Keep my session} other{Keep my sessions}}",
+  "@signOutKeep": {
+    "description": "Filled, focused button of the sign-out sheet: nothing changes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }
