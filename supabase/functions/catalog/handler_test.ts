@@ -476,9 +476,7 @@ function send(
     new Request(`http://local/catalog?${query}`, {
       method,
       headers: { authorization: auth },
-      body: method === "POST"
-        ? IMPORT_BODY
-        : undefined,
+      body: method === "POST" ? IMPORT_BODY : undefined,
     }),
   );
 }
@@ -560,9 +558,11 @@ Deno.test("a token without an account id gets 401, nothing is asked", async () =
 
 Deno.test("the account id is never in a log line", async () => {
   for (
-    const answer of [YES, () =>
-      Promise.resolve(false), () =>
-      Promise.resolve(null)]
+    const answer of [
+      YES,
+      () => Promise.resolve(false),
+      () => Promise.resolve(null),
+    ]
   ) {
     const t = setup(() => ok({ results: [] }), answer);
     await t.get("op=search&query=x");
