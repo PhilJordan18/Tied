@@ -4,6 +4,14 @@ import '../playlist_repository.dart';
 import '../retry.dart';
 import 'rows.dart';
 
+/// The server's word for where a room is with a title.
+TitleState titleStateFrom(String state) => switch (state) {
+  'ready' || 'watching' => TitleState.toWatch,
+  'up_to_date' => TitleState.upToDate,
+  'finished' => TitleState.finished,
+  _ => TitleState.unknown,
+};
+
 /// The playlist of a room on Supabase (#38, #40).
 class SupabasePlaylistRepository implements PlaylistRepository {
   const SupabasePlaylistRepository(this._client);
@@ -36,7 +44,7 @@ class SupabasePlaylistRepository implements PlaylistRepository {
             mine: mine,
             canWithdraw: canWithdraw,
             canStop: canStop,
-            state: _state(state),
+            state: titleStateFrom(state),
           ),
         _ => null,
       },
@@ -117,7 +125,7 @@ class SupabasePlaylistRepository implements PlaylistRepository {
               CurrentTitle(
                 id: id,
                 workId: workId,
-                state: _state(state),
+                state: titleStateFrom(state),
                 resume: resume,
                 cycleId: cycleId,
               ),
@@ -156,13 +164,6 @@ class SupabasePlaylistRepository implements PlaylistRepository {
         )
         .retry(enabled: false),
   );
-
-  static TitleState _state(String state) => switch (state) {
-    'ready' || 'watching' => TitleState.toWatch,
-    'up_to_date' => TitleState.upToDate,
-    'finished' => TitleState.finished,
-    _ => TitleState.unknown,
-  };
 
   @override
   Future<Map<String, String>> proposedIn(String workId) => withRetry(

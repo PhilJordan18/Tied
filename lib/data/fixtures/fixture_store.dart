@@ -1,9 +1,14 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show mergeSort;
+
 import '../catalog_repository.dart';
 import '../data_errors.dart';
 import '../invitations_repository.dart';
 import '../join_requests_repository.dart';
 import '../library_repository.dart';
 import '../playlist_repository.dart';
+import '../resumes_repository.dart';
 import '../rooms_repository.dart';
 import '../sessions_repository.dart';
 import '../solo_repository.dart';
@@ -55,6 +60,9 @@ class FixtureStore {
   final Map<String, String> _soloViewingsByKey = {};
   final Map<String, ({Set<String> asked, SoloRecording answer})> _aloneByKey =
       {};
+
+  /// When the last new episode was recorded alone, by title.
+  final Map<String, DateTime> _aloneAt = {};
 
   /// Every repository answer goes through here: the delay and the failure of
   /// [controls] apply to all of them alike, and only a [DataFailure] gets out.
@@ -575,7 +583,75 @@ class FixtureStore {
       },
     );
     _aloneByKey[key] = (asked: ids, answer: answer);
+    if (answer.added.isNotEmpty) _aloneAt[titleId] = _clock();
     return answer;
+  }
+
+  /// The cards of Home (#22), as `list_resumes` gives them.
+  List<Resume> resumes() {
+    final cards = <({Resume card, DateTime? at})>[
+      // The latest joined first when neither has a session.
+      for (final (:room, :memberIds, since: _) in rooms.reversed)
+        if (memberIds.contains(Fx.phil) && !room.archived)
+          (
+            card: _roomCard(room, memberIds.length),
+            at: sessions
+                .where((s) => s.roomId == room.id)
+                .map((s) => s.confirmedAt)
+                .fold(null, (a, b) => a == null || b.isAfter(a) ? b : a),
+          ),
+      for (final title in Fx.titles)
+        if (_alone(title.id) case final viewing?)
+          if (viewing.watched.reduce(math.max) case final last
+              when last < title.episodeCount)
+            (
+              card: Resume(
+                room: null,
+                workId: title.id,
+                state: TitleState.toWatch,
+                resume: last + 1,
+              ),
+              at: _aloneAt[title.id] ?? viewing.startedOn,
+            ),
+    ];
+    mergeSort(
+      cards,
+      compare: (a, b) => switch ((a.at, b.at)) {
+        (null, null) => 0,
+        (null, _) => 1,
+        (_, null) => -1,
+        (final a?, final b?) => b.compareTo(a),
+      },
+    );
+    return [for (final (:card, at: _) in cards) card];
+  }
+
+  Resume _roomCard(Room room, int memberCount) {
+    final current = currentOf(room.id);
+    final next = current?.state == TitleState.toWatch
+        ? null
+        : playlistOf(room.id)
+              .where((e) => e.state == TitleState.toWatch)
+              .firstOrNull;
+    return Resume(
+      room: (id: room.id, name: room.name, memberCount: memberCount),
+      workId: current?.workId,
+      state: current?.state,
+      resume: current?.resume,
+      missed: current == null || current.state == TitleState.finished
+          ? const []
+          : (rules
+                .catchUpEpisodes(
+                  sessions: sessionsOf(room.id, current.workId),
+                  memberId: Fx.phil,
+                  watched:
+                      roomViewing(Fx.phil, room.id, current.workId)?.watched ??
+                      const {},
+                )
+                .toList()
+              ..sort()),
+      next: next == null ? null : (entryId: next.id, workId: next.workId),
+    );
   }
 
   void _checkEpisodes(String titleId, Set<int> episodes) {

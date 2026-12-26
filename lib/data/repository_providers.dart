@@ -20,6 +20,7 @@ import 'join_requests_repository.dart';
 import 'library_repository.dart';
 import 'playlist_repository.dart';
 import 'profile_repository.dart';
+import 'resumes_repository.dart';
 import 'rooms_repository.dart';
 import 'sessions_repository.dart';
 import 'solo_repository.dart';
@@ -29,6 +30,7 @@ import 'supabase/supabase_invitations_repository.dart';
 import 'supabase/supabase_join_requests_repository.dart';
 import 'supabase/supabase_playlist_repository.dart';
 import 'supabase/supabase_profile_repository.dart';
+import 'supabase/supabase_resumes_repository.dart';
 import 'supabase/supabase_rooms_repository.dart';
 import 'supabase/supabase_sessions_repository.dart';
 import 'supabase/supabase_solo_repository.dart';
@@ -234,6 +236,17 @@ final soloRepositoryProvider = Provider<SoloRepository>(
           ? FixtureSoloRepository(ref.watch(fixtureStoreProvider))
           : noFixtures(),
     DataSource.supabase => SupabaseSoloRepository(Supabase.instance.client),
+  },
+);
+
+/// What Home offers to resume (#22).
+final resumesRepositoryProvider = Provider<ResumesRepository>(
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureResumesRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
+    DataSource.supabase => SupabaseResumesRepository(Supabase.instance.client),
   },
 );
 
