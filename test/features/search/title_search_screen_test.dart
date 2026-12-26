@@ -372,6 +372,19 @@ void main() {
     expect(focused(_live), isFalse);
   });
 
+  testWidgets('back from a title opened with Enter in the field: its result '
+      'does not take the focus', (tester) async {
+    await open(tester);
+    await answered(tester);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(imports.calls.single.key, _animated.key);
+    imports.calls.single.answer.complete(Fx.haikyu);
+    await tester.pumpAndSettle();
+    await browserBack(tester);
+    expect(focused(_animated), isFalse);
+  });
+
   testWidgets('back from a title opened with a finger: nothing has the '
       'focus', (tester) async {
     await open(tester);
