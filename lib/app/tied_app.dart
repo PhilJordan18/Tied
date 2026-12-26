@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/repository_providers.dart';
+import '../features/language/account_language_provider.dart';
 import '../features/language/app_language.dart';
 import '../features/language/interface_language_provider.dart';
 import '../l10n/app_localizations.dart';
@@ -120,6 +121,7 @@ class _TiedAppState extends ConsumerState<TiedApp> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(accountLanguageProvider);
     return MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context).appName,
       // The banner would sit on the avatar, at the top right.

@@ -125,12 +125,13 @@ see the sign-in page, where any address and the code `12345678` are accepted,
 then the page that asks for a display name.
 
 The app sends the interface language with the request, and Auth keeps it on the
-account as `language` when the account is created. The e-mail is in English when it is
+account as `language` when the account is created. Once the person is signed in, the app
+updates it when it opens, at sign-in and when the language is changed: the account has the
+language shown, `fr` or `en`. The e-mail is in English when it is
 exactly `en`, in French for anything else. The same condition is in the subject, in
 `supabase/config.jsonc`. On a hosted project, copy the subject and the text to the
-dashboard by hand, for both *Confirm signup* and *Magic link*. An account keeps its
-first language: the app does not change it yet (#129). To check both languages on the
-disposable stack, by hand: `supabase/tests/sign_in_email.py` (the command is at the
+dashboard by hand, for both *Confirm signup* and *Magic link*. To check both languages on
+the disposable stack, by hand: `supabase/tests/sign_in_email.py` (the command is at the
 top of the file).
 
 ```bash

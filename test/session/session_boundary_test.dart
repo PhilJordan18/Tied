@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +28,7 @@ Future<FixtureAuthClient> _pump(
   WidgetTester tester, {
   String location = '/',
   String? signedInAs,
+  Future<void>? wait,
 }) async {
   setWindow(tester, const Size(390, 844));
   final client = FixtureAuthClient(
@@ -33,6 +36,7 @@ Future<FixtureAuthClient> _pump(
     // Phil is a member of « Nous deux »; Noah is not.
     memberIdOf: (email) => email == _phil ? Fx.phil : Fx.noah,
   );
+  client.wait = wait;
   final session = AuthSessionGate(client);
   addTearDown(session.dispose);
   await tester.pumpWidget(
@@ -121,6 +125,33 @@ void main() {
     expect(location(tester), '/rooms');
     expect(find.textContaining('Nous deux'), findsNothing);
     expect(find.textContaining('NOUS DEUX'), findsNothing);
+  });
+
+  testWidgets('the account updated while someone types: same page, same '
+      'words, same focus (#129)', (tester) async {
+    final answer = Completer<void>();
+    final client = await _pump(
+      tester,
+      location: '/me/name',
+      signedInAs: Fx.phil,
+      wait: answer.future,
+    );
+    expect(client.keptLanguages, ['en']);
+    final app = _app(tester);
+    final field = find.byKey(const ValueKey('name-field'));
+    await tester.enterText(field, 'Philou');
+    await tester.pump();
+
+    final told = <String?>[];
+    client.memberChanges.listen(told.add);
+    answer.complete();
+    await tester.pumpAndSettle();
+    expect(told, [Fx.phil], reason: 'the update was announced');
+    expect(_app(tester), same(app));
+    expect(location(tester), '/me/name');
+    final text = tester.widget<TextField>(field);
+    expect(text.controller!.text, 'Philou');
+    expect(text.focusNode!.hasFocus, isTrue);
   });
 
   testWidgets('sign-out from the profile: sign-in page, everything rebuilt', (
