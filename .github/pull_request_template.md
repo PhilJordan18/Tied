@@ -12,6 +12,8 @@
 
 ## Evidence
 
+<!-- A change to a screen or a shared component follows docs/accessibility.md. -->
+
 **Tested SHA**:
 
 | Check | Command or action | Environment | By | SHA | Result |
