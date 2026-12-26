@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(35);
+SELECT plan(36);
 
 -- Lina created rooms A and C, Phil created room B. Mia never attends anything. Zoe is in
 -- no room. Ann signed in anonymously, and is a member of room A on purpose.
@@ -306,6 +306,11 @@ SELECT is(
   (SELECT jsonb_object_agg(c ->> 'room_id', c -> 'episode_ordinals') FROM jsonb_array_elements(pg_temp.as_('e3', 'SELECT * FROM public.list_catch_ups()')) c),
   (SELECT jsonb_object_agg(room_id, to_jsonb(ordinals)) FROM expected WHERE cardinality(ordinals) > 0), 'the read and the calculation agree in every room'
 );
+SELECT is_empty($$
+  SELECT c FROM jsonb_array_elements(pg_temp.as_('e3', 'SELECT * FROM public.list_catch_ups()')) c
+  WHERE c -> 'episode_ordinals' IS DISTINCT FROM (
+    SELECT jsonb_agg(e.ordinal ORDER BY i.place) FROM jsonb_array_elements_text(c -> 'episode_ids') WITH ORDINALITY i(id, place) JOIN public.episodes e ON e.id = i.id::uuid)
+$$, 'in every row, each number is the one of the episode at the same place');
 SELECT cmp_ok(
   (SELECT count(*)::integer FROM expected x WHERE (SELECT count(*) FROM unnest(x.ordinals) o WHERE NOT (o - 1 = ANY (x.ordinals))) >= 3), '>=', 30, 'at least 30 of them have three pieces or more'
 );
