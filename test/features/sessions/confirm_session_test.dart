@@ -12,6 +12,8 @@ import 'package:go_router/go_router.dart';
 import 'package:tied/app/tied_app.dart';
 import 'package:tied/components/dashed_border.dart';
 import 'package:tied/data/repository_providers.dart';
+import 'package:tied/features/sessions/pending_session_store.dart';
+import 'package:tied/features/sessions/pending_sessions.dart';
 import 'package:tied/features/sessions/confirm_session_button.dart';
 import 'package:tied/l10n/app_localizations.dart';
 import 'package:tied/data/sessions_repository.dart';
@@ -175,6 +177,7 @@ Future<FakeServer> _open(
   double textScale = 1,
   FakeSolo? solo,
   AppearanceMode? mode,
+  PendingSessionStore? pending,
 }) async {
   final server = FakeServer()..addRoom('r1', 'Les Corbeaux', others: 2);
   before?.call(_memberships(server));
@@ -193,6 +196,8 @@ Future<FakeServer> _open(
       workRepositoryProvider.overrideWithValue(sessions),
       sessionsRepositoryProvider.overrideWithValue(sessions),
       soloRepositoryProvider.overrideWithValue(solo ?? FakeSolo()),
+      if (pending != null)
+        pendingSessionStoreProvider.overrideWithValue(pending),
       playlistShownProvider.overrideWithValue(shown),
       roomTitlesAvailableProvider.overrideWithValue(false),
       titleInProgressProvider.overrideWith((ref, roomId) async {
@@ -830,6 +835,21 @@ void main() {
     expect(_text(fr.sessionSaved), findsOneWidget);
   });
 
+  testWidgets('the evening is on the device before it is sent, and goes '
+      'once the server has it (#50)', (tester) async {
+    final store = MemoryPendingSessionStore();
+    final sessions = FakeSessions()
+      ..failures.add(const DataFailure(FailureKind.offline));
+    await _open(tester, sessions, pending: store);
+    await _continue(tester);
+    await _confirm(tester);
+    final kept = store.read(FakeServer().viewer)['r1'];
+    expect(kept?.key, sessions.sent.single.key);
+    expect(kept?.roomName, 'Les Corbeaux');
+    await _press(tester, _text(fr.sessionRetry));
+    expect(store.read(FakeServer().viewer), isEmpty);
+  });
+
   testWidgets('a key already used for another selection says the first one '
       'was saved, with the way back (QA 3)', (tester) async {
     final sessions = FakeSessions()
@@ -1132,30 +1152,32 @@ void main() {
 
 Future<void> _current(WidgetTester tester, TitleState? state) async {
   await tester.pumpWidget(
-    MaterialApp(
-      localizationsDelegates: TiedApp.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      locale: AppLanguage.fr.locale,
-      theme: tiedTheme(AppearanceMode.noirEtBlanc),
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: RoomCurrent(
-            current: state == null
-                ? null
-                : CurrentTitle(
-                    id: 'e1',
-                    workId: 'w1',
-                    state: state,
-                    resume: state == TitleState.toWatch ? 6 : null,
-                  ),
-            title: 'Haikyu!!',
-            next: null,
-            focus: FocusNode(),
-            starting: false,
-            stopping: false,
-            onStart: null,
-            onOptions: null,
-            confirm: const ConfirmSessionButton(roomId: 'r1'),
+    ProviderScope(
+      child: MaterialApp(
+        localizationsDelegates: TiedApp.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: AppLanguage.fr.locale,
+        theme: tiedTheme(AppearanceMode.noirEtBlanc),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: RoomCurrent(
+              current: state == null
+                  ? null
+                  : CurrentTitle(
+                      id: 'e1',
+                      workId: 'w1',
+                      state: state,
+                      resume: state == TitleState.toWatch ? 6 : null,
+                    ),
+              title: 'Haikyu!!',
+              next: null,
+              focus: FocusNode(),
+              starting: false,
+              stopping: false,
+              onStart: null,
+              onOptions: null,
+              confirm: const ConfirmSessionButton(roomId: 'r1'),
+            ),
           ),
         ),
       ),

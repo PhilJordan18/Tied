@@ -27,6 +27,8 @@ import '../rooms/confirm_sheet.dart' show ChoiceSheet, showTiedSheet;
 import '../rooms/room_loader.dart';
 import '../rooms/room_provider.dart';
 import '../solo/solo_provider.dart';
+import 'pending_session_store.dart';
+import 'pending_sessions.dart';
 import 'session_provider.dart';
 import 'session_selection.dart';
 
@@ -215,7 +217,11 @@ class _Confirmation extends ConsumerStatefulWidget {
 class _ConfirmationState extends ConsumerState<_Confirmation> {
   /// One per draft: trying again, or changing the selection after an error,
   /// sends the same one, so the server never records a second session (#46).
-  late final String _key = newRequestKey();
+  /// An evening that waits on the device keeps its key (#50): if it had
+  /// arrived, the server says so instead of saving other content.
+  late final String _key =
+      ref.read(pendingSessionsProvider)[widget.view.room.id]?.key ??
+      newRequestKey();
 
   late SessionSelection _selection;
   late Set<String> _attendees;
@@ -454,6 +460,27 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
       _sent = true;
     });
     final sessions = ref.read(sessionsRepositoryProvider);
+    final waiting = ref.read(pendingSessionsProvider.notifier);
+    final roomId = widget.view.room.id;
+    // Written before it is sent (#50); a device that cannot keep it still
+    // sends.
+    await waiting.keep(
+      PendingSession(
+        roomId: roomId,
+        roomName: widget.view.room.name,
+        workId: _setup.title.workId,
+        cycleId: _setup.title.cycleId,
+        resumeOrdinal: _selection.resume,
+        episodeIds: {for (final e in _selection.selected) e.id},
+        episodeNumbers: [
+          for (final e in _selection.selected) e.number ?? e.ordinal,
+        ],
+        film: _film,
+        attendeeMembershipIds: _attendees,
+        key: _key,
+        createdAt: DateTime.now().toUtc(),
+      ),
+    );
     try {
       final saved = await sessions.confirmSession(
         roomId: widget.view.room.id,
@@ -464,6 +491,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
         attendeeMembershipIds: _attendees,
         key: _key,
       );
+      await waiting.forget(roomId);
       if (!mounted) return;
       _change(() {
         _phase = _Phase.saved;
@@ -475,6 +503,10 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
         Directionality.of(context),
       );
     } on SessionRefused catch (refused) {
+      // Answered: only a room that moved on keeps the evening, to review.
+      if (refused.refusal != SessionRefusal.progressChanged) {
+        await waiting.forget(roomId);
+      }
       if (mounted) _refused(refused);
     } on DataFailure catch (failure) {
       if (!mounted) return;
