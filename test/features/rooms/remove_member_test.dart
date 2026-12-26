@@ -9,6 +9,9 @@ import 'package:tied/data/invitations_repository.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/rooms_repository.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/sessions/pending_session_store.dart';
+import 'package:tied/features/sessions/pending_sessions.dart';
+import 'package:tied/l10n/episode_format.dart';
 import 'package:tied/session/session_gate.dart';
 
 import '../../app/support.dart';
@@ -47,6 +50,7 @@ Future<void> _open(
   Size size = const Size(390, 1200),
   double textScale = 1,
   MemorySessionGate? session,
+  PendingSessionStore? pending,
 }) => pumpApp(
   tester,
   language: language,
@@ -59,6 +63,7 @@ Future<void> _open(
     invitationsRepositoryProvider.overrideWithValue(server),
     joinRequestsRepositoryProvider.overrideWithValue(server),
     roomTitlesAvailableProvider.overrideWithValue(false),
+    if (pending != null) pendingSessionStoreProvider.overrideWithValue(pending),
   ],
 );
 
@@ -589,6 +594,41 @@ void main() {
         expect(find.text('Les Corbeaux'), findsNothing);
       });
     }
+
+    testWidgets('an evening that waited for the room: "Envoi non confirmé", '
+        'then it leaves the device with the page (#50)', (tester) async {
+      final server = _server(role: MemberRole.member);
+      final store = MemoryPendingSessionStore();
+      await store.write(
+        server.viewer,
+        PendingSession(
+          roomId: 'r1',
+          roomName: 'Les Corbeaux',
+          workId: 'w1',
+          cycleId: 'c1',
+          resumeOrdinal: 6,
+          episodeIds: const {'e6', 'e7', 'e8', 'e9'},
+          episodeNumbers: const [6, 7, 8, 9],
+          film: false,
+          attendeeMembershipIds: const {'m1'},
+          key: 'k1',
+          createdAt: DateTime.utc(2026, 12, 25),
+        ),
+      );
+      await _open(tester, server, location: '/rooms/r1', pending: store);
+      server.all.remove('r1');
+      _resume(tester);
+      await tester.pumpAndSettle();
+      expect(heading(tester), fr.roomClosedTitle);
+      expect(find.text(fr.pendingUnconfirmed), findsOneWidget);
+      expect(
+        find.text(fr.sessionEpisodes(4, fr.episodeNumbers([6, 7, 8, 9]))),
+        findsOneWidget,
+      );
+      expect(store.read(server.viewer), contains('r1'));
+      await _press(tester, _closed);
+      expect(store.read(server.viewer), isEmpty);
+    });
 
     testWidgets('is told when they pull the page down', (tester) async {
       final server = _server(role: MemberRole.member);

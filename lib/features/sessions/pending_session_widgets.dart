@@ -28,6 +28,74 @@ bool pendingSessionShown(WidgetRef ref, String roomId) =>
       _ => false,
     };
 
+/// "Épisodes 6 à 9", or "Film".
+String pendingWatched(AppLocalizations labels, PendingSession pending) =>
+    pending.film
+    ? labels.sessionFilm
+    : labels.sessionEpisodes(
+        pending.episodeNumbers.length,
+        labels.episodeNumbers(pending.episodeNumbers),
+      );
+
+/// On the page of a room that is no longer open (#50, UI & Design): the
+/// evening that waited for it, with no action. Neither saved nor lost: the
+/// server cannot say. It leaves the device with the page.
+class UnconfirmedSessionCard extends ConsumerStatefulWidget {
+  const UnconfirmedSessionCard({super.key, required this.roomId});
+
+  final String roomId;
+
+  @override
+  ConsumerState<UnconfirmedSessionCard> createState() =>
+      _UnconfirmedSessionCardState();
+}
+
+class _UnconfirmedSessionCardState
+    extends ConsumerState<UnconfirmedSessionCard> {
+  late final PendingSession? _pending = ref.read(
+    pendingSessionsProvider,
+  )[widget.roomId];
+  late final _forget = ref.read(pendingSessionsProvider.notifier).forget;
+
+  @override
+  void dispose() {
+    if (_pending != null) _forget(widget.roomId).ignore();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = _pending;
+    if (pending == null) return const SizedBox.shrink();
+    final labels = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return DashedBorder(
+      color: theme.colorScheme.outline,
+      radius: TiedRadii.card,
+      child: Padding(
+        padding: const EdgeInsets.all(TiedSpacing.md),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: TiedSpacing.xs,
+            children: [
+              Text(
+                labels.pendingUnconfirmed,
+                style: theme.textTheme.titleSmall,
+              ),
+              Text(
+                pendingWatched(labels, pending),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The room's evening that the server has not answered yet (#50): what was
 /// watched and who was there, and what can be done with it. Nothing when no
 /// evening waits.
@@ -76,12 +144,7 @@ class PendingSessionCard extends ConsumerWidget {
           in ref.watch(roomProvider(roomId)).value?.members ?? const [])
         member.membershipId: member.displayName,
     };
-    final watched = pending.film
-        ? labels.sessionFilm
-        : labels.sessionEpisodes(
-            pending.episodeNumbers.length,
-            labels.episodeNumbers(pending.episodeNumbers),
-          );
+    final watched = pendingWatched(labels, pending);
     final who = labels.listOf([
       for (final id in pending.attendeeMembershipIds) ?names[id],
     ]);

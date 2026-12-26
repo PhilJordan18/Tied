@@ -2482,5 +2482,7 @@
     }
   },
   "pendingEdit": "Edit",
-  "@pendingEdit": {"description": "Sheet of a session waiting to be sent: opens the confirmation with its selection, once the server said the first attempt is not there."}
+  "@pendingEdit": {"description": "Sheet of a session waiting to be sent: opens the confirmation with its selection, once the server said the first attempt is not there."},
+  "pendingUnconfirmed": "Sending not confirmed",
+  "@pendingUnconfirmed": {"description": "Dashed card on the page of a room no longer open: a session waited for it and the server cannot say whether it was saved. Never 'saved' or 'lost'."}
 }
