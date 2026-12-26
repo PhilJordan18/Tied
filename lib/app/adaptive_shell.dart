@@ -67,6 +67,9 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
 
   bool? _usedRail;
 
+  /// Whether Tab has already been used in the frame.
+  bool _keyboardUsed = false;
+
   @override
   void dispose() {
     for (final node in _destinationNodes.values) {
@@ -77,12 +80,18 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     super.dispose();
   }
 
-  /// What can take focus in the page on screen, in reading order. Pages kept
-  /// alive by the other branches are off stage and left out.
+  /// What can take focus in the page on screen, in reading order. Left out:
+  /// the pages kept alive by the other branches, which are off stage, and
+  /// those under this one, which are hidden but not off stage (#10).
+  ///
+  /// Where a page has put the focus itself, such as a title after an action,
+  /// Tab may not stop; it is counted while the focus is there, so that Tab
+  /// goes on from it.
   List<FocusNode> _contentStops() {
     bool onStage(FocusNode node) {
       final context = node.context;
       if (context == null) return false;
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
       var visible = true;
       context.visitAncestorElements((element) {
         final widget = element.widget;
@@ -92,9 +101,11 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
       return visible;
     }
 
-    final stops = _contentNode.traversalDescendants
-        .where((node) => node is! FocusScopeNode && onStage(node))
-        .toList();
+    final current = FocusManager.instance.primaryFocus;
+    final stops = {
+      ..._contentNode.traversalDescendants,
+      if (_contentNode.descendants.contains(current)) current!,
+    }.where((node) => node is! FocusScopeNode && onStage(node)).toList();
     if (stops.length < 2) return stops;
     return ReadingOrderTraversalPolicy()
         .sortDescendants(stops, stops.first)
@@ -107,16 +118,30 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   /// Each page lives in the focus scope of its own navigator, and Tab does
   /// not leave a scope by itself: without this, the keyboard would never
   /// reach the bar or the rail from a page.
+  ///
+  /// A page just opened has no focused control yet: Tab enters it, and
+  /// Shift+Tab goes to the profile button, just before it (#10). Only the
+  /// first Tab in the app starts from the navigation.
   void _moveFocus({required bool forward}) {
     final destinations = _destinationNodes.values;
+    final page = _contentStops();
     final order = _usedRail ?? false
-        ? [...destinations, _profileNode, ..._contentStops()]
-        : [_profileNode, ..._contentStops(), ...destinations];
-    final at = order.indexOf(FocusManager.instance.primaryFocus!);
+        ? [...destinations, _profileNode, ...page]
+        : [_profileNode, ...page, ...destinations];
+    final current = FocusManager.instance.primaryFocus!;
+    var at = order.indexOf(current);
+    if (at < 0 && _keyboardUsed) {
+      at = order.indexOf(_profileNode) + (forward ? 0 : 1);
+    }
+    _keyboardUsed = true;
     final next = forward
         ? (at + 1) % order.length
         : (at <= 0 ? order.length - 1 : at - 1);
-    final node = order[next]..requestFocus();
+    final node = order[next];
+    // Forgotten on the way into the page: when that page closes, Flutter gives
+    // the focus to the last control it remembers here.
+    if (page.contains(node) && !page.contains(current)) current.unfocus();
+    node.requestFocus();
     final context = node.context;
     if (context != null) {
       Scrollable.ensureVisible(
@@ -240,10 +265,15 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
           onInvoke: (_) => _moveFocus(forward: false),
         ),
       },
-      child: Scaffold(
-        backgroundColor: scheme.surface,
-        // The bar paints under the home indicator; its items stay above it.
-        body: SafeArea(bottom: widthClass.usesRail, child: body),
+      // Inside the actions: when a page closes, the focus falls back here and
+      // Tab still means the order above.
+      child: FocusScope(
+        debugLabel: 'shell',
+        child: Scaffold(
+          backgroundColor: scheme.surface,
+          // The bar paints under the home indicator; its items stay above it.
+          body: SafeArea(bottom: widthClass.usesRail, child: body),
+        ),
       ),
     );
   }

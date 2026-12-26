@@ -23,7 +23,9 @@ class TiedFocusRingBox extends StatelessWidget {
   final double radius;
 
   /// Paints the ring just inside [child], for a control that touches the
-  /// edge of the window, where a ring outside would be cut.
+  /// edge of the window, where a ring outside would be cut. With a [color] it
+  /// sits further in: at the very edge of a control filled with the accent, a
+  /// dark ring would melt into the dark page (#10).
   final bool inside;
   final Widget child;
 
@@ -35,6 +37,7 @@ class TiedFocusRingBox extends StatelessWidget {
               color ?? TiedTheme.of(context).palette.accent,
               radius,
               inside,
+              onAccent: color != null,
             )
           : null,
       child: child,
@@ -105,16 +108,18 @@ class _TiedFocusRingState extends State<TiedFocusRing> {
 }
 
 class _RingPainter extends CustomPainter {
-  _RingPainter(this.color, this.radius, this.inside);
+  _RingPainter(this.color, this.radius, this.inside, {required this.onAccent});
 
   final Color color;
   final double radius;
   final bool inside;
+  final bool onAccent;
 
   @override
   void paint(Canvas canvas, Size size) {
     final gap = inside
-        ? -TiedSizes.focusRingWidth / 2
+        ? -TiedSizes.focusRingWidth / 2 -
+              (onAccent ? TiedSizes.focusRingOffset : 0)
         : TiedSizes.focusRingOffset + TiedSizes.focusRingWidth / 2;
     final ring = RRect.fromRectAndRadius(
       (Offset.zero & size).inflate(gap),
@@ -133,5 +138,6 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter oldDelegate) =>
       oldDelegate.color != color ||
       oldDelegate.radius != radius ||
-      oldDelegate.inside != inside;
+      oldDelegate.inside != inside ||
+      oldDelegate.onAccent != onAccent;
 }

@@ -284,7 +284,7 @@ Canvas board `HF-Composants` — « L2 · Composants ».
 
 ![1 · Bouton · Button](screens/components-1.png)
 
-- **Anatomy.** Label only, 14 px bold; 48 px high (44 px small), radius 12. Primary = filled accent; secondary = 2 px outline in text colour; text button = no outline, still a 44 px target.
+- **Anatomy.** Label only, 14 px bold; 48 px high (44 px small), radius 12. Primary = filled accent; secondary = 2 px outline in text colour; text button = no outline, 44 px high. The area to touch is 48 px for all ([accessibility.md](../accessibility.md)).
 - **States.** Default, focus (3 px accent ring, 2 px offset), disabled (dimmed, with the reason written beside it), busy (spinner plus a verb, never a spinner alone).
 - **Rules.** One primary per screen. Where both choices weigh the same (accept or decline an archive), neither is primary. An irreversible choice never takes the primary slot.
 - **Adapts.** Full width under 600 px when it is the screen's main action; labels wrap to two lines at 200 % text instead of truncating.
@@ -353,7 +353,7 @@ Canvas board `HF-Composants` — « L2 · Composants ».
 
 ![9 · Pastille et étiquette · Chip and tag](screens/components-9.png)
 
-- **Chip** = something to tap: a tab, a filter, a setting's current value. 32 px high inside a 44 px target. Selected = filled accent.
+- **Chip** = something to tap: a tab, a filter, a setting's current value. 32 px high inside a 48 px target ([accessibility.md](../accessibility.md)). Selected = filled accent.
 - **Tag** = a fact, never tappable. Filled = positive and verified; outlined = neutral.
 - **Unknown is its own shape.** A dashed outline with muted text means "we do not know". It is never used for "no" or "unavailable", which are written in words on an outlined card with a date.
 - **FR · EN.** Offre connue · Known offer — Non renseigné · Unknown — Actif · Active — Lecture seule · Read-only.

@@ -45,7 +45,7 @@ Identical in every mode.
 - Titles and labels: Barlow Condensed, weights 600 to 800, uppercase, letter-spacing 0.02 em. Text: DM Sans, weights 400 to 700.
 - Sizes used in the mock-ups: screen title 34, section title 20, row title 15, body 14, muted text 12, resume pill 22.
 - Radii: buttons and fields 12, cards and rows 14, hero 20, pills and chips fully rounded.
-- Targets: buttons 48 high (44 for the small size), episode cells 48, icon buttons 44. Sizes are logical pixels and describe what is drawn; whether the hit area must be at least 48 × 48 everywhere is for #10 to settle.
+- Targets: buttons 48 high (44 for the small size), episode cells 48, icon buttons 44. Sizes are logical pixels and describe what is drawn, the same on every platform; the area to touch is at least 48 × 48 ([accessibility.md](../accessibility.md)).
 - Focus: 3 px ring in the accent, 2 px offset.
 - Spacing: 4, 8, 12, 16, 24. The page gutter is 16. Added with the Flutter theme (#5), from the mock-ups.
 
