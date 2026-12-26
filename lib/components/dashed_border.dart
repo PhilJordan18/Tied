@@ -12,7 +12,9 @@ class DashedBorder extends StatelessWidget {
     required this.child,
   });
 
-  final Color color;
+  /// Null draws nothing: a control that can lose its dashes keeps the same
+  /// widgets, and so its focus.
+  final Color? color;
 
   /// Corner radius; half the height or more gives a pill or a circle.
   final double radius;
@@ -20,7 +22,10 @@ class DashedBorder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    foregroundPainter: _DashedPainter(color, radius),
+    foregroundPainter: switch (color) {
+      final color? => _DashedPainter(color, radius),
+      null => null,
+    },
     child: child,
   );
 }

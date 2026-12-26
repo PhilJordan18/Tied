@@ -1556,7 +1556,7 @@ class _AttendeeRow extends StatelessWidget {
       // The same widgets both ways, or the line loses the keyboard when its box
       // changes; a ticked line has no dashes, which mean "absent".
       child: DashedBorder(
-        color: checked ? Colors.transparent : palette.onSurfaceMuted,
+        color: checked ? null : palette.onSurfaceMuted,
         radius: TiedRadii.card,
         child: Material(
           color: checked ? fill : palette.background,
