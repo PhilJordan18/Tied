@@ -18,7 +18,8 @@ function jwt(claims: Record<string, unknown>) {
   return `Bearer ${b64({ alg: "HS256" })}.${b64(claims)}.c2ln`;
 }
 const EXP = Math.floor(Date.now() / 1000) + 3600;
-const USER = jwt({ role: "authenticated", sub: "u1", exp: EXP });
+const ACCOUNT = "6f1d2c9a-0000-4000-8000-000000000001";
+const USER = jwt({ role: "authenticated", sub: ACCOUNT, exp: EXP });
 const ANON = jwt({ role: "anon", exp: EXP });
 const SERVICE = jwt({ role: "service_role", exp: EXP });
 const GUEST = jwt({ role: "authenticated", is_anonymous: true, exp: EXP });
@@ -26,13 +27,28 @@ const EXPIRED = jwt({ role: "authenticated", exp: EXP - 7200 });
 
 type Call = { url: string; auth: string | null; redirect?: string };
 
+/** What `is_active_account` answers in a test; every other SQL call is null. */
+type Answer = () => Promise<unknown>;
+const YES: Answer = () => Promise.resolve(true);
+function accountCheck(answer: Answer, seen: unknown[] = []) {
+  return (fn: string, args: Record<string, unknown>) => {
+    if (fn !== "is_active_account") return Promise.resolve(null);
+    seen.push(args);
+    // deno-lint-ignore no-explicit-any
+    return answer() as Promise<any>;
+  };
+}
+
 function setup(
   reply: (url: string) => Response | Promise<Response> = () => ok({}),
+  answer: Answer = YES,
 ) {
   const calls: Call[] = [];
   const logs: string[] = [];
+  const checked: unknown[] = [];
   const handler = createHandler({
     token: TOKEN,
+    rpc: accountCheck(answer, checked),
     log: (l) => logs.push(l),
     fetch: ((input: string, init?: RequestInit) => {
       calls.push({
@@ -49,7 +65,7 @@ function setup(
         headers: auth ? { authorization: auth } : {},
       }),
     );
-  return { calls, logs, get, handler };
+  return { calls, logs, get, handler, checked };
 }
 
 function ok(
@@ -327,6 +343,7 @@ Deno.test("missing token is a server misconfiguration, never an upstream call", 
   const calls: string[] = [];
   const h = createHandler({
     token: undefined,
+    rpc: accountCheck(YES),
     log: () => {},
     fetch:
       ((u: string) => (calls.push(u), Promise.resolve(ok({})))) as typeof fetch,
@@ -419,6 +436,7 @@ for (
   Deno.test(`timeout: ${name} answers 504 upstream_timeout`, async () => {
     const h = createHandler({
       token: TOKEN,
+      rpc: accountCheck(YES),
       log: () => {},
       timeoutMs: 30,
       fetch: fetchImpl as unknown as typeof fetch,
@@ -434,4 +452,144 @@ for (
 
 Deno.test("the default deadline is the 2.5 s agreed on #76", () => {
   eq(UPSTREAM_TIMEOUT_MS, 2500);
+});
+
+// #183, slice 2: the account is checked before any operation.
+
+const IMPORT_BODY = JSON.stringify({
+  ref: { provider: "tmdb", kind: "tv", id: "100001" },
+});
+
+const OPS = [
+  ["GET", "op=search&query=x"],
+  ["GET", "op=work&kind=tv&id=1"],
+  ["GET", "op=season&id=1&season=1"],
+  ["POST", "op=import"],
+] as const;
+
+function send(
+  t: ReturnType<typeof setup>,
+  [method, query]: readonly [string, string],
+  auth = USER,
+) {
+  return t.handler(
+    new Request(`http://local/catalog?${query}`, {
+      method,
+      headers: { authorization: auth },
+      body: method === "POST" ? IMPORT_BODY : undefined,
+    }),
+  );
+}
+
+Deno.test("a blocked account gets 401 on every operation, before TMDB", async () => {
+  for (const op of OPS) {
+    const t = setup(() => ok({}), () => Promise.resolve(false));
+    const res = await send(t, op);
+    eq(
+      [res.status, (await body(res)).error.code],
+      [401, "unauthenticated"],
+      op[1],
+    );
+    eq(t.calls.length, 0, `no TMDB call: ${op[1]}`);
+    eq(
+      t.checked,
+      [{ p_account_id: ACCOUNT }],
+      `asked about the caller: ${op[1]}`,
+    );
+  }
+});
+
+Deno.test("no clear answer about the account is 503, never a sign-out", async () => {
+  const answers: Answer[] = [
+    () => Promise.reject(new Error("unreachable")),
+    () => Promise.resolve(null),
+    () => Promise.resolve("true"),
+    () => Promise.resolve([true]),
+    () => Promise.resolve(1),
+    () => Promise.resolve({ is_active_account: true }),
+  ];
+  for (const op of OPS) {
+    for (const answer of answers) {
+      const t = setup(() => ok({}), answer);
+      const res = await send(t, op);
+      eq(
+        [res.status, (await body(res)).error.code],
+        [503, "upstream_unavailable"],
+        `${op[1]} ${answer}`,
+      );
+      eq(t.calls.length, 0, `no TMDB call: ${op[1]}`);
+    }
+  }
+});
+
+Deno.test("without the database helper nothing is served", async () => {
+  const calls: string[] = [];
+  const h = createHandler({
+    token: TOKEN,
+    log: () => {},
+    fetch:
+      ((u: string) => (calls.push(u), Promise.resolve(ok({})))) as typeof fetch,
+  });
+  const res = await h(
+    new Request("http://local/catalog?op=search&query=x", {
+      headers: { authorization: USER },
+    }),
+  );
+  eq([res.status, (await body(res)).error.code, calls.length], [
+    500,
+    "misconfigured",
+    0,
+  ]);
+});
+
+Deno.test("a token without an account id gets 401, nothing is asked", async () => {
+  for (
+    const sub of [undefined, "", "u1", 42, `${ACCOUNT}' OR '1'='1`]
+  ) {
+    const t = setup();
+    const res = await t.get(
+      "op=search&query=x",
+      jwt({ role: "authenticated", sub, exp: EXP }),
+    );
+    eq(res.status, 401, `sub=${sub}`);
+    eq([t.checked.length, t.calls.length], [0, 0], `sub=${sub}`);
+  }
+});
+
+Deno.test("the account id is never in a log line", async () => {
+  for (
+    const answer of [
+      YES,
+      () => Promise.resolve(false),
+      () => Promise.resolve(null),
+    ]
+  ) {
+    const t = setup(() => ok({ results: [] }), answer);
+    await t.get("op=search&query=x");
+    eq(t.logs.length > 0, true);
+    eq(t.logs.some((l) => l.includes(ACCOUNT)), false);
+  }
+});
+
+Deno.test("the account check counts in the time an import is given", async () => {
+  const h = createHandler({
+    token: TOKEN,
+    log: () => {},
+    // TMDB never answers: only the budget ends the import.
+    fetch: (() => new Promise(() => {})) as unknown as typeof fetch,
+    rpc: accountCheck(() => new Promise((r) => setTimeout(() => r(true), 100))),
+    importBudgetMs: 120,
+  });
+  const started = Date.now();
+  const res = await h(
+    new Request("http://local/catalog?op=import", {
+      method: "POST",
+      headers: { authorization: USER },
+      body: IMPORT_BODY,
+    }),
+  );
+  const took = Date.now() - started;
+  eq([res.status, (await body(res)).error.code], [504, "upstream_timeout"]);
+  // Counted apart, it would end after 220 ms.
+  eq(took < 200, true, `took ${took} ms`);
 });

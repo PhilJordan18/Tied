@@ -8,7 +8,8 @@ export { UPSTREAM_TIMEOUT_MS } from "../_catalog/tmdb.ts";
 
 export type Deps = Upstream & {
   log?: (line: string) => void;
-  /** SQL calls with the service role; `import` is refused without it. */
+  /** SQL calls with the service role. Every request asks it whether the
+   * caller's account is active, so nothing is served without it. */
   rpc?: Rpc;
   /** Tests only. */
   now?: () => Date;
@@ -58,13 +59,16 @@ function failure(f: Failure) {
   return json({ error: { code: f.code } }, STATUS[f.code], extra);
 }
 
-/** Reads the role claim. The signature is checked by the Supabase gateway
- * (`verify_jwt`, on by default); the legacy anonymous key passes that check,
- * so the role must be `authenticated` here (QA condition 1). */
-function isAuthenticated(req: Request): boolean {
+const ACCOUNT_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The caller's account id, or null. The signature is checked by the Supabase
+ * gateway (`verify_jwt`, on by default); the legacy anonymous key passes that
+ * check, so the role must be `authenticated` here (QA condition 1). */
+function caller(req: Request): string | null {
   const auth = req.headers.get("authorization") ?? "";
   const m = /^Bearer ([\w-]+)\.([\w-]+)\.([\w-]+)$/.exec(auth);
-  if (!m) return false;
+  if (!m) return null;
   try {
     const b64 = m[2].replace(/-/g, "+").replace(/_/g, "/");
     const claims = JSON.parse(
@@ -72,11 +76,28 @@ function isAuthenticated(req: Request): boolean {
     );
     // Anonymous sign-ins also carry role=authenticated; an expired token is
     // refused even if the gateway's check is ever turned off.
-    return claims?.role === "authenticated" && claims?.is_anonymous !== true &&
+    const signedIn = claims?.role === "authenticated" &&
+      claims?.is_anonymous !== true &&
       typeof claims?.exp === "number" && claims.exp * 1000 > Date.now();
+    if (!signedIn || typeof claims?.sub !== "string") return null;
+    return ACCOUNT_ID.test(claims.sub) ? claims.sub : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** #183: someone blocked loses the catalog at their next request, not when
+ * their token ends. Only an exact `true` lets the request through; no answer
+ * is a refusal that never signs anyone out (QA conditions 1 and 7). */
+async function checkActive(rpc: Rpc, account: string): Promise<void> {
+  let active: unknown;
+  try {
+    active = await rpc("is_active_account", { p_account_id: account });
+  } catch {
+    throw new Failure("upstream_unavailable");
+  }
+  if (active === false) throw new Failure("unauthenticated");
+  if (active !== true) throw new Failure("upstream_unavailable");
 }
 
 type Op =
@@ -295,23 +316,28 @@ export function createHandler(deps: Deps) {
       return new Response(null, { status: 204, headers: CORS });
     }
     let op = "-";
+    // The account check counts in the time an import is given (QA condition 2).
+    const started = Date.now();
     try {
       if (req.method !== "GET" && req.method !== "POST") {
         throw new Failure("invalid_request");
       }
-      if (!isAuthenticated(req)) throw new Failure("unauthenticated");
+      const account = caller(req);
+      if (!account) throw new Failure("unauthenticated");
+      if (!deps.rpc) throw new Failure("misconfigured");
+      await checkActive(deps.rpc, account);
       if (req.method === "POST") {
         op = "import";
         if (new URL(req.url).searchParams.get("op") !== "import") {
           throw new Failure("invalid_request");
         }
         const o = parseImport(await req.text());
-        if (!deps.token || !deps.rpc) throw new Failure("misconfigured");
+        if (!deps.token) throw new Failure("misconfigured");
         const rpc = deps.rpc;
-        const budget = deps.importBudgetMs ?? IMPORT_BUDGET_MS;
+        const deadline = started + (deps.importBudgetMs ?? IMPORT_BUDGET_MS);
         const r = await withinBudget(
-          budget,
-          runImport({ ...deps, rpc }, o, Date.now() + budget),
+          Math.max(0, deadline - Date.now()),
+          runImport({ ...deps, rpc }, o, deadline),
         );
         log(`catalog import 200`);
         // Only the id: `created` would tell whether someone else opened it.

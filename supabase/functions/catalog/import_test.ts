@@ -28,7 +28,8 @@ function jwt(claims: Record<string, unknown>) {
   return `Bearer ${b64({ alg: "HS256" })}.${b64(claims)}.c2ln`;
 }
 const EXP = Math.floor(Date.now() / 1000) + 3600;
-const USER = jwt({ role: "authenticated", sub: "u1", exp: EXP });
+const ACCOUNT = "6f1d2c9a-0000-4000-8000-000000000001";
+const USER = jwt({ role: "authenticated", sub: ACCOUNT, exp: EXP });
 const ANON = jwt({ role: "anon", exp: EXP });
 
 // deno-lint-ignore no-explicit-any
@@ -119,6 +120,12 @@ type Tmdb = {
   delayMs?: number;
 };
 
+/** The account check of #183 says yes; every other call goes to [rpc]. */
+function active(rpc: Rpc): Rpc {
+  return (fn, args) =>
+    fn === "is_active_account" ? Promise.resolve(true) : rpc(fn, args);
+}
+
 function setup(tmdb: Tmdb, rpc?: Rpc | null) {
   const calls: string[] = [];
   const logs: string[] = [];
@@ -159,7 +166,7 @@ function setup(tmdb: Tmdb, rpc?: Rpc | null) {
     token: TOKEN,
     log: (l) => logs.push(l),
     fetch: fetchTmdb as unknown as typeof fetch,
-    rpc: rpc === null ? undefined : rpc ?? defaultRpc,
+    rpc: rpc === null ? undefined : active(rpc ?? defaultRpc),
     now: () => NOW,
   });
   const post = (body: unknown, auth: string | null = USER, op = "import") =>
@@ -306,10 +313,10 @@ Deno.test("the whole import answers within 5 s", async () => {
     token: TOKEN,
     log: () => {},
     fetch: (() => new Promise(() => {})) as unknown as typeof fetch,
-    rpc: (fn) => {
+    rpc: active((fn) => {
       calls.push(fn);
       return Promise.resolve(null);
-    },
+    }),
     now: () => NOW,
     importBudgetMs: 30,
     timeoutMs: 10_000,
@@ -601,10 +608,10 @@ Deno.test("no write starts when it could commit after the 5 s answer", async () 
       Promise.resolve(
         ok({ ...eightySix(), seasons: [] }),
       )) as unknown as typeof fetch,
-    rpc: (fn) => {
+    rpc: active((fn) => {
       sql.push(fn);
       return Promise.resolve({ work_id: WORK, created: true });
-    },
+    }),
     now: () => NOW,
     // Less than the SQL call's own 2 s is left once TMDB has answered.
     importBudgetMs: 1500,

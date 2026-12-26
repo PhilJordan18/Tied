@@ -77,12 +77,12 @@ Every field is in `source-evaluation.md` §4.3 (*allowed to store*, 6 months at 
 | Code | HTTP | Cause | Client kind (#76) |
 |---|---|---|---|
 | `invalid_request` | 400 | Bad or missing parameter, wrong method | `refused` |
-| `unauthenticated` | 401 | No user session: missing token, the anonymous key, an anonymous sign-in or an expired token | `authExpired` |
+| `unauthenticated` | 401 | No user session: missing token, the anonymous key, an anonymous sign-in, an expired token, a token without an account id, or an account that is blocked or deleted (#183) | `authExpired` |
 | `not_found` | 404 | TMDB has no such id; for `import`, also an adult title or a film not yet released | `notFound` |
 | `under_review` | 409 | `import`: a `catalog_renumbered` refusal reached the function. Since plan revision 7 the SQL function returns the stored work instead, so this is a fallback | `refused` |
 | `too_large` | 422 | `import`: more than 60 seasons or 3,000 episodes | `refused` |
 | `quota_exceeded` | 429 | TMDB rate limit. `Retry-After` is passed on when it is a number of seconds. | `tooManyRequests`, never retried automatically |
-| `misconfigured` | 500 | The function has no TMDB token; for `import`, no service role in its environment, or a payload the database refuses (a defect here) | `server` |
+| `misconfigured` | 500 | The function has no TMDB token, no service role in its environment, or, for `import`, a payload the database refuses (a defect here) | `server` |
 | `upstream_unavailable` | 503 | TMDB 5xx, network failure, a redirect, or TMDB refusing the server's token (401 or 403), which must not read as "sign in again" | `server` |
 | `upstream_timeout` | 504 | TMDB did not send its full answer within 2.5 s: headers and body share one deadline. For `import`, also the whole operation past 5 s | `server` |
 
@@ -94,6 +94,8 @@ For `import`, `upstream_unavailable` also covers the database being unreachable.
 
 - **Signed-in users only.** The Supabase gateway checks the token's signature (`verify_jwt`, declared in `supabase/config.jsonc`). The function then requires `role = authenticated`, not an anonymous sign-in (`is_anonymous`), and an unexpired `exp`: the anonymous key also passes the gateway, and so does the service role, which is refused here too.
 - **`verify_jwt` must never be turned off for this function**, and it must not be deployed with `--no-verify-jwt`. The function reads the claims but does not check the signature itself: without the gateway, a forged token would be accepted. `tied-dev` already publishes an ES256 signing key; the local gateway accepts a real ES256 session and refuses a forged one (QA & Integration, 2026-12-22). The same forged tokens are to be replayed on `tied-dev` after deployment.
+- **The account is active (#183).** Before any operation, the function asks `is_active_account(p_account_id)` with the token's `sub`, through PostgREST with the service role (2 s at most). Only an exact `true` lets the request through, before any call to TMDB. `false` (blocked or deleted) gives `401 unauthenticated`, so someone blocked loses the catalog at their next request rather than when their token ends. Any other answer, an error or a timeout gives `503 upstream_unavailable`: a slow database never signs anyone out. For `import`, the check counts in the 5 s. The function must not go online before the migration of #183's first slice, which creates `is_active_account`: every request would then answer 503.
+
 - **The service role key** is read from the function's environment (`SUPABASE_SERVICE_ROLE_KEY`, set by Supabase) and used only to call the SQL functions through PostgREST. It is never in an answer or a log, and the client never gets it.
 - **CORS** headers are on every response, errors and the `OPTIONS` preflight included, so the web app can call it.
 - **`Cache-Control: private, max-age=<TMDB's own max-age>`** on success, and `no-store` on errors or when TMDB gives no `max-age`. Nothing is cached by shared caches, and nothing for longer than TMDB allows.
