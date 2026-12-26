@@ -5,6 +5,7 @@ import '../join_requests_repository.dart';
 import '../library_repository.dart';
 import '../playlist_repository.dart';
 import '../profile_repository.dart';
+import '../resumes_repository.dart';
 import '../rooms_repository.dart';
 import '../data_errors.dart';
 import '../sessions_repository.dart';
@@ -551,6 +552,21 @@ class FixtureSessionsRepository implements SessionsRepository {
       },
     );
   });
+}
+
+/// What the sample viewer can resume, in the order of the server.
+class FixtureResumesRepository implements ResumesRepository {
+  const FixtureResumesRepository(this._store);
+
+  final FixtureStore _store;
+
+  @override
+  Future<List<Resume>> resumes() => _store.answer(_store.resumes);
+
+  @override
+  Future<bool> everWatched() => _store.answer(
+    () => _store.viewings.any((viewing) => viewing.memberId == Fx.phil),
+  );
 }
 
 /// The past sessions of the sample rooms. The rules of the server apply to the
