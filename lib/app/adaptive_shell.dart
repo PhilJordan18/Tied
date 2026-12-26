@@ -118,8 +118,8 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     );
   }
 
-  /// Takes the focus from a control of the page or of the navigation. A field
-  /// keeps it: the person is writing there.
+  /// Takes the focus from a control of the page or of the navigation. A page
+  /// that opens on a field gives it the focus after this.
   void _forgetControl() {
     final current = FocusManager.instance.primaryFocus;
     final ours = [
@@ -127,13 +127,9 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
       _profileNode,
       ..._contentNode.descendants,
     ];
-    if (current is FocusScopeNode ||
-        !ours.contains(current) ||
-        current!.context?.findAncestorWidgetOfExactType<EditableText>() !=
-            null) {
-      return;
+    if (current is! FocusScopeNode && ours.contains(current)) {
+      current!.unfocus();
     }
-    current.unfocus();
   }
 
   @override

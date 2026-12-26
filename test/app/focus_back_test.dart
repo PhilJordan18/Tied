@@ -241,6 +241,19 @@ void main() {
     expect(_ring(tester), isFalse);
   }, variant: _computer);
 
+  testWidgets('"New room", opened with a mouse, has its field ready', (
+    tester,
+  ) async {
+    await _open(tester, AppPaths.rooms);
+    await _press(tester, _fr.roomCreate, PointerDeviceKind.mouse);
+    expect(location(tester), AppPaths.newRoom);
+    expect(
+      FocusManager.instance.primaryFocus!.context!
+          .findAncestorWidgetOfExactType<TextField>(),
+      isNotNull,
+    );
+  }, variant: _computer);
+
   testWidgets('a field that a page opens with keeps the focus after a tap', (
     tester,
   ) async {
