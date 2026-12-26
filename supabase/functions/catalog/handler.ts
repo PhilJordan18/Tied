@@ -59,7 +59,8 @@ function failure(f: Failure) {
   return json({ error: { code: f.code } }, STATUS[f.code], extra);
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ACCOUNT_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The caller's account id, or null. The signature is checked by the Supabase
  * gateway (`verify_jwt`, on by default); the legacy anonymous key passes that
@@ -78,9 +79,8 @@ function caller(req: Request): string | null {
     const signedIn = claims?.role === "authenticated" &&
       claims?.is_anonymous !== true &&
       typeof claims?.exp === "number" && claims.exp * 1000 > Date.now();
-    return signedIn && typeof claims?.sub === "string" && UUID.test(claims.sub)
-      ? claims.sub
-      : null;
+    if (!signedIn || typeof claims?.sub !== "string") return null;
+    return ACCOUNT_ID.test(claims.sub) ? claims.sub : null;
   } catch {
     return null;
   }

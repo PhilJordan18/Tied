@@ -456,6 +456,10 @@ Deno.test("the default deadline is the 2.5 s agreed on #76", () => {
 
 // #183, slice 2: the account is checked before any operation.
 
+const IMPORT_BODY = JSON.stringify({
+  ref: { provider: "tmdb", kind: "tv", id: "100001" },
+});
+
 const OPS = [
   ["GET", "op=search&query=x"],
   ["GET", "op=work&kind=tv&id=1"],
@@ -473,7 +477,7 @@ function send(
       method,
       headers: { authorization: auth },
       body: method === "POST"
-        ? JSON.stringify({ kind: "tv", id: "100001" })
+        ? IMPORT_BODY
         : undefined,
     }),
   );
@@ -483,9 +487,17 @@ Deno.test("a blocked account gets 401 on every operation, before TMDB", async ()
   for (const op of OPS) {
     const t = setup(() => ok({}), () => Promise.resolve(false));
     const res = await send(t, op);
-    eq([res.status, (await body(res)).error.code], [401, "unauthenticated"], op[1]);
+    eq(
+      [res.status, (await body(res)).error.code],
+      [401, "unauthenticated"],
+      op[1],
+    );
     eq(t.calls.length, 0, `no TMDB call: ${op[1]}`);
-    eq(t.checked, [{ p_account_id: ACCOUNT }], `asked about the caller: ${op[1]}`);
+    eq(
+      t.checked,
+      [{ p_account_id: ACCOUNT }],
+      `asked about the caller: ${op[1]}`,
+    );
   }
 });
 
@@ -547,7 +559,11 @@ Deno.test("a token without an account id gets 401, nothing is asked", async () =
 });
 
 Deno.test("the account id is never in a log line", async () => {
-  for (const answer of [YES, () => Promise.resolve(false), () => Promise.resolve(null)]) {
+  for (
+    const answer of [YES, () =>
+      Promise.resolve(false), () =>
+      Promise.resolve(null)]
+  ) {
     const t = setup(() => ok({ results: [] }), answer);
     await t.get("op=search&query=x");
     eq(t.logs.length > 0, true);
@@ -569,7 +585,7 @@ Deno.test("the account check counts in the time an import is given", async () =>
     new Request("http://local/catalog?op=import", {
       method: "POST",
       headers: { authorization: USER },
-      body: JSON.stringify({ kind: "tv", id: "100001" }),
+      body: IMPORT_BODY,
     }),
   );
   const took = Date.now() - started;
