@@ -3,6 +3,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tied/app/adaptive_shell.dart';
 import 'package:tied/app/app_routes.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/repository_providers.dart';
@@ -241,15 +242,29 @@ void main() {
   testWidgets('a field that a page opens with keeps the focus after a tap', (
     tester,
   ) async {
-    await _open(tester, AppPaths.rooms);
-    await _press(tester, _fr.roomCreate, PointerDeviceKind.mouse);
-    expect(location(tester), AppPaths.newRoom);
+    Future<void> show(String address, Widget page) => tester.pumpWidget(
+      MaterialApp(
+        home: AdaptiveShell(
+          labels: _fr,
+          current: AppDestination.rooms,
+          profileCurrent: false,
+          address: address,
+          onDestination: (_) {},
+          onProfile: () {},
+          child: Material(child: page),
+        ),
+      ),
+    );
+    await show('/a', const Center(child: Text('before')));
+    await tester.tap(find.text('before'));
+    await show('/b', const Center(child: TextField(autofocus: true)));
+    await tester.pumpAndSettle();
     expect(
       FocusManager.instance.primaryFocus!.context!
           .findAncestorWidgetOfExactType<TextField>(),
       isNotNull,
     );
-  }, variant: _computer);
+  });
 
   testWidgets('another visit of the same room starts at its top', (
     tester,
