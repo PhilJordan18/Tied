@@ -286,6 +286,10 @@ BEGIN
 END;
 $$;
 SELECT is(pg_temp.histories(300), '', '300 histories, seed 0.52: every step was accepted');
+-- The database may have counted these tables while they were empty: the calculation below
+-- then takes minutes instead of milliseconds.
+ANALYZE public.episodes, public.memberships, public.collective_cycles, public.watch_sessions, public.watch_session_episodes,
+  public.watch_session_attendees, public.viewings, public.viewing_episode_coverage;
 -- From the tables only: the numbers of the evenings since he joined, less those of the
 -- evenings he attended, less those he recorded for that room.
 CREATE TEMP TABLE expected AS
