@@ -238,6 +238,36 @@ It launches the app three times on the same device storage: what the second and 
 launches show comes from the kept session. Search is not driven, since it needs a
 TMDB token: titles are opened by their address.
 
+#### Before an iOS release build
+
+`integration_test` is a dev dependency, but Flutter does not leave the plugins of
+these out of iOS builds yet
+([flutter/flutter#163874](https://github.com/flutter/flutter/issues/163874)). Until it
+does, build the release in a throwaway copy without it. The last search stops with an
+error if the plugin is in the app: run it on every iOS app that is to be published.
+
+```bash
+(
+  set -eu
+  copy=$(mktemp -d)/tied
+  git worktree add --detach "$copy" HEAD
+  cd "$copy"
+  flutter pub remove integration_test
+  flutter build ios --release --no-codesign
+  app=build/ios/iphoneos/Runner.app
+  # A plugin that is there must be found, or the next search proves nothing.
+  grep -rqa SharedPreferencesPlugin "$app"
+  if grep -rqa IntegrationTestPlugin "$app"; then
+    echo "integration_test is in the app: do not publish it." >&2
+    exit 1
+  fi
+  echo "integration_test is not in $copy/$app"
+)
+```
+
+This build is not signed and has no values. Remove the copy afterwards with
+`git worktree remove --force <copy>`. The Android package has not been checked.
+
 ## Validation record
 
 Each line says who ran what, where. A CI runner, a Mac and a physical device are three different kinds of evidence.
