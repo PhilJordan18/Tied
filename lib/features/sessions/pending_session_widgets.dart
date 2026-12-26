@@ -142,6 +142,16 @@ class PendingSessionCard extends ConsumerWidget {
             child: Text(labels.pendingSend),
           ),
           OutlinedButton(
+            key: const ValueKey('pending-edit'),
+            onPressed: () async {
+              Navigator.of(context).pop();
+              if (await send.mayEdit() && context.mounted) {
+                context.go(AppPaths.session(roomId));
+              }
+            },
+            child: Text(labels.pendingEdit),
+          ),
+          OutlinedButton(
             key: const ValueKey('pending-erase'),
             onPressed: () {
               Navigator.of(context).pop();

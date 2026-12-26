@@ -186,6 +186,33 @@ void main() {
     });
   });
 
+  group('"Modifier" asks the server first (rule 3)', () {
+    Future<(bool, PendingSendState)> edit() async {
+      final open = await container
+          .read(pendingSendProvider('r1').notifier)
+          .mayEdit();
+      return (open, container.read(pendingSendProvider('r1')));
+    }
+
+    test('absent: it opens, the evening still waits', () async {
+      expect(await edit(), (true, PendingSendState.idle));
+      expect(server.keys, ['k1']);
+      expect(store.read('me'), contains('r1'));
+    });
+
+    test('it had arrived: said saved, nothing opens', () async {
+      server.found = 's1';
+      expect(await edit(), (false, PendingSendState.saved));
+      expect(store.read('me'), isEmpty);
+    });
+
+    test('no answer: nothing opens, nothing lost', () async {
+      server.found = const DataFailure(FailureKind.offline);
+      expect(await edit(), (false, PendingSendState.noNetwork));
+      expect(store.read('me'), contains('r1'));
+    });
+  });
+
   group('the key when the evening changes (QA condition 3)', () {
     PendingSession draft({Set<String> episodes = const {'e6'}}) =>
         PendingSession(

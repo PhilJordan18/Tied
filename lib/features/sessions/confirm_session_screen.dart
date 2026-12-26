@@ -279,6 +279,14 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
       resumeToSend(_setup.title, _setup.episodes),
     );
     _attendees = _defaultAttendees();
+    // "Modifier" and "Revoir la séance" start from the waiting evening (#50).
+    final waiting = ref.read(pendingSessionsProvider)[widget.view.room.id];
+    if (waiting != null && waiting.workId == _setup.title.workId) {
+      _selection = _selection.chosen(waiting.episodeIds);
+      final here = {for (final m in widget.view.members) m.membershipId};
+      final kept = waiting.attendeeMembershipIds.intersection(here);
+      if (kept.isNotEmpty) _attendees = kept;
+    }
     _step = _film ? _Step.attendees : _Step.episodes;
   }
 

@@ -2480,5 +2480,7 @@
         "type": "int"
       }
     }
-  }
+  },
+  "pendingEdit": "Edit",
+  "@pendingEdit": {"description": "Sheet of a session waiting to be sent: opens the confirmation with its selection, once the server said the first attempt is not there."}
 }

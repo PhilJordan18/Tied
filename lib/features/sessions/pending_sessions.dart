@@ -206,6 +206,33 @@ class PendingSend extends Notifier<PendingSendState> {
     }
   }
 
+  /// Before "Modifier" (#50, rule 3): true when the server says the first
+  /// key is not there, so the evening can be changed. Arrived, it is said
+  /// saved; not known, it stays and nothing opens.
+  Future<bool> mayEdit() async {
+    final pending = ref.read(pendingSessionsProvider)[roomId];
+    if (pending == null || state == PendingSendState.sending) return false;
+    state = PendingSendState.sending;
+    try {
+      final saved = await ref
+          .read(sessionsRepositoryProvider)
+          .confirmation(roomId: roomId, key: pending.key);
+      if (saved != null) {
+        await ref.read(pendingSessionsProvider.notifier).forget(roomId);
+        _answer(PendingSendState.saved);
+        return false;
+      }
+      if (ref.mounted) state = PendingSendState.idle;
+      return true;
+    } on DataFailure catch (failure) {
+      _answer(switch (failure.kind) {
+        FailureKind.notFound => PendingSendState.unavailable,
+        _ => PendingSendState.noNetwork,
+      });
+      return false;
+    }
+  }
+
   void _answer(PendingSendState answer) {
     if (!ref.mounted) return;
     state = answer;

@@ -888,6 +888,12 @@ void main() {
       await _continue(tester);
       await _confirm(tester);
       expect(sessions.asked, ['k0']);
+      expect(sessions.sent.single.ordinals, {
+        6,
+        7,
+        8,
+        9,
+      }, reason: 'the screen starts from the waiting evening');
       expect(sessions.sent.single.key, isNot('k0'));
       expect(_text(fr.sessionSaved), findsOneWidget);
       expect(store.read(FakeServer().viewer), isEmpty);
