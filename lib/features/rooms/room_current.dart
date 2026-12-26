@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/width_class.dart';
 import '../../components/big_form.dart';
+import '../../components/large_title.dart';
 import '../../components/poster.dart';
 import '../../data/playlist_repository.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/episode_format.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
@@ -54,6 +56,10 @@ class RoomCurrent extends StatelessWidget {
   static const _phone = Size(104, 156);
   static const _wide = Size(180, 270);
 
+  /// The narrowest the page is on a large screen, margins included. Its layout
+  /// measures its children, so the real width cannot be read here.
+  static const _pane = WidthClass.expandedFrom / 2;
+
   @override
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context);
@@ -65,10 +71,7 @@ class RoomCurrent extends StatelessWidget {
     final resume = current?.resume ?? 1;
     final status = state == TitleState.upToDate
         ? labels.currentUpToDate
-        // 1 also means that nothing was watched yet.
-        : resume > 1
-        ? labels.resumeEpisode(resume)
-        : null;
+        : labels.resumePoint(resume);
     final media = MediaQuery.of(context);
     final textScale = media.textScaler.scale(1);
     final poster =
@@ -79,7 +82,7 @@ class RoomCurrent extends StatelessWidget {
     final beside =
         current != null && textScale <= 1.3 && media.size.width >= 360;
     final column =
-        math.min(media.size.width, _Poster.pane) -
+        math.min(media.size.width, _pane) -
         2 * TiedSpacing.xl -
         (beside ? poster.width + TiedSpacing.lg : 0);
     // Beside the poster the options sit by the title only, and the pill
@@ -100,16 +103,14 @@ class RoomCurrent extends StatelessWidget {
                 constraints: BoxConstraints(minHeight: optionsBeside ? 48 : 0),
                 alignment: optionsBeside ? AlignmentDirectional.topStart : null,
                 padding: EdgeInsets.only(right: optionsBeside ? 48 : 0),
-                child: _Poster(
+                child: LargeTitle(
                   current == null
                       ? labels.currentNone
                       : finished
                       ? labels.currentFinished(title)
                       : title,
-                  beside:
-                      2 * TiedSpacing.xl +
-                      (options ? 48 : 0) +
-                      (beside ? poster.width + TiedSpacing.lg : 0),
+                  // What the margins, the options and the poster leave.
+                  room: column - (options ? 48 : 0) - 2,
                   // Smaller before it wraps, but no word is cut.
                   floor: beside ? TiedTypeScale.screenTitle : null,
                 ),
@@ -263,57 +264,6 @@ class _ResumePill extends StatelessWidget {
       label: label,
       side: _side,
       textScaler: TextScaler.linear(scaler.scale(size) / size * fit),
-    );
-  }
-}
-
-/// The large title. The words are the names of films: one that is wider than
-/// the page is made smaller rather than cut in two.
-class _Poster extends StatelessWidget {
-  const _Poster(this.title, {required this.beside, this.floor});
-
-  final String title;
-
-  /// What the margins, the options and the poster take of the width.
-  final double beside;
-
-  /// When set, the title first gets smaller to stay on one line, down to
-  /// this size; it then wraps. A word wider than the room still shrinks.
-  final double? floor;
-
-  /// The narrowest the page is on a large screen, margins included. Its layout
-  /// measures its children, so the real width cannot be read here.
-  static const pane = WidthClass.expandedFrom / 2;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.displayMedium!;
-    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5);
-    final painter = TextPainter(
-      text: TextSpan(text: title.toUpperCase(), style: style),
-      textScaler: scaler,
-      textDirection: Directionality.of(context),
-    )..layout();
-    final widest = painter.minIntrinsicWidth;
-    final line = painter.maxIntrinsicWidth;
-    painter.dispose();
-    final room = math.min(MediaQuery.sizeOf(context).width, pane) - beside - 2;
-    final size = style.fontSize!;
-    final oneLine = switch (floor) {
-      final floor? => (room / line).clamp(floor / size, 1.0),
-      null => 1.0,
-    };
-    // Never cut inside a word: that wins over the floor.
-    final fit = math.min(oneLine, math.min(1.0, room / widest));
-    return Semantics(
-      header: true,
-      child: Text(
-        title.toUpperCase(),
-        semanticsLabel: title,
-        // The scaler leaves the space between the letters as it is.
-        style: style.copyWith(letterSpacing: (style.letterSpacing ?? 0) * fit),
-        textScaler: TextScaler.linear(scaler.scale(size) / size * fit),
-      ),
     );
   }
 }

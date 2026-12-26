@@ -10,6 +10,7 @@ import 'app_links.dart';
 import 'app_routes.dart';
 import '../features/appearance/appearance_screen.dart';
 import '../features/history/room_history_screen.dart';
+import '../features/home/home_screen.dart';
 import '../features/language/language_screen.dart';
 import '../features/name/rename_screen.dart';
 import '../features/rooms/new_room_screen.dart' show leaveNewRoom;
@@ -18,6 +19,7 @@ import '../features/sessions/confirm_session_screen.dart';
 import '../features/rooms/room_screen.dart';
 import '../data/repository_providers.dart';
 import '../features/rooms/rooms_list_screen.dart';
+import '../features/search/title_search_controller.dart';
 import '../features/search/title_search_screen.dart';
 import '../features/solo/solo_screen.dart';
 import '../features/title/title_screen.dart';
@@ -188,6 +190,35 @@ GoRouter createAppRouter({
                           onRequest: (id) => context.go(AppPaths.request(id)),
                           onInvitation: (token) =>
                               context.go(AppPaths.invitation(token)),
+                        ),
+                      );
+                    }
+                    if (destination == AppDestination.home) {
+                      return scoped(
+                        HomeScreen(
+                          onRoom: (id) => context.go(AppPaths.room(id)),
+                          onRoomSession: (id) =>
+                              context.go(AppPaths.session(id)),
+                          onTitle: (id) => context.go(AppPaths.title(id)),
+                          onWatched: (id) => context.go(AppPaths.watched(id)),
+                          onSearch: (words) {
+                            if (words != null) {
+                              ProviderScope.containerOf(context)
+                                  .read(titleSearchProvider.notifier)
+                                  .lookFor(
+                                    words,
+                                    languageCode: Localizations.localeOf(
+                                      context,
+                                    ).languageCode,
+                                  );
+                            }
+                            context.go(AppPaths.discover);
+                          },
+                          onCreate: () => context.go(AppPaths.newRoom),
+                          onRequest: (id) => context.go(AppPaths.request(id)),
+                          onInvitation: (token) =>
+                              context.go(AppPaths.invitation(token)),
+                          onSignIn: () => signOut(context),
                         ),
                       );
                     }

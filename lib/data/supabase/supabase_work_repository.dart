@@ -81,7 +81,7 @@ class SupabaseWorkRepository implements WorkRepository {
         'film' => TitleKind.film,
         _ => throw const DataFailure(FailureKind.unexpected),
       },
-      titles: _titles(row),
+      titles: workTitlesFrom(row),
       year: switch (row['first_date']) {
         final String date => DateTime.tryParse(date)?.year,
         _ => null,
@@ -154,7 +154,7 @@ class SupabaseWorkRepository implements WorkRepository {
     return {
       for (final rows in answers)
         for (final row in rows)
-          if (row case {'id': final String id}) id: _titles(row),
+          if (row case {'id': final String id}) id: workTitlesFrom(row),
     };
   }
 
@@ -263,24 +263,25 @@ class SupabaseWorkRepository implements WorkRepository {
       }
     }
   }
-
-  /// The purge (#32) leaves `?` as the title: that is no title.
-  static WorkTitles _titles(Map<String, dynamic> row) => WorkTitles(
-    title: switch (row['title']) {
-      final String title when title != '?' => title,
-      _ => null,
-    },
-    titleFr: switch (row['title_fr']) {
-      final String title => title,
-      _ => null,
-    },
-    originalTitle: switch (row['original_title']) {
-      final String title => title,
-      _ => null,
-    },
-    posterPath: switch (row['poster_path']) {
-      final String path => path,
-      _ => null,
-    },
-  );
 }
+
+/// The names in a row of `works`. The purge (#32) leaves `?` as the title: that
+/// is no title.
+WorkTitles workTitlesFrom(Map<String, dynamic> row) => WorkTitles(
+  title: switch (row['title']) {
+    final String title when title != '?' => title,
+    _ => null,
+  },
+  titleFr: switch (row['title_fr']) {
+    final String title => title,
+    _ => null,
+  },
+  originalTitle: switch (row['original_title']) {
+    final String title => title,
+    _ => null,
+  },
+  posterPath: switch (row['poster_path']) {
+    final String path => path,
+    _ => null,
+  },
+);

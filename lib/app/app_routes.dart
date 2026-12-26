@@ -104,11 +104,17 @@ enum AppDestination {
 
 /// The destinations on screen. The first one is where the app opens, and where
 /// the address of a hidden one leads. Home and My list are hidden during the
-/// trial (#175), as their pages are not built; `AppDestination.values` here
-/// brings them back.
+/// trial (#175).
 const List<AppDestination> shownDestinations = [
   AppDestination.rooms,
   AppDestination.discover,
+];
+
+/// The same with the playlist on: Home is about what is watched (#22). The page
+/// of My list is not built.
+const List<AppDestination> destinationsWithHome = [
+  AppDestination.home,
+  ...shownDestinations,
 ];
 
 /// Index of the profile branch in the shell, after the four destinations.

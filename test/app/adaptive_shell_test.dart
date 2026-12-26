@@ -158,9 +158,10 @@ void main() {
       await _pumpAll(
         tester,
         language: AppLanguage.fr,
+        location: '/my-list',
         size: const Size(720, 800),
       );
-      final title = tester.getRect(find.text('ACCUEIL').first);
+      final title = tester.getRect(find.text('MA LISTE').first);
       expect(title.left, (720 - 600) / 2 + TiedSpacing.lg);
     });
   });
@@ -348,7 +349,7 @@ void main() {
     testWidgets('bar layout: avatar, then the four destinations, in order', (
       tester,
     ) async {
-      await _pumpAll(tester, language: AppLanguage.fr);
+      await _pumpAll(tester, language: AppLanguage.fr, location: '/my-list');
       final order = <String?>[];
       for (var i = 0; i < 5; i++) {
         await _tab(tester);
@@ -389,7 +390,7 @@ void main() {
       testWidgets('${key.keyLabel} opens the focused destination, ring shown', (
         tester,
       ) async {
-        await _pumpAll(tester, language: AppLanguage.fr);
+        await _pumpAll(tester, language: AppLanguage.fr, location: '/my-list');
         await _tab(tester);
         await _tab(tester);
         await _tab(tester);
@@ -430,7 +431,7 @@ void main() {
     testWidgets(
       'focus stays on the same destination when the layout switches',
       (tester) async {
-        await _pumpAll(tester, language: AppLanguage.fr);
+        await _pumpAll(tester, language: AppLanguage.fr, location: '/my-list');
         for (var i = 0; i < 4; i++) {
           await _tab(tester);
         }
