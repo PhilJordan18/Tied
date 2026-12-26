@@ -10,6 +10,7 @@ import 'package:tied/data/data_errors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tied/app/tied_app.dart';
+import 'package:tied/components/dashed_border.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/features/sessions/confirm_session_button.dart';
 import 'package:tied/l10n/app_localizations.dart';
@@ -379,13 +380,20 @@ void accessibilityTests() {
       await _tabTo(tester, _button(fr.sessionContinue));
       await _hold(tester, key);
       final first = find.byType(CheckboxListTile).first;
+      Color dashes() => tester
+          .widget<DashedBorder>(
+            find.ancestor(of: first, matching: find.byType(DashedBorder)),
+          )
+          .color;
       _expectSeen(tester, first);
+      expect(dashes(), Colors.transparent);
       expect(tester.widget<CheckboxListTile>(first).value, isTrue);
       expect(sessions.sent, isEmpty);
       // Pressed again, it answers.
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pumpAndSettle();
       expect(tester.widget<CheckboxListTile>(first).value, isFalse);
+      expect(dashes(), isNot(Colors.transparent));
     });
   }
 
