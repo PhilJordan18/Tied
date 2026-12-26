@@ -43,7 +43,7 @@ Enable RLS on every table in the exposed schema and deny client table operations
 **What #73 opens** (`20261222070000_room_permissions.sql`). The exact list of columns and functions is asserted by `supabase/tests/002_permissions.sql`; a card that opens something else adds it there.
 
 - **Tables**: the client role reads named columns only, filtered by row policies. A client names its columns: `select=*` is refused on any table that has a closed column. No client role writes a table, and nobody without a session reads anything.
-- **Reads that need more than the caller's own rows**: `list_room_members`, `get_cycle_progress`, `get_cycle_resume`, `get_last_attendees`, `list_room_sessions`, `list_playlist`, `get_current_title`, `list_resumes`, `get_confirmation`.
+- **Reads that need more than the caller's own rows**: `list_room_members`, `get_cycle_progress`, `get_cycle_resume`, `get_last_attendees`, `list_room_sessions`, `list_playlist`, `get_current_title`, `list_resumes`, `list_catch_ups`, `get_confirmation`.
 - **The caller's own rows, from a table that stays closed**: `list_library`.
 - **Writes**: `set_my_display_name`, `start_next_cycle`, `confirm_watch_session`, `record_solo_viewing`, `propose_title`, `withdraw_title`, `start_title`, `stop_title`, `move_title`, `set_library_status`, `remove_from_library`. The caller comes from Auth. The versions that take a caller ID are never granted.
 - **Confirm a session** (#46, `20261223180000_confirm_session.sql`): `confirm_watch_session(room, work, cycle, key, episodes, attendees, resume point)` returns the session, its cycle and date, its episodes, the attendees' names, the room's resume point now (null when finished) and `already_recorded`.
@@ -81,6 +81,12 @@ Enable RLS on every table in the exposed schema and deny client table operations
   - All ordinals are positions in the whole work, not numbers within a season.
   - The same title alone and in a room gives two cards.
   - A title the person has dropped still has its card, solo or room: leaving out what they dropped is #26.
+- **Everything left to catch up** (#52, `20261226190000_list_catch_ups.sql`): `list_catch_ups()`, the caller's own gaps, one row per room and title where something is left: room, work, cycle, `episode_ids` and `episode_ordinals`, in the same order. Nothing is stored, and nobody else's gap is returned. The rule is the one of [Progress and history](#progress-and-history).
+  - **To record a catch-up**, send the work, the cycle and all or part of `episode_ids` to `record_solo_viewing`. What was recorded is gone from the next read.
+  - **Order**: the latest session of that viewing first, then room and work.
+  - A title that is finished, ended or taken out of the playlist stays in the list, and so does one purged from the catalog, with its episode numbers. `missed_ordinals` of `list_resumes` is the same gap, for the title in progress only.
+  - **Not in the list**: an archived room, a room left, and a viewing that is closed, since a catch-up is refused there. So **when the room starts watching a title again, the gap of the earlier viewing leaves the list for good**. A screen that offers this has to say it (#24).
+  - Episode numbers are positions in the whole work, so two pieces can be in two seasons. A set, never a range: after 6 and 8, 7 and 9 remain.
 - **Past sessions of a room** (#48, `20261225080000_room_history.sql`): `list_room_sessions(room, before)` gives the sessions of all titles, newest first, 50 at a time. `before` is the last session received, null for the first call; it must be sent. A session of another room there gives `room_unavailable`, as an unknown one does.
   - Each row has the session, its work, cycle and cycle number, its date, its episode ordinals (the scale of the resume point), `attended` and `other_attendee_names`. A re-watch has another cycle number.
   - `attended` says whether the caller was there, under any of their admissions to this room. The names are the stored ones, sorted, without the caller's: a former member has nothing that tells them apart, and two people with one name are two entries. No name is linked to a member of today.
