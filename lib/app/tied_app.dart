@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/repository_providers.dart';
+import '../features/language/account_language_provider.dart';
 import '../features/language/app_language.dart';
 import '../features/language/interface_language_provider.dart';
 import '../l10n/app_localizations.dart';
@@ -29,7 +30,7 @@ class TiedApp extends ConsumerStatefulWidget {
     super.key,
     this.initialLocation = AppPaths.home,
     this.restarted = false,
-    this.destinations = shownDestinations,
+    this.destinations,
   });
 
   final String initialLocation;
@@ -38,7 +39,8 @@ class TiedApp extends ConsumerStatefulWidget {
   /// home, never on the address that member launched the app with.
   final bool restarted;
 
-  final List<AppDestination> destinations;
+  /// When null, what the build shows: Home comes with the playlist (#22).
+  final List<AppDestination>? destinations;
 
   /// Listed by hand: the list generated with `AppLocalizations` refers to
   /// deprecated delegates (decision 0002).
@@ -84,7 +86,12 @@ class TiedApp extends ConsumerStatefulWidget {
 }
 
 class _TiedAppState extends ConsumerState<TiedApp> {
-  late final _back = SystemBack(destinations: widget.destinations);
+  late final _destinations =
+      widget.destinations ??
+      (ref.read(playlistShownProvider)
+          ? destinationsWithHome
+          : shownDestinations);
+  late final _back = SystemBack(destinations: _destinations);
   late final GoRouter _router = createAppRouter(
     initialLocation: widget.restarted ? AppPaths.home : widget.initialLocation,
     ignoreLaunchAddress: widget.restarted,
@@ -92,7 +99,7 @@ class _TiedAppState extends ConsumerState<TiedApp> {
     // Created here, before the router follows the session.
     name: ref.read(nameGateProvider),
     back: _back,
-    destinations: widget.destinations,
+    destinations: _destinations,
   );
 
   @override
@@ -114,6 +121,7 @@ class _TiedAppState extends ConsumerState<TiedApp> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(accountLanguageProvider);
     return MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context).appName,
       // The banner would sit on the avatar, at the top right.

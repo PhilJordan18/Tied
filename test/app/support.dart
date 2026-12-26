@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/data/resumes_repository.dart';
+import 'package:tied/features/home/home_screen.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/l10n/app_localizations.dart';
 import 'package:tied/app/app_routes.dart';
 import 'package:tied/app/screens/placeholder_screen.dart';
 import 'package:tied/app/tied_app.dart';
@@ -46,7 +48,8 @@ Future<MemoryAppearanceStore> pumpApp(
   String publicAddress = 'https://tied.example',
   List<Override> overrides = const [],
   bool settle = true,
-  List<AppDestination> destinations = shownDestinations,
+  // Null is what the build shows.
+  List<AppDestination>? destinations = shownDestinations,
 }) async {
   setWindow(tester, size, textScale: textScale);
   final store = MemoryAppearanceStore(stored);
@@ -58,7 +61,9 @@ Future<MemoryAppearanceStore> pumpApp(
           MemoryInterfaceLanguageStore(language),
         ),
         if (session != null) sessionGateProvider.overrideWithValue(session),
-        if (auth != null) authClientProvider.overrideWithValue(auth),
+        // The real one needs the SDK started, which no widget test does.
+        if (auth != null || dataSource == DataSource.supabase)
+          authClientProvider.overrideWithValue(auth ?? FixtureAuthClient()),
         if (dataSource != null)
           dataSourceProvider.overrideWithValue(dataSource),
         // The real one needs the SDK started, which no widget test does.
@@ -134,9 +139,14 @@ String location(WidgetTester tester) =>
         .uri
         .toString();
 
-/// The title of the page on screen.
-String heading(WidgetTester tester) =>
-    tester.widget<PageHeading>(find.byType(PageHeading)).title;
+/// The title of the page on screen. Home has none that is always there: the
+/// name of its tab.
+String heading(WidgetTester tester) {
+  final home = find.byType(HomeScreen).evaluate();
+  return home.isEmpty
+      ? tester.widget<PageHeading>(find.byType(PageHeading)).title
+      : AppLocalizations.of(home.single).shellHome;
+}
 
 SemanticsData semanticsOf(WidgetTester tester, String id) => tester
     .getSemantics(

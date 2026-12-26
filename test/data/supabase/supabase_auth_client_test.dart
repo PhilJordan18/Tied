@@ -273,4 +273,171 @@ void main() {
       expect(done, isTrue);
     });
   });
+
+  group('the language kept with the account (#129)', () {
+    late List<http.Request> sent;
+    late Object? onAccount;
+
+    /// What the server does with an update; it accepts it by default.
+    late FutureOr<http.Response> Function(String language) onUpdate;
+
+    http.Response accept(Object? language) {
+      onAccount = language;
+      return json(
+        200,
+        sessionJson('member-a', language: language)['user']!
+            as Map<String, Object?>,
+      );
+    }
+
+    setUp(() {
+      sent = [];
+      onUpdate = accept;
+    });
+
+    Future<SupabaseAuthClient> signedIn(
+      Object? language, {
+      Duration expiresIn = const Duration(hours: 1),
+    }) async {
+      onAccount = language;
+      final client = _client((request) async {
+        sent.add(request);
+        return switch (request.url.path) {
+          '/auth/v1/verify' => json(
+            200,
+            sessionJson('member-a', language: language, expiresIn: expiresIn),
+          ),
+          '/auth/v1/token' => json(
+            200,
+            sessionJson('member-a', language: onAccount),
+          ),
+          '/auth/v1/user' => await onUpdate(
+            ((jsonDecode(request.body) as Map)['data'] as Map)['language']
+                as String,
+          ),
+          final path => fail('not expected: $path'),
+        };
+      });
+      await client.verifyCode('noah@example.com', '12345678');
+      sent.clear();
+      return client;
+    }
+
+    List<String> paths() => [
+      for (final request in sent) '${request.method} ${request.url.path}',
+    ];
+    const update = 'PUT /auth/v1/user';
+    const refresh = 'POST /auth/v1/token';
+
+    for (final before in ['fr', null, 'de', 42]) {
+      test('$before on the account: one request, with the language and '
+          'nothing else', () async {
+        final client = await signedIn(before);
+        await client.keepLanguage('en');
+        expect(paths(), [update]);
+        expect(jsonDecode(sent.single.body), {
+          'data': {'language': 'en'},
+        });
+        expect(client.currentMemberId, 'member-a');
+
+        await client.keepLanguage('en');
+        expect(sent, hasLength(1), reason: 'the account has it now');
+      });
+    }
+
+    test('the same language: no request', () async {
+      final client = await signedIn('en');
+      await client.keepLanguage('en');
+      expect(sent, isEmpty);
+    });
+
+    test('nobody signed in: no request', () async {
+      final client = _client((_) => fail('nothing is asked'));
+      await client.keepLanguage('en');
+    });
+
+    test('an expired session is refreshed first, then one update with the '
+        'new token', () async {
+      final client = await signedIn(
+        'fr',
+        expiresIn: const Duration(minutes: -5),
+      );
+      await client.keepLanguage('en');
+      expect(paths(), [refresh, update]);
+      final token = sent.last.headers['Authorization']!.split('.')[1];
+      final claims = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(token))),
+      ) as Map;
+      expect(
+        claims['exp'],
+        greaterThan(DateTime.now().millisecondsSinceEpoch ~/ 1000),
+      );
+    });
+
+    test('the refresh brings what another device chose: compared after '
+        'it', () async {
+      final client = await signedIn(
+        'fr',
+        expiresIn: const Duration(minutes: -5),
+      );
+      onAccount = 'en';
+      await client.keepLanguage('en');
+      expect(paths(), [refresh]);
+    });
+
+    test('changed twice quickly: one request at a time, and the last choice '
+        'stays', () async {
+      final client = await signedIn('fr');
+      final first = Completer<void>();
+      onUpdate = (language) async {
+        if (language == 'en') await first.future;
+        return accept(language);
+      };
+      final run = client.keepLanguage('en');
+      await pumpEventQueue();
+      await client.keepLanguage('fr');
+      await pumpEventQueue();
+      expect(paths(), [update]);
+      first.complete();
+      await run;
+      expect(paths(), [update, update]);
+      expect(onAccount, 'fr');
+    });
+
+    for (final (name, answer) in <(String, http.Response Function())>[
+      ('offline', () => throw http.ClientException('offline')),
+      ('a server error', () => refusal(500, 'unexpected_failure')),
+      ('a blocked account', () => refusal(403, 'user_banned')),
+    ]) {
+      test('$name: nothing is thrown, the person stays signed in, and the '
+          'next comparison asks again', () async {
+        final client = await signedIn('fr');
+        onUpdate = (_) => answer();
+        await client.keepLanguage('en');
+        expect(paths(), [update]);
+        expect(client.currentMemberId, 'member-a');
+
+        // The first update may have reached the server all the same.
+        onUpdate = accept;
+        await client.keepLanguage('fr');
+        expect(paths(), [update, update]);
+        expect(onAccount, 'fr');
+      });
+    }
+
+    testWidgets('a server that does not answer does not block the next '
+        'choice', (tester) async {
+      late SupabaseAuthClient client;
+      await tester.runAsync(() async => client = await signedIn('fr'));
+      onUpdate = (_) => Completer<http.Response>().future;
+      var done = false;
+      unawaited(client.keepLanguage('en').then((_) => done = true));
+      await tester.pump(SupabaseAuthClient.timeout);
+      await tester.pump();
+      expect(done, isTrue);
+      onUpdate = accept;
+      await client.keepLanguage('en');
+      expect(onAccount, 'en');
+    });
+  });
 }

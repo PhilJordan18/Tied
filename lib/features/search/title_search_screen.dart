@@ -100,6 +100,16 @@ class _TitleSearchScreenState extends ConsumerState<TitleSearchScreen> {
     super.dispose();
   }
 
+  /// Words written on Home, while this page was already there.
+  void _follow() {
+    if (!mounted) return;
+    final text = ref.read(titleSearchProvider).text;
+    if (text == _field.text) return;
+    _lastText = text;
+    _field.text = text;
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
   /// Only a new text, or the end of a composition, is an edit: a cursor
   /// move would otherwise clear the results of a one-letter search.
   void _changed() {
@@ -185,6 +195,9 @@ class _TitleSearchScreenState extends ConsumerState<TitleSearchScreen> {
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context);
     final state = ref.watch(titleSearchProvider);
+    if (state.text != _field.text) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
+    }
     return ListView(
       controller: _scroll,
       padding: const EdgeInsets.all(TiedSpacing.lg),

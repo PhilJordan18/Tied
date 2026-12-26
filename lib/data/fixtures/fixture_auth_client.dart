@@ -32,6 +32,9 @@ class FixtureAuthClient implements AuthClient {
   /// The language given with the last request.
   String? lastLanguageCode;
 
+  /// The languages given to [keepLanguage] while signed in, in order.
+  final List<String> keptLanguages = [];
+
   final StreamController<String?> _changes = StreamController.broadcast();
   String? _memberId;
 
@@ -58,6 +61,15 @@ class FixtureAuthClient implements AuthClient {
       throw const AuthFailure(AuthFailureKind.wrongOrExpiredCode);
     }
     _set(memberIdOf(email));
+  }
+
+  @override
+  Future<void> keepLanguage(String languageCode) async {
+    if (_memberId == null) return;
+    keptLanguages.add(languageCode);
+    if (wait case final wait?) await wait;
+    // The SDK announces an update of the account with the same member.
+    _changes.add(_memberId);
   }
 
   @override

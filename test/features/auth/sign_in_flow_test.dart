@@ -315,5 +315,8 @@ class _Broken implements AuthClient {
       throw StateError('boom');
 
   @override
+  Future<void> keepLanguage(String languageCode) => throw StateError('boom');
+
+  @override
   Future<void> signOut() async {}
 }
