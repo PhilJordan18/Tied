@@ -280,6 +280,7 @@ void main() {
 
     /// What the server does with an update; it accepts it by default.
     late FutureOr<http.Response> Function(String language) onUpdate;
+    late bool refreshRefused;
 
     http.Response accept(Object? language) {
       onAccount = language;
@@ -293,6 +294,7 @@ void main() {
     setUp(() {
       sent = [];
       onUpdate = accept;
+      refreshRefused = false;
     });
 
     Future<SupabaseAuthClient> signedIn(
@@ -306,6 +308,10 @@ void main() {
           '/auth/v1/verify' => json(
             200,
             sessionJson('member-a', language: language, expiresIn: expiresIn),
+          ),
+          '/auth/v1/token' when refreshRefused => refusal(
+            400,
+            'refresh_token_not_found',
           ),
           '/auth/v1/token' => json(
             200,
@@ -383,6 +389,25 @@ void main() {
       onAccount = 'en';
       await client.keepLanguage('en');
       expect(paths(), [refresh]);
+    });
+
+    test('a refused refresh ends the session and sends no update; after the '
+        'next sign-in, one update is sent', () async {
+      final client = await signedIn(
+        'fr',
+        expiresIn: const Duration(minutes: -5),
+      );
+      refreshRefused = true;
+      await client.keepLanguage('en');
+      expect(paths(), [refresh]);
+      expect(client.currentMemberId, isNull);
+
+      refreshRefused = false;
+      await client.verifyCode('noah@example.com', '12345678');
+      sent.clear();
+      await client.keepLanguage('en');
+      expect(paths().where((path) => path == update), hasLength(1));
+      expect(onAccount, 'en');
     });
 
     test('changed twice quickly: one request at a time, and the last choice '
