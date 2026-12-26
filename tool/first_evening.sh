@@ -39,8 +39,10 @@ work=$(mktemp -d)
 log="$work/run.log"
 stack='' codes='' driver='' simulator=''
 cleanup() {
-  [ -z "$codes" ] || kill "$codes" 2> /dev/null || true
-  [ -z "$driver" ] || kill "$driver" 2> /dev/null || true
+  for helper in $codes $driver; do
+    kill "$helper" 2> /dev/null || true
+    wait "$helper" 2> /dev/null || true
+  done
   [ -z "$simulator" ] || xcrun simctl delete "$simulator" || true
   if [ -n "$stack" ]; then
     npx --yes "$cli" --workdir "$work" stop --project-id "$project" --no-backup > /dev/null 2>&1 || true
@@ -134,6 +136,18 @@ for launch in 1 2 3; do
   if [ "$target" = ios ]; then
     app=$(xcrun simctl spawn "$simulator" launchctl list | awk -v id="UIKitApplication:$app_id" 'index($3, id) { print $1 }')
     xcrun simctl terminate "$simulator" "$app_id"
+    # iOS writes the storage of a closed app a few seconds later, and flutter drive
+    # installs the app again, which a person does not: what is not written is lost.
+    case "$launch" in 1) kept=zoe@example.test ;; 2) kept=basile@example.test ;; *) kept= ;; esac
+    storage="$(xcrun simctl get_app_container "$simulator" "$app_id" data)/Library/Preferences/$app_id.plist"
+    for _ in $(seq 30); do
+      if [ -z "$kept" ] || plutil -convert xml1 -o - "$storage" 2> /dev/null | grep -F "$kept" > /dev/null; then
+        kept=
+        break
+      fi
+      sleep 1
+    done
+    [ -z "$kept" ] || failed "the storage of the session of $kept"
     [ "$launch" != 1 ] || options+=(--use-application-binary=build/ios/iphonesimulator/Runner.app)
   else
     app=$(pgrep -f "user-data-dir=$work/browser" | tr '\n' ' ' || true)
