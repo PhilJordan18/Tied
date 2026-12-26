@@ -862,6 +862,24 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
     setState(change);
   }
 
+  /// From the keyboard, on the first person: the button that confirms is at
+  /// the same place as "Continue", and would be pressed without the list
+  /// being read. The question is above that person: it is said, and shown when
+  /// both fit.
+  void _toPeople() {
+    if (!_main.hasFocus) return _change(() => _step = _Step.attendees);
+    setState(() => _step = _Step.attendees);
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      AppLocalizations.of(context).sessionWho,
+      Directionality.of(context),
+    );
+    _focusNext(() {
+      Scrollable.ensureVisible(_controls.context!);
+      return _firstControl ?? _next;
+    });
+  }
+
   /// Whether the control that had the focus is still there and on.
   bool get _usable =>
       _page.traversalDescendants.contains(FocusManager.instance.primaryFocus);
@@ -1168,7 +1186,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
       (_Step.episodes, false, _) => FilledButton(
         focusNode: _main,
         style: bigButtonStyle(theme),
-        onPressed: _stale ? null : () => _change(() => _step = _Step.attendees),
+        onPressed: _stale ? null : _toPeople,
         child: Text(labels.sessionContinue),
       ),
       (_, _, _Phase.sending) => FilledButton(
@@ -1536,9 +1554,9 @@ class _AttendeeRow extends StatelessWidget {
     return TiedFocusRing(
       radius: TiedRadii.card,
       // The same widgets both ways, or the line loses the keyboard when its box
-      // changes; the dashes of a ticked line are the colour of its fill.
+      // changes; a ticked line has no dashes, which mean "absent".
       child: DashedBorder(
-        color: checked ? fill : palette.onSurfaceMuted,
+        color: checked ? null : palette.onSurfaceMuted,
         radius: TiedRadii.card,
         child: Material(
           color: checked ? fill : palette.background,

@@ -14,6 +14,7 @@ A new screen starts from the shared components and the theme, adds its address t
 | **Order.** Tab follows the page: the profile button, the page, then the bar. A group of choices is one stop, and the arrows move in it. A page that is not on screen has no stop. | [adaptive_shell.dart](../lib/app/adaptive_shell.dart), [tied_choice_group.dart](../lib/theme/tied_choice_group.dart) | [tied_app_test.dart](../test/app/tied_app_test.dart) |
 | **After a change of page.** The next Tab enters the page, Shift+Tab goes to the profile button before it. A page that takes the focus by itself keeps it; a destination of the bar keeps it too. An open sheet holds the focus, then gives it back. | [adaptive_shell.dart](../lib/app/adaptive_shell.dart) | [focus_order_test.dart](../test/app/focus_order_test.dart) |
 | **Where the focus goes.** Never lost. After a deletion, it goes to the next line, then to the list; after more is loaded, to the first new line; after an error, where the person can correct or try again. A button that is disabled while it works cannot keep the focus: it goes back to the field before it, or the screen gives it back. | each screen | [room_playlist_test.dart](../test/features/rooms/room_playlist_test.dart), [room_history_test.dart](../test/features/history/room_history_test.dart), [sign_in_screen_test.dart](../test/features/auth/sign_in_screen_test.dart), [name_screen_test.dart](../test/features/name/name_screen_test.dart) |
+| **One press.** Enter or Space, held, presses a button, a row or a box once: its repeats never press the control that has the focus next. | [tied_app.dart](../lib/app/tied_app.dart) | [held_key_test.dart](../test/app/held_key_test.dart) |
 | **No drag needed.** What is reordered by dragging can also be moved with buttons and with the keyboard. | [room_order.dart](../lib/features/rooms/room_order.dart) | [room_order_test.dart](../test/features/rooms/room_order_test.dart) |
 | **Announcements.** Loading, an error, and the result of an action are read out once, without moving the focus. | [state_views.dart](../lib/components/state_views.dart), `ButtonStatus` in [big_form.dart](../lib/components/big_form.dart) | [components_test.dart](../test/components/components_test.dart) |
 | **Large text.** At 200 % on a window 320 wide, nothing overflows and every action can be reached. Four texts do not follow all the way: a letter on a disc of fixed size, an episode number in its square, the largest headings (up to 150 %, so that no word is split) and the name of the page a back link leads to, which may end in "…". The first two and the last say it in full to a screen reader. | every screen | the two of the first line, then the test of each screen |
@@ -23,7 +24,7 @@ A new screen starts from the shared components and the theme, adds its address t
 
 ## Known gaps
 
-- **"Confirmer la séance"** does not follow this page everywhere: [#222](https://github.com/PhilJordan18/Tied/issues/222).
+- **Enter held in a field**, on the web, submits it again and again. [#232](https://github.com/PhilJordan18/Tied/issues/232).
 - **Going back** does not find the control that opened the page: the next Tab starts at the top of the page. [#226](https://github.com/PhilJordan18/Tied/issues/226).
 - **Pull to refresh** on the rooms, a room and its past sessions has no button of its own.
 - **Search results** are dimmed under 4.5 to 1 while the next search runs. They come back with its answer.
@@ -52,5 +53,5 @@ Rooms, a room, propose a title from the search, "I watched it", start a title, c
 |---|---|
 | The ring could not be seen on the chosen episode of "I watched it" | fixed in [#10](https://github.com/PhilJordan18/Tied/issues/10), after this build |
 | After "Start", the next Tab went back to the top of the page | fixed in #10, after this build |
-| Ticking a person in "Confirm the session" moved the focus to the person before; no ring on the arrows and the people | [#222](https://github.com/PhilJordan18/Tied/issues/222) |
-| "Who was there?" opens with the focus on "Confirm session", below the people: a second Enter confirms without them being read | [#228](https://github.com/PhilJordan18/Tied/issues/228) |
+| Ticking a person in "Confirm the session" moved the focus to the person before; no ring on the arrows and the people | fixed in [#222](https://github.com/PhilJordan18/Tied/issues/222) |
+| "Who was there?" opens with the focus on "Confirm session", below the people: a second Enter confirms without them being read | fixed in [#228](https://github.com/PhilJordan18/Tied/issues/228) |

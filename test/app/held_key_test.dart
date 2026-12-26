@@ -1,0 +1,124 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tied/app/app_routes.dart';
+import 'package:tied/app/tied_app.dart';
+import 'package:tied/data/fixtures/fixture_data.dart';
+import 'package:tied/features/language/app_language.dart';
+import 'package:tied/session/session_gate.dart';
+
+import 'support.dart';
+
+/// A key kept down presses one control, once, in the whole app (#228). A field
+/// submitted by Enter does not go through these shortcuts (#232).
+
+Future<bool> _repeat(WidgetTester tester, LogicalKeyboardKey key) async {
+  final handled = await tester.sendKeyRepeatEvent(key);
+  await tester.pumpAndSettle();
+  return handled;
+}
+
+Future<void> _open(WidgetTester tester, String path) => pumpApp(
+  tester,
+  language: AppLanguage.fr,
+  location: path,
+  size: const Size(390, 1000),
+  session: MemorySessionGate(Fx.phil),
+);
+
+FocusNode? get _focus => FocusManager.instance.primaryFocus;
+
+void main() {
+  testWidgets('no shortcut that presses a control takes repeats; the others '
+      'are those of Flutter', (tester) async {
+    final own = TiedApp.shortcuts;
+    final flutter = WidgetsApp.defaultShortcuts;
+    expect(own, hasLength(flutter.length));
+    var pressing = 0;
+    for (final MapEntry(:key, :value) in own.entries) {
+      if (TiedApp.activates(value)) {
+        pressing++;
+        expect((key as SingleActivator).includeRepeats, isFalse);
+      } else {
+        expect(flutter[key], same(value));
+      }
+    }
+    expect(pressing, greaterThanOrEqualTo(3));
+  }, variant: TargetPlatformVariant.all());
+
+  test('Space on the web presses, or else scrolls: it counts', () {
+    const scroll = ScrollIntent(direction: AxisDirection.down);
+    expect(
+      TiedApp.activates(
+        const PrioritizedIntents(orderedIntents: [ActivateIntent(), scroll]),
+      ),
+      isTrue,
+    );
+    expect(TiedApp.activates(scroll), isFalse);
+  });
+
+  for (final key in [
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.space,
+  ]) {
+    testWidgets('${key.keyLabel} held presses a button once', (tester) async {
+      await _open(tester, AppPaths.appearance);
+      var presses = 0;
+      final button = FocusNode();
+      addTearDown(button.dispose);
+      showDialog<void>(
+        context: tester.element(find.byType(Scaffold).last),
+        builder: (_) => Center(
+          child: FilledButton(
+            focusNode: button,
+            onPressed: () => presses++,
+            child: const Text('x'),
+          ),
+        ),
+      ).ignore();
+      await tester.pumpAndSettle();
+      button.requestFocus();
+      await tester.pump();
+      await tester.sendKeyDownEvent(key);
+      for (var i = 0; i < 3; i++) {
+        await _repeat(tester, key);
+      }
+      await tester.sendKeyUpEvent(key);
+      expect(presses, 1);
+      await tester.sendKeyEvent(key);
+      expect(presses, 2, reason: 'pressed again');
+    });
+  }
+
+  testWidgets('Tab and the arrows still repeat', (tester) async {
+    await _open(tester, AppPaths.profile);
+    for (final key in [LogicalKeyboardKey.tab, LogicalKeyboardKey.arrowDown]) {
+      await tester.sendKeyDownEvent(key);
+      await tester.pump();
+      final seen = {_focus};
+      for (var i = 0; i < 2; i++) {
+        await _repeat(tester, key);
+        seen.add(_focus);
+      }
+      await tester.sendKeyUpEvent(key);
+      expect(seen, hasLength(3), reason: key.keyLabel);
+    }
+  });
+
+  testWidgets('in a field, Backspace repeats and a held Space is left to be '
+      'typed', (tester) async {
+    await _open(tester, AppPaths.discover);
+    final field = find.byType(EditableText);
+    await tester.showKeyboard(field);
+    await tester.enterText(field, 'abcd');
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.backspace);
+    await _repeat(tester, LogicalKeyboardKey.backspace);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.backspace);
+    expect(tester.widget<EditableText>(field).controller.text, 'ab');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    expect(await _repeat(tester, LogicalKeyboardKey.space), isFalse);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+  });
+}
