@@ -52,7 +52,7 @@ Enable RLS on every table in the exposed schema and deny client table operations
   - **Key**: up to 200 characters, kept by a draft even when its selection changes. `confirmation_key_conflict` gives the ID of the saved session in the error detail.
   - `get_last_attendees(room)` gives the admissions, open now, of the people in the room's latest session, whatever its title.
 - **Was that evening saved?** (#50, `20261226130000_get_confirmation.sql`): `get_confirmation(room, key)` returns the ID of the session the caller saved with this key, or null. It writes nothing.
-  - Null for an unknown key and for someone else's: the two are not told apart. It means "not there now", never "will not be saved": a request still on its way has not reached the database. The same goes for an error. Sending the evening again with the same key is always safe.
+  - Null for an unknown key and for someone else's: the two are not told apart. It means "not there now", never "will not be saved": a request still on its way has not reached the database. The same goes for an error. Sending the evening again with the same key never saves it twice; it can still be refused, as any confirmation.
   - If the save already holds its key and is not finished, the call waits for it, then answers with its result.
   - The person is recognised by their account: let in again, they find their own evening. An archived room still answers.
   - `room_unavailable` for someone who is not in the room now, whatever the key, even if they had saved it. An empty key or one over 200 characters is refused as in `confirm_watch_session`.
