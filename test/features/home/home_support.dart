@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tied/data/fixtures/fixture_data.dart' show Fx;
 import 'package:tied/data/history_repository.dart';
 import 'package:tied/data/join_requests_repository.dart';
 import 'package:tied/data/playlist_repository.dart';
@@ -71,7 +72,8 @@ class HomeRooms extends Fake implements RoomsRepository {
     () => [
       for (final (i, name) in server.members.indexed)
         Member(
-          id: 'm$i',
+          // The first one is the person signed in.
+          id: i == 0 ? Fx.phil : 'm$i',
           membershipId: 's$i',
           displayName: name,
           role: i == 0 ? MemberRole.creator : MemberRole.member,

@@ -93,7 +93,14 @@ void main() {
       await open(tester);
       expect(location(tester), '/');
       expect(find.text('CORBEAUX'), findsOneWidget);
-      expect(find.byType(MemberAvatarStack), findsOneWidget);
+      expect(
+        tester
+            .widget<MemberAvatarStack>(find.byType(MemberAvatarStack))
+            .members
+            .map((m) => m.kind),
+        [AvatarKind.viewer, AvatarKind.member, AvatarKind.member],
+        reason: 'their own stands out',
+      );
       expect(find.text('HAIKYU'), findsOneWidget);
       expect(find.text('REPRISE · ÉPISODE 6'), findsOneWidget);
       expect(onRibbon(tester), '6');

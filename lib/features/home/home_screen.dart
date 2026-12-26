@@ -247,7 +247,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   void _onRead(AsyncValue<HomeView>? before, AsyncValue<HomeView> now) {
     if (now.isLoading) return;
-    // iOS has no live regions: what is shown is also announced.
+    // What is shown here is not a live region: it is announced once.
     if (now.hasError) {
       // A start says how it went itself.
       if (!_starting) {
