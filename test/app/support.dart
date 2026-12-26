@@ -58,7 +58,9 @@ Future<MemoryAppearanceStore> pumpApp(
           MemoryInterfaceLanguageStore(language),
         ),
         if (session != null) sessionGateProvider.overrideWithValue(session),
-        if (auth != null) authClientProvider.overrideWithValue(auth),
+        // The real one needs the SDK started, which no widget test does.
+        if (auth != null || dataSource == DataSource.supabase)
+          authClientProvider.overrideWithValue(auth ?? FixtureAuthClient()),
         if (dataSource != null)
           dataSourceProvider.overrideWithValue(dataSource),
         // The real one needs the SDK started, which no widget test does.

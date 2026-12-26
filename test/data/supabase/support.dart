@@ -16,6 +16,7 @@ String _part(Map<String, Object?> json) =>
 Map<String, Object?> sessionJson(
   String memberId, {
   Duration expiresIn = const Duration(hours: 1),
+  Object? language,
 }) {
   final expiry = DateTime.now().add(expiresIn).millisecondsSinceEpoch ~/ 1000;
   final token =
@@ -30,6 +31,7 @@ Map<String, Object?> sessionJson(
       'id': memberId,
       'aud': 'authenticated',
       'created_at': '2026-01-01T00:00:00Z',
+      'user_metadata': {'language': ?language},
     },
   };
 }
