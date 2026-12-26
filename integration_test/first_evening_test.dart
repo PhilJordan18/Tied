@@ -51,8 +51,11 @@ void main() {
 
     /// The app has just been opened, by someone whose session was kept.
     Future<void> resume(_Person me, _Person other) async {
-      await evening.see(evening.keyFrom('room-card-'));
+      // The app opens on Home: the room of the two comes first, at episode 4.
+      await evening.see(evening.key('home-open'));
       expect(Supabase.instance.client.auth.currentUser?.email, me.email);
+      await evening.read((_) => _room);
+      await evening.read((labels) => labels.resumeEpisode(4));
       await evening.openRoom(_room);
       await evening.read((labels) => labels.resumeEpisode(4));
       await evening.order([third, second]);
@@ -134,7 +137,7 @@ void main() {
         await resume(_a, _b);
         await evening.signOut(_a);
         await evening.signIn(_b);
-        await evening.see(evening.keyFrom('room-card-'));
+        await evening.see(evening.key('home-open'));
       });
     } else {
       await evening.step('6. B reopens the app and resumes at 4', () async {
