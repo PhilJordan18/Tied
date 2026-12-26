@@ -18,6 +18,8 @@ import 'package:tied/theme/appearance_mode.dart';
 
 import '../../app/support.dart';
 import '../../support/fonts.dart';
+import '../../support/readable.dart';
+import '../../support/touch.dart';
 import 'home_support.dart';
 
 const _offline = DataFailure(FailureKind.offline);
@@ -682,10 +684,7 @@ void main() {
               textScale: scale,
             );
             expect(tester.takeException(), isNull);
-            await expectLater(
-              tester,
-              meetsGuideline(androidTapTargetGuideline),
-            );
+            expect(touchProblems(tester), isEmpty);
             await expectLater(
               tester,
               meetsGuideline(labeledTapTargetGuideline),
@@ -729,7 +728,7 @@ void main() {
       ];
       for (final mode in AppearanceMode.values) {
         await open(tester, stored: mode);
-        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        expect(await readingProblems(tester), isEmpty, reason: mode.name);
         await tester.pumpWidget(const SizedBox());
       }
       handle.dispose();

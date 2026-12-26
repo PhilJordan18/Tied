@@ -599,35 +599,70 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       _in(layout, _button(_labels.searchTitle, () => widget.onSearch(null))),
   ];
 
-  Widget _field() => TiedFocusRing(
-    child: TextField(
-      key: const ValueKey('home-query'),
-      controller: _query,
-      focusNode: _queryFocus,
-      textInputAction: TextInputAction.search,
-      onSubmitted: (_) => _search(),
-      inputFormatters: [LengthLimitingTextInputFormatter(searchMaxLength)],
-      decoration: InputDecoration(
-        labelText: _labels.searchTitle,
-        suffixIcon: Padding(
-          padding: const EdgeInsets.all(TiedSpacing.xs),
-          child: TiedFocusRing(
-            child: IconButton.filled(
-              key: const ValueKey('home-search'),
-              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-              // Inside a field, the theme of the field would colour it.
-              style: IconButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                foregroundColor: Theme.of(context).colorScheme.onPrimary,
-              ),
-              onPressed: _search,
-              icon: Icon(Icons.search, semanticLabel: _labels.homeSearch),
+  /// The button is beside the field, in the same outline: inside the field, it
+  /// would be under it for a screen reader (#10).
+  Widget _field() {
+    final palette = TiedTheme.of(context).palette;
+    return TiedFocusRing(
+      child: ListenableBuilder(
+        listenable: _queryFocus,
+        builder: (context, field) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: palette.surface,
+            borderRadius: BorderRadius.circular(TiedRadii.control),
+            border: Border.all(
+              color: _queryFocus.hasFocus
+                  ? palette.accent
+                  : palette.onSurfaceMuted,
+              width: TiedSizes.stateOutline,
             ),
           ),
+          child: field,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                key: const ValueKey('home-query'),
+                controller: _query,
+                focusNode: _queryFocus,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => _search(),
+                inputFormatters: [
+                  LengthLimitingTextInputFormatter(searchMaxLength),
+                ],
+                decoration: InputDecoration(
+                  labelText: _labels.searchTitle,
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: TiedSpacing.lg,
+                    vertical: TiedSpacing.sm,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(TiedSpacing.xs),
+              child: TiedFocusRing(
+                child: IconButton.filled(
+                  key: const ValueKey('home-search'),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 48,
+                    height: 48,
+                  ),
+                  onPressed: _search,
+                  icon: Icon(Icons.search, semanticLabel: _labels.homeSearch),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
-    ),
-  );
+    );
+  }
 
   /// The cards on screen are those of an earlier read.
   List<Widget> _stale(_Layout layout) {

@@ -23,6 +23,7 @@ void main() {
     AppPaths.signInPrivacy: null,
     '${AppPaths.invite}#abc': null,
     for (final path in [
+      AppPaths.home,
       AppPaths.rooms,
       AppPaths.newRoom,
       room,
@@ -64,6 +65,7 @@ void main() {
             size: Size(width, 3000),
             textScale: scale,
             session: MemorySessionGate(person),
+            destinations: null,
             overrides: [playlistShownProvider.overrideWithValue(true)],
           );
           expect(tester.takeException(), isNull);
