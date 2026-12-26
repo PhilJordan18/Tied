@@ -173,7 +173,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('auth-sign-out')));
     await tester.pumpAndSettle();
-    expect(find.text('Sign out?'), findsOneWidget);
+    expect(find.text('SIGN OUT?'), findsOneWidget);
     expect(
       find.text('1 session not saved yet. Tied won’t be able to send it.'),
       findsOneWidget,

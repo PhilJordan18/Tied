@@ -52,14 +52,22 @@ class UnconfirmedSessionCard extends ConsumerStatefulWidget {
 
 class _UnconfirmedSessionCardState
     extends ConsumerState<UnconfirmedSessionCard> {
-  late final PendingSession? _pending = ref.read(
-    pendingSessionsProvider,
-  )[widget.roomId];
-  late final _forget = ref.read(pendingSessionsProvider.notifier).forget;
+  PendingSession? _pending;
+  late Future<void> Function(String) _forget;
+
+  @override
+  void initState() {
+    super.initState();
+    // Read now: a ref cannot be used once the page is gone.
+    _pending = ref.read(pendingSessionsProvider)[widget.roomId];
+    _forget = ref.read(pendingSessionsProvider.notifier).forget;
+  }
 
   @override
   void dispose() {
-    if (_pending != null) _forget(widget.roomId).ignore();
+    // After the frame: a provider cannot change while the tree is torn down.
+    final roomId = widget.roomId;
+    if (_pending != null) Future.microtask(() => _forget(roomId)).ignore();
     super.dispose();
   }
 
