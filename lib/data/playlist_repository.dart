@@ -13,6 +13,14 @@ enum TitleState {
   unknown,
 }
 
+/// Whether a room can start a title while [current] is the state of the one in
+/// progress, or null: the server keeps that one while there is something left
+/// to watch in it.
+bool canStartAfter(TitleState? current) => switch (current) {
+  null || TitleState.upToDate || TitleState.finished => true,
+  TitleState.toWatch || TitleState.unknown => false,
+};
+
 /// The title a room is watching (#40).
 class CurrentTitle {
   const CurrentTitle({

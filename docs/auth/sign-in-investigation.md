@@ -25,7 +25,7 @@ Sources: [Flutter OTP](https://supabase.com/docs/reference/dart/auth-signinwitho
 
 Philippe selected and configured Resend on tied-dev for M1. The verified sending domain is `nexusvault.dev`, the sender is `Tied <tied@nexusvault.dev>`, and the relay is `smtp.resend.com:465`. The dedicated sending credential stays in Supabase. Philippe visually checked the two French templates, Confirm sign up and Magic link or OTP, using the code variable. One manually triggered Auth email reached Yahoo spam in about one minute. The French Magic link or OTP template rendered and substituted an eight-digit code. That was the state on 2026-12-18; sign-up and sign-in from the app were verified later (see [Verified](#verified)). Brevo is out of M1.
 
-- M1 sends French authentication emails in both interface languages. #14 owns FR/EN email internationalisation with #8, including locale selection and a tested French fallback.
+- M1 sends French authentication emails in both interface languages. Since 2026-12-26, `tied-dev` sends them in French or English, by the account's language ([#129](https://github.com/PhilJordan18/Tied/issues/129)). #14 owns FR/EN email internationalisation with #8, including locale selection and a tested French fallback.
 - [Resend Free](https://resend.com/pricing) lists 100 emails/day and 3,000/month. [Supabase](https://supabase.com/docs/guides/auth/auth-smtp) documents 30 emails/hour after enabling custom SMTP via Dashboard. Check the actual tied-dev rate limit and Resend plan before sends. Record Site URL and the exact redirect allowlist through an authorized read-only check.
 - The hosted acceptance (H1 to H9 of the [QA checklist](https://github.com/PhilJordan18/Tied/issues/13#issuecomment-7827513956)) belongs to #14, and the invitation to #17. Philippe triggers the real sends and types the codes himself. Addresses, codes and secrets stay out of evidence.
 
@@ -65,7 +65,7 @@ A session ended by the server is noticed at its next renewal. Until then a scree
 | A session ended by the server on a physical phone, on iOS and on `tied-dev` | #14 |
 | Two tabs: sign-out in one, seen by the other | #14 |
 | VoiceOver and TalkBack | #10, #83 |
-| Yahoo's SPF, DKIM and DMARC results for a received message; inbox instead of spam | Below; the DNS change is Philippe's |
+| Yahoo's SPF, DKIM and DMARC results for a received message; inbox instead of spam | Below; the DMARC record was added on 2026-12-26 |
 | Site URL and redirect allowlist of `tied-dev` | Not recorded. No return link is used |
 | Invitation: opened signed out, cancelled, expired, ended | #17 |
 
@@ -73,6 +73,8 @@ A session ended by the server is noticed at its next renewal. Until then a scree
 
 ## Deliverability investigation (2026-12-18)
 
-The DMARC record was still absent on 2026-12-22 (public DNS). It does not block M1. It is recommended before inviting anyone outside.
+**State on 2026-12-26.** Philippe added the TXT record `_dmarc.nexusvault.dev` with `v=DMARC1; p=none;`, and public DNS returns it. The e-mail sent just before went to Yahoo's spam folder; those sent from about 30 minutes after went to the inbox. That does not prove the record is the cause: the earlier e-mails had been marked "not spam" in that same mailbox. A mailbox that never received Tied has to be tried before inviting anyone outside. Details on [#129](https://github.com/PhilJordan18/Tied/issues/129#issuecomment-8101246013).
+
+The rest of this section is the investigation of 2026-12-18, before the record existed.
 
 Public DNS returned SPF at `send.nexusvault.dev` and a DKIM public key at `resend._domainkey.nexusvault.dev`. The resolver returned NXDOMAIN for `_dmarc.nexusvault.dev`. These are DNS observations. Yahoo's per-message SPF, DKIM, alignment and DMARC results still need its sanitized Authentication-Results header. Compare the actual Return-Path and DKIM signing domain/selector to the verified Resend entries. Proposed DNS change for Philippe's approval: add one TXT record at `_dmarc.nexusvault.dev` with `v=DMARC1; p=none` if the authoritative zone still has no DMARC record. Leave existing SPF/DKIM in place unless headers or Resend identify a mismatch. Review message placement after propagation. See [Yahoo sender guidance](https://senders.yahooinc.com/best-practices/) and [Resend's Yahoo guide](https://resend.com/guides/email/deliverability/avoid-yahoo-spam-folder).

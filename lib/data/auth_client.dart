@@ -19,6 +19,12 @@ abstract interface class AuthClient {
   /// Signs in with the [code] received at [email].
   Future<void> verifyCode(String email, String code);
 
+  /// Keeps [languageCode], the interface language, with the account of the
+  /// signed-in member, for the next e-mails (#129). Does nothing when nobody is
+  /// signed in or when the account already has it. Sends no e-mail and never
+  /// throws: after a failure, the next opening of the app tries again.
+  Future<void> keepLanguage(String languageCode);
+
   Future<void> signOut();
 }
 

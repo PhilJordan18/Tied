@@ -55,10 +55,12 @@ void main() {
       location: path,
       size: Size(width, 1000),
       session: MemorySessionGate(Fx.phil),
+      destinations: null,
       overrides: [playlistShownProvider.overrideWithValue(true)],
     );
     final room = AppPaths.room(Fx.lesCorbeaux);
     final navigation = [
+      _fr.shellHome,
       _fr.shellRooms,
       _fr.shellDiscover,
       _fr.shellProfileAndSettings,
@@ -81,6 +83,19 @@ void main() {
         await _enter(tester, _fr.historyTitle);
         expect(location(tester), AppPaths.history(Fx.lesCorbeaux));
         expect(await _tab(tester, back: true), _fr.shellProfileAndSettings);
+        expect(navigation, isNot(contains(await _tab(tester))));
+      });
+
+      testWidgets('from Home, a room, back: each time the next Tab enters '
+          'the page', (tester) async {
+        await open(tester, AppPaths.home);
+        await _enter(tester, 'salon ');
+        expect(location(tester), startsWith('${AppPaths.rooms}/'));
+        expect(await _tab(tester), _fr.shellBackToRooms);
+
+        await _enter(tester, _fr.shellBackToRooms);
+        expect(location(tester), AppPaths.rooms);
+        expect(navigation, isNot(contains(_focused(tester))));
         expect(navigation, isNot(contains(await _tab(tester))));
       });
 

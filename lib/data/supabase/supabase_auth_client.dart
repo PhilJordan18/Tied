@@ -62,6 +62,49 @@ class SupabaseAuthClient implements AuthClient {
     }
   }, verifying: true);
 
+  /// The last language asked for.
+  String? _language;
+  bool _keepingLanguage = false;
+
+  /// An update that failed may have reached the server all the same.
+  bool _languageUnsure = false;
+
+  @override
+  Future<void> keepLanguage(String languageCode) async {
+    _language = languageCode;
+    // One request at a time: the one under way compares again afterwards.
+    if (_keepingLanguage) return;
+    _keepingLanguage = true;
+    String? compared;
+    while (compared != _language) {
+      try {
+        // An update does not refresh an expired token: it would be refused.
+        if (_auth.currentSession?.isExpired ?? false) {
+          await _auth.refreshSession().timeout(timeout);
+        }
+      } on Object {
+        // The update is not tried without a valid token.
+        break;
+      }
+      compared = _language;
+      final user = _auth.currentSession?.user;
+      if (user == null ||
+          !_languageUnsure && user.userMetadata?['language'] == compared) {
+        continue;
+      }
+      _languageUnsure = true;
+      try {
+        await _auth
+            .updateUser(UserAttributes(data: {'language': compared}))
+            .timeout(timeout);
+        _languageUnsure = false;
+      } on Object {
+        // Nothing to show: the interface has its language already.
+      }
+    }
+    _keepingLanguage = false;
+  }
+
   @override
   Future<void> signOut() async {
     try {
