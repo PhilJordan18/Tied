@@ -196,7 +196,7 @@ void main() {
         location: '/me',
         destinations: AppDestination.values,
       );
-      await tester.tap(nav('home'));
+      await tester.tap(nav('myList'));
       await tester.pumpAndSettle();
       final stops = <String?>[];
       for (var i = 0; i < 5; i++) {

@@ -1,20 +1,19 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/app_links.dart' show invitationTokenIn;
 import '../../app/screens/placeholder_screen.dart' show PageHeading;
-import '../../components/dashed_border.dart';
 import '../../components/episode_range_label.dart';
 import '../../components/member_avatars.dart';
 import '../../components/state_views.dart';
 import '../../components/title_row.dart';
+import '../../components/waiting_card.dart';
 import '../../data/join_requests_repository.dart';
 import '../../data/repository_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
+import 'paste_link.dart';
 import 'room_provider.dart';
 import 'rooms_list_provider.dart';
 
@@ -46,8 +45,6 @@ class RoomsListScreen extends ConsumerStatefulWidget {
 
 class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
   late final AppLifecycleListener _lifecycle;
-  bool _nothingToPaste = false;
-  final _pasteProblem = GlobalKey();
 
   @override
   void initState() {
@@ -75,26 +72,6 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
     } on Object {
       // The page says it.
     }
-  }
-
-  Future<void> _paste() async {
-    // Said again if it happens again.
-    setState(() => _nothingToPaste = false);
-    String? token;
-    try {
-      final copied = await Clipboard.getData(Clipboard.kTextPlain);
-      token = invitationTokenIn(copied?.text ?? '');
-    } on Object {
-      // Refused by the person or the browser: the same as nothing copied.
-    }
-    if (!mounted) return;
-    setState(() => _nothingToPaste = token == null);
-    if (token != null) return widget.onInvitation(token);
-    // The button may be the last thing on screen.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final problem = _pasteProblem.currentContext;
-      if (problem != null) Scrollable.ensureVisible(problem, alignment: 1);
-    });
   }
 
   @override
@@ -143,7 +120,7 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
                 for (final request in waiting)
                   Padding(
                     padding: const EdgeInsets.only(bottom: TiedSpacing.md),
-                    child: _WaitingCard(
+                    child: WaitingCard(
                       request: request,
                       onTap: () => widget.onRequest(request.id),
                     ),
@@ -175,74 +152,11 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
                     ),
                   ),
                 const SizedBox(height: TiedSpacing.md),
-                SizedBox(
-                  width: double.infinity,
-                  child: TiedFocusRing(
-                    child: OutlinedButton(
-                      key: const ValueKey('rooms-paste'),
-                      onPressed: _paste,
-                      child: Text(labels.pasteLink),
-                    ),
-                  ),
-                ),
-                if (_nothingToPaste) ...[
-                  const SizedBox(height: TiedSpacing.md),
-                  StateCard(key: _pasteProblem, title: labels.pasteLinkNone),
-                ],
+                PasteLinkButton(onInvitation: widget.onInvitation),
               ],
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// A room the person asked to join: not theirs yet, so only an outline.
-class _WaitingCard extends StatelessWidget {
-  const _WaitingCard({required this.request, required this.onTap});
-
-  final MyJoinRequest request;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return TiedFocusRing(
-      radius: TiedRadii.card,
-      child: MergeSemantics(
-        key: ValueKey('request-card-${request.id}'),
-        child: DashedBorder(
-          color: theme.colorScheme.onSurfaceVariant,
-          radius: TiedRadii.card,
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(TiedRadii.card),
-              onTap: onTap,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(TiedSpacing.lg),
-                child: Semantics(
-                  button: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(request.roomName, style: theme.textTheme.titleLarge),
-                      const SizedBox(height: TiedSpacing.xs),
-                      Text(
-                        AppLocalizations.of(context).roomsWaiting,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

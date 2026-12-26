@@ -7,6 +7,11 @@ extension EpisodeFormat on AppLocalizations {
   String episodeSpan(int first, int last) =>
       first == last ? '$first' : episodeRange(first, last);
 
+  /// Where a room or a person resumes, by its place in the whole title. Null at
+  /// the first episode, which also means that nothing was watched yet.
+  String? resumePoint(int? resume) =>
+      resume == null || resume <= 1 ? null : resumeEpisode(resume);
+
   /// A list: "4" · "4 et 7" · "4, 7 et 9" · "4, 7, and 9".
   String listOf(List<String> items) => switch (items.length) {
     0 => '',

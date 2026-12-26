@@ -2451,5 +2451,72 @@
         "type": "int"
       }
     }
+  },
+  "homeSolo": "Solo",
+  "@homeSolo": {
+    "description": "Home: above a title the person watches alone, where a room has its name."
+  },
+  "homeRecord": "Save a session",
+  "@homeRecord": {
+    "description": "Home: the main button. It opens the page that records what was watched."
+  },
+  "homeAlso": "Also in progress",
+  "@homeAlso": {
+    "description": "Home: above the other titles to resume."
+  },
+  "homeAll": "See all",
+  "@homeAll": {
+    "description": "Home: shows the rest of the titles to resume, in place."
+  },
+  "homeHello": "What are we watching?",
+  "@homeHello": {
+    "description": "Home of someone who has watched nothing yet."
+  },
+  "homeSearch": "Search",
+  "@homeSearch": {
+    "description": "Home: the button of the search field."
+  },
+  "homeOpenRoom": "Open the room",
+  "@homeOpenRoom": {
+    "description": "Home: the main button when the room has nothing to resume or to start."
+  },
+  "homeNothing": "Nothing in progress",
+  "@homeNothing": {
+    "description": "Home of someone who has watched something, and has nothing to resume."
+  },
+  "homeLoadError": "Home unavailable",
+  "@homeLoadError": {
+    "description": "Home could not be read."
+  },
+  "homeStale": "Not refreshed",
+  "@homeStale": {
+    "description": "Home could not be read again: what it shows is what it read before."
+  },
+  "homeEpisodeShort": "Ep. {number}",
+  "@homeEpisodeShort": {
+    "description": "Home: the next episode of a title, in its row. Short.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "homeRoomSpoken": "room {room}",
+  "@homeRoomSpoken": {
+    "description": "Read by a screen reader: the room that a row or a link of Home opens.",
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "homeCatchUpCount": "For you · {count} episodes to catch up",
+  "@homeCatchUpCount": {
+    "description": "Home: in place of the numbers when the episodes missed are in more than two pieces. Never one.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

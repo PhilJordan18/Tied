@@ -452,5 +452,18 @@
   "soloNextOfSeason": "Ensuite · saison {season}, épisode {number}",
   "soloBack": "Retour à {title}",
   "soloRangeSpoken": "Épisodes regardés : {range}",
-  "soloSpanOfSeasons": "du {first} de la saison {from} au {last} de la saison {to}"
+  "soloSpanOfSeasons": "du {first} de la saison {from} au {last} de la saison {to}",
+  "homeSolo": "Solo",
+  "homeRecord": "Noter une séance",
+  "homeAlso": "Aussi en cours",
+  "homeAll": "Tout voir",
+  "homeHello": "Qu’est-ce qu’on regarde ?",
+  "homeSearch": "Chercher",
+  "homeOpenRoom": "Ouvrir le salon",
+  "homeNothing": "Rien en cours",
+  "homeLoadError": "Accueil indisponible",
+  "homeStale": "Non actualisé",
+  "homeEpisodeShort": "Ép. {number}",
+  "homeRoomSpoken": "salon {room}",
+  "homeCatchUpCount": "Pour toi · {count} épisodes à rattraper"
 }

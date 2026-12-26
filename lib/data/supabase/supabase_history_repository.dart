@@ -3,8 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data_errors.dart';
 import '../history_repository.dart';
 import '../retry.dart';
-import '../work_repository.dart';
 import 'rows.dart';
+import 'supabase_work_repository.dart' show workTitlesFrom;
 
 /// The past sessions of a room on Supabase (#48).
 class SupabaseHistoryRepository implements HistoryRepository {
@@ -137,20 +137,14 @@ class SupabaseHistoryRepository implements HistoryRepository {
             ...rowsOf(
               page,
               (row) => switch (row) {
-                {
-                  'id': final String id,
-                  'kind': final String kind,
-                  'title': final String? title,
-                  'title_fr': final String? titleFr,
-                  'original_title': final String? originalTitle,
-                  'airing': final bool? airing,
-                } =>
+                final Map<String, dynamic> names &&
+                    {
+                      'id': final String id,
+                      'kind': final String kind,
+                      'airing': final bool? airing,
+                    } =>
                   MapEntry(id, (
-                    titles: WorkTitles(
-                      title: title,
-                      titleFr: titleFr,
-                      originalTitle: originalTitle,
-                    ),
+                    titles: workTitlesFrom(names),
                     film: kind == 'film',
                     // Unknown counts as over, as on the server.
                     airing: airing ?? false,

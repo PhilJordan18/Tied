@@ -134,6 +134,12 @@ class TitleSearchController extends Notifier<TitleSearchState> {
     return null;
   }
 
+  /// Searches at once for words written on another page.
+  void lookFor(String text, {required String languageCode}) {
+    edit(text, languageCode: languageCode);
+    submit(languageCode: languageCode);
+  }
+
   /// Try again: asks the source even if an answer is cached.
   void retry({required String languageCode}) {
     _cache.remove(_key(state.text, languageCode));

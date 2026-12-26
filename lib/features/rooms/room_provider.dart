@@ -113,15 +113,8 @@ class RoomTitles {
   final List<PlaylistEntry> entries;
   final Map<String, WorkTitles> titles;
 
-  /// Whether a title can be started: the server keeps the one in progress while
-  /// there is something left to watch in it.
-  bool get canStart => switch (current?.state) {
-    null || TitleState.upToDate || TitleState.finished => true,
-    TitleState.toWatch || TitleState.unknown => false,
-  };
-
   bool startable(PlaylistEntry entry) =>
-      canStart && entry.state == TitleState.toWatch;
+      canStartAfter(current?.state) && entry.state == TitleState.toWatch;
 
   /// The title to offer, or null.
   PlaylistEntry? get next => entries.where(startable).firstOrNull;
