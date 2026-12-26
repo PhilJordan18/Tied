@@ -146,6 +146,13 @@ void main() {
         expect(navigation, isNot(contains(await _tab(tester))));
       });
 
+      testWidgets('after "Start" the focus is on the title, and Tab goes on '
+          'from there', (tester) async {
+        await open(tester, room);
+        await _enter(tester, _fr.currentStart('Haikyu!!'));
+        expect(await _tab(tester), _fr.playlistOptions('Haikyu!!'));
+      });
+
       testWidgets('a destination keeps the focus', (tester) async {
         await open(tester, AppPaths.rooms);
         await _enter(tester, _fr.shellDiscover);

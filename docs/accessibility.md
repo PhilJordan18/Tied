@@ -30,8 +30,7 @@ A new screen starts from the shared components and the theme, adds its address t
 
 ## What the automatic tests do not see
 
-- **`textContrastGuideline` reads only a text that is drawn as it is named.** Titles in capitals, navigation and rows read as one sentence are skipped without a word. [contrast_test.dart](../test/theme/contrast_test.dart) computes every pair of the theme from the colours, in the seven modes; a colour a screen picks for itself is not in it.
-- **`textContrastGuideline` is not run on [availability_tag.dart](../lib/components/availability_tag.dart).** It reads the colours from the pixels, and the letters of a tag are too small to show their full colour: it finds 2.9 where the pair is above 4.5. [contrast_test.dart](../test/theme/contrast_test.dart) computes that pair from the colours. No other guideline is left out for a shared component.
+- **`textContrastGuideline` is not used.** It guesses the colours from the pixels, skips titles in capitals without a word, and finds 1.5 on Linux for a small text that is above 4.5. `readingProblems` in [readable.dart](../test/support/readable.dart) takes the colour the text was given, and the ground around it. It does not see icons, text faded by an `Opacity`, or text over a poster. [contrast_test.dart](../test/theme/contrast_test.dart) computes every pair of the theme, in the seven modes.
 - **`androidTapTargetGuideline` skips what touches the edge of the window**, such as the bottom bar. `touchProblems` in [touch.dart](../test/support/touch.dart) measures those too, and the overlaps.
 - **A test runs as an Android phone unless it says otherwise.** Material draws its controls smaller in a browser on a computer; the theme says no, and [accessibility_test.dart](../test/components/accessibility_test.dart) checks four platforms.
 - An ellipsis is not an overflow: no test reports it. Neither does `touchProblems` see what is hidden from screen readers.
@@ -42,5 +41,16 @@ A new screen starts from the shared components and the theme, adds its address t
 
 | Journey | By | Build | Result |
 |---|---|---|---|
-| Keyboard only | not done yet | | |
+| Keyboard only | Agent session (Claude), 2026-12-26 | `641bbc1`, web release on sample data, Chromium, 1280 × 800, English | Done from end to end without a mouse; see below |
 | VoiceOver on an iPhone | not done yet | | |
+
+### Keyboard, 2026-12-26
+
+Rooms, a room, propose a title from the search, "I watched it", start a title, confirm an evening with one person absent, past sessions, change the appearance, sign out, sign in. Back and forward of the browser behave like the links. Shift+Tab was sent by a script, because the test tool does not press Shift itself.
+
+| Seen | State |
+|---|---|
+| The ring could not be seen on the chosen episode of "I watched it" | fixed in [#10](https://github.com/PhilJordan18/Tied/issues/10), after this build |
+| After "Start", the next Tab went back to the top of the page | fixed in #10, after this build |
+| Ticking a person in "Confirm the session" moved the focus to the person before; no ring on the arrows and the people | [#222](https://github.com/PhilJordan18/Tied/issues/222) |
+| "Who was there?" opens with the focus on "Confirm session", below the people: a second Enter confirms without them being read | open, reported to QA |

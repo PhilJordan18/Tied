@@ -7,6 +7,7 @@ import 'package:tied/features/language/app_language.dart';
 import 'package:tied/session/session_gate.dart';
 
 import '../support/fonts.dart';
+import '../support/readable.dart';
 import '../support/touch.dart';
 import 'support.dart';
 
@@ -70,7 +71,11 @@ void main() {
           expect(touchAreas(tester), isNotEmpty);
           expect(touchProblems(tester), isEmpty, reason: '$width × $scale');
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-          await expectLater(tester, meetsGuideline(textContrastGuideline));
+          expect(
+            await readingProblems(tester),
+            isEmpty,
+            reason: '$width × $scale',
+          );
           if (width < 1280) continue;
           // A short window on a computer: it scrolls, nothing overflows.
           tester.view.physicalSize = Size(width, 600);

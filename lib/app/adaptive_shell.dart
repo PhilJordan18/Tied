@@ -83,6 +83,10 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   /// What can take focus in the page on screen, in reading order. Left out:
   /// the pages kept alive by the other branches, which are off stage, and
   /// those under this one, which are hidden but not off stage (#10).
+  ///
+  /// Where a page has put the focus itself, such as a title after an action,
+  /// Tab may not stop; it is counted while the focus is there, so that Tab
+  /// goes on from it.
   List<FocusNode> _contentStops() {
     bool onStage(FocusNode node) {
       final context = node.context;
@@ -97,9 +101,11 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
       return visible;
     }
 
-    final stops = _contentNode.traversalDescendants
-        .where((node) => node is! FocusScopeNode && onStage(node))
-        .toList();
+    final current = FocusManager.instance.primaryFocus;
+    final stops = {
+      ..._contentNode.traversalDescendants,
+      if (_contentNode.descendants.contains(current)) current!,
+    }.where((node) => node is! FocusScopeNode && onStage(node)).toList();
     if (stops.length < 2) return stops;
     return ReadingOrderTraversalPolicy()
         .sortDescendants(stops, stops.first)

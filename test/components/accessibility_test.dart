@@ -18,6 +18,7 @@ import 'package:tied/theme/tied_theme.dart';
 import 'package:tied/theme/tied_tokens.dart';
 
 import '../support/fonts.dart';
+import '../support/readable.dart';
 import '../support/touch.dart';
 
 /// The rules of `docs/accessibility.md` on what every screen is made of.
@@ -88,12 +89,6 @@ Widget _page(Widget Function(BuildContext context) builder) => Scaffold(
     child: Builder(builder: builder),
   ),
 );
-
-/// `textContrastGuideline` cannot judge these: it reads the colours from the
-/// pixels, and letters of 12 px on a small ground have too few that carry the
-/// full colour. It finds 2.9 where the pair is above 4.5 in every mode, which
-/// `test/theme/contrast_test.dart` computes from the colours themselves.
-const _tags = 'availability tags';
 
 final Map<String, Widget> _subjects = {
   'buttons': _page((context) => _buttons(AppLocalizations.of(context))),
@@ -187,7 +182,7 @@ final Map<String, Widget> _subjects = {
       ],
     );
   }),
-  _tags: _page(
+  'availability tags': _page(
     (context) => Column(
       children: [
         for (final availability in OfferAvailability.values)
@@ -242,7 +237,6 @@ void main() {
       }
     }
 
-    if (name == _tags) continue;
     for (final mode in AppearanceMode.values) {
       testWidgets('$name, ${mode.id}: the text is readable', (tester) async {
         for (final width in [320.0, if (name.startsWith('shell')) 1280.0]) {
@@ -252,7 +246,7 @@ void main() {
             mode: mode,
             size: Size(width, name.startsWith('shell') ? 800 : 2400),
           );
-          await expectLater(tester, meetsGuideline(textContrastGuideline));
+          expect(await readingProblems(tester), isEmpty);
         }
       });
     }
@@ -313,14 +307,22 @@ void main() {
       '43 on iPhone',
       (tester) => fails(tester, small(size: 43), iOSTapTargetGuideline),
     );
-    testWidgets(
-      'dark text on a dark ground',
-      (tester) => fails(
+    testWidgets('dark text on a dark ground, in capitals too', (tester) async {
+      await _pump(
         tester,
-        const Text('Haikyu!!', style: TextStyle(color: Color(0xFF333333))),
-        textContrastGuideline,
-      ),
-    );
+        _page(
+          (_) => Semantics(
+            label: 'Haikyu!!',
+            excludeSemantics: true,
+            child: const Text(
+              'HAIKYU!!',
+              style: TextStyle(color: Color(0xFF333333)),
+            ),
+          ),
+        ),
+      );
+      expect(await readingProblems(tester), hasLength(1));
+    });
     testWidgets('a small area at the edge, and two that overlap', (
       tester,
     ) async {
