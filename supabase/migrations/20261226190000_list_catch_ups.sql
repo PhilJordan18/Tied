@@ -33,16 +33,19 @@ BEGIN
       AND m.ended_at IS NULL
       AND r.archived_at IS NULL
       AND cc.closed_at IS NULL
+  ),
+  -- The numbers of every gap in one pass: one lookup per gap is a third slower. Both lists
+  -- follow the ordinal, which is unique within a work. An empty gap has no row here.
+  numbers AS (
+    SELECT g.cycle_id, pg_catalog.array_agg(e.ordinal ORDER BY e.ordinal) AS ordinals
+    FROM gaps g
+    CROSS JOIN LATERAL pg_catalog.unnest(g.episode_ids) AS missed(id)
+    JOIN public.episodes e ON e.id = missed.id
+    GROUP BY g.cycle_id
   )
-  SELECT g.room_id, g.work_id, g.cycle_id, g.episode_ids,
-    ARRAY(
-      SELECT e.ordinal
-      FROM pg_catalog.unnest(g.episode_ids) WITH ORDINALITY AS missed(id, place)
-      JOIN public.episodes e ON e.id = missed.id
-      ORDER BY missed.place
-    )
+  SELECT g.room_id, g.work_id, g.cycle_id, g.episode_ids, n.ordinals
   FROM gaps g
-  WHERE pg_catalog.cardinality(g.episode_ids) > 0
+  JOIN numbers n ON n.cycle_id = g.cycle_id
   ORDER BY (
     SELECT pg_catalog.max(ws.confirmed_at) FROM public.watch_sessions ws
     WHERE ws.cycle_id = g.cycle_id
