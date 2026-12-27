@@ -215,6 +215,61 @@ The data is in `supabase/demo/`, not in `supabase/seed.sql`, which the CLI plays
 by itself. `supabase/demo/check.sql` says what it must leave, and CI checks it.
 A migration that changes a function used there updates it in the same PR.
 
+### A first complete evening
+
+`tool/first_evening.sh` plays the first evening of two people in the real app
+([#79](https://github.com/PhilJordan18/Tied/issues/79)): sign-in by code, room,
+invitation, playlist, session of episodes 1 to 3, and the resume point after the app
+is opened again. It needs Docker, takes several minutes and is not run by CI.
+
+```bash
+tool/first_evening.sh ios
+CHROMEDRIVER=<path> CHROME=<path> tool/first_evening.sh web
+```
+
+`ios` creates a simulator and deletes it. `web` needs Chromium or Chrome and the
+`chromedriver` of the same version; without the two variables, those that the machine
+finds are used.
+
+The command starts the disposable stack itself, fills it with the demo data and
+removes it, also after a failure. It stops at once if `tied-test` is already there,
+and never touches `tied-local`. When a step fails, its name and the words on screen
+are printed.
+
+It launches the app three times on the same device storage: what the second and third
+launches show comes from the kept session. Search is not driven, since it needs a
+TMDB token: titles are opened by their address.
+
+#### Before an iOS release build
+
+`integration_test` is a dev dependency, but Flutter does not leave the plugins of
+these out of iOS builds yet
+([flutter/flutter#163874](https://github.com/flutter/flutter/issues/163874)). Until it
+does, build the release in a throwaway copy without it. The last search stops with an
+error if the plugin is in the app: run it on every iOS app that is to be published.
+
+```bash
+(
+  set -eu
+  copy=$(mktemp -d)/tied
+  git worktree add --detach "$copy" HEAD
+  cd "$copy"
+  flutter pub remove integration_test
+  flutter build ios --release --no-codesign
+  app=build/ios/iphoneos/Runner.app
+  # A plugin that is there must be found, or the next search proves nothing.
+  grep -rqa SharedPreferencesPlugin "$app"
+  if grep -rqa IntegrationTestPlugin "$app"; then
+    echo "integration_test is in the app: do not publish it." >&2
+    exit 1
+  fi
+  echo "integration_test is not in $copy/$app"
+)
+```
+
+This build is not signed and has no values. Remove the copy afterwards with
+`git worktree remove --force <copy>`. The Android package has not been checked.
+
 ## Validation record
 
 Each line says who ran what, where. A CI runner, a Mac and a physical device are three different kinds of evidence.
