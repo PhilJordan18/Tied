@@ -77,26 +77,30 @@ class _UnconfirmedSessionCardState
     if (pending == null) return const SizedBox.shrink();
     final labels = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return DashedBorder(
-      color: theme.colorScheme.outline,
-      radius: TiedRadii.card,
-      child: Padding(
-        padding: const EdgeInsets.all(TiedSpacing.md),
-        child: SizedBox(
-          width: double.infinity,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: TiedSpacing.xs,
-            children: [
-              Text(
-                labels.pendingUnconfirmed,
-                style: theme.textTheme.titleSmall,
-              ),
-              Text(
-                pendingWatched(labels, pending),
-                style: theme.textTheme.bodyMedium,
-              ),
-            ],
+    return Padding(
+      // Apart from the button under it.
+      padding: const EdgeInsets.only(bottom: TiedSpacing.md),
+      child: DashedBorder(
+        color: theme.colorScheme.outline,
+        radius: TiedRadii.card,
+        child: Padding(
+          padding: const EdgeInsets.all(TiedSpacing.md),
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: TiedSpacing.xs,
+              children: [
+                Text(
+                  labels.pendingUnconfirmed,
+                  style: theme.textTheme.titleSmall,
+                ),
+                Text(
+                  pendingWatched(labels, pending),
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ],
+            ),
           ),
         ),
       ),
