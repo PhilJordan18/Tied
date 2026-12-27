@@ -55,6 +55,7 @@ void main() {
       isTrue,
     );
     expect(TiedApp.activates(scroll), isFalse);
+    expect(TiedApp.activates(const ButtonActivateIntent()), isTrue);
   });
 
   for (final key in [
