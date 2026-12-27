@@ -132,10 +132,11 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
       _left.removeRange(back, _left.length);
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => scheduleMicrotask(() {
-          // Only if nothing else took the focus, and the control is on screen.
+          // Only if nothing in the page took the focus, and the control is on
+          // screen.
           if (mounted &&
               !_pointer &&
-              FocusManager.instance.primaryFocus is FocusScopeNode &&
+              _focusInPage == null &&
               (ModalRoute.of(context)?.isCurrent ?? true) &&
               _contentStops().contains(control)) {
             control.requestFocus();
@@ -144,13 +145,17 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
       );
       return;
     }
+    final control = _focusInPage;
+    if (control != null) _left.add((address: address, control: control));
+  }
+
+  /// The control of the page that has the focus, if one has it.
+  FocusNode? get _focusInPage {
     final current = FocusManager.instance.primaryFocus;
-    if (_profileNode == current || _destinationNodes.containsValue(current)) {
-      // A destination starts again from there.
-      _left.clear();
-    } else if (_contentNode.descendants.contains(current)) {
-      _left.add((address: address, control: current!));
-    }
+    return current is! FocusScopeNode &&
+            _contentNode.descendants.contains(current)
+        ? current
+        : null;
   }
 
   /// Takes the focus from a control of the page or of the navigation. A page
@@ -275,6 +280,8 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   /// given back to it, so the person keeps their place in the navigation.
   void _activate(FocusNode node, VoidCallback action) {
     final hadFocus = node.hasPrimaryFocus;
+    // A destination starts again from there: nothing to come back to (#226).
+    _left.clear();
     action();
     if (!hadFocus) return;
     // After the page has given its own focus: the search gives it to the

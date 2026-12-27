@@ -23,7 +23,7 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
   late final NameGate _name;
   String? _from;
   Object? _arrival;
-  bool _titleFromHome = false;
+  AppDestination _titleFrom = AppDestination.discover;
 
   static bool get applies =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -33,7 +33,7 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
       ? null
       : _from ??
             switch (parseAppLink(_current)?.kind) {
-              AppLinkKind.title => titleBack,
+              AppLinkKind.title => _titleFrom.path,
               AppLinkKind.invitation || null => AppPaths.home,
               AppLinkKind.privacy => privacyWayOut(
                 _current,
@@ -43,12 +43,13 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
               _ => null,
             };
 
-  /// Where the back link of a title leads: the page it was opened from (#226).
-  String get titleBack => _titleFromHome ? AppPaths.home : AppPaths.discover;
+  /// The page a title was opened from: its back link leads there (#226).
+  AppDestination get titleFrom => _titleFrom;
 
-  /// Opens a title, or what was watched of it, from Home.
-  void openFromHome(String location) {
-    _titleFromHome = true;
+  /// Opens a title, or what was watched of it, from another page than the
+  /// search.
+  void openTitle(String location, {required AppDestination from}) {
+    _titleFrom = from;
     _router.go(location);
   }
 
@@ -130,13 +131,15 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
     if (_page(_current) != _arrival) _from = _arrival = null;
     // The name page is on the way to propose a title.
     const around = {AppLinkKind.title, AppLinkKind.watched, AppLinkKind.name};
-    if (!around.contains(parseAppLink(_current)?.kind)) _titleFromHome = false;
+    if (!around.contains(parseAppLink(_current)?.kind)) {
+      _titleFrom = AppDestination.discover;
+    }
     notifyListeners();
   }
 
   void _onSession() {
     _from = _arrival = null;
-    _titleFromHome = false;
+    _titleFrom = AppDestination.discover;
     notifyListeners();
   }
 

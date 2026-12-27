@@ -64,6 +64,7 @@ Future<void> _open(
   double width = 390,
   bool soloFirst = false,
   MemorySessionGate? gate,
+  AppLanguage language = AppLanguage.fr,
 }) {
   final cards = [
     inRoom('Corbeaux', work: 'w1', resume: 6),
@@ -74,7 +75,7 @@ Future<void> _open(
     ..cards = soloFirst ? cards.reversed.toList() : cards;
   return pumpApp(
     tester,
-    language: AppLanguage.fr,
+    language: language,
     location: AppPaths.home,
     size: Size(width, 1400),
     destinations: null,
@@ -119,6 +120,44 @@ void main() {
     await _press(tester, _fr.soloWatched);
     await _go(tester, _title);
     expect(find.text(_home), findsOneWidget);
+  });
+
+  /// What the link shows, says, and where it leads.
+  Future<void> leads(WidgetTester tester, {required bool home}) async {
+    expect(find.text(_home), home ? findsOneWidget : findsNothing);
+    expect(find.text(_search), home ? findsNothing : findsOneWidget);
+    await _press(tester, home ? _fr.shellBackToHome : _fr.titleBackSpoken);
+    expect(location(tester), home ? AppPaths.home : AppPaths.discover);
+  }
+
+  testWidgets('a title already open from the search, opened from Home', (
+    tester,
+  ) async {
+    await _open(tester);
+    await _go(tester, _title);
+    expect(find.text(_search), findsOneWidget);
+    await _press(tester, _fr.shellHome);
+    await _press(tester, 'Haikyu');
+    await leads(tester, home: true);
+  });
+
+  testWidgets('a title opened from Home, found again in Discover', (
+    tester,
+  ) async {
+    await _open(tester);
+    await _press(tester, 'Haikyu');
+    await _press(tester, _fr.shellBackToHome);
+    await _press(tester, _fr.shellDiscover);
+    expect(location(tester), _title);
+    await leads(tester, home: false);
+  });
+
+  testWidgets('in English', (tester) async {
+    await _open(tester, language: AppLanguage.en);
+    await _press(tester, 'Haikyu');
+    expect(find.text('‹ Home'), findsOneWidget);
+    await _press(tester, 'Back to Home');
+    expect(location(tester), AppPaths.home);
   });
 
   testWidgets('one visit: later, from the search, it says Search', (
@@ -174,14 +213,15 @@ void main() {
     }, variant: _computer);
   }
 
-  testWidgets('back with a mouse: nothing has the focus, now or later', (
-    tester,
-  ) async {
+  testWidgets('back with a mouse: nothing has the focus', (tester) async {
     await _open(tester);
     await _enter(tester, 'Haikyu');
     await _press(tester, _fr.shellBackToHome, PointerDeviceKind.mouse);
     expect(location(tester), AppPaths.home);
     expect(_focused(tester), isNull);
+    await _enter(tester, _fr.sessionConfirm);
+    await _go(tester, AppPaths.home);
+    expect(_focused(tester), _fr.sessionConfirm, reason: 'not the one before');
   }, variant: _computer);
 
   testWidgets('Home chosen in the navigation keeps the focus there, and '
@@ -191,6 +231,23 @@ void main() {
     await _enter(tester, _fr.shellHome);
     expect(location(tester), AppPaths.home);
     expect(_focused(tester), _fr.shellHome);
+    // Nothing is left to come back to.
+    await _go(tester, _title);
+    await _go(tester, AppPaths.home);
+    expect(_focused(tester), _fr.shellHome);
+  }, variant: _computer);
+
+  testWidgets('back from the browser while the focus is in the navigation', (
+    tester,
+  ) async {
+    await _open(tester);
+    await _enter(tester, 'Haikyu');
+    for (var i = 0; _focused(tester) != _fr.shellRooms; i++) {
+      expect(i, lessThan(40));
+      await _key(tester, LogicalKeyboardKey.tab);
+    }
+    await _go(tester, AppPaths.home);
+    expect(_focused(tester), startsWith('Haikyu'));
   }, variant: _computer);
 
   testWidgets('a dialog open on the way back keeps the focus', (tester) async {
@@ -201,8 +258,10 @@ void main() {
       builder: (_) => const Center(child: Text('dialog')),
     ).ignore();
     await tester.pumpAndSettle();
+    final inDialog = FocusManager.instance.primaryFocus;
     await _go(tester, AppPaths.home);
     expect(find.text('dialog'), findsOneWidget);
-    expect(_focused(tester), isNull);
+    // Not `_focused`: it does not see what is behind a dialog.
+    expect(FocusManager.instance.primaryFocus, inDialog);
   }, variant: _computer);
 }

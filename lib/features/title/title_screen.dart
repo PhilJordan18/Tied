@@ -25,7 +25,8 @@ class TitleScreen extends ConsumerStatefulWidget {
   const TitleScreen({
     super.key,
     required this.workId,
-    this.backToHome = false,
+    required this.backLabel,
+    required this.backSpoken,
     required this.onBack,
     required this.onWork,
     required this.onNewRoom,
@@ -36,8 +37,9 @@ class TitleScreen extends ConsumerStatefulWidget {
 
   final String workId;
 
-  /// Opened from Home, and not from the search.
-  final bool backToHome;
+  /// The page it was opened from, as shown and as said.
+  final String backLabel;
+  final String backSpoken;
   final VoidCallback onBack;
 
   /// A related work was chosen.
@@ -74,14 +76,9 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context);
     final work = ref.watch(workProvider(widget.workId));
-    final backSpoken = widget.backToHome
-        ? labels.shellBackToHome
-        : labels.titleBackSpoken;
     final back = BackLink(
-      label: labels.shellBackLink(
-        widget.backToHome ? labels.shellHome : labels.titleBack,
-      ),
-      semanticsLabel: backSpoken,
+      label: labels.shellBackLink(widget.backLabel),
+      semanticsLabel: widget.backSpoken,
       color: TiedTheme.of(context).palette.onAccent,
       onTap: widget.onBack,
     );
@@ -144,7 +141,7 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
             value: work,
             onRetry: () => ref.invalidate(workProvider(widget.workId)),
             onSignIn: widget.onSignIn,
-            leaveLabel: backSpoken,
+            leaveLabel: widget.backSpoken,
             onLeave: widget.onBack,
             errorTitle: labels.loadErrorTitle,
             builder: (_) => const SizedBox.shrink(),
