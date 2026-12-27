@@ -200,8 +200,10 @@ GoRouter createAppRouter({
                           onRoom: (id) => context.go(AppPaths.room(id)),
                           onRoomSession: (id) =>
                               context.go(AppPaths.session(id)),
-                          onTitle: (id) => context.go(AppPaths.title(id)),
-                          onWatched: (id) => context.go(AppPaths.watched(id)),
+                          onTitle: (id) =>
+                              back.openFromHome(AppPaths.title(id)),
+                          onWatched: (id) =>
+                              back.openFromHome(AppPaths.watched(id)),
                           onSearch: (words) {
                             if (words != null) {
                               ProviderScope.containerOf(context)
@@ -374,7 +376,8 @@ GoRouter createAppRouter({
                         // keep the state of the first.
                         key: ValueKey(titleId),
                         workId: titleId,
-                        onSearch: () => context.go(AppPaths.discover),
+                        backToHome: back.titleBack == AppPaths.home,
+                        onBack: () => context.go(back.titleBack),
                         onWork: (id) => context.go(AppPaths.title(id)),
                         onNewRoom: () => context.go(AppPaths.newRoom),
                         onNameNeeded: () => context.go(

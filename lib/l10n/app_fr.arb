@@ -64,6 +64,7 @@
   "listSeparator": ", ",
   "resumeEpisode": "Reprise · épisode {episode}",
   "forYouCatchUp": "Pour toi · {episodes} à rattraper",
+  "shellBackToHome": "Retour à l’accueil",
   "shellBackToRooms": "Retour aux salons",
   "shellBackToDiscover": "Retour à Découvrir",
   "linkInviteHeading": "Invitation",

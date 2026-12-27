@@ -329,6 +329,10 @@
       }
     }
   },
+  "shellBackToHome": "Back to Home",
+  "@shellBackToHome": {
+    "description": "Spoken label of the back link of a title opened from Home."
+  },
   "shellBackToRooms": "Back to Rooms",
   "@shellBackToRooms": {
     "description": "Screen-reader label of the back control on a room page. \"Rooms\" is the name of the page."
