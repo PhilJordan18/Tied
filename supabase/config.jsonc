@@ -13,6 +13,8 @@
   "auth": {
     "email": {
       "otp_length": 8,
+      // Without it, asking for a code confirms a new address and opens a session (#239).
+      "enable_confirmations": true,
       "template": {
         "confirmation": { "subject": "{{ if eq (printf \"%v\" .Data.language) \"en\" }}Your Tied code{{ else }}Ton code Tied{{ end }}", "content_path": "./supabase/templates/sign_in_code.html" },
         "magic_link": { "subject": "{{ if eq (printf \"%v\" .Data.language) \"en\" }}Your Tied code{{ else }}Ton code Tied{{ end }}", "content_path": "./supabase/templates/sign_in_code.html" }

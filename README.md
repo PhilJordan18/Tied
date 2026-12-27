@@ -119,7 +119,9 @@ e-mail leaves the machine: read the code in the mail catcher at
 `http://127.0.0.1:54324` (55324 on the disposable stack). The local e-mail is
 `supabase/templates/sign_in_code.html`; the hosted ones are set in the
 dashboard. An e-mail asked for just after `start` may still carry the default
-link: ask for another code. With `fixtures` the sample member is signed in from
+link: ask for another code. A new address is confirmed by its code only: a stack started
+before this setting (#239) needs a `stop`, without `--no-backup`, then a `start`; its data
+stays. With `fixtures` the sample member is signed in from
 the start; add `--dart-define=TIED_START_SIGNED_OUT=true` to a debug run to
 see the sign-in page, where any address and the code `12345678` are accepted,
 then the page that asks for a display name.
