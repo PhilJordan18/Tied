@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/components/poster.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tied/app/app_routes.dart';
 import 'package:tied/data/catalog_repository.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
@@ -317,6 +320,126 @@ void main() {
     await tester.pump();
     expect(imports.calls.single.key, _animated.key);
     semantics.dispose();
+  });
+
+  bool focused(TitleSearchResult result) {
+    final at = FocusManager.instance.primaryFocus?.context;
+    return at != null &&
+        find
+            .descendant(
+              of: row(result),
+              matching: find.byElementPredicate((e) => e == at),
+            )
+            .evaluate()
+            .isNotEmpty;
+  }
+
+  /// Opens [_live] with Enter.
+  Future<void> enterLive(WidgetTester tester) async {
+    for (var i = 0; !focused(_live); i++) {
+      expect(i, lessThan(20));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    imports.calls.last.answer.complete(Fx.haikyu);
+    await tester.pumpAndSettle();
+    expect(location(tester), AppPaths.title(Fx.haikyu));
+  }
+
+  Future<void> browserBack(WidgetTester tester) async {
+    await tester.binding.handlePushRoute(AppPaths.discover);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('back from a title opened with the keyboard: the focus is on '
+      'its result, once', (tester) async {
+    await open(tester);
+    await answered(tester);
+    await enterLive(tester);
+    await browserBack(tester);
+    expect(focused(_live), isTrue);
+    // The same title found by a later search does not take it.
+    await search(tester, 'pancreas 2');
+    source.answer(1, [_live, _animated]);
+    await tester.pumpAndSettle();
+    expect(focused(_live), isFalse);
+    // Nor on the way back from a title opened in another way.
+    await tester.binding.handlePushRoute(AppPaths.title(Fx.haikyu));
+    await tester.pumpAndSettle();
+    await browserBack(tester);
+    expect(focused(_live), isFalse);
+  });
+
+  testWidgets('back from a title opened with Enter in the field: its result '
+      'does not take the focus', (tester) async {
+    await open(tester);
+    await answered(tester);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(imports.calls.single.key, _animated.key);
+    imports.calls.single.answer.complete(Fx.haikyu);
+    await tester.pumpAndSettle();
+    await browserBack(tester);
+    expect(focused(_animated), isFalse);
+  });
+
+  testWidgets('back from a title opened with a finger: nothing has the '
+      'focus', (tester) async {
+    await open(tester);
+    await answered(tester);
+    await tester.tap(row(_live));
+    await tester.pump();
+    imports.calls.single.answer.complete(Fx.haikyu);
+    await tester.pumpAndSettle();
+    await browserBack(tester);
+    expect(focused(_live), isFalse);
+  });
+
+  testWidgets('opened with the keyboard, back with a mouse: no focus', (
+    tester,
+  ) async {
+    await open(tester);
+    await answered(tester);
+    await enterLive(tester);
+    await tester.tap(
+      find.text(fr.shellBackLink(fr.titleBack)),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(location(tester), AppPaths.discover);
+    expect(focused(_live), isFalse);
+  });
+
+  testWidgets('Discover, chosen from a title with the keyboard, keeps the '
+      'focus', (tester) async {
+    await open(tester);
+    await answered(tester);
+    await enterLive(tester);
+    bool onDiscover() =>
+        FocusManager.instance.primaryFocus?.debugLabel == 'nav-discover';
+    for (var i = 0; !onDiscover(); i++) {
+      expect(i, lessThan(40));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(location(tester), AppPaths.discover);
+    expect(onDiscover(), isTrue);
+  });
+
+  testWidgets('the place in the list is forgotten with the person', (
+    tester,
+  ) async {
+    final gate = MemorySessionGate(Fx.phil);
+    await open(tester, session: gate);
+    final all = container(tester);
+    all.read(searchPlaceProvider.notifier).keep((offset: 40, row: 'k'));
+    gate.signIn(Fx.lina);
+    await tester.pumpAndSettle();
+    expect(all.read(searchPlaceProvider), (offset: 0.0, row: null));
   });
 
   testWidgets('back from a title finds the list where it was', (tester) async {

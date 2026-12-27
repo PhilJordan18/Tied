@@ -120,6 +120,7 @@ SELECT set_eq(
     'call remove_from_library(uuid) -> boolean',
     'call list_library(uuid) -> TABLE(work_id uuid, status text, seen_count integer, episode_count integer)',
     'call list_resumes() -> TABLE(room_id uuid, room_name text, member_count integer, work_id uuid, cycle_id uuid, state text, resume_ordinal integer, missed_ordinals integer[], next_entry_id uuid, next_work_id uuid, last_activity_at timestamp with time zone)',
+    'call list_catch_ups() -> TABLE(room_id uuid, work_id uuid, cycle_id uuid, episode_ids uuid[], episode_ordinals integer[])',
     'call propose_title(uuid,uuid) -> TABLE(entry_id uuid, "position" integer, created_at timestamp with time zone, already_proposed boolean)',
     'call withdraw_title(uuid,uuid) -> boolean',
     'call list_playlist(uuid) -> TABLE(entry_id uuid, work_id uuid, proposer_display_name text, created_at timestamp with time zone, proposed_by_me boolean, can_withdraw boolean, can_stop boolean, state text)',
