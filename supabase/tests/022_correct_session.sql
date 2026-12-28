@@ -370,8 +370,8 @@ SELECT is(pg_temp.gap('82'), '1 2 3 7 10', 'Noah, in the room, has his gap');
 
 SELECT pg_temp.as_('81', 'SELECT * FROM public.remove_member(%L, %L)', '40000000-0000-4000-8000-000000000081', m) AS x
 FROM (VALUES ('50000000-0000-4000-8000-000000000093')) p(m) \gset
-SELECT is(pg_temp.correct('81', :'s1', '1 2 3 4', '', '3', 'd6'), '4: 1 2 3 4, Phil, 11', 'someone who left is enough to keep the evening, and the room corrects its episodes');
-SELECT is(pg_temp.seen('83'), :'old_phil', 'still without a change to his own history');
+SELECT is(pg_temp.correct('81', :'s1', '1 2 3 4 5', '', '3', 'd6'), '4: 1 2 3 4 5, Phil, 11', 'someone who left is enough to keep the evening, and the room corrects its episodes');
+SELECT is(pg_temp.seen('83'), :'old_phil', 'still without a change to his own history: no 5 for him');
 
 -- The room changes hands: the right follows.
 SELECT pg_temp.as_('81', 'SELECT * FROM public.hand_over_room(%L, %L, %L)', '40000000-0000-4000-8000-000000000081', '50000000-0000-4000-8000-000000000081', '50000000-0000-4000-8000-000000000085') AS x \gset

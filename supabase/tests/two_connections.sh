@@ -1180,14 +1180,14 @@ if [ "$(psql_exec -c "SELECT count(*) FROM public.notifications WHERE room_name 
 fi
 echo "PASS: one notification for each event that took place, the first reading counts, and erasing holds up nobody."
 
-echo "[22/23] Test: a session corrected, nineteen races side by side..."
+echo "[22/23] Test: a session corrected, twenty races side by side..."
 # Episode 1 seen by both, corrected to episode 2.   fix <race> <key>
 fix() {
   local session="session_$1" me="me_$1" member="member_$1"
   echo "SELECT revision, already_recorded FROM public.correct_watch_session('${!session}', ARRAY['92000000-0000-4000-8000-000000000002']::uuid[], ARRAY['${!me}', '${!member}']::uuid[], 1, '$2');"
 }
 more() { local room="room_$1" me="me_$1"; echo "SELECT session_id FROM public.confirm_watch_session('${!room}', '$series', NULL, 'more', ARRAY['92000000-0000-4000-8000-000000000002']::uuid[], ARRAY['${!me}']::uuid[], 2);"; }
-for race in twice rival fix_save save_fix fix_leave leave_fix fix_remove remove_fix fix_hand hand_fix fix_archive archive_fix fix_cycle cycle_fix fix_alone alone_fix fix_start start_fix shown blocked; do
+for race in twice rival fix_save save_fix fix_leave leave_fix fix_remove remove_fix fix_hand hand_fix fix_archive archive_fix fix_cycle cycle_fix fix_alone alone_fix fix_start start_fix shown blocked gone; do
   declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('fx-$race-$run_id', 'fx-$race');")"
   room_id="room_$race" me_id="me_$race" member_id="member_$race"
   declare "me_$race=$(psql_exec -q -c "SELECT id FROM public.memberships WHERE room_id = '${!room_id}';")"
@@ -1201,6 +1201,7 @@ for race in fix_start start_fix; do
   room_id="room_$race"
   declare "entry_$race=$(psql_exec -q -c "$as_creator SELECT entry_id FROM public.propose_title('${!room_id}', '$series');")"
 done
+psql_exec -q -c "$as_member $(fix gone one)" >/dev/null
 pids=()
 for race in twice rival fix_save fix_leave fix_hand fix_archive fix_cycle fix_alone fix_start; do
   hold "$as_creator" "$(fix $race one)" & pids+=($!)
@@ -1215,6 +1216,7 @@ hold "$as_creator" "$(again "$room_cycle_fix")" & pids+=($!)
 hold "$as_member" "$(alone alone_fix)" & pids+=($!)
 hold "$as_creator" "$(start start_fix)" & pids+=($!)
 hold "$as_creator" "$(more shown)" & pids+=($!)
+hold "$as_creator" "$(remove "$room_gone" "$member_gone")" & pids+=($!)
 held
 expect_waited "$as_creator $(fix twice one)" >"$answers" & pids+=($!)
 expect_refused "session_changed" "$as_member $(fix rival two)" & pids+=($!)
@@ -1233,6 +1235,8 @@ expect_waited "$as_creator $(fix start_fix one)" >/dev/null & pids+=($!)
 expect_waited "$as_member $(show shown)" >/dev/null & pids+=($!)
 expect_refused "invalid_attendee_admission" "$as_creator $(fix leave_fix one)" & pids+=($!)
 expect_refused "room_unavailable" "$as_member $(fix remove_fix one)" & pids+=($!)
+# Their own correction sent again, during their removal: no answer any more.
+expect_refused "room_unavailable" "$as_member $(fix gone one)" & pids+=($!)
 expect_refused "room_unavailable" "$as_creator $(fix hand_fix one)" & pids+=($!)
 expect_refused "room_archived" "$as_creator $(fix archive_fix one)" & pids+=($!)
 expect_refused "cycle_closed" "$as_creator $(fix cycle_fix one)" & pids+=($!)
@@ -1243,7 +1247,7 @@ if [ "$(cat "$answers")" != "2|t" ]; then
 fi
 # Per room: revision, corrections, evenings, episode of the corrected one, what the member has seen.
 found=$(psql_exec -c "SELECT string_agg(substr(r.name, 4) || ':' || s.revision || ':' || (SELECT count(*) FROM public.watch_session_corrections c WHERE c.room_id = r.id) || ':' || (SELECT count(*) FROM public.watch_sessions o WHERE o.room_id = r.id) || ':' || (SELECT string_agg(e.ordinal::text, '+') FROM public.watch_session_episodes se JOIN public.episodes e ON e.id = se.episode_id WHERE se.session_id = s.id) || ':' || (SELECT string_agg(e.ordinal::text, '+') FROM public.viewings v JOIN public.viewing_episode_coverage c ON c.viewing_id = v.id JOIN public.episodes e ON e.id = c.episode_id WHERE v.room_id = r.id AND v.member_id = '90000000-0000-4000-8000-000000000002'), ' ' ORDER BY r.name COLLATE \"C\") FROM public.rooms r JOIN public.watch_sessions s ON s.room_id = r.id AND s.confirmation_key = 'one' WHERE r.create_request_key LIKE 'fx-%-$run_id';")
-if [ "$found" != "alone_fix:2:1:1:2:2 archive_fix:1:0:1:1:1 blocked:1:0:1:1:1 cycle_fix:1:0:1:1:1 fix_alone:2:1:1:2:2 fix_archive:2:1:1:2:2 fix_cycle:2:1:1:2:2 fix_hand:2:1:1:2:2 fix_leave:2:1:1:2:2 fix_remove:2:1:1:2:2 fix_save:2:1:1:2:2 fix_start:2:1:1:2:2 hand_fix:1:0:1:1:1 leave_fix:1:0:1:1:1 remove_fix:1:0:1:1:1 rival:2:1:1:2:2 save_fix:2:1:2:2:2 shown:1:0:2:1:1 start_fix:2:1:1:2:2 twice:2:1:1:2:2" ]; then
+if [ "$found" != "alone_fix:2:1:1:2:2 archive_fix:1:0:1:1:1 blocked:1:0:1:1:1 cycle_fix:1:0:1:1:1 fix_alone:2:1:1:2:2 fix_archive:2:1:1:2:2 fix_cycle:2:1:1:2:2 fix_hand:2:1:1:2:2 fix_leave:2:1:1:2:2 fix_remove:2:1:1:2:2 fix_save:2:1:1:2:2 fix_start:2:1:1:2:2 gone:2:1:1:2:2 hand_fix:1:0:1:1:1 leave_fix:1:0:1:1:1 remove_fix:1:0:1:1:1 rival:2:1:1:2:2 save_fix:2:1:2:2:2 shown:1:0:2:1:1 start_fix:2:1:1:2:2 twice:2:1:1:2:2" ]; then
   echo "FAIL: unexpected sessions: $found"
   exit 1
 fi
