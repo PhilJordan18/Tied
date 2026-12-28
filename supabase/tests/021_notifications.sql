@@ -216,8 +216,10 @@ SELECT is(
   'one sent fifty times is read, the other is not'
 );
 SELECT read_at AS first_read FROM public.notifications WHERE id = :'n1' \gset
+-- On its own: a statement does not see what it has itself changed.
+SELECT pg_temp.mark('72', ARRAY[:'n1', :'n2', :'n_max']::uuid[]) AS marked_both \gset
 SELECT is(
-  ARRAY[pg_temp.mark('72', ARRAY[:'n1', :'n2', :'n_max']::uuid[]), pg_temp.news('72'), (SELECT read_at::text FROM public.notifications WHERE id = :'n1'), pg_temp.news('74')],
+  ARRAY[:'marked_both', pg_temp.news('72'), (SELECT read_at::text FROM public.notifications WHERE id = :'n1'), pg_temp.news('74')],
   ARRAY['done', 'removed_from_room Room a shut read, removed_from_room Room a shut read', :'first_read', 'became_creator Room a opens new'],
   'marking both keeps the first date, and leaves that of Max alone'
 );
