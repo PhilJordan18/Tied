@@ -622,9 +622,8 @@ void main() {
       (
         null,
         fr.pendingUnconfirmed,
-        false,
-        'plainly absent: it leaves the '
-            'device with the page',
+        true,
+        'absent, which only answers someone still in the room: it stays',
       ),
       ('s0', fr.pendingSaved, false, 'arrived: "C\'est noté"'),
       (

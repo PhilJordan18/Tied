@@ -8,6 +8,7 @@ import '../../components/dashed_border.dart';
 import '../../components/big_form.dart' show bigButtonStyle;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/episode_format.dart';
+import '../../l10n/failure_text.dart';
 import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
 import '../../data/sessions_repository.dart' show SessionRefusal;
@@ -26,6 +27,7 @@ bool pendingSessionShown(WidgetRef ref, String roomId) =>
       PendingSendState.saved ||
       PendingSendState.refused ||
       PendingSendState.noNetwork ||
+      PendingSendState.failed ||
       PendingSendState.roomMoved => true,
       _ => false,
     };
@@ -41,9 +43,9 @@ String pendingWatched(AppLocalizations labels, PendingSession pending) =>
 
 /// On the page of a room that is no longer open (#50, UI & Design): the
 /// evening that waited for it, with no action. The server is asked for its
-/// key first: arrived, it says so; absent, or refused as `room_unavailable`,
-/// the evening leaves the device with the page; any other failure, a 404
-/// included, keeps it.
+/// key first: arrived, it says so and the evening leaves the device with the
+/// page; refused as `room_unavailable`, it leaves too; absent or any other
+/// failure, a 404 included, keeps it.
 class UnconfirmedSessionCard extends ConsumerStatefulWidget {
   const UnconfirmedSessionCard({super.key, required this.roomId});
 
@@ -77,7 +79,9 @@ class _UnconfirmedSessionCardState
         roomId: pending.roomId,
         key: pending.key,
       );
-      _answered = true;
+      // Null only answers someone still in the room: its reading failed for
+      // a moment, so the evening stays (QA, #50).
+      _answered = id != null;
       if (id != null && mounted) setState(() => _saved = true);
     } on DataFailure catch (failure) {
       // The database's refusal is an answer: this person is out of the room.
@@ -156,6 +160,11 @@ class PendingSessionCard extends ConsumerWidget {
       PendingSendState.sending => labels.playlistSending,
       PendingSendState.saved => labels.pendingSaved,
       PendingSendState.noNetwork => labels.pendingNoNetwork,
+      PendingSendState.failed => failureText(
+        labels,
+        ref.read(pendingSendProvider(roomId).notifier).failure ??
+            const DataFailure(FailureKind.unexpected),
+      ),
       PendingSendState.roomMoved => labels.pendingRoomMoved,
       PendingSendState.refused => switch (ref
           .read(pendingSendProvider(roomId).notifier)

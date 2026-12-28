@@ -34,6 +34,8 @@ class PendingSessions extends Notifier<Map<String, PendingSession>> {
   /// Keeps [session] before it is sent. Returns false when the device could
   /// not keep it: the evening is still sent, without promising to keep it.
   Future<bool> keep(PendingSession session) async {
+    // An answer after sign-out: that member's scope is gone (#50).
+    if (!ref.mounted) return false;
     final member = _member;
     if (member == null) return false;
     try {
@@ -48,6 +50,9 @@ class PendingSessions extends Notifier<Map<String, PendingSession>> {
   /// Once the server has answered, whatever it said. With [key], only the
   /// evening sent with it: an answer that comes late leaves a newer one.
   Future<void> forget(String roomId, {String? key}) async {
+    // An answer after sign-out: that member's scope is gone, and so is the
+    // evening (#50).
+    if (!ref.mounted) return;
     final member = _member;
     if (member == null) return;
     if (key != null && state[roomId]?.key != key) return;
@@ -122,9 +127,9 @@ enum PendingSendState {
   /// The server refused for good (archived, cycle closed, someone left).
   refused,
 
-  /// The room is no longer open to this person; the server cannot say
-  /// whether the evening was saved.
-  unavailable,
+  /// Any other failure, [PendingSend.failure] says which: the evening
+  /// still waits.
+  failed,
 }
 
 /// Kept while the room's page shows it: "C’est noté" does not come back on
@@ -139,6 +144,9 @@ class PendingSend extends Notifier<PendingSendState> {
 
   /// The refusal behind [PendingSendState.refused].
   SessionRefusal? refusal;
+
+  /// The failure behind [PendingSendState.failed].
+  DataFailure? failure;
 
   @override
   PendingSendState build() => PendingSendState.idle;
@@ -179,11 +187,7 @@ class PendingSend extends Notifier<PendingSendState> {
           _answer(PendingSendState.refused);
       }
     } on DataFailure catch (failure) {
-      _answer(switch (failure.kind) {
-        // Kept until the person leaves the page that says so.
-        FailureKind.notFound => PendingSendState.unavailable,
-        _ => PendingSendState.noNetwork,
-      });
+      _failed(failure);
     }
   }
 
@@ -194,19 +198,15 @@ class PendingSend extends Notifier<PendingSendState> {
     if (pending == null || state == PendingSendState.sending) return;
     state = PendingSendState.sending;
     try {
+      final waiting = ref.read(pendingSessionsProvider.notifier);
       final saved = await ref
           .read(sessionsRepositoryProvider)
           .confirmation(roomId: roomId, key: pending.key);
-      await ref
-          .read(pendingSessionsProvider.notifier)
-          .forget(roomId, key: pending.key);
+      await waiting.forget(roomId, key: pending.key);
       if (saved != null) return _answer(PendingSendState.saved);
       if (ref.mounted) state = PendingSendState.idle;
     } on DataFailure catch (failure) {
-      _answer(switch (failure.kind) {
-        FailureKind.notFound => PendingSendState.unavailable,
-        _ => PendingSendState.noNetwork,
-      });
+      _failed(failure);
     }
   }
 
@@ -218,31 +218,38 @@ class PendingSend extends Notifier<PendingSendState> {
     if (pending == null || state == PendingSendState.sending) return false;
     state = PendingSendState.sending;
     try {
+      final waiting = ref.read(pendingSessionsProvider.notifier);
       final saved = await ref
           .read(sessionsRepositoryProvider)
           .confirmation(roomId: roomId, key: pending.key);
       if (saved != null) {
-        await ref
-            .read(pendingSessionsProvider.notifier)
-            .forget(roomId, key: pending.key);
+        await waiting.forget(roomId, key: pending.key);
         _answer(PendingSendState.saved);
         return false;
       }
       if (ref.mounted) state = PendingSendState.idle;
       return true;
     } on DataFailure catch (failure) {
-      _answer(switch (failure.kind) {
-        FailureKind.notFound => PendingSendState.unavailable,
-        _ => PendingSendState.noNetwork,
-      });
+      _failed(failure);
       return false;
     }
+  }
+
+  /// "Pas de réseau" for the network only; any other failure is said with
+  /// the words of failure_text.dart.
+  void _failed(DataFailure failure) {
+    if (failure.kind == FailureKind.offline) {
+      return _answer(PendingSendState.noNetwork);
+    }
+    this.failure = failure;
+    _answer(PendingSendState.failed);
   }
 
   void _answer(PendingSendState answer) {
     if (!ref.mounted) return;
     state = answer;
-    if (answer != PendingSendState.noNetwork) {
+    if (answer != PendingSendState.noNetwork &&
+        answer != PendingSendState.failed) {
       // Something was written or refused: the room reads its resume again.
       ref.invalidate(titleInProgressProvider(roomId));
       ref.read(readRoomAgainProvider)(roomId);

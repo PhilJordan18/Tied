@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/data/data_errors.dart';
@@ -8,8 +10,8 @@ import 'package:tied/features/sessions/pending_session_store.dart';
 import 'package:tied/features/sessions/pending_sessions.dart';
 import 'package:tied/session/session_gate.dart';
 
-/// Answers each send with the next of [answers]: a [ConfirmedSession], or an
-/// error to throw.
+/// Answers each send with the next of [answers]: a [ConfirmedSession], an
+/// error to throw, or a future of either, for an answer that comes late.
 class _Server implements SessionsRepository {
   final answers = <Object>[];
   final keys = <String>[];
@@ -25,7 +27,8 @@ class _Server implements SessionsRepository {
     required String key,
   }) async {
     keys.add(key);
-    final answer = answers.removeAt(0);
+    var answer = answers.removeAt(0);
+    if (answer is Future<Object>) answer = await answer;
     if (answer is ConfirmedSession) return answer;
     throw answer;
   }
@@ -144,14 +147,48 @@ void main() {
     expect(store.read('me'), isEmpty);
   });
 
-  test(
-    'no longer in the room: kept until the page that says so is left',
-    () async {
-      server.answers.add(const DataFailure(FailureKind.notFound));
-      expect(await send(), PendingSendState.unavailable);
+  for (final kind in [
+    FailureKind.notFound,
+    FailureKind.tooManyRequests,
+    FailureKind.authExpired,
+    FailureKind.timeout,
+    FailureKind.unexpected,
+  ]) {
+    test('${kind.name}: said with its own words, never "Pas de réseau"; '
+        'the evening still waits', () async {
+      server.answers.add(DataFailure(kind));
+      expect(await send(), PendingSendState.failed);
+      expect(
+        container.read(pendingSendProvider('r1').notifier).failure?.kind,
+        kind,
+      );
       expect(store.read('me'), contains('r1'));
-    },
-  );
+    });
+  }
+
+  test('an answer after signing out raises nothing and leaves nothing on '
+      'the device', () async {
+    final late = Completer<Object>();
+    final signedIn = ProviderContainer(
+      overrides: [
+        sessionGateProvider.overrideWithValue(MemorySessionGate('me')),
+        sessionsRepositoryProvider.overrideWithValue(server),
+        pendingSessionStoreProvider.overrideWithValue(store),
+        readRoomAgainProvider.overrideWithValue((_) {}),
+        readPlaylistAgainProvider.overrideWithValue((_) {}),
+      ],
+    );
+    signedIn.listen(pendingSendProvider('r1'), (_, _) {});
+    server.answers.add(late.future);
+    final sending = signedIn.read(pendingSendProvider('r1').notifier).send();
+    await Future<void>.delayed(Duration.zero);
+    // Sign-out, as the button does it: the evenings go, then the scope.
+    await signedIn.read(pendingSessionsProvider.notifier).forgetAll();
+    signedIn.dispose();
+    late.complete(_saved);
+    await sending;
+    expect(store.read('me'), isEmpty);
+  });
 
   test('nothing waiting: nothing is sent', () async {
     await store.remove('me', 'r1');
