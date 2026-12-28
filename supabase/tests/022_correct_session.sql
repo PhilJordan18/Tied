@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(70);
+SELECT plan(72);
 
 -- Room A: Lina created it, with Noah, Phil and Max. Zoe is in no room. Omar created room B.
 -- Ann signed in anonymously, and is a member of room A on purpose.
@@ -387,6 +387,15 @@ SELECT is(
   'the history gives the people who can be sent, and apart from them those who stay by themselves, Phil of before included'
 );
 SELECT is(pg_temp.correct('83', :'s1', '1 2 3', '81', '2', 'd5'), '3: 1 2 3, Lina Phil, 11', 'back, Phil may correct the evening he attended, and stays in it');
+SELECT is(
+  pg_temp.corrections('83', :'s1'),
+  '3 Phil: [1, 2, 3] < [1, 2, 3, 4]; true ["Lina"] < true ["Lina", "Noah"] | 2 Phil: [1, 2, 3, 4] < [1, 2, 3, 4, 5]; true ["Lina", "Noah"]',
+  'both sides of one correction; Phil, back, still reads that he was there'
+);
+SELECT is(
+  pg_temp.as_('83', 'SELECT * FROM public.list_session_corrections(%L)', :'s1') -> 0 -> 'corrected_at', pg_temp.history('83', :'s1') -> 'corrected_at',
+  'the same date as in the history'
+);
 SELECT is(ARRAY[pg_temp.seen('83'), pg_temp.seen('93'), pg_temp.gap('83')], ARRAY[:'old_phil', '-', '-'], 'his history of before does not change, and nothing is added to the new one');
 SELECT is(pg_temp.gap('82'), '1 2 3 7 10', 'Noah, in the room, has his gap');
 
