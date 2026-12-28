@@ -548,6 +548,13 @@ class FixtureSessionsRepository implements SessionsRepository {
   });
 
   @override
+  Future<String?> confirmation({required String roomId, required String key}) =>
+      _store.answer(() {
+        _store.room(roomId);
+        return _store.sessionIdByKey(roomId, key);
+      });
+
+  @override
   Future<Set<String>> lastAttendees(String roomId) => _store.answer(() {
     final mine = _store.sessions.where((s) => s.roomId == roomId);
     if (mine.isEmpty) return const <String>{};
