@@ -110,6 +110,7 @@ SELECT set_eq(
     'call answer_join_request(uuid,boolean,text) -> TABLE(id uuid, outcome text)',
     'call remove_member(uuid,uuid) -> TABLE(membership_id uuid, ended_at timestamp with time zone)',
     'call leave_room(uuid,uuid) -> TABLE(membership_id uuid, ended_at timestamp with time zone)',
+    'call hand_over_room(uuid,uuid,uuid) -> TABLE(membership_id uuid, ended_at timestamp with time zone)',
     'call set_my_display_name(text) -> TABLE(id uuid, display_name text)',
     'call start_next_cycle(uuid,uuid) -> uuid',
     'call confirm_watch_session(uuid,uuid,uuid,text,uuid[],uuid[],integer) -> TABLE(session_id uuid, cycle_id uuid, confirmed_at timestamp with time zone, episode_ids uuid[], attendee_names text[], resume_ordinal integer, already_recorded boolean)',
