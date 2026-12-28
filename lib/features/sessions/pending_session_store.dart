@@ -195,7 +195,7 @@ class DevicePendingSessionStore implements PendingSessionStore {
       keyOf(memberId),
       jsonEncode({for (final s in all.values) s.roomId: s.toJson()}),
     );
-    if (!saved) throw StateError('pending session not stored');
+    if (!saved) throw const _NotStored();
   }
 }
 
@@ -205,4 +205,9 @@ Future<PendingSessionStore> openPendingSessionStore() async {
   } on Object {
     return MemoryPendingSessionStore();
   }
+}
+
+/// The device refused to write; [PendingSessions.keep] catches it.
+final class _NotStored implements Exception {
+  const _NotStored();
 }
