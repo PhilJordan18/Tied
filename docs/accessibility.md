@@ -26,7 +26,8 @@ A new screen starts from the shared components and the theme, adds its address t
 ## Known gaps
 
 - **Enter held in a field**, on the web, submits it again and again. [#232](https://github.com/PhilJordan18/Tied/issues/232).
-- **Going back** does not find four controls, and the next Tab enters the page: "Create a room", built again with the list; "Propose a title" in a room, which leads to another tab; a related title, on the page of a title; and the search field, when Enter in it opened the title.
+- **Going back** does not find four controls, and the next Tab enters the page: "Create a room", built again with the list; "Propose a title" in a room, which leads to another tab; a related title, on the page of a title; and the search field, when Enter in it opened the title. Coming back from a room no longer open finds nothing either: the line that opened it leaves the list with the session that waited ([#50](https://github.com/PhilJordan18/Tied/issues/50)).
+- **"Send the session", once it worked,** gives way to "Confirm the session", a new button: the focus is lost ([#50](https://github.com/PhilJordan18/Tied/issues/50)).
 - **The back button of the browser, clicked with the mouse,** cannot be told from a key: the control that opened the page with the keyboard has its ring again.
 - **Pull to refresh** on the rooms, a room and its past sessions has no button of its own.
 - **Search results** are dimmed under 4.5 to 1 while the next search runs. They come back with its answer.

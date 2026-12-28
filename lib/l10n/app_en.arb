@@ -2516,12 +2516,33 @@
     }
   },
   "pendingSend": "Send the session",
+  "@pendingSend": {
+    "description": "Button on the dashed card's sheet and on the room page: sends the session that waits on this device (#50)."
+  },
   "pendingSaved": "Saved",
+  "@pendingSaved": {
+    "description": "Said once the server confirms the waiting session arrived (#50). Past tense, short."
+  },
   "pendingNoNetwork": "No network",
+  "@pendingNoNetwork": {
+    "description": "Said when sending the waiting session got no answer; it stays on the device (#50)."
+  },
   "pendingErase": "Erase",
+  "@pendingErase": {
+    "description": "Button on the dashed card's sheet: erases the waiting session from this device, after asking the server (#50)."
+  },
   "pendingRoomMoved": "The room has moved on",
+  "@pendingRoomMoved": {
+    "description": "Said when someone confirmed another session in the room meanwhile; the waiting one is kept to review (#50)."
+  },
   "pendingReview": "Review the session",
+  "@pendingReview": {
+    "description": "Room page button once the room moved on: opens the confirm screen with the waiting session's choices (#50)."
+  },
   "pendingTag": "Session to send",
+  "@pendingTag": {
+    "description": "Dashed tag on a room's card in the rooms list: a session of that room waits on this device (#50)."
+  },
   "signOutTitle": "Sign out?",
   "@signOutTitle": {
     "description": "Sheet opened by Sign out while sessions wait on this device to be sent (#50)."

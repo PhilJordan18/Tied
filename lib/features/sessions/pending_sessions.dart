@@ -45,10 +45,12 @@ class PendingSessions extends Notifier<Map<String, PendingSession>> {
     return true;
   }
 
-  /// Once the server has answered, whatever it said.
-  Future<void> forget(String roomId) async {
+  /// Once the server has answered, whatever it said. With [key], only the
+  /// evening sent with it: an answer that comes late leaves a newer one.
+  Future<void> forget(String roomId, {String? key}) async {
     final member = _member;
     if (member == null) return;
+    if (key != null && state[roomId]?.key != key) return;
     state = {...state}..remove(roomId);
     try {
       await ref.read(pendingSessionStoreProvider).remove(member, roomId);
@@ -70,7 +72,7 @@ class PendingSessions extends Notifier<Map<String, PendingSession>> {
         .read(sessionsRepositoryProvider)
         .confirmation(roomId: draft.roomId, key: waiting.key);
     if (saved != null) {
-      await forget(draft.roomId);
+      await forget(draft.roomId, key: waiting.key);
       return PendingKey.saved(saved);
     }
     return PendingKey.send(newRequestKey());
@@ -159,13 +161,13 @@ class PendingSend extends Notifier<PendingSendState> {
             attendeeMembershipIds: pending.attendeeMembershipIds,
             key: pending.key,
           );
-      await waiting.forget(roomId);
+      await waiting.forget(roomId, key: pending.key);
       _answer(PendingSendState.saved);
     } on SessionRefused catch (refused) {
       switch (refused.refusal) {
         // The same key with other content: the first attempt is saved.
         case SessionRefusal.alreadySaved:
-          await waiting.forget(roomId);
+          await waiting.forget(roomId, key: pending.key);
           _answer(PendingSendState.saved);
         case SessionRefusal.progressChanged:
           _answer(PendingSendState.roomMoved);
@@ -173,7 +175,7 @@ class PendingSend extends Notifier<PendingSendState> {
             SessionRefusal.cycleClosed ||
             SessionRefusal.attendeeLeft:
           refusal = refused.refusal;
-          await waiting.forget(roomId);
+          await waiting.forget(roomId, key: pending.key);
           _answer(PendingSendState.refused);
       }
     } on DataFailure catch (failure) {
@@ -195,7 +197,9 @@ class PendingSend extends Notifier<PendingSendState> {
       final saved = await ref
           .read(sessionsRepositoryProvider)
           .confirmation(roomId: roomId, key: pending.key);
-      await ref.read(pendingSessionsProvider.notifier).forget(roomId);
+      await ref
+          .read(pendingSessionsProvider.notifier)
+          .forget(roomId, key: pending.key);
       if (saved != null) return _answer(PendingSendState.saved);
       if (ref.mounted) state = PendingSendState.idle;
     } on DataFailure catch (failure) {
@@ -218,7 +222,9 @@ class PendingSend extends Notifier<PendingSendState> {
           .read(sessionsRepositoryProvider)
           .confirmation(roomId: roomId, key: pending.key);
       if (saved != null) {
-        await ref.read(pendingSessionsProvider.notifier).forget(roomId);
+        await ref
+            .read(pendingSessionsProvider.notifier)
+            .forget(roomId, key: pending.key);
         _answer(PendingSendState.saved);
         return false;
       }

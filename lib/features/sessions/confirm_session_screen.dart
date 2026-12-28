@@ -478,7 +478,8 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
         for (final e in _selection.selected) e.number ?? e.ordinal,
       ],
       film: _film,
-      attendeeMembershipIds: _attendees,
+      // A copy: the screen's set still changes after this (#50, rule 3).
+      attendeeMembershipIds: {..._attendees},
       key: '',
       createdAt: DateTime.now().toUtc(),
     );
@@ -498,7 +499,11 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
       final key = _key ??= newRequestKey();
       // Written before it is sent (#50); a device that cannot keep it still
       // sends.
-      await waiting.keep(draft.withKey(key));
+      final before = ref.read(pendingSessionsProvider)[roomId]?.key;
+      if (!await waiting.keep(draft.withKey(key)) && before != key) {
+        // The server said the old key is absent: no evening to resend.
+        await waiting.forget(roomId, key: before);
+      }
       final saved = await sessions.confirmSession(
         roomId: widget.view.room.id,
         workId: _setup.title.workId,
@@ -508,7 +513,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
         attendeeMembershipIds: _attendees,
         key: key,
       );
-      await waiting.forget(roomId);
+      await waiting.forget(roomId, key: key);
       if (!mounted) return;
       _change(() {
         _phase = _Phase.saved;
@@ -522,7 +527,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
     } on SessionRefused catch (refused) {
       // Answered: only a room that moved on keeps the evening, to review.
       if (refused.refusal != SessionRefusal.progressChanged) {
-        await waiting.forget(roomId);
+        await waiting.forget(roomId, key: _key);
       }
       if (mounted) _refused(refused);
     } on DataFailure catch (failure) {

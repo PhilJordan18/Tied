@@ -213,6 +213,15 @@ void main() {
     });
   });
 
+  test('an answer that comes late leaves the newer evening', () async {
+    final waiting = container.read(pendingSessionsProvider.notifier);
+    await waiting.keep(_evening('k2'));
+    await waiting.forget('r1', key: 'k1');
+    expect(store.read('me')['r1']?.key, 'k2');
+    await waiting.forget('r1', key: 'k2');
+    expect(store.read('me'), isEmpty);
+  });
+
   group('the key when the evening changes (QA condition 3)', () {
     PendingSession draft({Set<String> episodes = const {'e6'}}) =>
         PendingSession(

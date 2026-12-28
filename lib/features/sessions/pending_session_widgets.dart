@@ -53,7 +53,7 @@ class UnconfirmedSessionCard extends ConsumerStatefulWidget {
 class _UnconfirmedSessionCardState
     extends ConsumerState<UnconfirmedSessionCard> {
   PendingSession? _pending;
-  late Future<void> Function(String) _forget;
+  late Future<void> Function(String, {String? key}) _forget;
 
   @override
   void initState() {
@@ -67,7 +67,8 @@ class _UnconfirmedSessionCardState
   void dispose() {
     // After the frame: a provider cannot change while the tree is torn down.
     final roomId = widget.roomId;
-    if (_pending != null) Future.microtask(() => _forget(roomId)).ignore();
+    final key = _pending?.key;
+    if (key != null) Future.microtask(() => _forget(roomId, key: key)).ignore();
     super.dispose();
   }
 
@@ -122,18 +123,10 @@ class PendingSessionCard extends ConsumerWidget {
       pendingSessionsProvider.select((all) => all[roomId]),
     );
     final send = ref.watch(pendingSendProvider(roomId));
-    ref.listen(pendingSendProvider(roomId), (_, now) {
-      if (now == PendingSendState.saved) {
-        SemanticsService.sendAnnouncement(
-          View.of(context),
-          AppLocalizations.of(context).pendingSaved,
-          Directionality.of(context),
-        ).ignore();
-      }
-    });
     final labels = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final status = switch (send) {
+    String? statusOf(PendingSendState send) => switch (send) {
+      PendingSendState.sending => labels.playlistSending,
       PendingSendState.saved => labels.pendingSaved,
       PendingSendState.noNetwork => labels.pendingNoNetwork,
       PendingSendState.roomMoved => labels.pendingRoomMoved,
@@ -146,6 +139,17 @@ class PendingSessionCard extends ConsumerWidget {
       },
       _ => null,
     };
+    ref.listen(pendingSendProvider(roomId), (_, now) {
+      // Each answer is read once (docs/accessibility.md, Announcements).
+      final said = statusOf(now);
+      if (said == null) return;
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        said,
+        Directionality.of(context),
+      ).ignore();
+    });
+    final status = send == PendingSendState.sending ? null : statusOf(send);
     if (pending == null) {
       return status == null
           ? const SizedBox.shrink()
@@ -164,30 +168,39 @@ class PendingSessionCard extends ConsumerWidget {
       color: theme.colorScheme.outline,
       radius: TiedRadii.card,
       child: TiedFocusRing(
+        radius: TiedRadii.card,
+        // Pressable while sending, so that it keeps the focus.
         child: InkWell(
           key: ValueKey('pending-session-$roomId'),
           borderRadius: BorderRadius.circular(TiedRadii.card),
-          onTap: send == PendingSendState.sending
-              ? null
-              : () => _choices(context, ref, pending),
+          onTap: () => _choices(context, ref, pending),
           child: Padding(
             padding: const EdgeInsets.all(TiedSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: TiedSpacing.xs,
-              children: [
-                Text(labels.sessionNotSaved, style: theme.textTheme.titleSmall),
-                Text(
-                  who.isEmpty
-                      ? watched
-                      : '$watched${labels.sessionSeparator}$who',
-                  style: theme.textTheme.bodyMedium,
+            // One stop, said as a button, like the rooms' cards.
+            child: MergeSemantics(
+              child: Semantics(
+                button: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: TiedSpacing.xs,
+                  children: [
+                    Text(
+                      labels.sessionNotSaved,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    Text(
+                      who.isEmpty
+                          ? watched
+                          : '$watched${labels.sessionSeparator}$who',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    if (send == PendingSendState.sending)
+                      Text(labels.playlistSending)
+                    else if (status != null)
+                      Text(status, style: theme.textTheme.bodyMedium),
+                  ],
                 ),
-                if (send == PendingSendState.sending)
-                  Text(labels.playlistSending)
-                else if (status != null)
-                  Text(status, style: theme.textTheme.bodyMedium),
-              ],
+              ),
             ),
           ),
         ),
@@ -200,43 +213,53 @@ class PendingSessionCard extends ConsumerWidget {
     WidgetRef ref,
     PendingSession pending,
   ) async {
+    if (ref.read(pendingSendProvider(roomId)) == PendingSendState.sending) {
+      return;
+    }
     final labels = AppLocalizations.of(context);
     final send = ref.read(pendingSendProvider(roomId).notifier);
+    // The sheet is on the root navigator; the card's own would close the page.
+    void close() => Navigator.of(context, rootNavigator: true).pop();
     await showTiedSheet<void>(
       context,
       ChoiceSheet(
         title: labels.sessionNotSaved,
         children: [
-          FilledButton(
-            key: const ValueKey('pending-send'),
-            autofocus: true,
-            onPressed: () {
-              Navigator.of(context).pop();
-              send.send();
-            },
-            child: Text(labels.pendingSend),
+          TiedFocusRing(
+            child: FilledButton(
+              key: const ValueKey('pending-send'),
+              autofocus: true,
+              onPressed: () {
+                close();
+                send.send();
+              },
+              child: Text(labels.pendingSend),
+            ),
           ),
-          OutlinedButton(
-            key: const ValueKey('pending-edit'),
-            onPressed: () async {
-              Navigator.of(context).pop();
-              if (await send.mayEdit() && context.mounted) {
-                context.go(AppPaths.session(roomId));
-              }
-            },
-            child: Text(labels.pendingEdit),
+          TiedFocusRing(
+            child: OutlinedButton(
+              key: const ValueKey('pending-edit'),
+              onPressed: () async {
+                close();
+                if (await send.mayEdit() && context.mounted) {
+                  context.go(AppPaths.session(roomId));
+                }
+              },
+              child: Text(labels.pendingEdit),
+            ),
           ),
-          OutlinedButton(
-            key: const ValueKey('pending-erase'),
-            onPressed: () {
-              Navigator.of(context).pop();
-              send.erase();
-            },
-            child: Text(labels.pendingErase),
+          TiedFocusRing(
+            child: OutlinedButton(
+              key: const ValueKey('pending-erase'),
+              onPressed: () {
+                close();
+                send.erase();
+              },
+              child: Text(labels.pendingErase),
+            ),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(labels.sheetClose),
+          TiedFocusRing(
+            child: TextButton(onPressed: close, child: Text(labels.sheetClose)),
           ),
         ],
       ),
@@ -261,7 +284,7 @@ Widget? pendingSessionButton(
       key: const ValueKey('pending-send-button'),
       style: bigButtonStyle(Theme.of(context)),
       onPressed: switch (send) {
-        PendingSendState.sending => null,
+        // Pressable while sending, so that it keeps the focus; send() waits.
         // Reviewing opens the confirm screen with what was chosen (#50).
         _ when moved => () => context.go(AppPaths.session(roomId)),
         _ => ref.read(pendingSendProvider(roomId).notifier).send,

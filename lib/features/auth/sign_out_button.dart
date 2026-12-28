@@ -26,9 +26,12 @@ class SignOutButton extends ConsumerWidget {
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
     final waiting = ref.read(pendingSessionsProvider).length;
-    if (waiting > 0) {
-      if (!await askToSignOut(context, waiting)) return;
+    if (waiting > 0 && !await askToSignOut(context, waiting)) return;
+    // Every time, also text the device could not read; never blocks leaving.
+    try {
       await ref.read(pendingSessionsProvider.notifier).forgetAll();
+    } on Object {
+      // Kept on the device, under this member only.
     }
     await ref.read(authClientProvider).signOut();
   }

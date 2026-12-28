@@ -160,4 +160,16 @@ void main() {
     expect(_card, findsNothing);
     expect(store.read(FakeServer().viewer), isEmpty);
   });
+
+  testWidgets('Close shuts the sheet and the room stays', (tester) async {
+    await _open(tester);
+    await tester.ensureVisible(_card);
+    await tester.tap(_card);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(fr.sheetClose));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('pending-erase')), findsNothing);
+    expect(_card, findsOneWidget);
+    expect(_sendButton, findsOneWidget);
+  });
 }
