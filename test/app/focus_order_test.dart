@@ -217,6 +217,7 @@ void main() {
               profileCurrent: false,
               onDestination: (_) {},
               onProfile: () {},
+              onNotifications: () {},
               child: page,
             ),
           ),

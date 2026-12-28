@@ -2922,5 +2922,46 @@
   "listNotAdded": "Not in your list yet",
   "@listNotAdded": {
     "description": "Page of a title: adding it to My list failed."
+  },
+  "notificationsTitle": "Notifications",
+  "@notificationsTitle": {
+    "description": "Title of the page, and name of its button when nothing is new."
+  },
+  "notificationsBell": "{count, plural, =0{Notifications} other{Notifications, {count} new}}",
+  "@notificationsBell": {
+    "description": "Spoken name of the bell: the exact number, even where the screen shows 9+.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationsNew": "New",
+  "@notificationsNew": {
+    "description": "Tag of a notification that had not been read."
+  },
+  "notificationsNone": "Nothing for now",
+  "@notificationsNone": {
+    "description": "The page when there is no notification."
+  },
+  "notificationsUnavailable": "Notifications unavailable",
+  "@notificationsUnavailable": {
+    "description": "The page when the notifications could not be read."
+  },
+  "notificationsLead": "You now run this room",
+  "@notificationsLead": {
+    "description": "The person became the one who runs the room named above."
+  },
+  "notificationsOut": "You’re no longer in this room",
+  "@notificationsOut": {
+    "description": "The person was removed from the room named above. It says neither who nor why."
+  },
+  "notificationsYesterday": "Yesterday",
+  "@notificationsYesterday": {
+    "description": "The day of a notification."
+  },
+  "shellBackToNotifications": "Back to Notifications",
+  "@shellBackToNotifications": {
+    "description": "Spoken label of the back link of a room opened from the notifications."
   }
 }

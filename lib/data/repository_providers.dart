@@ -19,6 +19,7 @@ import 'invitations_repository.dart';
 import 'join_requests_repository.dart';
 import 'library_repository.dart';
 import 'my_list_repository.dart';
+import 'notifications_repository.dart';
 import 'playlist_repository.dart';
 import 'profile_repository.dart';
 import 'resumes_repository.dart';
@@ -30,6 +31,7 @@ import 'supabase/supabase_history_repository.dart';
 import 'supabase/supabase_invitations_repository.dart';
 import 'supabase/supabase_join_requests_repository.dart';
 import 'supabase/supabase_my_list_repository.dart';
+import 'supabase/supabase_notifications_repository.dart';
 import 'supabase/supabase_playlist_repository.dart';
 import 'supabase/supabase_profile_repository.dart';
 import 'supabase/supabase_resumes_repository.dart';
@@ -247,6 +249,19 @@ final myListRepositoryProvider = Provider<MyListRepository>(
           ? FixtureMyListRepository(ref.watch(fixtureStoreProvider))
           : noFixtures(),
     DataSource.supabase => SupabaseMyListRepository(Supabase.instance.client),
+  },
+);
+
+/// What happened to the person in their rooms (#62).
+final notificationsRepositoryProvider = Provider<NotificationsRepository>(
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureNotificationsRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
+    DataSource.supabase => SupabaseNotificationsRepository(
+      Supabase.instance.client,
+    ),
   },
 );
 
