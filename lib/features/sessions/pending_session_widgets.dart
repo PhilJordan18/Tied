@@ -8,6 +8,7 @@ import '../../components/dashed_border.dart';
 import '../../components/big_form.dart' show bigButtonStyle;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/episode_format.dart';
+import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
 import '../../data/sessions_repository.dart' show SessionRefusal;
 import '../../theme/tied_focus_ring.dart';
@@ -40,8 +41,9 @@ String pendingWatched(AppLocalizations labels, PendingSession pending) =>
 
 /// On the page of a room that is no longer open (#50, UI & Design): the
 /// evening that waited for it, with no action. The server is asked for its
-/// key first: arrived, it says so; plainly absent, the evening leaves the
-/// device with the page; any failure, a 404 included, keeps it.
+/// key first: arrived, it says so; absent, or refused as `room_unavailable`,
+/// the evening leaves the device with the page; any other failure, a 404
+/// included, keeps it.
 class UnconfirmedSessionCard extends ConsumerStatefulWidget {
   const UnconfirmedSessionCard({super.key, required this.roomId});
 
@@ -77,8 +79,12 @@ class _UnconfirmedSessionCardState
       );
       _answered = true;
       if (id != null && mounted) setState(() => _saved = true);
+    } on DataFailure catch (failure) {
+      // The database's refusal is an answer: this person is out of the room.
+      // Any other failure, a passing 404 included, keeps the evening.
+      _answered = isRoomUnavailable(failure);
     } on Object {
-      // Not an answer: "not found" may only mean the room is gone.
+      // Not an answer.
     }
   }
 

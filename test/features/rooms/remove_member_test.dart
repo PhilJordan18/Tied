@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/invitations_repository.dart';
 import 'package:tied/data/repository_providers.dart';
@@ -633,6 +634,24 @@ void main() {
         'a 404: it stays on the device',
       ),
       (_offline, fr.pendingUnconfirmed, true, 'no answer: it stays'),
+      (
+        const DataFailure(
+          FailureKind.notFound,
+          PostgrestException(message: 'room_unavailable', code: '42501'),
+        ),
+        fr.pendingUnconfirmed,
+        false,
+        'refused as room_unavailable, the person removed: it goes',
+      ),
+      (
+        const DataFailure(
+          FailureKind.notFound,
+          PostgrestException(message: 'permission denied', code: '42501'),
+        ),
+        fr.pendingUnconfirmed,
+        true,
+        'another 42501: it stays',
+      ),
     ]) {
       testWidgets('an evening that waited for the room, the server asked '
           'first (#50); $outcome', (tester) async {
