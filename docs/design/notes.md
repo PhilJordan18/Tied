@@ -122,7 +122,7 @@ Canvas board `HF-Salon` — « L2 · Salon et playlist ».
 5. **Icon buttons are 44 px with an accessible name and a tooltip** ("Alterner", "Mélanger", "Figer"). The lock is a toggle: filled in the accent when the sequence is frozen. From 840 px the same buttons show icon and label (frame 6).
 6. **Alternate and Shuffle** never act at once: a before/after preview, then Apply. Rows that change say how ("Monte d'un rang").
 7. **Frozen rows** swap the handle for a lock, named "Figé · Frozen" for assistive tech, and keep a solid outline. New proposals land under "À la suite · After the sequence", shown with a dashed outline.
-8. **Open decision, drawn as variant A.** Who may unfreeze or withdraw a frozen title is #65. Frame 5 shows the unfreeze lock to any member; variant B would hide it for others.
+8. **Decided (#65, 2026-12-28): variant A.** Any member may unfreeze, and the others see who did. While the sequence is frozen, only the person who proposed a title and the person who runs the room may remove it; the title in progress cannot be removed.
 9. **States still in wireframe only:** empty playlist, single title, withdrawn title, start next, dropped by the room, failed reorder (P5, States column).
 10. **Maps to:** #38 propose, #39 manual order with accessible move controls, #40 current title, #41 concurrent reorders, #42 alternate, #43 shuffle, #44 freeze.
 11. **FR · EN.** À suivre · Up next — Déplacer · Move — Monter · Move up — Descendre · Move down — En premier · Move to top — En dernier · Move to bottom — Alterner · Alternate — Mélanger · Shuffle — Figer · Freeze — Dégeler · Unfreeze — À la suite · After the sequence.
@@ -231,11 +231,11 @@ Canvas board `HF-Membres` — « L2 · Membres et archives ».
 | 4 | Archive · lecture seule | [members-4.png](screens/members-4.png) |
 | 5 | Quitter le salon · vue de Noah | [members-5.png](screens/members-5.png) |
 
-1. **These screens draw assumptions, not decisions.** #63 creator succession, #64 last member, #66 archive access for former members, #67 retention and anonymisation are open; the frames follow the assumptions written in wireframe P8 and must be redrawn if Philippe decides otherwise.
+1. **These screens draw assumptions, not decisions.** #67 retention and anonymisation is open; the frames follow the assumptions written in wireframe P8 and must be redrawn if Philippe decides otherwise. Decided since: whoever runs the room chooses who takes it over when they leave (#63), someone alone who leaves closes it (#64), and only those who were members when a room was archived read the archive (#66).
 2. **Archiving is never unilateral** in a shared room: request, then another member's answer inside Tied (#60). While pending, the room works normally. Assumed rule: the first answer decides.
 3. **Accept and Decline have equal weight** (frame 3): neither is the filled primary button, and both consequences are written above them.
 4. **Archive (frame 4)** is the live room with every action removed, not disabled, under a permanent banner giving the date and who agreed. The title is muted and the list has no handles or buttons (#61).
-5. **Leaving (frame 5).** "Rester · Stay" holds the primary slot so that the irreversible choice needs a deliberate tap. Leaving and being removed end in the same place; the person's own history is preserved (#58, #59).
+5. **Leaving (frame 5).** "Rester · Stay" holds the primary slot so that the irreversible choice needs a deliberate tap. Leaving and being removed end in the same place; the person's own history is preserved (#58, #59). Frame 5 is replaced by the "Quitter le salon" row of the canvas (Philippe, 2026-12-28): the choice of who takes over, the session not sent yet, and two rare cases. The member who runs the room reads "Gère le salon · Runs the room", since they may not have created it.
 6. **Remove a member** asks for confirmation and states what the person keeps and loses; that dialog is not drawn yet. Access is revoked server-side (#58).
 7. **Changes from the wireframe.** Haikyu!! is "proposé par Lina" to match the invitation scene; in the archive it reads "arrêté à l'épisode 10" instead of "en cours".
 8. **FR · EN.** Créateur du salon · Room creator — Retirer · Remove — Révoquer · Revoke — Archiver le salon · Archive room — Demande d'archivage envoyée · Archive request sent — Accepter · Accept — Refuser · Decline — Lecture seule · Read-only — Quitter le salon · Leave room — Rester · Stay.

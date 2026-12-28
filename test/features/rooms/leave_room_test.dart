@@ -634,7 +634,7 @@ void main() {
     await _open(tester, server, session: session);
     await _press(tester, _leave);
     await _pressAndHold(tester, _other);
-    await session.signOut();
+    session.signOut();
     await tester.pump(const Duration(seconds: 1));
     server.holds['leave']!.complete();
     await tester.pumpAndSettle();
