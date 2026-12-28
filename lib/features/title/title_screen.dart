@@ -14,6 +14,7 @@ import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
+import '../my_list/my_list_button.dart';
 import '../solo/solo_provider.dart';
 import '../solo/solo_range.dart' show EpisodePlace, severalSeasons;
 import 'propose_to_room.dart';
@@ -124,6 +125,7 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
         ),
         alone: alone,
         onWork: widget.onWork,
+        onSignIn: widget.onSignIn,
       );
     }
     return ListView(
@@ -206,6 +208,7 @@ class _Page extends StatelessWidget {
     required this.propose,
     required this.alone,
     required this.onWork,
+    required this.onSignIn,
   });
 
   final Work work;
@@ -215,6 +218,7 @@ class _Page extends StatelessWidget {
   /// Null while the playlist is not shown, or without a known episode.
   final _Alone? alone;
   final ValueChanged<String> onWork;
+  final VoidCallback onSignIn;
 
   @override
   Widget build(BuildContext context) {
@@ -307,9 +311,12 @@ class _Page extends StatelessWidget {
                       key: const ValueKey('actions'),
                       flex: 2,
                       child: _Actions(
+                        work: work,
                         wide: wide,
+                        maxHeight: constraints.maxHeight * 0.6,
                         propose: propose,
                         alone: alone,
+                        onSignIn: onSignIn,
                       ),
                     ),
                   ],
@@ -1108,52 +1115,131 @@ class _Seen extends StatelessWidget {
 }
 
 /// The bar under the page: one action per row, side by side in a wide window.
-class _Actions extends ConsumerWidget {
+class _Actions extends ConsumerStatefulWidget {
   const _Actions({
+    required this.work,
     required this.wide,
+    required this.maxHeight,
     required this.propose,
     required this.alone,
+    required this.onSignIn,
   });
 
+  final Work work;
   final bool wide;
+
+  /// They scroll from there: the seasons keep their room.
+  final double maxHeight;
   final Widget propose;
   final _Alone? alone;
+  final VoidCallback onSignIn;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Actions> createState() => _ActionsState();
+}
+
+class _ActionsState extends ConsumerState<_Actions> {
+  /// The button keeps what it is doing when the layout changes.
+  final _list = GlobalKey();
+
+  /// What went wrong with the list (#21).
+  String? _problem;
+
+  @override
+  Widget build(BuildContext context) {
     if (!ref.watch(playlistShownProvider)) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TiedSpacing.xl,
-        14,
-        TiedSpacing.xl,
-        18,
+    final wide = widget.wide;
+    final watched = switch (widget.alone) {
+      final alone? => TiedFocusRing(
+        child: OutlinedButton(
+          key: const ValueKey('watched-alone'),
+          onPressed: () => alone.open(null),
+          child: Text(
+            AppLocalizations.of(context).soloWatched,
+            textAlign: TextAlign.center,
+          ),
+        ),
       ),
-      child: Flex(
-        direction: wide ? Axis.horizontal : Axis.vertical,
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: wide
-            ? CrossAxisAlignment.center
-            : CrossAxisAlignment.stretch,
-        spacing: 10,
-        children: [
-          // The same widget in both layouts: it keeps what the button says.
-          Flexible(flex: wide ? 1 : 0, fit: FlexFit.tight, child: propose),
-          if (alone case final alone?)
-            TiedFocusRing(
-              child: OutlinedButton(
-                key: const ValueKey('watched-alone'),
-                onPressed: () => alone.open(null),
-                child: Text(
-                  AppLocalizations.of(context).soloWatched,
-                  textAlign: TextAlign.center,
+      null => null,
+    };
+    final list = MyListButton(
+      key: _list,
+      work: widget.work,
+      onProblem: (text) => setState(() => _problem = text),
+      onSignIn: widget.onSignIn,
+    );
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: widget.maxHeight),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          TiedSpacing.xl,
+          14,
+          TiedSpacing.xl,
+          18,
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Side by side when the longest word of a status fits in half.
+            final pair =
+                watched != null &&
+                (constraints.maxWidth - _between) / 2 >=
+                    MediaQuery.textScalerOf(context).scale(_half);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: _between,
+              children: [
+                if (_problem case final problem?)
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: Text(
+                      problem,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                // The same widget in both layouts: it keeps what the button
+                // says.
+                Flex(
+                  key: const ValueKey('propose'),
+                  direction: wide ? Axis.horizontal : Axis.vertical,
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: wide
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.stretch,
+                  spacing: _between,
+                  children: [
+                    Flexible(
+                      flex: wide ? 1 : 0,
+                      fit: FlexFit.tight,
+                      child: widget.propose,
+                    ),
+                    if (wide) ...[?watched, list],
+                  ],
                 ),
-              ),
-            ),
-        ],
+                if (!wide && pair)
+                  Row(
+                    spacing: _between,
+                    children: [
+                      Expanded(child: watched),
+                      Expanded(child: list),
+                    ],
+                  )
+                else if (!wide) ...[
+                  ?watched,
+                  list,
+                ],
+              ],
+            );
+          },
+        ),
       ),
     );
   }
+
+  static const double _between = 10;
+
+  /// Least width of half a row, at the usual text size.
+  static const double _half = 128;
 }
 
 /// A verified relation: the type over the other work's name, opening it.

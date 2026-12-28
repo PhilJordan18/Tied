@@ -94,12 +94,7 @@ class MyList extends AsyncNotifier<List<ListedTitle>> {
     final write = _last.then((_) async {
       // Another person may have signed in while it waited its turn.
       if (!ref.mounted) throw const DataFailure(FailureKind.authExpired);
-      try {
-        await send();
-      } on DataFailure {
-        // Only the answer may be lost: what the server holds says it.
-        if (!await _made(repository, on, made)) rethrow;
-      }
+      await sendOnce(repository, on, send, made: made);
       if (!ref.mounted) return;
       if (state.value case final titles?) {
         state = AsyncData([
@@ -114,16 +109,36 @@ class MyList extends AsyncNotifier<List<ListedTitle>> {
     _last = write.then((_) {}, onError: (_) {});
     return write;
   }
+}
 
-  static Future<bool> _made(
-    MyListRepository repository,
-    String workId,
-    bool Function(ListEntry? now) made,
-  ) async {
+/// Sends a write once. After a failure only its answer may be lost: what the
+/// server holds then says whether it was [made].
+Future<void> sendOnce(
+  MyListRepository repository,
+  String workId,
+  Future<void> Function() send, {
+  required bool Function(ListEntry? now) made,
+}) async {
+  try {
+    await send();
+  } on DataFailure {
     try {
-      return made(await repository.entry(workId));
+      if (made(await repository.entry(workId))) return;
     } on DataFailure {
-      return false;
+      // The first failure is the one to tell.
     }
+    rethrow;
+  }
+}
+
+/// The title [workId] in the list, null too when that cannot be read.
+Future<ListEntry?> entryOrNull(
+  MyListRepository repository,
+  String workId,
+) async {
+  try {
+    return await repository.entry(workId);
+  } on DataFailure {
+    return null;
   }
 }

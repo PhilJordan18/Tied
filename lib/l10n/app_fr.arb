@@ -10,7 +10,6 @@
   "shellProfile": "Profil",
   "shellAppearance": "Apparence",
   "shellLanguage": "Langue",
-  "shellPlaceholderBody": "Cet écran arrive bientôt.",
   "shellBackToProfile": "Retour au profil",
   "shellBackLink": "‹ {destination}",
   "shellPageTitle": "{page} · {app}",
@@ -65,6 +64,7 @@
   "resumeEpisode": "Reprise · épisode {episode}",
   "forYouCatchUp": "Pour toi · {episodes} à rattraper",
   "shellBackToHome": "Retour à l’accueil",
+  "shellBackToMyList": "Retour à ma liste",
   "shellBackToRooms": "Retour aux salons",
   "shellBackToDiscover": "Retour à Découvrir",
   "linkInviteHeading": "Invitation",
@@ -502,5 +502,6 @@
   "listGoneRemoved": "Titre retiré",
   "listNotRemoved": "Pas encore retiré",
   "listUndo": "Annuler",
-  "listNotPutBack": "Pas encore remis"
+  "listNotPutBack": "Pas encore remis",
+  "listNotAdded": "Pas encore dans ta liste"
 }

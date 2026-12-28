@@ -110,11 +110,12 @@ const List<AppDestination> shownDestinations = [
   AppDestination.discover,
 ];
 
-/// The same with the playlist on: Home is about what is watched (#22). The page
-/// of My list is not built.
+/// The same with the playlist on: Home is about what is watched (#22), and My
+/// list (#21) comes with it.
 const List<AppDestination> destinationsWithHome = [
   AppDestination.home,
   ...shownDestinations,
+  AppDestination.myList,
 ];
 
 /// Index of the profile branch in the shell, after the four destinations.

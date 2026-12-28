@@ -275,7 +275,7 @@ class FixtureMyListRepository implements MyListRepository {
   );
 
   @override
-  Future<void> add(String workId, ListStatus status) => _store.answer(
+  Future<ListStatus> add(String workId, ListStatus status) => _store.answer(
     () => _store.myList.putIfAbsent(_store.title(workId).id, () => status),
   );
 

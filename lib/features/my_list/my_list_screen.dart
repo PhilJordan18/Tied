@@ -644,12 +644,13 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
               key: ValueKey('list-row-$id'),
               title: title,
               layout: layout,
-              motion: CurvedAnimation(
-                parent: _unroll,
-                curve: Interval(
-                  math.min(i, 6) * 0.05,
-                  0.7 + math.min(i, 6) * 0.05,
-                  curve: Curves.easeOutExpo,
+              motion: _unroll.drive(
+                CurveTween(
+                  curve: Interval(
+                    math.min(i, 6) * 0.05,
+                    0.7 + math.min(i, 6) * 0.05,
+                    curve: Curves.easeOutExpo,
+                  ),
                 ),
               ),
               focusNode: id == _aimed ? _row : null,
