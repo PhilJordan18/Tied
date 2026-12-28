@@ -203,7 +203,7 @@ Board `HF-Membres`. Rules: [notes](notes.md#members-and-archives).
 | 4 | Read-only archive | [members-4.png](screens/members-4.png) | #61 |
 | 5 | Leave the room: what is kept, lost, and kept by the room | [members-5.png](screens/members-5.png) | #59 |
 
-These frames draw assumptions while #63, #64, #66 and #67 are open. Wireframe: [P8](screens/wf-p8-members.png).
+These frames draw assumptions while #67 is open; #63, #64 and #66 are decided (see [notes.md](notes.md)). Wireframe: [P8](screens/wf-p8-members.png).
 
 ### Appearance
 
@@ -313,7 +313,7 @@ Raised by the accessibility and FR/EN review of this hand-off (read-only, on the
 
 Assumptions drawn, to confirm:
 
-12. **Members and archives** draws assumptions for #63, #64, #66 and #67, and the room board for #65 (who may unfreeze). The frames are redrawn if decided otherwise.
+12. **Members and archives** draws assumptions for #67, and its frames are redrawn if decided otherwise. #63, #64, #65 (who may unfreeze) and #66 are decided.
 13. **"Vérifié pour 1 membre sur 3"** on the international room view counts only members whose languages are known; the wireframe counted 2. The counting rule needs a product answer (#35).
 14. Default attendees follow the previous session (#47). Any attendee of a session, and the room creator, may correct it (#51). The first answer to an archive request decides (#60). Episodes confirmed before someone joined are not theirs to catch up (#52). The viewing country is visible to room members by default (#15).
 

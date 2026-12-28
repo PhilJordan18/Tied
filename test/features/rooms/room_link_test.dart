@@ -409,7 +409,7 @@ void main() {
     await _open(tester, _server(), location: '/rooms/r1/members');
     expect(
       tester.getSemantics(find.text('Phil (toi)')),
-      isSemantics(label: 'Phil (toi)\nA créé le salon', isFocusable: true),
+      isSemantics(label: 'Phil (toi)\nGère le salon', isFocusable: true),
     );
   });
 
@@ -525,7 +525,7 @@ void main() {
     await _press(tester, find.byKey(const ValueKey('room-members')));
     expect(location(tester), '/rooms/r1/members');
     expect(find.text('Phil (toi)'), findsOneWidget);
-    expect(find.text('A créé le salon'), findsOneWidget);
+    expect(find.text('Gère le salon'), findsOneWidget);
     expect(find.text('Membre depuis décembre 2026'), findsOneWidget);
     await _press(tester, find.bySemanticsLabel(fr.roomBack('Les Corbeaux')));
     expect(location(tester), '/rooms/r1');

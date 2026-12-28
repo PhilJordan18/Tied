@@ -119,6 +119,44 @@ void main() {
     );
   });
 
+  test('a member leaves; the creator hands over first (#59, #63)', () async {
+    final container = containerOn(DataSource.fixtures);
+    final rooms = container.read(roomsRepositoryProvider);
+    final links = container.read(invitationsRepositoryProvider);
+    Matcher refused(LeaveRefusal refusal) => throwsA(
+      isA<LeaveRefused>().having((e) => e.refusal, 'refusal', refusal),
+    );
+    final [phil, lina] = await rooms.members(Fx.nousDeux);
+    await links.create(Fx.nousDeux);
+    await expectLater(
+      rooms.leave(Fx.nousDeux, phil.membershipId),
+      refused(LeaveRefusal.creatorCannotLeave),
+    );
+    await expectLater(
+      rooms.handOver(Fx.nousDeux, phil.membershipId, phil.membershipId),
+      refused(LeaveRefusal.memberUnavailable),
+    );
+    await rooms.handOver(Fx.nousDeux, phil.membershipId, lina.membershipId);
+    // Sent again: nothing changes.
+    await rooms.handOver(Fx.nousDeux, phil.membershipId, lina.membershipId);
+    final now = (await rooms.members(Fx.nousDeux)).single;
+    expect(
+      (now.id, now.membershipId, now.role),
+      (Fx.lina, lina.membershipId, MemberRole.creator),
+    );
+    expect((await links.newest(Fx.nousDeux))!.live, isFalse);
+    expect([
+      for (final room in await rooms.rooms(Fx.phil)) room.id,
+    ], isNot(contains(Fx.nousDeux)));
+
+    final crew = await rooms.members(Fx.lesCorbeaux);
+    final member = crew.firstWhere((one) => one.role == MemberRole.member);
+    await rooms.leave(Fx.lesCorbeaux, member.membershipId);
+    expect([
+      for (final one in await rooms.members(Fx.lesCorbeaux)) one.id,
+    ], isNot(contains(member.id)));
+  });
+
   test('a title is proposed once per room, and taken out by its author or the '
       'creator', () async {
     final container = containerOn(DataSource.fixtures);

@@ -102,25 +102,62 @@ class FixtureStore {
       'fx-membership-$roomId-$memberId-'
       '${_departures['$roomId $memberId'] ?? 0}';
 
-  void removeMember(String roomId, String membershipId) {
-    final entry = _entry(roomId);
-    final gone = entry.memberIds
-        .where((id) => _membershipId(roomId, id) == membershipId)
-        .firstOrNull;
-    if (gone == null) return;
-    if (gone == entry.memberIds.first) {
-      throw const InvalidDataRequestError('The creator cannot be removed.');
-    }
+  /// Whose admission this is, or null once it has ended.
+  String? _admitted(String roomId, String membershipId) =>
+      _entry(roomId).memberIds
+          .where((id) => _membershipId(roomId, id) == membershipId)
+          .firstOrNull;
+
+  void _endLink(String roomId) {
     final link = newestInvitation(roomId);
     if (link != null) revokeInvitation(link.id);
     _joinRequests.removeWhere((request) => request.roomId == roomId);
-    // A new list: the sample one is shared.
+  }
+
+  /// [memberIds] are those who stay, whoever runs the room first. A new list:
+  /// the sample one is shared.
+  void _depart(String roomId, String gone, Iterable<String> memberIds) {
+    final entry = _entry(roomId);
     rooms[rooms.indexOf(entry)] = (
       room: entry.room,
-      memberIds: [...entry.memberIds.where((id) => id != gone)],
+      memberIds: [...memberIds.where((id) => id != gone)],
       since: entry.since,
     );
     _departures.update('$roomId $gone', (n) => n + 1, ifAbsent: () => 1);
+  }
+
+  void removeMember(String roomId, String membershipId) {
+    final ids = _entry(roomId).memberIds;
+    final gone = _admitted(roomId, membershipId);
+    if (gone == null) return;
+    if (gone == ids.first) {
+      throw const InvalidDataRequestError('The creator cannot be removed.');
+    }
+    _endLink(roomId);
+    _depart(roomId, gone, ids);
+  }
+
+  void leaveRoom(String roomId, String membershipId) {
+    final ids = _entry(roomId).memberIds;
+    final gone = _admitted(roomId, membershipId);
+    if (gone == null) return;
+    if (gone == ids.first) {
+      throw const LeaveRefused(LeaveRefusal.creatorCannotLeave);
+    }
+    _depart(roomId, gone, ids);
+  }
+
+  void handOverRoom(String roomId, String membershipId, String successorId) {
+    final ids = _entry(roomId).memberIds;
+    final gone = _admitted(roomId, membershipId);
+    if (gone == null) return;
+    if (gone != ids.first) throw DataNotFoundError('room', roomId);
+    final heir = _admitted(roomId, successorId);
+    if (heir == null || heir == gone) {
+      throw const LeaveRefused(LeaveRefusal.memberUnavailable);
+    }
+    _endLink(roomId);
+    _depart(roomId, gone, {heir, ...ids});
   }
 
   CatalogTitle title(String id) => Fx.titles.firstWhere(

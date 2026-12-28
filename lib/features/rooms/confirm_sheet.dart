@@ -71,14 +71,7 @@ Future<bool> askToRemove(
     title: labels.removeTitle(name),
     body: [
       labels.removeBody(name),
-      ...switch ((live, waiting)) {
-        (true, null) => [labels.removeEndsLink, labels.requestsCloseUnknown],
-        (true, 0) => [labels.removeEndsLink],
-        (true, final count?) => [labels.removeEndsLinkAndRequests(count)],
-        (false, null) => [labels.requestsCloseUnknown],
-        (false, 0) => const <String>[],
-        (false, final count?) => [labels.requestsCloseToo(count)],
-      },
+      ...whatEndsToo(labels, live: live, waiting: waiting),
     ].join(' '),
     keep: labels.removeKeep(name),
     confirm: labels.memberRemove,
@@ -99,6 +92,21 @@ Future<bool> askToSignOut(BuildContext context, int waiting) {
     confirm: labels.authSignOut,
   );
 }
+
+/// What ends with a removal or a handover: a link that works, and the requests
+/// that wait; [waiting] is null when nobody knows.
+List<String> whatEndsToo(
+  AppLocalizations labels, {
+  required bool live,
+  required int? waiting,
+}) => switch ((live, waiting)) {
+  (true, null) => [labels.removeEndsLink, labels.requestsCloseUnknown],
+  (true, 0) => [labels.removeEndsLink],
+  (true, final count?) => [labels.removeEndsLinkAndRequests(count)],
+  (false, null) => [labels.requestsCloseUnknown],
+  (false, 0) => const [],
+  (false, final count?) => [labels.requestsCloseToo(count)],
+};
 
 Future<bool> _ask(
   BuildContext context, {

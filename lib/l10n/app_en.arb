@@ -716,9 +716,9 @@
   "@membersTitle": {
     "description": "Title of the page that lists the members of a room, and its name in the browser tab."
   },
-  "memberCreated": "Created the room",
+  "memberCreated": "Runs the room",
   "@memberCreated": {
-    "description": "Under the name of the member who created the room."
+    "description": "Under the name of the member who runs the room: the one who created it, or who took it over."
   },
   "memberSince": "Member since {date}",
   "@memberSince": {
@@ -1098,9 +1098,9 @@
       }
     }
   },
-  "waitBodyCreator": "The person who created “{room}” has to open Tied to let you in.",
+  "waitBodyCreator": "The person who runs “{room}” has to open Tied to let you in.",
   "@waitBodyCreator": {
-    "description": "In place of waitBody where the name of the creator is not known.",
+    "description": "In place of waitBody where the name of the person who runs the room is not known.",
     "placeholders": {
       "room": {
         "type": "String"
@@ -1252,7 +1252,106 @@
   "roomClosedBody": "You keep your history.",
   "@roomClosedBody": {
     "description": "Under roomClosedTitle."
+  },  "leaveRoom": "Leave room",
+  "@leaveRoom": {
+    "description": "Button at the end of the members page."
   },
+  "leaving": "Leaving…",
+  "@leaving": {
+    "description": "In place of leaveRoom while it is sent."
+  },
+  "leaveTitle": "Leave {room}?",
+  "@leaveTitle": {
+    "description": "Title of the question before the person leaves a room.",
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "leaveBody": "You lose access to the room but keep your history.",
+  "@leaveBody": {
+    "description": "Under leaveTitle, for someone who does not run the room."
+  },
+  "leaveStay": "Stay",
+  "@leaveStay": {
+    "description": "Button of the sheets about leaving: nothing changes."
+  },
+  "leaveConfirm": "Leave",
+  "@leaveConfirm": {
+    "description": "Button of the question: the person leaves."
+  },
+  "leaveUnsentTitle": "Session to send",
+  "@leaveUnsentTitle": {
+    "description": "Title before leaveTitle, when a session of this room is only on the device."
+  },
+  "leaveUnsentBody": "If you leave, it will be erased.",
+  "@leaveUnsentBody": {
+    "description": "Under leaveUnsentTitle and what was watched."
+  },
+  "leaveUnsentDrop": "Leave without sending",
+  "@leaveUnsentDrop": {
+    "description": "Button beside pendingSend: goes on to leaveTitle."
+  },
+  "takeOverTitle": "Who takes over the room?",
+  "@takeOverTitle": {
+    "description": "Title of the choice, for the person who runs the room and leaves."
+  },
+  "takeOverNext": "Continue",
+  "@takeOverNext": {
+    "description": "Button of the choice: goes on to leaveTitle."
+  },
+  "takeOverBody": "{name} takes over the room. You keep your history.",
+  "@takeOverBody": {
+    "description": "Under leaveTitle, for the person who runs the room.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "takeOverCannot": "Can’t take over the room",
+  "@takeOverCannot": {
+    "description": "Under the name of a member the server refused. It does not say why."
+  },
+  "takeOverNobodyTitle": "Nobody can take over the room",
+  "@takeOverNobodyTitle": {
+    "description": "Title when the server refused every member."
+  },
+  "takeOverNobodyBody": "{count, plural, one{To leave, remove {name} first.} other{To leave, remove the other members first.}}",
+  "@takeOverNobodyBody": {
+    "description": "Under takeOverNobodyTitle. {count} is the number of other members, {name} the only one.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "takeOverShowMembers": "Show members",
+  "@takeOverShowMembers": {
+    "description": "Button under takeOverNobodyBody: closes the sheet."
+  },
+  "leaveFailedTitle": "Not left yet",
+  "@leaveFailedTitle": {
+    "description": "The person is still in the room after a failure."
+  },
+  "leaveUnknownTitle": "Leaving not confirmed",
+  "@leaveUnknownTitle": {
+    "description": "Nobody knows whether the person has left."
+  },
+  "leftTitle": "You left {room}",
+  "@leftTitle": {
+    "description": "On the Rooms page, once, after leaving. roomClosedBody follows.",
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+
   "linkInviteBody": "Invitation starting with {token}. You will soon be able to join a room.",
   "@linkInviteBody": {
     "description": "Body of the provisional invitation page. {token} is the start of the invitation code, never the whole code. Informal address in French (tu).",
@@ -2173,7 +2272,7 @@
   "@sessionCycleClosed": {
     "description": "The cycle was closed meanwhile."
   },
-  "sessionCycleClosedBody": "The room's creator can start a new one.",
+  "sessionCycleClosedBody": "The person who runs the room can start a new one.",
   "@sessionCycleClosedBody": {
     "description": "Under This viewing is over."
   },

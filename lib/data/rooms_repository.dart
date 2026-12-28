@@ -52,6 +52,27 @@ class RoomRefused extends DataFailure {
   final RoomRefusal refusal;
 }
 
+/// Why someone is still in the room they asked to leave.
+enum LeaveRefusal {
+  /// They run the room now: someone has to take it over.
+  creatorCannotLeave,
+
+  /// The person chosen cannot take the room over.
+  memberUnavailable,
+
+  /// Nobody was chosen and nobody can. Never the answer to
+  /// [RoomsRepository.handOver], which always names someone.
+  noSuccessor,
+  archived,
+}
+
+class LeaveRefused extends DataFailure {
+  const LeaveRefused(this.refusal, [Object? cause])
+    : super(FailureKind.refused, cause);
+
+  final LeaveRefusal refusal;
+}
+
 /// The limit of the server, in code points, on the name as
 /// `cleanDisplayName` writes it.
 const int roomNameLimit = 120;
@@ -68,6 +89,20 @@ abstract interface class RoomsRepository {
   /// that wait end with it. Ending it again changes nothing. Never tried again
   /// by itself: after a failure, read [members] to know.
   Future<void> remove(String roomId, String membershipId);
+
+  /// Ends the signed-in person's own admission. Sent again with the same
+  /// [membershipId], it has the effect of once, even when the answer was lost.
+  /// Throws [LeaveRefused].
+  Future<void> leave(String roomId, String membershipId);
+
+  /// The same for the person who runs the room: [successorMembershipId] runs it
+  /// from then on, and its link and the requests that wait end. Sent again, the
+  /// first successor stands.
+  Future<void> handOver(
+    String roomId,
+    String membershipId,
+    String successorMembershipId,
+  );
 
   /// Creates a room whose creator is the signed-in person. The same
   /// [requestKey] and [name] return the same room; another name throws

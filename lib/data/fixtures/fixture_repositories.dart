@@ -326,6 +326,19 @@ class FixtureRoomsRepository implements RoomsRepository {
       _store.answer(() => _store.removeMember(roomId, membershipId));
 
   @override
+  Future<void> leave(String roomId, String membershipId) =>
+      _store.answer(() => _store.leaveRoom(roomId, membershipId));
+
+  @override
+  Future<void> handOver(
+    String roomId,
+    String membershipId,
+    String successorMembershipId,
+  ) => _store.answer(
+    () => _store.handOverRoom(roomId, membershipId, successorMembershipId),
+  );
+
+  @override
   Future<Room> createRoom({required String name, required String requestKey}) =>
       _store.answer(
         () => _store.createRoom(name: name, requestKey: requestKey),

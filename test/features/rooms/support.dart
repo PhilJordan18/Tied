@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/invitations_repository.dart';
 import 'package:tied/data/join_requests_repository.dart';
@@ -81,8 +82,13 @@ class FakeServer
   }
 
   @override
-  Future<List<Room>> rooms(String memberId) =>
-      _answer('rooms', () => [for (final entry in all.values) entry.room]);
+  Future<List<Room>> rooms(String memberId) => _answer(
+    'rooms',
+    () => [
+      for (final MapEntry(key: id, value: entry) in all.entries)
+        if (!_left.contains(id)) entry.room,
+    ],
+  );
 
   @override
   Future<Room> room(String roomId) => _answer('room', () => _find(roomId).room);
@@ -90,6 +96,64 @@ class FakeServer
   @override
   Future<List<Member>> members(String roomId) =>
       _answer('members', () => [..._find(roomId).members]);
+
+  /// The rooms the viewer left: closed to them, as the SQL does.
+  final Set<String> _left = {};
+
+  /// Every departure that was sent: the admission, then the successor.
+  final List<(String, String?)> departures = [];
+
+  /// The admissions that cannot take a room over.
+  final Set<String> blocked = {};
+
+  @override
+  Future<void> leave(String roomId, String membershipId) {
+    departures.add((membershipId, null));
+    return _answer('leave', () => depart(roomId, membershipId));
+  }
+
+  @override
+  Future<void> handOver(String roomId, String membershipId, String successor) {
+    departures.add((membershipId, successor));
+    return _answer('handOver', () => depart(roomId, membershipId, successor));
+  }
+
+  /// Also what a departure whose reply was lost does.
+  void depart(String roomId, String membershipId, [String? successor]) {
+    final members = all[roomId]!.members;
+    final at = members.indexWhere((one) => one.membershipId == membershipId);
+    if (at < 0) return;
+    if (successor == null) {
+      if (members[at].role == MemberRole.creator) {
+        throw const LeaveRefused(LeaveRefusal.creatorCannotLeave);
+      }
+    } else {
+      final next = members.indexWhere((one) => one.membershipId == successor);
+      if (next < 0 || blocked.contains(successor)) {
+        throw const LeaveRefused(LeaveRefusal.memberUnavailable);
+      }
+      promote(roomId, members[next].id);
+      asks.remove(roomId);
+      final list = links[roomId];
+      if (list != null && list.isNotEmpty) list[0] = _ended(list[0]);
+    }
+    members.removeAt(at);
+    _left.add(roomId);
+  }
+
+  /// [id] runs the room, with the same admission.
+  void promote(String roomId, String id) {
+    final members = all[roomId]!.members;
+    for (final (i, one) in members.indexed) {
+      members[i] = Member(
+        id: one.id,
+        membershipId: one.membershipId,
+        displayName: one.displayName,
+        role: one.id == id ? MemberRole.creator : MemberRole.member,
+        since: one.since,
+      );
+    }
+  }
 
   /// Every admission that was asked to end.
   final List<String> removals = [];
@@ -111,8 +175,12 @@ class FakeServer
     if (list != null && list.isNotEmpty) list[0] = _ended(list[0]);
   }
 
-  ({Room room, List<Member> members}) _find(String id) =>
-      all[id] ?? (throw const DataFailure(FailureKind.notFound));
+  ({Room room, List<Member> members}) _find(String id) => _left.contains(id)
+      ? throw const DataFailure(
+          FailureKind.notFound,
+          PostgrestException(code: '42501', message: 'room_unavailable'),
+        )
+      : all[id] ?? (throw const DataFailure(FailureKind.notFound));
 
   @override
   Future<Room> createRoom({required String name, required String requestKey}) {

@@ -88,6 +88,20 @@ class Arrival {
 
 final arrivalProvider = Provider((_) => Arrival());
 
+/// The room the person has just left, until the Rooms tab has said so.
+final departedRoomProvider = NotifierProvider<DepartedRoom, Room?>(
+  DepartedRoom.new,
+);
+
+class DepartedRoom extends Notifier<Room?> {
+  @override
+  Room? build() => null;
+
+  void say(Room room) => state = room;
+
+  void said() => state = null;
+}
+
 /// Reads a room, its requests and its link again, also for an answer that comes once the
 /// page is gone.
 final readRoomAgainProvider = Provider<void Function(String roomId)>(
