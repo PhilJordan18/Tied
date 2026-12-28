@@ -74,6 +74,7 @@ void main() {
     expect(onRibbon(tester), '6 À 9');
     await tap(tester, confirm);
     expect(solo.sent.single.episodes, {'6', '7', '8', '9'});
+    expect(solo.cycles, [null], reason: 'from a title, no room gap (#24)');
     expect(find.text('C’EST NOTÉ'), findsOneWidget);
     expect(find.text('Show 6 à 9'), findsOneWidget);
     expect(find.text('ENSUITE · ÉPISODE 10'), findsOneWidget);

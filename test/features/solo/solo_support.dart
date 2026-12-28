@@ -29,6 +29,9 @@ class FakeSolo implements SoloRepository {
   Completer<void>? hold;
   Completer<void>? holdRead;
 
+  /// The catch-up cycle of each recording; null from a title (#24).
+  final cycles = <String?>[];
+
   @override
   Future<SoloSeen> seen(String workId) async {
     reads++;
@@ -42,8 +45,10 @@ class FakeSolo implements SoloRepository {
     String workId, {
     required Set<String> episodeIds,
     required String key,
+    String? catchUpCycleId,
   }) async {
     sent.add((key: key, episodes: episodeIds));
+    cycles.add(catchUpCycleId);
     await hold?.future;
     if (failure != null && !lost) throw failure!;
     final answer = _byKey[key] ??= () {

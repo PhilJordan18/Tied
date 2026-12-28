@@ -5,8 +5,8 @@ import '../retry.dart';
 import '../sessions_repository.dart';
 import 'rows.dart';
 
-/// Confirming a session on Supabase (#46, #47). The history and the catch-up
-/// reads come with #48 and #52.
+/// Confirming a session on Supabase (#46, #47), and what a person has to
+/// catch up (#24). The history comes with #48.
 class SupabaseSessionsRepository implements SessionsRepository {
   const SupabaseSessionsRepository(this._client);
 
@@ -31,12 +31,44 @@ class SupabaseSessionsRepository implements SessionsRepository {
     deliveredBy: '#48',
   );
 
+  /// Always the signed-in person's: `list_catch_ups` takes no member. Called
+  /// by the catch-up screens only (#24); the rooms list reads `list_resumes`.
   @override
-  Future<List<CatchUp>> catchUps(String memberId) =>
-      throw const DataSourceNotAvailableError(
-        repository: 'sessions',
-        deliveredBy: '#52',
-      );
+  Future<List<CatchUp>> catchUps(String memberId) => withRetry(() async {
+    final answer = await _client
+        .rpc<List<dynamic>>('list_catch_ups')
+        .retry(enabled: false);
+    // The API cuts at 1,000 rows without an error: a cut list would hide a gap.
+    // shortcut: no paging, one row per room and title; page if a person ever
+    // reaches it.
+    if (answer.length >= _page) throw const DataFailure(FailureKind.unexpected);
+    return rowsOf(
+      answer,
+      (row) => switch (row) {
+        {
+          'room_id': final String room,
+          'work_id': final String work,
+          'cycle_id': final String cycle,
+          'episode_ids': final List<dynamic> ids,
+          'episode_ordinals': final List<dynamic> ordinals,
+        }
+            when ids.isNotEmpty &&
+                ids.length == ordinals.length &&
+                ids.every((id) => id is String) &&
+                ordinals.every((n) => n is int) =>
+          CatchUp(
+            memberId: memberId,
+            roomId: room,
+            titleId: work,
+            cycleId: cycle,
+            episodeIds: Map.unmodifiable({
+              for (final (i, n) in ordinals.indexed) n as int: ids[i] as String,
+            }),
+          ),
+        _ => null,
+      },
+    );
+  }, idempotent: true);
 
   @override
   Future<ConfirmedSession> confirmSession({

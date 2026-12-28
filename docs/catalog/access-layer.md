@@ -112,7 +112,7 @@ Keeps every TMDB-derived row within 6 months of its fetch (`model.md` §6). Not 
 - **Purge second:** `catalog_purge_expired()` removes what is past `fetched_at` + 6 months − 3 days. A purged work keeps its Tied id, numbers and progress, and shows « Titre inconnu · Unknown title ».
 - **Answer:** `{ "data": { "refreshed": n, "stopped": [{ "work_id", "reason" }], "cut": "time" | "quota" | null, "purged": n, "issues": [...] } }`. `stopped` is this run's; `issues` is every open issue (`catalog_open_issues()`), those recorded by a member's opening included. The log holds counts only, never a TMDB value.
 
-Operator command, until a schedule is set at deployment (question 3 of the plan, Philippe's decision). The header is kept in a file outside the repository, mode 600, holding one line `x-tied-maintenance: <secret>`. It is never typed, and never passed in curl's arguments, which other processes on the machine can read:
+Operator command, for a run by hand. The daily call is set on the hosted project together with the functions ([web-hosting.md](../web-hosting.md), step 6). The header is kept in a file outside the repository, mode 600, holding one line `x-tied-maintenance: <secret>`. It is never typed, and never passed in curl's arguments, which other processes on the machine can read:
 
 ```bash
 curl -sS -X POST "$SUPABASE_URL/functions/v1/catalog-maintenance" -H @"<header file outside the repo>"
