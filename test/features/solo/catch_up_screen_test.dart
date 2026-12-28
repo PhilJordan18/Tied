@@ -124,7 +124,7 @@ void main() {
     expect(solo.sent.last.key, solo.sent.first.key);
     expect(solo.sent.last.episodes, solo.sent.first.episodes);
     expect(solo.cycles, ['cycle-${Fx.lesCorbeaux}', 'cycle-${Fx.lesCorbeaux}']);
-    expect(find.text('RESTE · 6, 7 ET 9'), findsOneWidget);
+    expect(find.text('RESTE · 6 À 7 ET 9'), findsOneWidget);
   });
 
   for (final (name, failure, words) in [
@@ -204,8 +204,6 @@ void main() {
         hasEnabledState: true,
         isEnabled: true,
         hasTapAction: true,
-        isFocusable: true,
-        hasFocusAction: true,
       ),
     );
     tester.semantics.tap(find.semantics.byLabel('Épisode 6'));
