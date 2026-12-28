@@ -128,7 +128,7 @@ void main() {
     });
 
     final (there, read) = _on((_) => [_row(1, status: 'completed')]);
-    await there.add(_id(1), ListStatus.planned);
+    expect(await there.add(_id(1), ListStatus.planned), ListStatus.completed);
     expect(_names(read), ['list_library']);
   });
 
