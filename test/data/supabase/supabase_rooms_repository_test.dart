@@ -303,13 +303,18 @@ void main() {
     await rooms.leave(_id, _id);
     await rooms.handOver(_id, _id, heir);
     expect(
-      [for (final one in sent) (one.url.path, jsonDecode(one.body))],
       [
-        ('/rest/v1/rpc/leave_room', {'p_room_id': _id, 'p_membership_id': _id}),
-        (
+        for (final one in sent) [one.url.path, jsonDecode(one.body)],
+      ],
+      [
+        [
+          '/rest/v1/rpc/leave_room',
+          {'p_room_id': _id, 'p_membership_id': _id},
+        ],
+        [
           '/rest/v1/rpc/hand_over_room',
           {'p_room_id': _id, 'p_membership_id': _id, 'p_successor_id': heir},
-        ),
+        ],
       ],
     );
   });

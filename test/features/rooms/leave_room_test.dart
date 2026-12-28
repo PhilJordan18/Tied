@@ -16,6 +16,7 @@ import 'package:tied/session/session_gate.dart';
 import '../../app/support.dart';
 import '../../support/fonts.dart';
 import '../../support/l10n.dart';
+import 'playlist_support.dart';
 import 'support.dart';
 
 final fr = l10nOf(AppLanguage.fr);
@@ -107,6 +108,10 @@ Future<MemoryPendingSessionStore> _evening(FakeServer server) async {
   return store;
 }
 
+final _playlists = FakePlaylists()
+  ..add('r1', 'a')
+  ..play('r1', 'z', resume: 6);
+
 Future<void> _open(
   WidgetTester tester,
   FakeServer server, {
@@ -129,7 +134,13 @@ Future<void> _open(
     invitationsRepositoryProvider.overrideWithValue(server),
     joinRequestsRepositoryProvider.overrideWithValue(server),
     roomTitlesAvailableProvider.overrideWithValue(false),
-    if (pending != null) pendingSessionStoreProvider.overrideWithValue(pending),
+    if (pending != null) ...[
+      pendingSessionStoreProvider.overrideWithValue(pending),
+      // The page of the room has its card.
+      playlistRepositoryProvider.overrideWithValue(_playlists),
+      workRepositoryProvider.overrideWithValue(_playlists),
+      playlistShownProvider.overrideWithValue(true),
+    ],
     if (sessions != null)
       sessionsRepositoryProvider.overrideWithValue(sessions),
   ],
