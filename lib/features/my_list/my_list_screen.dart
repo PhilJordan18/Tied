@@ -18,7 +18,9 @@ import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 import '../rooms/confirm_sheet.dart' show showTiedSheet;
+import '../rooms/room_link.dart' show onTop;
 import '../rooms/room_playlist.dart' show NoteBox;
+import 'arrow_group.dart';
 import 'my_list_provider.dart';
 import 'my_list_words.dart';
 import 'status_sheet.dart';
@@ -60,8 +62,12 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
   /// Chosen when the first titles arrive, then by the person only.
   ListStatus? _shown;
   _Message? _message;
-  bool _undoing = false;
-  bool _sheet = false;
+
+  /// The button of [_message] is at work.
+  bool _working = false;
+
+  /// The sheet that is open: it says itself what went wrong.
+  Object? _sheet;
   bool? _visible;
 
   late final _loop = AnimationController(
@@ -90,9 +96,13 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
       WidgetsBinding.instance.addPostFrameCallback((_) => _readAgain());
     }
     // The way to undo goes with the page.
-    if (!visible && !_undoing) _message = null;
+    if (!visible && !_working) _message = null;
     _visible = visible;
     if (_loop.isDismissed) _run(_loop);
+    // Already read by another page: no first answer will come.
+    if (_unroll.isDismissed && ref.read(myListProvider).hasValue) {
+      _run(_unroll);
+    }
   }
 
   @override
@@ -211,11 +221,13 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
     });
   }
 
-  /// The focus on the title [workId], or on what the page says without it.
+  /// The focus on the title [workId], else on the first one, else on what the
+  /// page says without any.
   void _aimAt(String? workId) {
-    setState(() => _aimed = workId);
     final rows = _of(_shown ?? ListStatus.watching);
-    final at = rows.indexWhere((title) => title.entry.workId == workId);
+    var at = rows.indexWhere((title) => title.entry.workId == workId);
+    if (at < 0 && rows.isNotEmpty) at = 0;
+    setState(() => _aimed = at < 0 ? null : rows[at].entry.workId);
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => at < 0 ? _land() : _reach(at, rows.length, 0),
     );
@@ -225,7 +237,7 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
   /// should be, then by what the list has measured, for a large text.
   void _reach(int at, int count, int tries) {
     if (!mounted) return;
-    if ((_row.context?.mounted ?? false) || !_scroll.hasClients || tries == 3) {
+    if (_row.parent != null || !_scroll.hasClients || tries == 3) {
       return _land();
     }
     final end = _scroll.position.maxScrollExtent;
@@ -240,12 +252,12 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
   }
 
   void _land() {
-    if (!mounted) return;
+    // Never behind a sheet that was opened meanwhile, nor on another tab.
+    if (!mounted || !onTop(context) || _visible == false) return;
     for (final node in [_row, _main, _head]) {
-      final place = node.context;
-      if (place == null || !place.mounted) continue;
+      if (node.parent == null) continue;
       node.requestFocus();
-      Scrollable.ensureVisible(place, alignment: 0.5).ignore();
+      Scrollable.ensureVisible(node.context!, alignment: 0.5).ignore();
       return;
     }
   }
@@ -253,25 +265,26 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
   // Changing it ---------------------------------------------------------------
 
   Future<void> _edit(ListedTitle title) async {
-    setState(() {
-      _message = null;
-      _aimed = title.entry.workId;
-    });
-    _sheet = true;
+    setState(() => _message = null);
+    final sheet = _sheet = Object();
     await showTiedSheet<void>(
       context,
       StatusSheet(
         title: title,
-        onChange: (status) => _change(title, status),
-        onRemove: () => _remove(title),
+        onChange: (status) => _change(title, status, from: sheet),
+        onRemove: () => _remove(title, from: sheet),
         onSignIn: widget.onSignIn,
       ),
     );
-    _sheet = false;
+    if (identical(_sheet, sheet)) _sheet = null;
   }
 
   /// Null once it is done; the sheet says what went wrong.
-  Future<DataFailure?> _change(ListedTitle title, ListStatus status) async {
+  Future<DataFailure?> _change(
+    ListedTitle title,
+    ListStatus status, {
+    Object? from,
+  }) async {
     try {
       await ref.read(myListProvider.notifier).change(title, status);
     } on DataFailure catch (failure) {
@@ -279,30 +292,38 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
         _labelsOrNull?.listNotChanged,
         failure,
         () => _change(title, status),
+        from: from,
       );
       return failure;
     }
     if (!mounted) return null;
     // The page follows the title.
     _show(status);
-    _say(
-      [
-        listedName(title, Localizations.localeOf(context).languageCode) ??
-            _labels.listGone,
-        statusWord(_labels, status),
-      ].join(_labels.listSeparator),
-    );
+    _sayStatus(title, status);
     _aimAt(title.entry.workId);
     return null;
   }
 
-  Future<DataFailure?> _remove(ListedTitle title) async {
+  void _sayStatus(ListedTitle title, ListStatus status) => _say(
+    [
+      listedName(title, Localizations.localeOf(context).languageCode) ??
+          _labels.listGone,
+      statusWord(_labels, status),
+    ].join(_labels.listSeparator),
+  );
+
+  Future<DataFailure?> _remove(ListedTitle title, {Object? from}) async {
     final before = _of(title.entry.status);
     final at = before.indexWhere((t) => t.entry.workId == title.entry.workId);
     try {
       await ref.read(myListProvider.notifier).remove(title);
     } on DataFailure catch (failure) {
-      _failed(_labelsOrNull?.listNotRemoved, failure, () => _remove(title));
+      _failed(
+        _labelsOrNull?.listNotRemoved,
+        failure,
+        () => _remove(title),
+        from: from,
+      );
       return failure;
     }
     if (!mounted) return null;
@@ -318,52 +339,82 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
   AppLocalizations? get _labelsOrNull => mounted ? _labels : null;
 
   /// On the page only when the sheet, which says it too, was closed.
-  void _failed(String? text, DataFailure failure, VoidCallback again) {
-    if (!mounted || text == null || _sheet) return;
+  void _failed(
+    String? text,
+    DataFailure failure,
+    Future<void> Function() again, {
+    required Object? from,
+  }) {
+    if (!mounted || text == null) return;
+    if (from != null && identical(from, _sheet)) return;
     setState(() => _message = _problem(text, failure, again));
   }
 
   _Message _removed(ListedTitle title) => (
-    text: _labels.listRemoved(
-      listedName(title, Localizations.localeOf(context).languageCode) ??
-          _labels.listGone,
-    ),
+    text: switch (listedName(
+      title,
+      Localizations.localeOf(context).languageCode,
+    )) {
+      final name? => _labels.listRemoved(name),
+      null => _labels.listGoneRemoved,
+    },
     action: _labels.listUndo,
-    onAction: () => _putBack(title),
+    onAction: () => _work(() => _putBack(title)),
   );
 
-  _Message _problem(String text, DataFailure failure, VoidCallback again) =>
-      switch (failureAction(failure)) {
-        FailureAction.signIn => (
-          text: text,
-          action: _labels.errorSignInAgain,
-          onAction: widget.onSignIn,
-        ),
-        FailureAction.leave => (text: text, action: null, onAction: null),
-        FailureAction.retry => (
-          text: text,
-          action: _labels.loadErrorRetry,
-          onAction: again,
-        ),
-      };
+  _Message _problem(
+    String text,
+    DataFailure failure,
+    Future<void> Function() again,
+  ) => switch (failureAction(failure)) {
+    FailureAction.signIn => (
+      text: text,
+      action: _labels.errorSignInAgain,
+      onAction: widget.onSignIn,
+    ),
+    FailureAction.leave => (text: text, action: null, onAction: null),
+    FailureAction.retry => (
+      text: text,
+      action: _labels.loadErrorRetry,
+      onAction: () => _work(again),
+    ),
+  };
+
+  /// What the button of the message does, once at a time.
+  Future<void> _work(Future<void> Function() what) async {
+    if (_working) return;
+    setState(() => _working = true);
+    await what();
+    if (mounted) setState(() => _working = false);
+  }
 
   Future<void> _putBack(ListedTitle title) async {
-    if (_undoing) return;
-    setState(() => _undoing = true);
-    DataFailure? failure;
     try {
       await ref.read(myListProvider.notifier).putBack(title);
-    } on DataFailure catch (error) {
-      failure = error;
+    } on DataFailure catch (failure) {
+      if (!mounted) return;
+      return setState(
+        () => _message = _problem(
+          _labels.listNotPutBack,
+          failure,
+          () => _putBack(title),
+        ),
+      );
     }
     if (!mounted) return;
-    setState(() {
-      _undoing = false;
-      _message = failure == null
-          ? null
-          : _problem(_labels.listNotPutBack, failure, () => _putBack(title));
-    });
-    if (failure == null) _aimAt(title.entry.workId);
+    // It may have come back elsewhere, with another status: that one counts.
+    try {
+      await ref.read(myListProvider.future);
+    } on Object {
+      // The page says it.
+    }
+    if (!mounted) return;
+    setState(() => _message = null);
+    final id = title.entry.workId;
+    for (final now in ref.read(myListProvider).value ?? const []) {
+      if (now.entry.workId == id) _sayStatus(now, now.entry.status);
+    }
+    _aimAt(id);
   }
 
   // Building ------------------------------------------------------------------
@@ -445,7 +496,15 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
                   heightFactor: 1,
-                  child: _MessageBar(message: message, working: _undoing),
+                  child: ConstrainedBox(
+                    // A long name in a large text scrolls, with its button.
+                    constraints: BoxConstraints(
+                      maxHeight: constraints.maxHeight / 2,
+                    ),
+                    child: SingleChildScrollView(
+                      child: _MessageBar(message: message, working: _working),
+                    ),
+                  ),
                 ),
               ),
           ],
@@ -525,7 +584,8 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
               ),
             ];
     }
-    final stale = state.hasError && !state.isLoading
+    // Also while it reads again: its button keeps the focus.
+    final stale = state.hasError
         ? one(
             _StaleLine(
               action: signIn
@@ -548,11 +608,11 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
       ?stale,
       one(
         top: stale == null ? 0 : 18,
-        Semantics(
-          container: true,
-          explicitChildNodes: true,
+        ArrowGroup(
           label: _labels.listStatus,
-          child: Wrap(
+          count: ListStatus.values.length,
+          chosen: shown.index,
+          builder: (context, nodes) => Wrap(
             spacing: TiedSpacing.sm,
             runSpacing: TiedSpacing.sm,
             children: [
@@ -561,8 +621,8 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
                   key: ValueKey('list-${status.name}'),
                   word: statusWord(_labels, status),
                   count: titles.where((t) => t.entry.status == status).length,
-                  large: layout.large,
                   chosen: status == shown,
+                  focusNode: nodes[status.index],
                   onPressed: () => _show(status),
                 ),
             ],
@@ -764,17 +824,15 @@ class _StatusButton extends StatelessWidget {
     super.key,
     required this.word,
     required this.count,
-    required this.large,
     required this.chosen,
+    required this.focusNode,
     required this.onPressed,
   });
 
   final String word;
   final int count;
-
-  /// The number is then left to the screen reader.
-  final bool large;
   final bool chosen;
+  final FocusNode focusNode;
   final VoidCallback onPressed;
 
   @override
@@ -789,6 +847,7 @@ class _StatusButton extends StatelessWidget {
         child: TiedFocusRing(
           radius: TiedSizes.button / 2,
           child: OutlinedButton(
+            focusNode: focusNode,
             style: OutlinedButton.styleFrom(
               foregroundColor: ink,
               backgroundColor: chosen ? palette.accent : null,
@@ -803,15 +862,14 @@ class _StatusButton extends StatelessWidget {
               TextSpan(
                 text: word,
                 children: [
-                  if (!large)
-                    TextSpan(
-                      text: ' $count',
-                      style: style.copyWith(
-                        color: ink,
-                        fontWeight: FontWeight.w500,
-                        fontVariations: const [FontVariation.weight(500)],
-                      ),
+                  TextSpan(
+                    text: ' $count',
+                    style: style.copyWith(
+                      color: ink,
+                      fontWeight: FontWeight.w500,
+                      fontVariations: const [FontVariation.weight(500)],
                     ),
+                  ),
                 ],
               ),
               semanticsLabel: [
@@ -911,7 +969,8 @@ class _Row extends StatelessWidget {
                                     painter: _RopePainter(
                                       motion: motion,
                                       share: share,
-                                      behind: left + _poster,
+                                      behind:
+                                          left + (layout.large ? 0 : _poster),
                                       track: palette.onSurfaceMuted.withValues(
                                         alpha: 0.22,
                                       ),
@@ -929,12 +988,15 @@ class _Row extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 SizedBox(width: left),
-                                _Tile(
-                                  name: name,
-                                  poster: title.work?.titles.posterPath,
-                                  gone: found == null,
-                                ),
-                                const SizedBox(width: 14),
+                                // Large text needs the width more (#204).
+                                if (!layout.large) ...[
+                                  _Tile(
+                                    name: name,
+                                    poster: title.work?.titles.posterPath,
+                                    gone: found == null,
+                                  ),
+                                  const SizedBox(width: 14),
+                                ],
                                 Expanded(
                                   child: Padding(
                                     padding: EdgeInsets.only(bottom: rope + 12),
@@ -986,7 +1048,11 @@ class _Row extends StatelessWidget {
                 Icons.more_horiz,
                 // Out of the catalog, it can only be taken out.
                 semanticLabel: found == null
-                    ? [labels.listRemove, name].join(labels.listSeparator)
+                    ? [
+                        labels.listRemove,
+                        name,
+                        progress,
+                      ].join(labels.listSeparator)
                     : labels.listChange(name),
               ),
             ),
@@ -1157,7 +1223,16 @@ class _MessageBar extends StatelessWidget {
                 Semantics(
                   container: true,
                   liveRegion: true,
-                  child: Text(message.text, style: style),
+                  // Changes while it works, so that a second failure is
+                  // read out too.
+                  child: DefaultTextStyle.merge(
+                    style: style,
+                    child: working
+                        ? ButtonStatus(
+                            AppLocalizations.of(context).sessionSaving,
+                          )
+                        : Text(message.text),
+                  ),
                 ),
                 if (message.action case final action?)
                   TiedFocusRing(
@@ -1171,17 +1246,13 @@ class _MessageBar extends StatelessWidget {
                       ),
                       // Still pressable while it works: it keeps the focus.
                       onPressed: message.onAction,
-                      child: working
-                          ? ButtonStatus(
-                              AppLocalizations.of(context).sessionSaving,
-                            )
-                          : Text(
-                              action,
-                              style: style.copyWith(
-                                decoration: TextDecoration.underline,
-                                decorationColor: palette.background,
-                              ),
-                            ),
+                      child: Text(
+                        action,
+                        style: style.copyWith(
+                          decoration: TextDecoration.underline,
+                          decorationColor: palette.background,
+                        ),
+                      ),
                     ),
                   ),
               ],

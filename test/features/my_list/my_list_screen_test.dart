@@ -362,13 +362,13 @@ void main() {
     ) async {
       await open(tester);
       expect(
-        find.bySemanticsLabel('Retirer de ma liste, Titre indisponible'),
+        find.bySemanticsLabel('Retirer de ma liste, Titre indisponible, 4 vus'),
         findsOneWidget,
       );
       await edit(tester, 'gone');
       expect(_key('status-planned'), findsNothing);
       await tap(tester, _key('status-remove'));
-      expect(find.text('Titre indisponible retiré'), findsOneWidget);
+      expect(find.text('Titre retiré'), findsOneWidget);
     });
 
     testWidgets('failed: it stays, and is never called removed', (
@@ -458,21 +458,169 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
-  testWidgets('with the keyboard: a status, then a title', (tester) async {
-    await open(tester);
-    for (var i = 0; i < 2; i++) {
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+  group('with the keyboard', () {
+    Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
     }
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(rows(tester), ['film']);
-    for (var i = 0; i < 4; i++) {
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    }
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(opened, ['film']);
+
+    testWidgets('the statuses are one stop, the arrows choose nothing', (
+      tester,
+    ) async {
+      await open(tester);
+      await press(tester, LogicalKeyboardKey.tab);
+      expect(focused(), 'choice-0');
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focused(), 'choice-1');
+      expect(rows(tester), hasLength(4));
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(rows(tester), ['film']);
+      await press(tester, LogicalKeyboardKey.tab);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(opened, ['film']);
+    });
+
+    testWidgets('the sheet takes the focus, then gives it back', (
+      tester,
+    ) async {
+      await open(tester);
+      for (var i = 0; i < 3; i++) {
+        await press(tester, LogicalKeyboardKey.tab);
+      }
+      final dots = FocusManager.instance.primaryFocus!;
+      bool within(String key) {
+        var found = false;
+        FocusManager.instance.primaryFocus!.context!.visitAncestorElements((e) {
+          found = e.widget.key == ValueKey(key);
+          return !found;
+        });
+        return found;
+      }
+
+      expect(within('list-edit-elite'), isTrue);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(_key('status-remove'), findsOneWidget);
+      expect(within('list-row-elite'), isFalse, reason: 'not behind the sheet');
+      await press(tester, LogicalKeyboardKey.tab);
+      expect(focused(), 'choice-0');
+      await press(tester, LogicalKeyboardKey.escape);
+      expect(_key('status-remove'), findsNothing);
+      expect(FocusManager.instance.primaryFocus, dots);
+      expect(opened, isEmpty);
+    });
+
+    testWidgets('a retry that works leaves the focus on the first title', (
+      tester,
+    ) async {
+      await open(tester);
+      server.failures['entries'] = _offline;
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.tab);
+      server.failures.clear();
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(find.text('Non actualisé'), findsNothing);
+      expect(focused(), 'list-row');
+    });
   });
+
+  group('an answer that comes late', () {
+    Future<Completer<void>> closeEarly(WidgetTester tester) async {
+      final hold = server.holds['change'] = Completer();
+      await edit(tester, 'haikyu');
+      await tester.tap(_key('status-dropped'));
+      await tester.pump();
+      Navigator.of(tester.element(_key('status-dropped'))).pop();
+      await tester.pump(const Duration(milliseconds: 20));
+      return hold;
+    }
+
+    testWidgets('while the sheet closes: the page stays', (tester) async {
+      await open(tester);
+      final hold = await closeEarly(tester);
+      expect(_key('status-dropped'), findsOneWidget, reason: 'still closing');
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(MyListScreen), findsOneWidget);
+      expect(rows(tester), ['haikyu']);
+    });
+
+    testWidgets('with the sheet of another title open: said on the page', (
+      tester,
+    ) async {
+      await open(tester);
+      server.failures['change'] = _offline;
+      final hold = await closeEarly(tester);
+      await tester.pumpAndSettle();
+      await edit(tester, 'elite');
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Pas encore changé'), findsOneWidget);
+      await tap(tester, find.text('Fermer'));
+      expect(find.text('Pas encore changé'), findsOneWidget);
+    });
+
+    testWidgets('with another sheet open: the focus stays in it', (
+      tester,
+    ) async {
+      await open(tester);
+      final hold = await closeEarly(tester);
+      await tester.pumpAndSettle();
+      await edit(tester, 'elite');
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(_key('status-remove'), findsOneWidget);
+      expect(focused(), isNot('list-row'));
+    });
+  });
+
+  testWidgets('tried again from the page: work is shown, a second tap sends '
+      'nothing, a second failure is a new text', (tester) async {
+    await open(tester);
+    await edit(tester, 'haikyu');
+    await tap(tester, _key('status-remove'));
+    server.failures['add'] = _offline;
+    await tap(tester, _key('list-message-action'));
+    final hold = server.holds['add'] = Completer();
+    await tester.tap(_key('list-message-action'));
+    await tester.pump();
+    await tester.tap(_key('list-message-action'));
+    await tester.pump();
+    expect(find.text('Enregistrement…'), findsOneWidget);
+    expect(find.text('Pas encore remis'), findsNothing);
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(server.count('add'), 2);
+    expect(find.text('Pas encore remis'), findsOneWidget);
+    server.failures.clear();
+    tester.takeAnnouncements();
+    await tap(tester, _key('list-message-action'));
+    expect(
+      tester.takeAnnouncements().map((a) => a.message),
+      contains('Haikyu!!, En cours'),
+    );
+  });
+
+  for (final size in const [Size(320, 640), Size(667, 320)]) {
+    testWidgets('$size, large text, a very long name: the undo is reached', (
+      tester,
+    ) async {
+      server.put(
+        'a',
+        'A very long name that goes on and on, as some titles of light '
+            'novels do, until nothing else fits',
+        ListStatus.watching,
+      );
+      await open(tester, size: size, textScale: 2);
+      await edit(tester, 'a');
+      await tap(tester, _key('status-remove'));
+      expect(tester.takeException(), isNull);
+      await tap(tester, _key('list-message-action'));
+      expect(server.rows, contains('a'));
+    });
+  }
 
   for (final language in ['fr', 'en']) {
     for (final (width, height, scale) in [

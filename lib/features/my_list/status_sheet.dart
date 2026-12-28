@@ -10,6 +10,7 @@ import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 import '../rooms/confirm_sheet.dart' show ChoiceSheet;
 import '../rooms/room_playlist.dart' show NoteBox;
+import 'arrow_group.dart';
 import 'my_list_provider.dart';
 import 'my_list_words.dart';
 
@@ -59,13 +60,18 @@ class _StatusSheetState extends State<StatusSheet> {
     setState(() {
       _wanted = wanted;
       _sending = true;
-      // The button to try again keeps its place, and the focus.
     });
     final failure = await (wanted == null
         ? widget.onRemove()
         : widget.onChange(wanted));
     if (!mounted) return;
-    if (failure == null) return Navigator.of(context).pop();
+    if (failure == null) {
+      // Not the page below, when the person closed the sheet meanwhile.
+      if (ModalRoute.of(context)?.isCurrent ?? false) {
+        Navigator.of(context).pop();
+      }
+      return;
+    }
     setState(() {
       _sending = false;
       _failure = failure;
@@ -98,11 +104,11 @@ class _StatusSheetState extends State<StatusSheet> {
         ),
         // Out of the catalog, it can only be taken out.
         if (found != null)
-          Semantics(
-            container: true,
-            explicitChildNodes: true,
+          ArrowGroup(
             label: labels.listStatus,
-            child: Column(
+            count: ListStatus.values.length,
+            chosen: widget.title.entry.status.index,
+            builder: (context, nodes) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: TiedSpacing.xs,
               children: [
@@ -115,6 +121,7 @@ class _StatusSheetState extends State<StatusSheet> {
                         (_wanted != null && (_sending || failure != null)
                             ? _wanted
                             : widget.title.entry.status),
+                    focusNode: nodes[status.index],
                     sending: _sending && status == _wanted,
                     onPressed: () => _send(status),
                   ),
@@ -125,9 +132,17 @@ class _StatusSheetState extends State<StatusSheet> {
           NoteBox(
             child: Semantics(
               liveRegion: true,
-              child: Text(
-                _wanted == null ? labels.listNotRemoved : labels.listNotChanged,
+              child: DefaultTextStyle.merge(
                 style: theme.textTheme.titleMedium,
+                // Changes while it sends, so that a second failure is read
+                // out too, and the button below keeps the focus.
+                child: _sending
+                    ? ButtonStatus(labels.sessionSaving)
+                    : Text(
+                        _wanted == null
+                            ? labels.listNotRemoved
+                            : labels.listNotChanged,
+                      ),
               ),
             ),
           ),
@@ -180,12 +195,14 @@ class _Choice extends StatelessWidget {
     super.key,
     required this.word,
     required this.chosen,
+    required this.focusNode,
     required this.sending,
     required this.onPressed,
   });
 
   final String word;
   final bool chosen;
+  final FocusNode focusNode;
   final bool sending;
   final VoidCallback onPressed;
 
@@ -199,6 +216,7 @@ class _Choice extends StatelessWidget {
         checked: chosen,
         child: TiedFocusRing(
           child: TextButton(
+            focusNode: focusNode,
             style: TextButton.styleFrom(
               alignment: AlignmentDirectional.centerStart,
               minimumSize: const Size.fromHeight(50),
@@ -222,7 +240,16 @@ class _Choice extends StatelessWidget {
                     ),
                   ),
                 ),
-                Flexible(child: sending ? ButtonStatus(word) : Text(word)),
+                Flexible(
+                  child: sending
+                      ? ButtonStatus(
+                          [
+                            word,
+                            AppLocalizations.of(context).sessionSaving,
+                          ].join(AppLocalizations.of(context).listSeparator),
+                        )
+                      : Text(word),
+                ),
               ],
             ),
           ),

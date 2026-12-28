@@ -2627,6 +2627,10 @@
       }
     }
   },
+  "listGoneRemoved": "Title removed",
+  "@listGoneRemoved": {
+    "description": "A title that Tied had to erase was taken out of My list."
+  },
   "listNotRemoved": "Not removed yet",
   "@listNotRemoved": {
     "description": "A title that could not be taken out of My list."
