@@ -724,10 +724,7 @@ void main() {
       await _open(tester, server);
       if (held == 'leave') {
         await _press(tester, _leave);
-        // The answer is lost, then the page looks whether they are still there.
-        server
-          ..failures['leave'] = _offline
-          ..holds['members'] = Completer();
+        server.holds['leave'] = Completer();
         await _pressAndHold(tester, _other);
         expect(find.text(fr.leaving), findsOneWidget);
       } else {
@@ -737,7 +734,14 @@ void main() {
       await tester.tap(find.text(fr.shellDiscover.toUpperCase()).last);
       await tester.pump(const Duration(seconds: 1));
       final focus = FocusManager.instance.primaryFocus;
-      server.holds['members']!.complete();
+      if (held == 'leave') {
+        // A refusal shows its card at once: the room is not read again.
+        server.holds[held]!.completeError(
+          const DataFailure(FailureKind.tooManyRequests),
+        );
+      } else {
+        server.holds[held]!.complete();
+      }
       await tester.pumpAndSettle();
       expect(FocusManager.instance.primaryFocus, focus, reason: held);
       expect(find.byType(BottomSheet), findsNothing, reason: held);
