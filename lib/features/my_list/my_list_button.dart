@@ -260,7 +260,7 @@ class _MyListButtonState extends ConsumerState<MyListButton> {
         key: const ValueKey('my-list-button'),
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(
-            horizontal: TiedSpacing.sm,
+            horizontal: 12,
             vertical: TiedSpacing.md,
           ),
         ),

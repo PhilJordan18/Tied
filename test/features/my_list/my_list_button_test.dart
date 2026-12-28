@@ -317,6 +317,9 @@ void main() {
         await _press(tester, _button);
         expect(find.text(l10n.listNotAdded).hitTestable(), findsOneWidget);
         expect(touchProblems(tester), isEmpty);
+        // Tall: a season cut by the edge of the list cannot be measured.
+        tester.view.physicalSize = Size(width, 3000);
+        await tester.pumpAndSettle();
         expect(await readingProblems(tester), isEmpty);
         server.failures.clear();
         server.holds['add'] = Completer();

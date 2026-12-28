@@ -166,7 +166,7 @@ void main() {
       await _pumpAll(
         tester,
         language: AppLanguage.fr,
-        location: '/me/language',
+        location: '/me/privacy',
         size: const Size(720, 800),
       );
       final title = tester.getRect(find.byType(PageHeading));

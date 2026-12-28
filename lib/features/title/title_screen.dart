@@ -1255,7 +1255,7 @@ class _ActionsState extends ConsumerState<_Actions> {
 
   /// Least width of half a row, at the usual text size: its longest word is
   /// "Enregistrement…".
-  static const double _half = 136;
+  static const double _half = 144;
 }
 
 /// A verified relation: the type over the other work's name, opening it.
