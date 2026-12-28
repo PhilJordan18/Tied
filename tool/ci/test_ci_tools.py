@@ -515,7 +515,8 @@ class AndroidPublication(unittest.TestCase):
         self.assertEqual(self.run_command(good, late_failure=True), ('raised', True, False), 'nothing unchecked is left')
 
     def test_the_session_stays_out_of_phone_backups(self):
-        # The sign-in session is in the default preferences until #128.
+        # The session is encrypted (#128), with a key that stays in the phone:
+        # put back elsewhere, the files are of no use.
         main = web_publication.ROOT / 'android' / 'app' / 'src' / 'main'
         manifest = (main / 'AndroidManifest.xml').read_text(encoding='utf-8')
         self.assertIn('android:allowBackup="false"', manifest)

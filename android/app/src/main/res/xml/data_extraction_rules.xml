@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nothing leaves the phone: the sign-in session is in the preferences until #128.
+<!-- Nothing leaves the phone: the key of the sign-in session (#128) stays in it anyway.
      Needed besides allowBackup, which some phones ignore for a transfer to another phone. -->
 <data-extraction-rules>
     <cloud-backup>
