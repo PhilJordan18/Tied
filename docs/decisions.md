@@ -17,6 +17,9 @@ Recorded decisions are in [decisions/](decisions/README.md), one record each. Th
 | Flutter Web hosting | Railway, static website, for a trial with friends on `tied-dev`; only a build accepted by `tool/ci/web_publication.py` is published | [web-hosting.md](web-hosting.md), [#77](https://github.com/PhilJordan18/Tied/issues/77) |
 | Creator succession | A creator who leaves chooses a member; otherwise the member who has been there longest takes over. An inactive creator is not covered by this decision | [#63](https://github.com/PhilJordan18/Tied/issues/63#issuecomment-8045812844) |
 | Closing a room | Someone alone in their room who leaves closes it. They keep what they watched; the room is not erased, and nobody can open it any more | [#64](https://github.com/PhilJordan18/Tied/issues/64#issuecomment-8161878435) |
+| Frozen sequence | Any member unfreezes it, and the others see who did. While it is frozen, only the person who proposed a title and the person who runs the room today can remove it. The title in progress cannot be removed | [#65](https://github.com/PhilJordan18/Tied/issues/65#issuecomment-8162738976) |
+| Reading an archived room | Only the people who were members when it was archived. Those who had left before keep their own history. A room closed by the last person in it (#64) stays shut for everybody, that person included | [#66](https://github.com/PhilJordan18/Tied/issues/66#issuecomment-8162739491) |
+| Notifications | Kept 90 days, read or not. This decides nothing else of #67 | [#62](https://github.com/PhilJordan18/Tied/issues/62#issuecomment-8162676421) |
 
 Source layout and ownership of shared files: [decisions/README.md](decisions/README.md#shared-conventions).
 
@@ -36,8 +39,6 @@ Nothing below is decided.
 | Question | Blocks only | Issue |
 |---|---|---|
 | Last member archiving **without leaving** | Archive request flow | [#60](https://github.com/PhilJordan18/Tied/issues/60) |
-| Unfreeze and removal rights in a frozen sequence | Unfreeze / removal parts of the freeze feature | [#65](https://github.com/PhilJordan18/Tied/issues/65) |
-| Archive access for former members | Read-only archive | [#66](https://github.com/PhilJordan18/Tied/issues/66) |
 | Retention and anonymisation beyond existing guarantees | Departed members in averages and history; account deletion | [#67](https://github.com/PhilJordan18/Tied/issues/67) |
 
 The rest of the backlog can move forward while these are open.
