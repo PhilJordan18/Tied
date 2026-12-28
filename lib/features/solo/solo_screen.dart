@@ -597,6 +597,7 @@ class SoloFrame extends StatelessWidget {
   const SoloFrame({
     super.key,
     required this.back,
+    this.backSpoken,
     required this.onBack,
     required this.size,
     required this.pose,
@@ -606,6 +607,9 @@ class SoloFrame extends StatelessWidget {
   });
 
   final String back;
+
+  /// What a screen reader says of the way back, when not "Retour à [back]".
+  final String? backSpoken;
   final VoidCallback onBack;
   final SoloPanel size;
 
@@ -678,7 +682,7 @@ class SoloFrame extends StatelessWidget {
                 alignment: Alignment.topLeft,
                 child: BackLink(
                   label: labels.shellBackLink(back),
-                  semanticsLabel: labels.soloBack(back),
+                  semanticsLabel: backSpoken ?? labels.soloBack(back),
                   color: TiedTheme.of(context).palette.onAccent,
                   onTap: onBack,
                 ),

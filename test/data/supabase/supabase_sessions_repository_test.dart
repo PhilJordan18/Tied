@@ -404,10 +404,16 @@ void main() {
     test('a row not as agreed, or a list that may be cut, fails', () async {
       for (final rows in [
         [
-          {...gap(_room, _cycle, [8, 9]), 'episode_ordinals': [8]},
+          {
+            ...gap(_room, _cycle, [8, 9]),
+            'episode_ordinals': [8],
+          },
         ],
         [
-          {...gap(_room, _cycle, [8]), 'cycle_id': null},
+          {
+            ...gap(_room, _cycle, [8]),
+            'cycle_id': null,
+          },
         ],
         [gap(_room, _cycle, [])],
         List.filled(1000, gap(_room, _cycle, [1])),

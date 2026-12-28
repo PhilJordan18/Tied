@@ -35,6 +35,10 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
             switch (parseAppLink(_current)?.kind) {
               AppLinkKind.title => _titleFrom.path,
               AppLinkKind.invitation || null => AppPaths.home,
+              // Opened from Home, as its link says (#24); else the room.
+              AppLinkKind.catchUp
+                  when _current.queryParameters['from'] == AppPaths.home =>
+                AppPaths.home,
               AppLinkKind.privacy => privacyWayOut(
                 _current,
                 signedIn: _session.currentMemberId != null,
@@ -153,7 +157,12 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
     return next == null ? link : _landing(Uri.parse(next));
   }
 
-  static Object _page(Uri uri) => parseAppLink(uri) ?? uri.path;
+  static Object _page(Uri uri) => switch (parseAppLink(uri)) {
+    // Two viewings of one room are two pages (#24).
+    (kind: AppLinkKind.catchUp, id: _) => uri.path,
+    final link? => link,
+    null => uri.path,
+  };
 }
 
 /// Wraps a page so that Android's back button follows [back] first.

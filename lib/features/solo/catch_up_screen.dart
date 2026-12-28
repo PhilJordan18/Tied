@@ -35,6 +35,7 @@ class CatchUpScreen extends ConsumerStatefulWidget {
     required this.roomId,
     required this.cycleId,
     required this.backLabel,
+    this.backSpoken,
     required this.onBack,
     required this.onSignIn,
   });
@@ -44,6 +45,9 @@ class CatchUpScreen extends ConsumerStatefulWidget {
 
   /// Where the way back leads: Home, or null for the room, named.
   final String? backLabel;
+
+  /// What a screen reader says of it, from Home.
+  final String? backSpoken;
   final VoidCallback onBack;
   final VoidCallback onSignIn;
 
@@ -97,6 +101,7 @@ class _CatchUpScreenState extends ConsumerState<CatchUpScreen> {
       return _Choosing(
         shown: shown,
         backLabel: back,
+        backSpoken: widget.backSpoken,
         onBack: widget.onBack,
         onSignIn: widget.onSignIn,
       );
@@ -110,6 +115,7 @@ class _CatchUpScreenState extends ConsumerState<CatchUpScreen> {
     final read = !all.isLoading && all.hasValue;
     return SoloFrame(
       back: back,
+      backSpoken: widget.backSpoken,
       onBack: widget.onBack,
       size: SoloPanel.asking,
       pose: ({required bool words}) => const KnotPose(vertical: 0),
@@ -150,12 +156,14 @@ class _Choosing extends ConsumerStatefulWidget {
   const _Choosing({
     required this.shown,
     required this.backLabel,
+    required this.backSpoken,
     required this.onBack,
     required this.onSignIn,
   });
 
   final _Gap shown;
   final String backLabel;
+  final String? backSpoken;
   final VoidCallback onBack;
   final VoidCallback onSignIn;
 
@@ -306,6 +314,7 @@ class _ChoosingState extends ConsumerState<_Choosing> {
     final word = picked.isEmpty ? null : _words(picked).toUpperCase();
     return SoloFrame(
       back: widget.backLabel,
+      backSpoken: widget.backSpoken,
       onBack: widget.onBack,
       size: switch (_phase) {
         _Phase.saved => SoloPanel.saved,

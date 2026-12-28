@@ -213,6 +213,17 @@ void main() {
     expect(_left, isFalse);
   }, variant: _android);
 
+  for (final (from, back) in [('?from=/', '/'), ('', _room)]) {
+    testWidgets('catching up, opened from $back: back returns there (#24)', (
+      tester,
+    ) async {
+      await _open(tester, location: '$_room/catch-up/c1$from');
+      await _back(tester);
+      expect(location(tester), back);
+      expect(_left, isFalse);
+    }, variant: _android);
+  }
+
   testWidgets('back closes the invitation link first, then leaves the room a '
       'link opened', (tester) async {
     await _open(tester, location: '/discover');

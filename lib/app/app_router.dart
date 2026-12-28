@@ -375,6 +375,9 @@ GoRouter createAppRouter({
                                                   destinations.first,
                                                 )
                                               : null,
+                                          backSpoken: home
+                                              ? labels.shellBackToHome
+                                              : null,
                                           onBack: () => context.go(
                                             home
                                                 ? AppPaths.home

@@ -50,7 +50,9 @@ void main() {
 
   setUp(() {
     solo = FakeSolo();
-    server = FakeGaps([gap(Fx.lesCorbeaux, [6, 7, 8, 9])]);
+    server = FakeGaps([
+      gap(Fx.lesCorbeaux, [6, 7, 8, 9]),
+    ]);
   });
 
   Future<void> open(
@@ -101,7 +103,9 @@ void main() {
     expect(says('Confirmer 6 à 7'), findsOneWidget);
 
     // The server keeps 8 and 9.
-    server.gaps = [gap(Fx.lesCorbeaux, [8, 9])];
+    server.gaps = [
+      gap(Fx.lesCorbeaux, [8, 9]),
+    ];
     await tap(tester, confirm);
     expect(solo.sent.single.episodes, {'6', '7'});
     expect(solo.cycles, ['cycle-${Fx.lesCorbeaux}']);
@@ -139,7 +143,9 @@ void main() {
     await tap(tester, confirm);
     expect(says('Réessayer'), findsOneWidget);
     solo.failure = null;
-    server.gaps = [gap(Fx.lesCorbeaux, [6, 7, 9])];
+    server.gaps = [
+      gap(Fx.lesCorbeaux, [6, 7, 9]),
+    ];
     await tap(tester, confirm);
     expect(solo.sent, hasLength(2));
     expect(solo.sent.last, solo.sent.first);
