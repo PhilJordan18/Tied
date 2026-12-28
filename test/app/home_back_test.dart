@@ -35,11 +35,15 @@ Future<void> _key(WidgetTester tester, LogicalKeyboardKey key) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _enter(WidgetTester tester, String label) async {
+Future<void> _tabTo(WidgetTester tester, String label) async {
   for (var i = 0; !(_focused(tester)?.startsWith(label) ?? false); i++) {
     expect(i, lessThan(40), reason: '$label is out of reach');
     await _key(tester, LogicalKeyboardKey.tab);
   }
+}
+
+Future<void> _enter(WidgetTester tester, String label) async {
+  await _tabTo(tester, label);
   await _key(tester, LogicalKeyboardKey.enter);
 }
 
@@ -120,6 +124,17 @@ void main() {
     await _press(tester, _fr.soloWatched);
     await _go(tester, _title);
     expect(find.text(_home), findsOneWidget);
+  });
+
+  testWidgets('still so after the page to type a name', (tester) async {
+    await _open(tester);
+    await _press(tester, 'Haikyu');
+    await _go(tester, AppPaths.nameFrom(_title));
+    expect(location(tester), AppPaths.nameFrom(_title));
+    await _go(tester, _title);
+    expect(find.text(_home), findsOneWidget);
+    await _press(tester, _fr.shellBackToHome);
+    expect(location(tester), AppPaths.home);
   });
 
   /// What the link shows, says, and where it leads.
@@ -235,6 +250,19 @@ void main() {
     await _go(tester, _title);
     await _go(tester, AppPaths.home);
     expect(_focused(tester), _fr.shellHome);
+  }, variant: _computer);
+
+  testWidgets('coming back forgets the pages left after it', (tester) async {
+    final room = AppPaths.room(Fx.lesCorbeaux);
+    await _open(tester);
+    await _tabTo(tester, 'Haikyu');
+    await _go(tester, room);
+    await _enter(tester, _fr.playlistPropose);
+    expect(location(tester), AppPaths.discover);
+    await _go(tester, AppPaths.home);
+    expect(_focused(tester), startsWith('Haikyu'));
+    await _go(tester, room);
+    expect(_focused(tester), isNull);
   }, variant: _computer);
 
   testWidgets('back from the browser while the focus is in the navigation', (
