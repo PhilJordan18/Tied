@@ -245,6 +245,18 @@ void main() {
     expect(find.text('Haikyu!!'), findsNothing);
   });
 
+  testWidgets('changed in the list while the page waits behind its tab: read '
+      'again on the way back', (tester) async {
+    final server = FakeList()..put(Fx.haikyu, 'Haikyu!!', ListStatus.planned);
+    await _open(tester, server);
+    expect(_says(_fr.listPlanned), findsOneWidget);
+    await _press(tester, nav('myList'));
+    server.put(Fx.haikyu, 'Haikyu!!', ListStatus.completed);
+    await _press(tester, nav('discover'));
+    expect(location(tester), _title);
+    expect(_says(_fr.listCompleted), findsOneWidget);
+  });
+
   testWidgets('back on Android goes to the list too', (tester) async {
     final server = FakeList()..put(Fx.haikyu, 'Haikyu!!', ListStatus.planned);
     await _open(tester, server, at: AppPaths.myList);
