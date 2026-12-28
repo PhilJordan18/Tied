@@ -24,7 +24,7 @@ String _id(int n) =>
     authOptions: const AuthClientOptions(autoRefreshToken: false),
     httpClient: MockClient((request) async {
       sent.add(request);
-      final body = answer(request);
+      final body = await answer(request);
       return body is http.Response
           ? http.Response(
               body.body,
@@ -136,6 +136,21 @@ void main() {
     await expectLater(
       list.add(_id(1), ListStatus.planned),
       throwsA(isA<DataFailure>()),
+    );
+    expect(_names(sent), ['list_library']);
+  });
+
+  test('adding: nothing is written for whoever signed in meanwhile', () async {
+    late final SupabaseClient client;
+    final List<http.Request> sent;
+    (client, sent) = _client((request) async {
+      await client.auth.setInitialSession(jsonEncode(sessionJson('b')));
+      return <Object>[];
+    });
+    await client.auth.setInitialSession(jsonEncode(sessionJson('a')));
+    await expectLater(
+      SupabaseMyListRepository(client).add(_id(1), ListStatus.planned),
+      _fails(FailureKind.authExpired),
     );
     expect(_names(sent), ['list_library']);
   });
