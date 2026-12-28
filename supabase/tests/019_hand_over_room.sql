@@ -141,6 +141,8 @@ FROM (VALUES
   ('a3', '3', 'member', 'Phil', '2026-01-03', NULL, NULL), ('a2', '2', 'member', 'Noah', '2026-01-04', NULL, NULL),
   ('b5', '5', 'creator', 'Omar', '2026-01-01', NULL, NULL), ('b7', '7', 'member', 'Bob', '2026-01-02', NULL, NULL),
   ('c5', '5', 'creator', 'Omar', '2026-01-01', NULL, NULL), ('c0', '4', 'member', 'Zoe', '2026-01-02', '2026-01-03', 'left'),
+  -- No operation makes this one: it must not pass for a handover either.
+  ('c9', '4', 'creator', 'Zoe', '2025-01-02', '2025-01-03', 'left'),
   ('c3', '3', 'member', 'Phil', '2026-01-04', NULL, NULL), ('c2', '2', 'member', 'Noah', '2026-01-04', NULL, NULL),
   ('c4', '4', 'member', 'Zoe', '2026-01-05', NULL, NULL)
 ) m(id, who, role, name, started, ended, reason);
@@ -176,8 +178,8 @@ SELECT is(
   'a member, someone outside, another creator, another room, an unknown one and none get one answer'
 );
 SELECT is(
-  pg_temp.hand('64', :'rc', '50000000-0000-4000-8000-0000000000c0', NULL),
-  pg_temp.err('42501', 'room_unavailable'),
+  ARRAY[pg_temp.hand('64', :'rc', '50000000-0000-4000-8000-0000000000c0', NULL), pg_temp.hand('64', :'rc', '50000000-0000-4000-8000-0000000000c9', NULL)],
+  array_fill(pg_temp.err('42501', 'room_unavailable'), ARRAY[2]),
   'an old membership ended by leaving does not look like a handover'
 );
 SELECT is(
