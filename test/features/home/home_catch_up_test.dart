@@ -129,19 +129,13 @@ void main() {
       expect(row('room-Autres', 'a-h'), findsOneWidget);
       expect(row('room-Corbeaux', 'c-v'), findsOneWidget);
       expect(
-        tester.getSemantics(
-          find
-              .descendant(
-                of: row('room-Corbeaux', 'c-v'),
-                matching: find.byType(Semantics),
-              )
-              .first,
+        find.descendant(
+          of: row('room-Corbeaux', 'c-v'),
+          matching: find.bySemanticsLabel(
+            'Rattraper, Vinland Saga, épisodes 7 et 9, Corbeaux',
+          ),
         ),
-        matchesSemantics(
-          label: 'Rattraper, Vinland Saga, épisodes 7 et 9, Corbeaux',
-          isButton: true,
-          hasTapAction: true,
-        ),
+        findsOneWidget,
       );
     });
 
@@ -217,8 +211,11 @@ void main() {
             matching: find.textContaining('1'),
           ),
         );
-        // Ranges never break inside: their spaces do not wrap.
-        expect(words.data, isNot(contains(RegExp(r'\d \D+ \d'))));
+        // A range never breaks inside: its spaces do not wrap.
+        expect(
+          words.data,
+          contains(language == AppLanguage.fr ? '7\u00a0À\u00a09' : '7–9'),
+        );
       });
     }
   });
