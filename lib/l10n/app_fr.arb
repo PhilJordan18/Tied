@@ -482,7 +482,7 @@
   "listSeen": "{count, plural, =0{0 vu} =1{1 vu} other{{count} vus}}",
   "listFilmSeen": "Vu",
   "listGone": "Titre indisponible",
-  "listChange": "Changer le statut : {title}",
+  "listChange": "Changer le statut : {title}",
   "listNotChanged": "Pas encore changé",
   "listRemove": "Retirer de ma liste",
   "listRemoved": "{title} retiré",
