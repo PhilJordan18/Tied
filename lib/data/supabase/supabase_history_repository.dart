@@ -127,7 +127,9 @@ class SupabaseHistoryRepository implements HistoryRepository {
             Future.value(
               _client
                   .from('works')
-                  .select('id,kind,title,title_fr,original_title,airing')
+                  .select(
+                    'id,kind,title,title_fr,original_title,poster_path,airing',
+                  )
                   .inFilter('id', ids.skip(from).take(100).toList())
                   .retry(enabled: false),
             ),

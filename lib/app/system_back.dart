@@ -23,6 +23,7 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
   late final NameGate _name;
   String? _from;
   Object? _arrival;
+  AppDestination _titleFrom = AppDestination.discover;
 
   static bool get applies =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -32,7 +33,7 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
       ? null
       : _from ??
             switch (parseAppLink(_current)?.kind) {
-              AppLinkKind.title => AppPaths.discover,
+              AppLinkKind.title => _titleFrom.path,
               AppLinkKind.invitation || null => AppPaths.home,
               AppLinkKind.privacy => privacyWayOut(
                 _current,
@@ -41,6 +42,16 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
               ),
               _ => null,
             };
+
+  /// The page a title was opened from: its back link leads there (#226).
+  AppDestination get titleFrom => _titleFrom;
+
+  /// Opens a title, or what was watched of it, from another page than the
+  /// search.
+  void openTitle(String location, {required AppDestination from}) {
+    _titleFrom = from;
+    _router.go(location);
+  }
 
   Uri get _current => _router.routerDelegate.currentConfiguration.uri;
 
@@ -118,11 +129,17 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
 
   void _onNavigation() {
     if (_page(_current) != _arrival) _from = _arrival = null;
+    // The name page is on the way to propose a title.
+    const around = {AppLinkKind.title, AppLinkKind.watched, AppLinkKind.name};
+    if (!around.contains(parseAppLink(_current)?.kind)) {
+      _titleFrom = AppDestination.discover;
+    }
     notifyListeners();
   }
 
   void _onSession() {
     _from = _arrival = null;
+    _titleFrom = AppDestination.discover;
     notifyListeners();
   }
 

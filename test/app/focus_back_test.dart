@@ -150,6 +150,16 @@ void main() {
     }
   }
 
+  testWidgets('back from another tab', (tester) async {
+    await _open(tester, _room);
+    await _enter(tester, _fr.playlistPropose);
+    expect(location(tester), AppPaths.discover);
+    await _key(tester, LogicalKeyboardKey.tab);
+    await _browser(tester, _room);
+    expect(_focused(tester), _fr.playlistPropose);
+    expect(_ring(tester), isTrue);
+  }, variant: _computer);
+
   testWidgets('back with the button of Android', (tester) async {
     await _open(tester, _room);
     await _enter(tester, _fr.historyTitle);
