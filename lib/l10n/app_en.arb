@@ -329,6 +329,10 @@
       }
     }
   },
+  "shellBackToHome": "Back to Home",
+  "@shellBackToHome": {
+    "description": "Spoken label of the back link of a title opened from Home."
+  },
   "shellBackToRooms": "Back to Rooms",
   "@shellBackToRooms": {
     "description": "Screen-reader label of the back control on a room page. \"Rooms\" is the name of the page."
@@ -1351,7 +1355,7 @@
   "@privacyKeepTitle": {
     "description": "Heading."
   },
-  "privacyKeep": "Your e-mail address, your name, your language, your rooms and what you do in them.",
+  "privacyKeep": "Your e-mail address, your name, your language, your list of titles, your rooms and what you do in them.",
   "@privacyKeep": {
     "description": "Under privacyKeepTitle."
   },
@@ -1411,7 +1415,7 @@
   "@privacyLeaveTitle": {
     "description": "Heading about erasing an account."
   },
-  "privacyLeave": "Write to Philippe. Your address, your name, your language and your personal history are erased by hand. What you did in a shared room stays, without your name.",
+  "privacyLeave": "Write to Philippe. Your address, your name, your language, your list of titles and your personal history are erased by hand. What you did in a shared room stays, without your name.",
   "@privacyLeave": {
     "description": "How an account is erased. Say “without your name”, never “anonymous” (#67)."
   },
@@ -2514,5 +2518,191 @@
         "type": "int"
       }
     }
+  },
+  "pendingSend": "Send the session",
+  "@pendingSend": {
+    "description": "Button on the dashed card's sheet and on the room page: sends the session that waits on this device (#50)."
+  },
+  "pendingSaved": "Saved",
+  "@pendingSaved": {
+    "description": "Said once the server confirms the waiting session arrived (#50). Past tense, short."
+  },
+  "pendingNoNetwork": "No network",
+  "@pendingNoNetwork": {
+    "description": "Said when sending the waiting session got no answer; it stays on the device (#50)."
+  },
+  "pendingErase": "Erase",
+  "@pendingErase": {
+    "description": "Button on the dashed card's sheet: erases the waiting session from this device, after asking the server (#50)."
+  },
+  "pendingRoomMoved": "The room has moved on",
+  "@pendingRoomMoved": {
+    "description": "Said when someone confirmed another session in the room meanwhile; the waiting one is kept to review (#50)."
+  },
+  "pendingReview": "Review the session",
+  "@pendingReview": {
+    "description": "Room page button once the room moved on: opens the confirm screen with the waiting session's choices (#50)."
+  },
+  "pendingTag": "Session to send",
+  "@pendingTag": {
+    "description": "Dashed tag on a room's card in the rooms list: a session of that room waits on this device (#50)."
+  },
+  "signOutTitle": "Sign out?",
+  "@signOutTitle": {
+    "description": "Sheet opened by Sign out while sessions wait on this device to be sent (#50)."
+  },
+  "signOutPendingBody": "{count, plural, one{{count} session not saved yet. Tied won’t be able to send it.} other{{count} sessions not saved yet. Tied won’t be able to send them.}}",
+  "@signOutPendingBody": {
+    "description": "Text of the sign-out sheet. Never say erased: the first attempt may have gone through.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "signOutKeep": "{count, plural, one{Keep my session} other{Keep my sessions}}",
+  "@signOutKeep": {
+    "description": "Filled, focused button of the sign-out sheet: nothing changes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pendingEdit": "Edit",
+  "@pendingEdit": {
+    "description": "Sheet of a session waiting to be sent: opens the confirmation with its selection, once the server said the first attempt is not there."
+  },
+  "pendingUnconfirmed": "Sending not confirmed",
+  "@pendingUnconfirmed": {
+    "description": "Dashed card on the page of a room no longer open: a session waited for it and the server cannot say whether it was saved. Never 'saved' or 'lost'."
+  },
+  "listStatus": "Status",
+  "@listStatus": {
+    "description": "Name of the five statuses of My list, for a screen reader."
+  },
+  "listWatching": "Watching",
+  "@listWatching": {
+    "description": "A status of My list."
+  },
+  "listPlanned": "Planned",
+  "@listPlanned": {
+    "description": "A status of My list."
+  },
+  "listOnHold": "On hold",
+  "@listOnHold": {
+    "description": "A status of My list."
+  },
+  "listCompleted": "Completed",
+  "@listCompleted": {
+    "description": "A status of My list."
+  },
+  "listDropped": "Dropped",
+  "@listDropped": {
+    "description": "A status of My list."
+  },
+  "listNoWatching": "Nothing in progress",
+  "@listNoWatching": {
+    "description": "My list, a status without a title."
+  },
+  "listNoPlanned": "Nothing planned",
+  "@listNoPlanned": {
+    "description": "My list, a status without a title."
+  },
+  "listNoOnHold": "Nothing on hold",
+  "@listNoOnHold": {
+    "description": "My list, a status without a title."
+  },
+  "listNoCompleted": "Nothing completed",
+  "@listNoCompleted": {
+    "description": "My list, a status without a title."
+  },
+  "listNoDropped": "Nothing dropped",
+  "@listNoDropped": {
+    "description": "My list, a status without a title."
+  },
+  "listEmpty": "Your list is empty",
+  "@listEmpty": {
+    "description": "My list without any title."
+  },
+  "listProgress": "{seen} of {total}",
+  "@listProgress": {
+    "description": "Episodes seen of a title.",
+    "placeholders": {
+      "seen": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "listEpisodes": "{count, plural, =1{1 episode} other{{count} episodes}}",
+  "@listEpisodes": {
+    "description": "A title with nothing seen yet.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listSeen": "{count} watched",
+  "@listSeen": {
+    "description": "Episodes seen of a title whose number of episodes is unknown.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listFilmSeen": "Watched",
+  "@listFilmSeen": {
+    "description": "A film that was seen."
+  },
+  "listGone": "Title unavailable",
+  "@listGone": {
+    "description": "A title that Tied had to erase."
+  },
+  "listChange": "Change the status of {title}",
+  "@listChange": {
+    "description": "Button of a title in My list, for a screen reader.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "listNotChanged": "Not changed yet",
+  "@listNotChanged": {
+    "description": "A status that could not be saved."
+  },
+  "listRemove": "Remove from my list",
+  "@listRemove": {
+    "description": "Button."
+  },
+  "listRemoved": "{title} removed",
+  "@listRemoved": {
+    "description": "A title was taken out of My list.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "listGoneRemoved": "Title removed",
+  "@listGoneRemoved": {
+    "description": "A title that Tied had to erase was taken out of My list."
+  },
+  "listNotRemoved": "Not removed yet",
+  "@listNotRemoved": {
+    "description": "A title that could not be taken out of My list."
+  },
+  "listUndo": "Undo",
+  "@listUndo": {
+    "description": "Puts back the title just taken out."
+  },
+  "listNotPutBack": "Not put back yet",
+  "@listNotPutBack": {
+    "description": "A title taken out that could not be put back."
   }
 }

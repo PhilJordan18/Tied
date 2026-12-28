@@ -18,6 +18,7 @@ import 'history_repository.dart';
 import 'invitations_repository.dart';
 import 'join_requests_repository.dart';
 import 'library_repository.dart';
+import 'my_list_repository.dart';
 import 'playlist_repository.dart';
 import 'profile_repository.dart';
 import 'resumes_repository.dart';
@@ -28,6 +29,7 @@ import 'supabase/supabase_auth_client.dart';
 import 'supabase/supabase_history_repository.dart';
 import 'supabase/supabase_invitations_repository.dart';
 import 'supabase/supabase_join_requests_repository.dart';
+import 'supabase/supabase_my_list_repository.dart';
 import 'supabase/supabase_playlist_repository.dart';
 import 'supabase/supabase_profile_repository.dart';
 import 'supabase/supabase_resumes_repository.dart';
@@ -234,6 +236,17 @@ final soloRepositoryProvider = Provider<SoloRepository>(
           ? FixtureSoloRepository(ref.watch(fixtureStoreProvider))
           : noFixtures(),
     DataSource.supabase => SupabaseSoloRepository(Supabase.instance.client),
+  },
+);
+
+/// The person's own list of titles (#21).
+final myListRepositoryProvider = Provider<MyListRepository>(
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureMyListRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
+    DataSource.supabase => SupabaseMyListRepository(Supabase.instance.client),
   },
 );
 

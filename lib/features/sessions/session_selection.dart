@@ -39,6 +39,20 @@ class SessionSelection {
     );
   }
 
+  /// The same, with the range of [ids] chosen: the episodes of an evening
+  /// that waited on the device (#50). Unchanged when none of them is here.
+  SessionSelection chosen(Set<String> ids) {
+    final ordinals = [
+      for (final e in episodes)
+        if (ids.contains(e.id)) e.ordinal,
+    ];
+    if (ordinals.isEmpty) return this;
+    return _with(
+      ordinals.reduce((a, b) => a < b ? a : b),
+      ordinals.reduce((a, b) => a > b ? a : b),
+    );
+  }
+
   /// Every numbered episode, in order.
   final List<WorkEpisode> episodes;
   final int resume;

@@ -200,8 +200,14 @@ GoRouter createAppRouter({
                           onRoom: (id) => context.go(AppPaths.room(id)),
                           onRoomSession: (id) =>
                               context.go(AppPaths.session(id)),
-                          onTitle: (id) => context.go(AppPaths.title(id)),
-                          onWatched: (id) => context.go(AppPaths.watched(id)),
+                          onTitle: (id) => back.openTitle(
+                            AppPaths.title(id),
+                            from: AppDestination.home,
+                          ),
+                          onWatched: (id) => back.openTitle(
+                            AppPaths.watched(id),
+                            from: AppDestination.home,
+                          ),
                           onSearch: (words) {
                             if (words != null) {
                               ProviderScope.containerOf(context)
@@ -369,20 +375,37 @@ GoRouter createAppRouter({
                     builder: (context, state) => checked(
                       context,
                       state,
-                      (titleId) => TitleScreen(
-                        // Another title is another page: go_router would
-                        // keep the state of the first.
-                        key: ValueKey(titleId),
-                        workId: titleId,
-                        onSearch: () => context.go(AppPaths.discover),
-                        onWork: (id) => context.go(AppPaths.title(id)),
-                        onNewRoom: () => context.go(AppPaths.newRoom),
-                        onNameNeeded: () => context.go(
-                          AppPaths.nameFrom(AppPaths.title(titleId)),
-                        ),
-                        onSignIn: () => signOut(context),
-                        onWatched: (at) =>
-                            context.go(AppPaths.watched(titleId, at: at)),
+                      (titleId) => ListenableBuilder(
+                        // The page can stay in its tab and be opened again
+                        // from elsewhere: what it says follows where it leads.
+                        listenable: back,
+                        builder: (context, _) {
+                          final labels = AppLocalizations.of(context);
+                          final (label, spoken) = switch (back.titleFrom) {
+                            AppDestination.home => (
+                              labels.shellHome,
+                              labels.shellBackToHome,
+                            ),
+                            _ => (labels.titleBack, labels.titleBackSpoken),
+                          };
+                          return TitleScreen(
+                            // Another title is another page: go_router would
+                            // keep the state of the first.
+                            key: ValueKey(titleId),
+                            workId: titleId,
+                            backLabel: label,
+                            backSpoken: spoken,
+                            onBack: () => context.go(back.titleFrom.path),
+                            onWork: (id) => context.go(AppPaths.title(id)),
+                            onNewRoom: () => context.go(AppPaths.newRoom),
+                            onNameNeeded: () => context.go(
+                              AppPaths.nameFrom(AppPaths.title(titleId)),
+                            ),
+                            onSignIn: () => signOut(context),
+                            onWatched: (at) =>
+                                context.go(AppPaths.watched(titleId, at: at)),
+                          );
+                        },
                       ),
                     ),
                     routes: [

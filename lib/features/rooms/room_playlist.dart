@@ -8,6 +8,7 @@ import '../../data/data_errors.dart';
 import '../../components/poster.dart';
 import '../../data/playlist_repository.dart';
 import '../history/room_history_button.dart';
+import '../sessions/pending_session_widgets.dart';
 import '../sessions/confirm_session_button.dart';
 import '../../data/repository_providers.dart';
 import '../../l10n/app_localizations.dart';
@@ -603,6 +604,8 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                   ? () => _currentOptions(current)
                   : null,
             ),
+          if (pendingSessionShown(ref, widget.roomId))
+            PendingSessionCard(roomId: widget.roomId),
           RoomHistoryButton(roomId: widget.roomId),
           if (_noteOnTop) ?note,
           if (!empty || current == null)
