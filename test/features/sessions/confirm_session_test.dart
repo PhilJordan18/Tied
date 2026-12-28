@@ -12,6 +12,8 @@ import 'package:go_router/go_router.dart';
 import 'package:tied/app/tied_app.dart';
 import 'package:tied/components/dashed_border.dart';
 import 'package:tied/data/repository_providers.dart';
+import 'package:tied/features/sessions/pending_session_store.dart';
+import 'package:tied/features/sessions/pending_sessions.dart';
 import 'package:tied/features/sessions/confirm_session_button.dart';
 import 'package:tied/l10n/app_localizations.dart';
 import 'package:tied/data/sessions_repository.dart';
@@ -115,6 +117,21 @@ class FakeSessions implements SessionsRepository, WorkRepository {
   @override
   Future<Set<String>> lastAttendees(String roomId) async => last;
 
+  /// What the server says about a key: the session it became, or null.
+  Object? Function(String key) confirmed = (_) => null;
+  final List<String> asked = [];
+
+  @override
+  Future<String?> confirmation({
+    required String roomId,
+    required String key,
+  }) async {
+    asked.add(key);
+    final answer = confirmed(key);
+    if (answer is Exception) throw answer;
+    return answer as String?;
+  }
+
   @override
   Future<CycleProgress> cycleProgress(String? cycleId) async => progress;
 
@@ -169,6 +186,7 @@ Future<FakeServer> _open(
   double textScale = 1,
   FakeSolo? solo,
   AppearanceMode? mode,
+  PendingSessionStore? pending,
 }) async {
   final server = FakeServer()..addRoom('r1', 'Les Corbeaux', others: 2);
   before?.call(_memberships(server));
@@ -187,6 +205,8 @@ Future<FakeServer> _open(
       workRepositoryProvider.overrideWithValue(sessions),
       sessionsRepositoryProvider.overrideWithValue(sessions),
       soloRepositoryProvider.overrideWithValue(solo ?? FakeSolo()),
+      if (pending != null)
+        pendingSessionStoreProvider.overrideWithValue(pending),
       playlistShownProvider.overrideWithValue(shown),
       roomTitlesAvailableProvider.overrideWithValue(false),
       titleInProgressProvider.overrideWith((ref, roomId) async {
@@ -824,6 +844,109 @@ void main() {
     expect(_text(fr.sessionSaved), findsOneWidget);
   });
 
+  testWidgets('the evening is on the device before it is sent, and goes '
+      'once the server has it (#50)', (tester) async {
+    final store = MemoryPendingSessionStore();
+    final sessions = FakeSessions()
+      ..failures.add(const DataFailure(FailureKind.offline));
+    await _open(tester, sessions, pending: store);
+    await _continue(tester);
+    await _confirm(tester);
+    final kept = store.read(FakeServer().viewer)['r1'];
+    expect(kept?.key, sessions.sent.single.key);
+    expect(kept?.roomName, 'Les Corbeaux');
+    await _press(tester, _text(fr.sessionRetry));
+    expect(store.read(FakeServer().viewer), isEmpty);
+  });
+
+  testWidgets('lost, then someone unticked on the same screen: the server '
+      'is asked about the first key, then a new key goes (QA condition 3)', (
+    tester,
+  ) async {
+    final store = MemoryPendingSessionStore();
+    final sessions = FakeSessions()
+      ..failures.add(const DataFailure(FailureKind.offline));
+    await _open(tester, sessions, pending: store);
+    await _continue(tester);
+    await _confirm(tester);
+    final first = sessions.sent.single.key;
+    final people = {...sessions.sent.single.attendees};
+    await _press(tester, find.widgetWithText(OutlinedButton, fr.sessionChange));
+    final checked = find.byWidgetPredicate(
+      (widget) => widget is CheckboxListTile && widget.value == true,
+    );
+    await _press(tester, checked);
+    await _confirm(tester);
+    expect(sessions.asked, [first]);
+    expect(sessions.sent, hasLength(2));
+    expect(sessions.sent.last.key, isNot(first));
+    expect(sessions.sent.last.attendees, hasLength(people.length - 1));
+    expect(_text(fr.sessionSaved), findsOneWidget);
+  });
+
+  group('an evening already waiting with other content (QA condition 3)', () {
+    Future<MemoryPendingSessionStore> waiting() async {
+      final store = MemoryPendingSessionStore();
+      await store.write(
+        FakeServer().viewer,
+        PendingSession(
+          roomId: 'r1',
+          roomName: 'Les Corbeaux',
+          workId: 'w1',
+          cycleId: 'cycle-1',
+          resumeOrdinal: 6,
+          episodeIds: const {'ep-6', 'ep-7', 'ep-8', 'ep-9'},
+          episodeNumbers: const [6, 7, 8, 9],
+          film: false,
+          attendeeMembershipIds: const {'m-gone'},
+          key: 'k0',
+        ),
+      );
+      return store;
+    }
+
+    testWidgets('not on the server: sent with a new key', (tester) async {
+      final store = await waiting();
+      final sessions = FakeSessions();
+      await _open(tester, sessions, pending: store);
+      await _continue(tester);
+      await _confirm(tester);
+      expect(sessions.asked, ['k0']);
+      expect(sessions.sent.single.ordinals, {
+        6,
+        7,
+        8,
+        9,
+      }, reason: 'the screen starts from the waiting evening');
+      expect(sessions.sent.single.key, isNot('k0'));
+      expect(_text(fr.sessionSaved), findsOneWidget);
+      expect(store.read(FakeServer().viewer), isEmpty);
+    });
+
+    testWidgets('it arrived after all: says so, sends nothing', (tester) async {
+      final store = await waiting();
+      final sessions = FakeSessions()..confirmed = (_) => 's0';
+      await _open(tester, sessions, pending: store);
+      await _continue(tester);
+      await _confirm(tester);
+      expect(sessions.calls, isNot(contains('confirm')));
+      expect(_text(fr.sessionAlreadySaved), findsOneWidget);
+      expect(store.read(FakeServer().viewer), isEmpty);
+    });
+
+    testWidgets('no answer: nothing sent, the evening stays', (tester) async {
+      final store = await waiting();
+      final sessions = FakeSessions()
+        ..confirmed = (_) => const DataFailure(FailureKind.offline);
+      await _open(tester, sessions, pending: store);
+      await _continue(tester);
+      await _confirm(tester);
+      expect(sessions.calls, isNot(contains('confirm')));
+      expect(_text(fr.sessionNotSaved), findsOneWidget);
+      expect(store.read(FakeServer().viewer)['r1']?.key, 'k0');
+    });
+  });
+
   testWidgets('a key already used for another selection says the first one '
       'was saved, with the way back (QA 3)', (tester) async {
     final sessions = FakeSessions()
@@ -853,7 +976,10 @@ void main() {
     await _confirm(tester);
     expect(sessions.sent.last.resume, 9);
     expect(sessions.sent.last.ordinals, {9});
-    expect(sessions.sent.first.key, sessions.sent.last.key);
+    // Other content: a new key, once the server said the first one is not
+    // there (QA condition 3 of #50).
+    expect(sessions.asked, [sessions.sent.first.key]);
+    expect(sessions.sent.last.key, isNot(sessions.sent.first.key));
   });
 
   testWidgets('nobody checked: nothing can be sent', (tester) async {
@@ -1126,30 +1252,32 @@ void main() {
 
 Future<void> _current(WidgetTester tester, TitleState? state) async {
   await tester.pumpWidget(
-    MaterialApp(
-      localizationsDelegates: TiedApp.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      locale: AppLanguage.fr.locale,
-      theme: tiedTheme(AppearanceMode.noirEtBlanc),
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: RoomCurrent(
-            current: state == null
-                ? null
-                : CurrentTitle(
-                    id: 'e1',
-                    workId: 'w1',
-                    state: state,
-                    resume: state == TitleState.toWatch ? 6 : null,
-                  ),
-            title: 'Haikyu!!',
-            next: null,
-            focus: FocusNode(),
-            starting: false,
-            stopping: false,
-            onStart: null,
-            onOptions: null,
-            confirm: const ConfirmSessionButton(roomId: 'r1'),
+    ProviderScope(
+      child: MaterialApp(
+        localizationsDelegates: TiedApp.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: AppLanguage.fr.locale,
+        theme: tiedTheme(AppearanceMode.noirEtBlanc),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: RoomCurrent(
+              current: state == null
+                  ? null
+                  : CurrentTitle(
+                      id: 'e1',
+                      workId: 'w1',
+                      state: state,
+                      resume: state == TitleState.toWatch ? 6 : null,
+                    ),
+              title: 'Haikyu!!',
+              next: null,
+              focus: FocusNode(),
+              starting: false,
+              stopping: false,
+              onStart: null,
+              onOptions: null,
+              confirm: const ConfirmSessionButton(roomId: 'r1'),
+            ),
           ),
         ),
       ),

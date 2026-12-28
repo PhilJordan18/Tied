@@ -464,5 +464,17 @@
   "homeStale": "Non actualisé",
   "homeEpisodeShort": "Ép. {number}",
   "homeRoomSpoken": "salon {room}",
-  "homeCatchUpCount": "Pour toi · {count} épisodes à rattraper"
+  "homeCatchUpCount": "Pour toi · {count} épisodes à rattraper",
+  "pendingSend": "Envoyer la séance",
+  "pendingSaved": "C’est noté",
+  "pendingNoNetwork": "Pas de réseau",
+  "pendingErase": "Effacer",
+  "pendingRoomMoved": "Le salon a avancé",
+  "pendingReview": "Revoir la séance",
+  "pendingTag": "Séance à envoyer",
+  "signOutTitle": "Te déconnecter ?",
+  "signOutPendingBody": "{count, plural, one{{count} séance pas encore enregistrée. Tied ne pourra plus l’envoyer.} other{{count} séances pas encore enregistrées. Tied ne pourra plus les envoyer.}}",
+  "signOutKeep": "{count, plural, one{Garder ma séance} other{Garder mes séances}}",
+  "pendingEdit": "Modifier",
+  "pendingUnconfirmed": "Envoi non confirmé"
 }
