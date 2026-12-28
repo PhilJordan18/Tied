@@ -151,6 +151,10 @@ void main() {
 
     final crew = await rooms.members(Fx.lesCorbeaux);
     final member = crew.firstWhere((one) => one.role == MemberRole.member);
+    await expectLater(
+      rooms.close(Fx.lesCorbeaux, crew.first.membershipId),
+      refused(LeaveRefusal.membersRemain),
+    );
     await rooms.leave(Fx.lesCorbeaux, member.membershipId);
     expect([
       for (final one in await rooms.members(Fx.lesCorbeaux)) one.id,

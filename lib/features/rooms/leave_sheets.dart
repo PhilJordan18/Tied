@@ -25,6 +25,10 @@ import 'confirm_sheet.dart';
 Future<bool> askToLeave(BuildContext context, String room) =>
     _askToLeave(context, room, null, const []);
 
+/// The same for someone alone in the room they run: it closes for good (#64).
+Future<bool> askToClose(BuildContext context, String room) =>
+    _askToLeave(context, room, null, const [], closes: true);
+
 /// The same for the person who runs it: [heir] takes it over (#63), and its
 /// link ends with the requests that wait.
 Future<bool> askToHandOver(
@@ -44,8 +48,9 @@ Future<bool> _askToLeave(
   BuildContext context,
   String room,
   Member? heir,
-  List<String> ends,
-) async {
+  List<String> ends, {
+  bool closes = false,
+}) async {
   final labels = AppLocalizations.of(context);
   final sure = await showTiedSheet<bool>(
     context,
@@ -54,16 +59,24 @@ Future<bool> _askToLeave(
         title: labels.leaveTitle(room),
         heir: heir,
         leaves: true,
+        closes: closes,
         children: [
           Text(
-            heir == null
+            closes
+                ? labels.closeBody
+                : heir == null
                 ? labels.leaveBody
                 : [labels.takeOverBody(heir.displayName), ...ends].join(' '),
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           const SizedBox(height: TiedSpacing.sm),
           _button(context, _Kind.main, labels.leaveStay, false),
-          _button(context, _Kind.other, labels.leaveConfirm, true),
+          _button(
+            context,
+            _Kind.other,
+            closes ? labels.closeConfirm : labels.leaveConfirm,
+            true,
+          ),
         ],
       ),
     ),
@@ -346,6 +359,7 @@ class _LeaveSheet extends StatelessWidget {
     required this.children,
     this.heir,
     this.leaves = false,
+    this.closes = false,
     this.dashed = false,
   });
 
@@ -357,6 +371,9 @@ class _LeaveSheet extends StatelessWidget {
 
   /// Whether the strand of the person stops.
   final bool leaves;
+
+  /// Whether the ribbon of the room stops with it.
+  final bool closes;
 
   /// Whether it is only traced: something has not arrived yet.
   final bool dashed;
@@ -380,6 +397,7 @@ class _LeaveSheet extends StatelessWidget {
                   strand: secondRibbon(context),
                   heir: heir == null ? null : initialOf(heir!.displayName),
                   leaves: leaves,
+                  closes: closes,
                   dashed: dashed,
                   letter: theme.textTheme.displayLarge!.copyWith(
                     color: palette.onAccent,
@@ -423,6 +441,7 @@ class _LeavePainter extends CustomPainter {
     required this.strand,
     required this.heir,
     required this.leaves,
+    required this.closes,
     required this.dashed,
     required this.letter,
   });
@@ -432,6 +451,7 @@ class _LeavePainter extends CustomPainter {
   final Color strand;
   final String? heir;
   final bool leaves;
+  final bool closes;
   final bool dashed;
   final TextStyle letter;
 
@@ -446,7 +466,11 @@ class _LeavePainter extends CustomPainter {
     final end = Offset(math.min(300, size.width - 50), 34);
     canvas.drawLine(
       const Offset(0, 34),
-      heir == null ? Offset(size.width, 34) : end,
+      closes
+          ? const Offset(150, 34)
+          : heir == null
+          ? Offset(size.width, 34)
+          : end,
       paint,
     );
     final mine = leaves ? 150.0 : size.width;
@@ -479,6 +503,7 @@ class _LeavePainter extends CustomPainter {
       old.strand != strand ||
       old.heir != heir ||
       old.leaves != leaves ||
+      old.closes != closes ||
       old.dashed != dashed ||
       old.letter != letter;
 }

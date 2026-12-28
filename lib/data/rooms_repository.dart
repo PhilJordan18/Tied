@@ -63,6 +63,9 @@ enum LeaveRefusal {
   /// Nobody was chosen and nobody can. Never the answer to
   /// [RoomsRepository.handOver], which always names someone.
   noSuccessor,
+
+  /// Someone is in the room: it does not close under them.
+  membersRemain,
   archived,
 }
 
@@ -103,6 +106,10 @@ abstract interface class RoomsRepository {
     String membershipId,
     String successorMembershipId,
   );
+
+  /// The same for someone alone in the room they run: it closes for good, and
+  /// nobody reads it any more.
+  Future<void> close(String roomId, String membershipId);
 
   /// Creates a room whose creator is the signed-in person. The same
   /// [requestKey] and [name] return the same room; another name throws

@@ -146,6 +146,17 @@ class FixtureStore {
     _depart(roomId, gone, ids);
   }
 
+  /// Nobody is in it afterwards, so nobody reads it.
+  void closeRoom(String roomId, String membershipId) {
+    final ids = _entry(roomId).memberIds;
+    final gone = _admitted(roomId, membershipId);
+    if (gone == null) return;
+    if (gone != ids.first) throw DataNotFoundError('room', roomId);
+    if (ids.length > 1) throw const LeaveRefused(LeaveRefusal.membersRemain);
+    _endLink(roomId);
+    _depart(roomId, gone, ids);
+  }
+
   void handOverRoom(String roomId, String membershipId, String successorId) {
     final ids = _entry(roomId).memberIds;
     final gone = _admitted(roomId, membershipId);

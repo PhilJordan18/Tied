@@ -92,6 +92,15 @@ class SupabaseRoomsRepository implements RoomsRepository {
   );
 
   @override
+  Future<void> close(String roomId, String membershipId) => _depart(
+    'close_room',
+    () => {
+      'p_room_id': checkedUuid(roomId),
+      'p_membership_id': checkedUuid(membershipId),
+    },
+  );
+
+  @override
   Future<void> handOver(
     String roomId,
     String membershipId,
@@ -105,7 +114,7 @@ class SupabaseRoomsRepository implements RoomsRepository {
     },
   );
 
-  /// Tried again by itself: the same admission gives the same row (#59, #63).
+  /// Tried again by itself: the same admission gives the same row (#59, #63, #64).
   Future<void> _depart(
     String function,
     Map<String, String> Function() params,
@@ -117,6 +126,7 @@ class SupabaseRoomsRepository implements RoomsRepository {
         'creator_cannot_leave' => LeaveRefusal.creatorCannotLeave,
         'member_unavailable' => LeaveRefusal.memberUnavailable,
         'no_successor' => LeaveRefusal.noSuccessor,
+        'members_remain' => LeaveRefusal.membersRemain,
         'room_archived' => LeaveRefusal.archived,
         _ => null,
       };

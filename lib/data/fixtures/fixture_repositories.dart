@@ -330,6 +330,10 @@ class FixtureRoomsRepository implements RoomsRepository {
       _store.answer(() => _store.leaveRoom(roomId, membershipId));
 
   @override
+  Future<void> close(String roomId, String membershipId) =>
+      _store.answer(() => _store.closeRoom(roomId, membershipId));
+
+  @override
   Future<void> handOver(
     String roomId,
     String membershipId,

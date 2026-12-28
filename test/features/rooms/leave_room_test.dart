@@ -374,10 +374,57 @@ void main() {
   });
 
   group('who runs the room', () {
-    testWidgets('alone, there is no button yet', (tester) async {
-      await _open(tester, _server(role: MemberRole.creator, others: 0));
-      expect(_heading(fr.membersTitle), findsOneWidget);
-      expect(_leave, findsNothing);
+    testWidgets('alone, the room closes with them, and only once agreed', (
+      tester,
+    ) async {
+      final server = _server(role: MemberRole.creator, others: 0);
+      final mine = _membership(server, 'me');
+      await _open(tester, server);
+      await _press(tester, _leave);
+      expect(find.text(fr.closeBody), findsOneWidget);
+      await _press(tester, _main);
+      expect(server.departures, isEmpty);
+      expect(_focused(tester, find.text(fr.leaveRoom)), isTrue);
+      await _press(tester, _leave);
+      await _press(tester, _other);
+      expect(server.calls, contains('close'));
+      expect(server.departures, [(mine, null)]);
+      expect(_left, findsOneWidget);
+    });
+
+    testWidgets('alone, a lost answer sends the closing again, never a simple '
+        'departure', (tester) async {
+      final server = _server(role: MemberRole.creator, others: 0);
+      await _open(tester, server);
+      await _press(tester, _leave);
+      server.failures['close'] = _offline;
+      await _press(tester, _other);
+      expect(find.text(fr.leaveFailedTitle), findsOneWidget);
+      server.failures.clear();
+      await _press(tester, _again);
+      expect(server.calls, isNot(contains('leave')));
+      expect(server.calls.where((one) => one == 'close'), hasLength(2));
+      expect(_left, findsOneWidget);
+    });
+
+    testWidgets('someone came in meanwhile: the room stays open and they are '
+        'the one to choose', (tester) async {
+      final server = _server(role: MemberRole.creator, others: 0);
+      await _open(tester, server);
+      await _press(tester, _leave);
+      server.all['r1']!.members.add(
+        Member(
+          id: 'new',
+          membershipId: 'in-new',
+          displayName: 'Zoé',
+          role: MemberRole.member,
+          since: DateTime.utc(2026, 12, 28),
+        ),
+      );
+      await _press(tester, _other);
+      expect(_left, findsNothing);
+      expect(_heading(fr.takeOverTitle), findsOneWidget);
+      expect(find.byKey(const ValueKey('heir-new')), findsOneWidget);
     });
 
     testWidgets('hands it to the one ticked, the oldest by default', (

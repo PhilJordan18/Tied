@@ -245,6 +245,8 @@
   "leaveBody": "Tu perds le salon et gardes ton historique.",
   "leaveStay": "Rester",
   "leaveConfirm": "Quitter",
+  "closeBody": "Personne d’autre ici : le salon se ferme pour de bon. Tu gardes ton historique.",
+  "closeConfirm": "Quitter et fermer",
   "leaveUnsentTitle": "Séance à envoyer",
   "leaveUnsentBody": "Si tu pars, elle sera effacée.",
   "leaveUnsentDrop": "Quitter sans l’envoyer",

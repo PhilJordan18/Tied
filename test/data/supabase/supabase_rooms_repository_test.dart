@@ -302,6 +302,7 @@ void main() {
     const heir = '7f0d2c1e-8f1a-4f0e-9c55-0a1b2c3d4e5f';
     await rooms.leave(_id, _id);
     await rooms.handOver(_id, _id, heir);
+    await rooms.close(_id, _id);
     expect(
       [
         for (final one in sent) [one.url.path, jsonDecode(one.body)],
@@ -314,6 +315,10 @@ void main() {
         [
           '/rest/v1/rpc/hand_over_room',
           {'p_room_id': _id, 'p_membership_id': _id, 'p_successor_id': heir},
+        ],
+        [
+          '/rest/v1/rpc/close_room',
+          {'p_room_id': _id, 'p_membership_id': _id},
         ],
       ],
     );
@@ -336,6 +341,7 @@ void main() {
   for (final (code, message, refusal) in [
     ('23514', 'creator_cannot_leave', LeaveRefusal.creatorCannotLeave),
     ('22023', 'member_unavailable', LeaveRefusal.memberUnavailable),
+    ('23514', 'members_remain', LeaveRefusal.membersRemain),
     ('23514', 'no_successor', LeaveRefusal.noSuccessor),
     ('23514', 'room_archived', LeaveRefusal.archived),
   ]) {
