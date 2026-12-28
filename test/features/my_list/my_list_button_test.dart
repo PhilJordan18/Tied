@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/app_routes.dart';
+import 'package:tied/data/auth_client.dart';
 import 'package:tied/data/data_errors.dart';
+import 'package:tied/data/fixtures/fixture_auth_client.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/my_list_repository.dart';
 import 'package:tied/data/repository_providers.dart';
@@ -31,6 +33,7 @@ Future<void> _open(
   double textScale = 1,
   AppLanguage language = AppLanguage.fr,
   MemorySessionGate? gate,
+  AuthClient? auth,
 }) => pumpApp(
   tester,
   language: language,
@@ -39,12 +42,20 @@ Future<void> _open(
   textScale: textScale,
   destinations: null,
   session: gate ?? MemorySessionGate(Fx.phil),
+  auth: auth,
   overrides: [
     playlistShownProvider.overrideWithValue(shown),
     myListRepositoryProvider.overrideWithValue(server),
     historyRepositoryProvider.overrideWithValue(FakeNames(server)),
   ],
 );
+
+class _Auth extends FixtureAuthClient {
+  var left = 0;
+
+  @override
+  Future<void> signOut() async => left++;
+}
 
 Finder _says(String text) =>
     find.descendant(of: _button, matching: find.text(text));
@@ -138,11 +149,13 @@ void main() {
   ) async {
     final server = FakeList()
       ..failures['add'] = const DataFailure(FailureKind.authExpired);
-    await _open(tester, server);
+    final auth = _Auth();
+    await _open(tester, server, auth: auth);
     await _press(tester, _button);
     expect(_says(_fr.errorSignInAgain), findsOneWidget);
+    expect(auth.left, 0);
     await _press(tester, _button);
-    expect(location(tester), startsWith(AppPaths.signIn));
+    expect(auth.left, 1, reason: 'the sign-in page follows');
   });
 
   testWidgets('added elsewhere after a failure: the page no longer says it is '

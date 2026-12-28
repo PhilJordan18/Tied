@@ -625,6 +625,9 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
     }
     final shown = _shown!;
     final rows = _of(shown);
+    final places = {
+      for (final (i, title) in rows.indexed) title.entry.workId: i,
+    };
     return [
       ?stale,
       one(
@@ -657,12 +660,15 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
         // Only the rows near the screen are built: a list can be long.
         SliverList.separated(
           itemCount: rows.length,
+          // A row that changes place keeps the focus.
+          findItemIndexCallback: (key) =>
+              places[(key as ValueKey<String>).value],
           separatorBuilder: (_, _) => const SizedBox(height: _Row.gap),
           itemBuilder: (context, i) {
             final title = rows[i];
             final id = title.entry.workId;
             return _Row(
-              key: ValueKey('list-row-$id'),
+              key: ValueKey(id),
               title: title,
               layout: layout,
               motion: _unroll.drive(

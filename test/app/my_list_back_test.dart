@@ -105,7 +105,9 @@ void main() {
     await _open(tester);
     await _go(tester, _title);
     expect(find.text(_search), findsOneWidget);
-    await _press(tester, _fr.shellMyList);
+    // Not `_press`: the button of the title starts with the same words.
+    await tester.tap(nav('myList'));
+    await tester.pumpAndSettle();
     await _press(tester, 'Haikyu!!');
     expect(find.text(_list), findsOneWidget);
     expect(find.text(_search), findsNothing);
@@ -177,7 +179,7 @@ void main() {
       () => server.put(Fx.haikyu, 'Haikyu!!', ListStatus.completed),
     );
     expect(find.text('Haikyu!!'), findsNothing);
-    expect(_focused(tester), startsWith('One Piece'));
+    expect(_focused(tester), endsWith('One Piece'));
   }, variant: _computer);
 
   testWidgets('with the keyboard: no row is left, the focus is not lost', (
@@ -189,7 +191,7 @@ void main() {
         server.put(id, server.names[id]!.titles.title, ListStatus.completed);
       }
     });
-    expect(find.text(_fr.listNoWatching), findsOneWidget);
+    expect(find.text(_fr.listNoWatching.toUpperCase()), findsOneWidget);
     final now = FocusManager.instance.primaryFocus;
     expect(now, isNotNull);
     expect(now, isNot(isA<FocusScopeNode>()));
@@ -214,7 +216,7 @@ void main() {
         l10n.shellMyList,
       ]) {
         expect(
-          find.descendant(of: bar, matching: find.text(name)),
+          find.descendant(of: bar, matching: find.text(name.toUpperCase())),
           findsOneWidget,
         );
       }

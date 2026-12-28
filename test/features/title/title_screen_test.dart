@@ -528,7 +528,11 @@ void main() {
       final list = find.byType(ListView);
       final button = tester.getRect(propose);
       expect(tester.getRect(list).bottom, button.top - 14);
-      expect(tester.getRect(watched).right, size.width - 24);
+      final mine = tester.getRect(find.byKey(const ValueKey('my-list-button')));
+      expect(mine.right, size.width - 24);
+      if (scale == 1) {
+        expect(tester.getRect(watched).right, mine.left - 10);
+      }
       if (size.width < 720) {
         expect(button.left, 24);
       } else {
@@ -664,7 +668,9 @@ void main() {
       2 * words.getFullHeightForCaret(const TextPosition(offset: 0)),
     );
     final button = tester.getRect(propose);
-    final mark = tester.getRect(find.byIcon(Icons.check));
+    final mark = tester.getRect(
+      find.descendant(of: propose, matching: find.byIcon(Icons.check)),
+    );
     expect(button.contains(mark.topLeft), isTrue);
     expect(button.contains(mark.bottomRight), isTrue);
     expect(find.semantics.byLabel(said), findsOne);

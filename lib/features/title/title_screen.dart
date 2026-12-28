@@ -1193,7 +1193,7 @@ class _ActionsState extends ConsumerState<_Actions> {
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            // Side by side when the longest word of a status fits in half.
+            // Side by side when the longest word fits in half.
             final pair =
                 watched != null &&
                 (constraints.maxWidth - _between) / 2 >=
@@ -1253,8 +1253,9 @@ class _ActionsState extends ConsumerState<_Actions> {
 
   static const double _between = 10;
 
-  /// Least width of half a row, at the usual text size.
-  static const double _half = 128;
+  /// Least width of half a row, at the usual text size: its longest word is
+  /// "Enregistrement…".
+  static const double _half = 136;
 }
 
 /// A verified relation: the type over the other work's name, opening it.

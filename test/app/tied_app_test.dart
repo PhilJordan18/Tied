@@ -1,12 +1,14 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tied/data/repository_providers.dart';
 import 'package:tied/app/adaptive_shell.dart';
 import 'package:tied/app/app_routes.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/theme/appearance_mode.dart';
 import 'package:tied/theme/tied_tokens.dart';
 
+import '../features/my_list/my_list_support.dart';
 import '../support/fonts.dart';
 import 'support.dart';
 
@@ -195,17 +197,20 @@ void main() {
         language: AppLanguage.fr,
         location: '/me',
         destinations: AppDestination.values,
+        // Empty: one button.
+        overrides: [myListRepositoryProvider.overrideWithValue(FakeList())],
       );
       await tester.tap(nav('myList'));
       await tester.pumpAndSettle();
       final stops = <String?>[];
-      for (var i = 0; i < 5; i++) {
+      for (var i = 0; i < 6; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
         stops.add(focusedLabel());
       }
       expect(stops, [
         'nav-profile',
+        'list-main',
         'nav-home',
         'nav-rooms',
         'nav-discover',

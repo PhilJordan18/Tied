@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/data/resumes_repository.dart';
 import 'package:tied/features/home/home_screen.dart';
+import 'package:tied/features/my_list/my_list_screen.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/l10n/app_localizations.dart';
 import 'package:tied/app/app_routes.dart';
@@ -142,6 +143,8 @@ String location(WidgetTester tester) =>
 /// The title of the page on screen. Home has none that is always there: the
 /// name of its tab.
 String heading(WidgetTester tester) {
+  final list = find.byType(MyListScreen).evaluate();
+  if (list.isNotEmpty) return AppLocalizations.of(list.single).shellMyList;
   final home = find.byType(HomeScreen).evaluate();
   return home.isEmpty
       ? tester.widget<PageHeading>(find.byType(PageHeading)).title
