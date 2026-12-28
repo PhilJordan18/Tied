@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/adaptive_shell.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/app/app_routes.dart';
-import 'package:tied/app/screens/placeholder_screen.dart' show PageHeading;
 import 'package:tied/app/shell_strings.dart';
+import 'package:tied/features/my_list/my_list_screen.dart';
 import 'package:tied/theme/appearance_mode.dart';
 import 'package:tied/theme/tied_focus_ring.dart';
 import 'package:tied/theme/tied_tokens.dart';
@@ -166,11 +166,11 @@ void main() {
       await _pumpAll(
         tester,
         language: AppLanguage.fr,
-        location: '/me/privacy',
+        location: '/my-list',
         size: const Size(720, 800),
       );
-      final title = tester.getRect(find.byType(PageHeading));
-      expect(title.left, (720 - 600) / 2 + TiedSpacing.lg);
+      final page = tester.getRect(find.byType(MyListScreen));
+      expect((page.left, page.width), ((720 - 600) / 2, 600.0));
     });
   });
 
