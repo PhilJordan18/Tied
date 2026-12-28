@@ -250,6 +250,20 @@ void main() {
     expect(_focused(tester), startsWith('Haikyu'));
   }, variant: _computer);
 
+  testWidgets('a page that takes the focus by itself keeps it', (tester) async {
+    await _open(tester);
+    for (var i = 0; _focused(tester) != _fr.sessionConfirm; i++) {
+      expect(i, lessThan(40));
+      await _key(tester, LogicalKeyboardKey.tab);
+    }
+    final other = FocusManager.instance.primaryFocus!;
+    await _enter(tester, 'Haikyu');
+    await tester.binding.handlePushRoute(AppPaths.home);
+    tester.binding.addPostFrameCallback((_) => other.requestFocus());
+    await tester.pumpAndSettle();
+    expect(_focused(tester), _fr.sessionConfirm);
+  }, variant: _computer);
+
   testWidgets('a dialog open on the way back keeps the focus', (tester) async {
     await _open(tester);
     await _enter(tester, 'Haikyu');
