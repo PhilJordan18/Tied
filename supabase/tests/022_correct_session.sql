@@ -124,13 +124,11 @@ $$;
 CREATE FUNCTION pg_temp.before(p_who text, p_session text) RETURNS text LANGUAGE sql AS $$
   SELECT (h ->> 'previous_attended') || ' ' || (h ->> 'previous_other_attendee_names') FROM pg_temp.history(p_who, p_session) h
 $$;
--- Every correction as someone reads it, only the sides given:  revision author: episodes; people (I: the reader).
+-- Every correction as someone reads it:  revision author: episodes < those replaced; people < those replaced.
 CREATE FUNCTION pg_temp.corrections(p_who text, p_session text) RETURNS text LANGUAGE sql AS $$
   SELECT CASE WHEN jsonb_typeof(r) = 'array' THEN (
-    SELECT string_agg(format('%s %s:', c ->> 'revision', c ->> 'corrected_by_name')
-      || COALESCE(' ' || translate(c ->> 'episode_ordinals_before', '[] ', '{}') || ' > ' || translate(c ->> 'episode_ordinals_after', '[] ', '{}'), '')
-      || CASE WHEN c -> 'attended_before' <> 'null' THEN format(' %s%s > %s%s', CASE WHEN (c ->> 'attended_before')::boolean THEN 'I ' END, c -> 'other_attendee_names_before',
-        CASE WHEN (c ->> 'attended_after')::boolean THEN 'I ' END, c -> 'other_attendee_names_after') ELSE '' END, ' | ' ORDER BY i)
+    SELECT string_agg(format('%s %s: %s%s; %s %s%s', c ->> 'revision', c ->> 'corrected_by_name', c ->> 'episode_ordinals_after', ' < ' || (c ->> 'episode_ordinals_before'),
+      c ->> 'attended_after', c ->> 'other_attendee_names_after', ' < ' || (c ->> 'attended_before') || ' ' || (c ->> 'other_attendee_names_before')), ' | ' ORDER BY i)
     FROM jsonb_array_elements(r) WITH ORDINALITY l(c, i)) ELSE r ->> 'message' END
   FROM pg_temp.as_(p_who, 'SELECT * FROM public.list_session_corrections(%L)', p_session) r
 $$;
@@ -174,7 +172,7 @@ SELECT is(
 SELECT pg_temp.as_('82', 'SELECT * FROM public.set_my_display_name(%L)', 'Noé') AS renamed \gset
 SELECT is(
   pg_temp.corrections('84', :'s2'),
-  '2 Noah: {6,7,8,9} > {6,7,8}', 'Max was not there, and reads who corrected it and what changed, with the name of the time'
+  '2 Noah: [6, 7, 8] < [6, 7, 8, 9]; false ["Lina", "Noah"]', 'Max was not there, and reads who corrected it and what changed, with the name of the time'
 );
 SELECT is(
   pg_temp.history('83', :'s2') #- '{confirmed_at}' #- '{corrected_at}' #- '{session_id}' #- '{work_id}' #- '{cycle_id}',
@@ -265,8 +263,9 @@ SELECT is(
 
 SELECT is(
   ARRAY[pg_temp.corrections('82', :'s2'), pg_temp.corrections('84', :'s2')],
-  ARRAY['3 Lina: I ["Lina"] > ["Lina", "Max"] | 2 Noah: {6,7,8,9} > {6,7,8}', '3 Lina: ["Lina", "Noah"] > I ["Lina"] | 2 Noah: {6,7,8,9} > {6,7,8}'],
-  'every correction, the latest first, each with the side that changed; the reader is apart, whatever their name was'
+  ARRAY['3 Lina: [6, 7, 8]; false ["Lina", "Max"] < true ["Lina"] | 2 Noah: [6, 7, 8] < [6, 7, 8, 9]; true ["Lina"]',
+    '3 Lina: [6, 7, 8]; true ["Lina"] < false ["Lina", "Noah"] | 2 Noah: [6, 7, 8] < [6, 7, 8, 9]; false ["Lina", "Noah"]'],
+  'every correction, the latest first, what it replaced only where it changed; the reader is apart, whatever their name was'
 );
 
 -- Everyone in but one: a viewing left empty shows nowhere. That evening, Max was called Lina too.
@@ -282,7 +281,7 @@ SELECT is(
 );
 SELECT is(
   ARRAY[pg_temp.corrections('81', :'film'), pg_temp.corrections('84', :'film')],
-  ARRAY['2 Lina: I ["Lina"] > I []', '2 Lina: I ["Lina"] > ["Lina"]'], 'and in the corrections too'
+  ARRAY['2 Lina: [1]; true [] < true ["Lina"]', '2 Lina: [1]; false ["Lina"] < true ["Lina"]'], 'and in the corrections too'
 );
 SELECT is(
   ARRAY[:'r', pg_temp.as_('84', 'SELECT * FROM public.list_library(%L)', '10000000-0000-4000-8000-000000000082') -> 0 ->> 'seen_count',

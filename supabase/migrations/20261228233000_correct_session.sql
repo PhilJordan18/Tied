@@ -463,7 +463,8 @@ END;
 $$;
 
 -- Every correction of one session, latest first, for everyone in the room now (Philippe,
--- 2026-12-28): who, when, and only the side that changed, the caller apart from the others.
+-- 2026-12-28): who, when, the session as it became, and what that replaced: null when
+-- it did not change. The caller is apart from the others.
 -- Names are those of the time.
 CREATE FUNCTION public.list_session_corrections(p_session_id uuid)
 RETURNS TABLE (
@@ -498,15 +499,12 @@ BEGIN
     CASE WHEN c.episode_ids_before <> c.episode_ids_after THEN ARRAY(
       SELECT e.ordinal FROM public.episodes e WHERE e.id = ANY (c.episode_ids_before) ORDER BY e.ordinal
     ) END,
-    CASE WHEN c.episode_ids_before <> c.episode_ids_after THEN ARRAY(
-      SELECT e.ordinal FROM public.episodes e WHERE e.id = ANY (c.episode_ids_after) ORDER BY e.ordinal
-    ) END,
+    ARRAY(SELECT e.ordinal FROM public.episodes e WHERE e.id = ANY (c.episode_ids_after) ORDER BY e.ordinal),
     b.attended, b.other_names, a.attended, a.other_names
   FROM public.watch_session_corrections c
   LEFT JOIN LATERAL public.split_attendees(c.attendee_membership_ids_before, c.attendee_names_before, v_actor_id) b
     ON c.attendee_membership_ids_before <> c.attendee_membership_ids_after
-  LEFT JOIN LATERAL public.split_attendees(c.attendee_membership_ids_after, c.attendee_names_after, v_actor_id) a
-    ON c.attendee_membership_ids_before <> c.attendee_membership_ids_after
+  CROSS JOIN LATERAL public.split_attendees(c.attendee_membership_ids_after, c.attendee_names_after, v_actor_id) a
   WHERE c.session_id = p_session_id
   ORDER BY c.revision DESC;
 END;
