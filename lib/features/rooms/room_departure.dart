@@ -281,7 +281,6 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
     ({bool unknown, String? message, bool signIn, VoidCallback? again}) problem,
   ) {
     setState(() => _problem = problem);
-    if (!_shown) return;
     focusOn(_problemFocus);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final card = _problemFocus.context;
