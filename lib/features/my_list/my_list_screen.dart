@@ -166,6 +166,27 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
     } else if (before?.value == null) {
       _run(_unroll);
     }
+    _keepFocus();
+  }
+
+  /// The row with the focus may be gone: its status was changed on the page of
+  /// the title, or elsewhere. The focus then goes to the one in its place.
+  void _keepFocus() {
+    final shown = _shown;
+    final id = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<_Row>()
+        ?.title
+        .entry
+        .workId;
+    if (id == null || shown == null) return;
+    // Still the order on screen: `_of` makes the new one.
+    final at = _sorted
+        .where((title) => title.entry.status == shown)
+        .toList()
+        .indexWhere((title) => title.entry.workId == id);
+    final now = _of(shown);
+    if (now.any((title) => title.entry.workId == id)) return;
+    _aimAt(now.isEmpty ? null : now[at.clamp(0, now.length - 1)].entry.workId);
   }
 
   // The list ------------------------------------------------------------------
