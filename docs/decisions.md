@@ -15,6 +15,8 @@ Recorded decisions are in [decisions/](decisions/README.md), one record each. Th
 | Catalog model | Ten invariants of `catalog/model.md` plus: separate attached solo catch-up, one active collective cycle per room and work, no retroactive catch-up, relations owned by Philippe, TMDB structure refreshed within 6 months | [0007](decisions/0007-catalog-model.md) |
 | Sign-in method | One-time code sent by e-mail and typed in the app; signing up and signing in are the same step. No return link, so no session is ever read from an address. The session is kept on the device until sign-out or until the server ends it; secure native storage comes before any public distribution ([#128](https://github.com/PhilJordan18/Tied/issues/128)) | [investigation](auth/sign-in-investigation.md), [#14](https://github.com/PhilJordan18/Tied/issues/14#issuecomment-7856472217) |
 | Flutter Web hosting | Railway, static website, for a trial with friends on `tied-dev`; only a build accepted by `tool/ci/web_publication.py` is published | [web-hosting.md](web-hosting.md), [#77](https://github.com/PhilJordan18/Tied/issues/77) |
+| Creator succession | A creator who leaves chooses a member; otherwise the member who has been there longest takes over. An inactive creator is not covered by this decision | [#63](https://github.com/PhilJordan18/Tied/issues/63#issuecomment-8045812844) |
+| Closing a room | Someone alone in their room who leaves closes it. They keep what they watched; the room is not erased, and nobody can open it any more | [#64](https://github.com/PhilJordan18/Tied/issues/64#issuecomment-8161878435) |
 
 Source layout and ownership of shared files: [decisions/README.md](decisions/README.md#shared-conventions).
 
@@ -33,8 +35,7 @@ Nothing below is decided.
 
 | Question | Blocks only | Issue |
 |---|---|---|
-| Creator succession | Creator leaving; who may request archiving afterwards | [#63](https://github.com/PhilJordan18/Tied/issues/63) |
-| Closing a room with one member left | Archive request flow | [#64](https://github.com/PhilJordan18/Tied/issues/64) |
+| Last member archiving **without leaving** | Archive request flow | [#60](https://github.com/PhilJordan18/Tied/issues/60) |
 | Unfreeze and removal rights in a frozen sequence | Unfreeze / removal parts of the freeze feature | [#65](https://github.com/PhilJordan18/Tied/issues/65) |
 | Archive access for former members | Read-only archive | [#66](https://github.com/PhilJordan18/Tied/issues/66) |
 | Retention and anonymisation beyond existing guarantees | Departed members in averages and history; account deletion | [#67](https://github.com/PhilJordan18/Tied/issues/67) |
