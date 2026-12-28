@@ -12,6 +12,8 @@ import 'config/supabase_config.dart';
 import 'data/repository_providers.dart';
 import 'data/retry.dart';
 import 'data/supabase/supabase_start.dart';
+import 'features/sessions/pending_session_store.dart';
+import 'features/sessions/pending_sessions.dart';
 import 'features/auth/sign_in_motion.dart';
 import 'features/language/interface_language_provider.dart';
 import 'features/language/interface_language_store.dart';
@@ -49,6 +51,7 @@ Future<void> main() async {
   // are there from the start.
   final appearanceStore = await openAppearanceStore();
   final languageStore = await openInterfaceLanguageStore();
+  final pendingStore = await openPendingSessionStore();
   const config = SupabaseConfig.fromEnvironment;
   // #14: the session kept on the device is read before the first frame, so
   // the router never takes a signed-in person for a signed-out one.
@@ -66,6 +69,7 @@ Future<void> main() async {
           appearanceStoreProvider.overrideWithValue(appearanceStore),
           dataSourceProvider.overrideWithValue(dataSource),
           interfaceLanguageStoreProvider.overrideWithValue(languageStore),
+          pendingSessionStoreProvider.overrideWithValue(pendingStore),
           authClientProvider.overrideWithValue(auth),
           sessionGateProvider.overrideWithValue(session),
         ],

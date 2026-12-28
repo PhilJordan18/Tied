@@ -95,6 +95,14 @@ FailureKind _postgrestKind(PostgrestException error) {
   };
 }
 
+/// The database's own refusal `room_unavailable` (42501): the person is not
+/// in the room, or it is gone. Still [FailureKind.notFound] everywhere; only
+/// a caller that must tell it from a passing 404 asks (#50).
+bool isRoomUnavailable(DataFailure failure) => switch (failure.cause) {
+  PostgrestException(code: '42501', message: 'room_unavailable') => true,
+  _ => false,
+};
+
 /// The failure an HTTP error status stands for.
 DataFailure failureFromStatus(int status) => DataFailure(switch (status) {
   401 => FailureKind.authExpired,

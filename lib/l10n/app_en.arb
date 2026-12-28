@@ -2518,5 +2518,63 @@
         "type": "int"
       }
     }
+  },
+  "pendingSend": "Send the session",
+  "@pendingSend": {
+    "description": "Button on the dashed card's sheet and on the room page: sends the session that waits on this device (#50)."
+  },
+  "pendingSaved": "Saved",
+  "@pendingSaved": {
+    "description": "Said once the server confirms the waiting session arrived (#50). Past tense, short."
+  },
+  "pendingNoNetwork": "No network",
+  "@pendingNoNetwork": {
+    "description": "Said when sending the waiting session got no answer; it stays on the device (#50)."
+  },
+  "pendingErase": "Erase",
+  "@pendingErase": {
+    "description": "Button on the dashed card's sheet: erases the waiting session from this device, after asking the server (#50)."
+  },
+  "pendingRoomMoved": "The room has moved on",
+  "@pendingRoomMoved": {
+    "description": "Said when someone confirmed another session in the room meanwhile; the waiting one is kept to review (#50)."
+  },
+  "pendingReview": "Review the session",
+  "@pendingReview": {
+    "description": "Room page button once the room moved on: opens the confirm screen with the waiting session's choices (#50)."
+  },
+  "pendingTag": "Session to send",
+  "@pendingTag": {
+    "description": "Dashed tag on a room's card in the rooms list: a session of that room waits on this device (#50)."
+  },
+  "signOutTitle": "Sign out?",
+  "@signOutTitle": {
+    "description": "Sheet opened by Sign out while sessions wait on this device to be sent (#50)."
+  },
+  "signOutPendingBody": "{count, plural, one{{count} session not saved yet. Tied won’t be able to send it.} other{{count} sessions not saved yet. Tied won’t be able to send them.}}",
+  "@signOutPendingBody": {
+    "description": "Text of the sign-out sheet. Never say erased: the first attempt may have gone through.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "signOutKeep": "{count, plural, one{Keep my session} other{Keep my sessions}}",
+  "@signOutKeep": {
+    "description": "Filled, focused button of the sign-out sheet: nothing changes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pendingEdit": "Edit",
+  "@pendingEdit": {
+    "description": "Sheet of a session waiting to be sent: opens the confirmation with its selection, once the server said the first attempt is not there."
+  },
+  "pendingUnconfirmed": "Sending not confirmed",
+  "@pendingUnconfirmed": {
+    "description": "Dashed card on the page of a room no longer open: a session waited for it and the server cannot say whether it was saved. Never 'saved' or 'lost'."
   }
 }
