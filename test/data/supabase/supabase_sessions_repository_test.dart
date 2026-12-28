@@ -387,9 +387,14 @@ void main() {
       );
       final all = await SupabaseSessionsRepository(client).catchUps('me');
       expect(sent.single.url.path, '/rest/v1/rpc/list_catch_ups');
-      expect(all.map((c) => (c.roomId, c.cycleId, c.episodes)), [
-        (_room, _cycle, {8, 9}),
-        (other, otherCycle, {3, 5}),
+      // A set in a record is compared by identity: the fields apart.
+      expect(all.map((c) => (c.roomId, c.cycleId)), [
+        (_room, _cycle),
+        (other, otherCycle),
+      ]);
+      expect(all.map((c) => c.episodes), [
+        {8, 9},
+        {3, 5},
       ]);
       expect(all.last.ranges, [(first: 3, last: 3), (first: 5, last: 5)]);
       expect(all.first.episodeIds, {8: _episode(8), 9: _episode(9)});
