@@ -83,7 +83,7 @@ void main() {
     expect(solo.sent.single.episodes, {'6', '7'});
     expect(solo.cycles, ['cycle-${Fx.lesCorbeaux}']);
     expect(find.text('C’EST NOTÉ'), findsOneWidget);
-    expect(find.text('Reste · 8 à 9'), findsOneWidget);
+    expect(find.text('RESTE · 8 À 9'), findsOneWidget);
     expect(says('Terminé'), findsOneWidget);
   });
 
@@ -124,7 +124,7 @@ void main() {
     expect(solo.sent.last.key, solo.sent.first.key);
     expect(solo.sent.last.episodes, solo.sent.first.episodes);
     expect(solo.cycles, ['cycle-${Fx.lesCorbeaux}', 'cycle-${Fx.lesCorbeaux}']);
-    expect(find.text('Reste · 6, 7 et 9'), findsOneWidget);
+    expect(find.text('RESTE · 6, 7 ET 9'), findsOneWidget);
   });
 
   for (final (name, failure, words) in [
@@ -194,7 +194,9 @@ void main() {
     final handle = tester.ensureSemantics();
     await open(tester);
     expect(
-      tester.getSemantics(cell(6)),
+      tester.getSemantics(
+        find.descendant(of: cell(6), matching: find.byType(Semantics)).first,
+      ),
       matchesSemantics(
         label: 'Épisode 6',
         isButton: true,
