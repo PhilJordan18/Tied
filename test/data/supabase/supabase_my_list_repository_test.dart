@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -15,7 +16,7 @@ String _id(int n) =>
     'aaaaaaaa-bbbb-4ccc-8ddd-${n.toRadixString(16).padLeft(12, '0')}';
 
 (SupabaseClient, List<http.Request>) _client(
-  Object? Function(http.Request request) answer,
+  FutureOr<Object?> Function(http.Request request) answer,
 ) {
   final sent = <http.Request>[];
   final client = SupabaseClient(
@@ -45,7 +46,7 @@ String _id(int n) =>
 }
 
 (SupabaseMyListRepository, List<http.Request>) _on(
-  Object? Function(http.Request request) answer,
+  FutureOr<Object?> Function(http.Request request) answer,
 ) {
   final (client, sent) = _client(answer);
   return (SupabaseMyListRepository(client), sent);
