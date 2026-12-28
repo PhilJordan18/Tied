@@ -69,6 +69,7 @@ Future<void> _open(
   bool soloFirst = false,
   MemorySessionGate? gate,
   AppLanguage language = AppLanguage.fr,
+  FakeProfiles? profiles,
 }) {
   final cards = [
     inRoom('Corbeaux', work: 'w1', resume: 6),
@@ -84,6 +85,7 @@ Future<void> _open(
     size: Size(width, 1400),
     destinations: null,
     session: gate ?? MemorySessionGate(Fx.phil),
+    profiles: profiles,
     overrides: [
       playlistShownProvider.overrideWithValue(true),
       resumesRepositoryProvider.overrideWithValue(HomeResumes(server)),
@@ -127,7 +129,7 @@ void main() {
   });
 
   testWidgets('still so after the page to type a name', (tester) async {
-    await _open(tester);
+    await _open(tester, profiles: FakeProfiles());
     await _press(tester, 'Haikyu');
     await _go(tester, AppPaths.nameFrom(_title));
     expect(location(tester), AppPaths.nameFrom(_title));
