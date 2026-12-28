@@ -481,8 +481,8 @@ BEGIN
 END;
 $$;
 
--- The history says the revision, the last correction, who can be sent back as attendee, and
--- whether to offer the correction. New columns: dropped and created again, the old ones first.
+-- The history says the revision, the last correction and what it replaced, who can be sent
+-- back as attendee, who stays because they left, and whether to offer the correction. New columns: dropped and created again, the old ones first.
 -- Newest first, 50 at a time. p_before_session_id: the last session received, NULL
 -- for the first call. An unknown one, or one of another room, is room_unavailable.
 DROP FUNCTION public.list_room_sessions(uuid, uuid);
@@ -500,7 +500,10 @@ RETURNS TABLE (
   corrected_by_name text,
   corrected_at timestamptz,
   attendee_membership_ids uuid[],
-  can_correct boolean
+  can_correct boolean,
+  former_attendee_names text[],
+  previous_episode_ordinals integer[],
+  previous_attendee_names text[]
 )
 LANGUAGE plpgsql
 STABLE
@@ -559,7 +562,20 @@ BEGIN
       ORDER BY m.started_at, m.id
     ),
     r.archived_at IS NULL AND cc.closed_at IS NULL
-      AND public.may_correct_session(s.id, s.room_id, v_actor_id)
+      AND public.may_correct_session(s.id, s.room_id, v_actor_id),
+    ARRAY(
+      SELECT a.display_name_snapshot
+      FROM public.watch_session_attendees a
+      JOIN public.memberships m ON m.id = a.membership_id
+      WHERE a.session_id = s.id AND m.ended_at IS NOT NULL
+      ORDER BY a.display_name_snapshot
+    ),
+    -- Only what the last correction changed.
+    CASE WHEN last.episode_ids_before <> last.episode_ids_after THEN ARRAY(
+      SELECT e.ordinal FROM public.episodes e WHERE e.id = ANY (last.episode_ids_before) ORDER BY e.ordinal
+    ) END,
+    CASE WHEN last.attendee_membership_ids_before <> last.attendee_membership_ids_after
+      THEN last.attendee_names_before END
   FROM public.watch_sessions s
   JOIN public.rooms r ON r.id = s.room_id
   JOIN public.collective_cycles cc ON cc.id = s.cycle_id

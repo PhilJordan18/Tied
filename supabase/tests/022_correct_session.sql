@@ -164,12 +164,12 @@ SELECT is(
 );
 SELECT is(
   pg_temp.history('83', :'s2') #- '{confirmed_at}' #- '{corrected_at}' #- '{session_id}' #- '{work_id}' #- '{cycle_id}',
-  '{"cycle_number": 1, "episode_ordinals": [6, 7, 8], "attended": false, "other_attendee_names": ["Lina", "Noah"], "revision": 2, "corrected_by_name": "Noah", "attendee_membership_ids": ["50000000-0000-4000-8000-000000000081", "50000000-0000-4000-8000-000000000082"], "can_correct": false}'::jsonb,
+  '{"cycle_number": 1, "episode_ordinals": [6, 7, 8], "attended": false, "other_attendee_names": ["Lina", "Noah"], "revision": 2, "corrected_by_name": "Noah", "attendee_membership_ids": ["50000000-0000-4000-8000-000000000081", "50000000-0000-4000-8000-000000000082"], "can_correct": false, "former_attendee_names": [], "previous_episode_ordinals": [6, 7, 8, 9], "previous_attendee_names": null}'::jsonb,
   'the history says it too, and does not offer Phil to correct an evening he missed'
 );
 SELECT is(
-  ARRAY[pg_temp.history('83', :'s1') ->> 'revision', pg_temp.history('83', :'s1') ->> 'corrected_by_name', pg_temp.history('83', :'s1') ->> 'can_correct'],
-  ARRAY['1', NULL, 'true'], 'an evening never corrected has no author of a correction; Phil was there and may correct it'
+  ARRAY[pg_temp.history('83', :'s1') ->> 'revision', pg_temp.history('83', :'s1') ->> 'corrected_by_name', pg_temp.history('83', :'s1') ->> 'previous_episode_ordinals', pg_temp.history('83', :'s1') ->> 'previous_attendee_names', pg_temp.history('83', :'s1') ->> 'can_correct'],
+  ARRAY['1', NULL, NULL, NULL, 'true'], 'an evening never corrected has no author of a correction; Phil was there and may correct it'
 );
 SELECT is(
   (SELECT concat_ws(' ', confirmation_key, (pg_temp.history('81', :'s2') ->> 'corrected_at')::timestamptz > confirmed_at, corrected_by_membership_id)
@@ -245,7 +245,9 @@ SELECT is(
   1::bigint, 'and what he saw alone is still his'
 );
 SELECT is(
-  pg_temp.as_('81', 'SELECT * FROM public.list_session_corrections(%L)', :'s2') -> 0 ->> 'attendee_names_after', '["Lina", "Max"]', 'the latest correction first');
+  ARRAY[pg_temp.as_('81', 'SELECT * FROM public.list_session_corrections(%L)', :'s2') -> 0 ->> 'attendee_names_after',
+    pg_temp.history('81', :'s2') ->> 'previous_episode_ordinals', pg_temp.history('81', :'s2') ->> 'previous_attendee_names'],
+  ARRAY['["Lina", "Max"]', NULL, '["Lina", "Noah"]'], 'the latest correction first; the history says only what it changed');
 
 -- Everyone in but one: a viewing left empty shows nowhere.
 SELECT pg_temp.confirm('81', '82', NULL, 'k4', '1', '81 84', '1') -> 0 ->> 'session_id' AS film \gset
@@ -344,8 +346,11 @@ SELECT is(
   ARRAY[pg_temp.correct('81', :'s1', '1 2 3 4', '81 82 93', '2', 'd3'), pg_temp.correct('81', :'s1', '1 2 3 4', '81 82 85', '2', 'd4')],
   array_fill('invalid_attendee_admission'::text, ARRAY[2]), 'nobody can have been there before coming'
 );
-SELECT is(pg_temp.history('83', :'s1') ->> 'attendee_membership_ids',
-  '["50000000-0000-4000-8000-000000000081", "50000000-0000-4000-8000-000000000082"]', 'the history gives only people who can be sent');
+SELECT is(
+  ARRAY[pg_temp.history('83', :'s1') ->> 'attendee_membership_ids', pg_temp.history('83', :'s1') ->> 'former_attendee_names'],
+  ARRAY['["50000000-0000-4000-8000-000000000081", "50000000-0000-4000-8000-000000000082"]', '["Phil"]'],
+  'the history gives the people who can be sent, and apart from them those who stay by themselves, Phil of before included'
+);
 SELECT is(pg_temp.correct('83', :'s1', '1 2 3', '81', '2', 'd5'), '3: 1 2 3, Lina Phil, 11', 'back, Phil may correct the evening he attended, and stays in it');
 SELECT is(ARRAY[pg_temp.seen('83'), pg_temp.seen('93'), pg_temp.gap('83')], ARRAY[:'old_phil', '-', '-'], 'his history of before does not change, and nothing is added to the new one');
 SELECT is(pg_temp.gap('82'), '1 2 3 7 10', 'Noah, in the room, has his gap');
