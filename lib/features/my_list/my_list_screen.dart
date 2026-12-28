@@ -214,19 +214,29 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
   /// The focus on the title [workId], or on what the page says without it.
   void _aimAt(String? workId) {
     setState(() => _aimed = workId);
-    final at = _of(_shown ?? ListStatus.watching)
-        .indexWhere((title) => title.entry.workId == workId);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (at >= 0 && _row.context == null && _scroll.hasClients) {
-        // Too far down to be built. Exact unless the text is large.
-        final end = _scroll.position.maxScrollExtent;
-        _scroll.jumpTo(math.min(end, at * (_Row.height + _Row.gap)));
-        WidgetsBinding.instance.addPostFrameCallback((_) => _land());
-      } else {
-        _land();
-      }
-    });
+    final rows = _of(_shown ?? ListStatus.watching);
+    final at = rows.indexWhere((title) => title.entry.workId == workId);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => at < 0 ? _land() : _reach(at, rows.length, 0),
+    );
+  }
+
+  /// A row too far away to be built has no place to go to: scrolls to where it
+  /// should be, then by what the list has measured, for a large text.
+  void _reach(int at, int count, int tries) {
+    if (!mounted) return;
+    if ((_row.context?.mounted ?? false) || !_scroll.hasClients || tries == 3) {
+      return _land();
+    }
+    final end = _scroll.position.maxScrollExtent;
+    _scroll.jumpTo(
+      tries == 0
+          ? math.min(end, at * (_Row.height + _Row.gap))
+          : end * at / math.max(1, count - 1),
+    );
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _reach(at, count, tries + 1),
+    );
   }
 
   void _land() {
@@ -396,40 +406,44 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
           large: scale > 1.3,
         );
         final message = _message;
-        final list = Stack(
+        // Under the list, not over it: no title is hidden.
+        final list = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            RefreshIndicator(
-              onRefresh: _refresh,
-              child: CustomScrollView(
-                controller: _scroll,
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  if (wide)
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: CustomScrollView(
+                  controller: _scroll,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    if (wide)
+                      const SliverToBoxAdapter(
+                        child: SizedBox(height: 2 * TiedSpacing.xl),
+                      )
+                    else
+                      SliverToBoxAdapter(
+                        child: SizedBox(height: slim ? 150 : 176, child: panel),
+                      ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 20)),
+                    ..._body(state, layout),
                     const SliverToBoxAdapter(
-                      child: SizedBox(height: 2 * TiedSpacing.xl),
-                    )
-                  else
-                    SliverToBoxAdapter(
-                      child: SizedBox(height: slim ? 150 : 176, child: panel),
+                      child: SizedBox(height: TiedSpacing.xl),
                     ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 20)),
-                  ..._body(state, layout),
-                  SliverToBoxAdapter(
-                    // The last title stays reachable above the message.
-                    child: SizedBox(
-                      height: message == null ? TiedSpacing.xl : 96 * scale,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             if (message != null)
-              Positioned(
-                left: wide ? edge : TiedSpacing.lg,
-                right: wide ? edge : TiedSpacing.lg,
-                bottom: TiedSpacing.lg,
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  wide ? edge : TiedSpacing.lg,
+                  TiedSpacing.sm,
+                  wide ? edge : TiedSpacing.lg,
+                  TiedSpacing.lg,
+                ),
                 child: Align(
-                  alignment: AlignmentDirectional.bottomStart,
+                  alignment: AlignmentDirectional.centerStart,
                   heightFactor: 1,
                   child: _MessageBar(message: message, working: _undoing),
                 ),
@@ -792,9 +806,10 @@ class _StatusButton extends StatelessWidget {
                   if (!large)
                     TextSpan(
                       text: ' $count',
-                      style: const TextStyle(
+                      style: style.copyWith(
+                        color: ink,
                         fontWeight: FontWeight.w500,
-                        fontVariations: [FontVariation.weight(500)],
+                        fontVariations: const [FontVariation.weight(500)],
                       ),
                     ),
                 ],

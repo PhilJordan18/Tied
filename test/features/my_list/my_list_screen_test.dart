@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tied/app/tied_app.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/my_list_repository.dart';
 import 'package:tied/data/repository_providers.dart';
@@ -25,6 +26,7 @@ void main() {
   setUpAll(loadTiedFonts);
 
   late FakeList server;
+  late FakeNames names;
   final opened = <String>[];
   setUp(() {
     opened.clear();
@@ -35,6 +37,7 @@ void main() {
       ..put('elite', 'Élite', ListStatus.watching)
       ..put('film', 'Your Name.', ListStatus.planned, total: 1, film: true)
       ..put('86', '86', ListStatus.completed, seen: 23, total: 23);
+    names = FakeNames(server);
   });
 
   // [visible]: whether the tab of the page is the one on screen.
@@ -47,13 +50,13 @@ void main() {
     key: person,
     overrides: [
       myListRepositoryProvider.overrideWithValue(server),
-      historyRepositoryProvider.overrideWithValue(FakeNames(server)),
+      historyRepositoryProvider.overrideWithValue(names),
     ],
     child: MaterialApp(
       theme: tiedTheme(AppearanceMode.noirEtBlanc),
       locale: Locale(language),
       supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: TiedApp.localizationsDelegates,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(disableAnimations: still),
         child: child!,
@@ -197,24 +200,29 @@ void main() {
       expect(opened, ['sign-in']);
     });
 
-    testWidgets('a long list: only what is near the screen is built, and a '
-        'title that moves far down is shown', (tester) async {
-      for (var i = 0; i < 1200; i++) {
-        server.put(
-          'w$i',
-          'Show ${i.toString().padLeft(4, '0')}',
-          ListStatus.onHold,
-        );
-      }
-      await open(tester);
-      expect(find.bySemanticsLabel('En pause, 1200'), findsOneWidget);
-      await tap(tester, _key('list-planned'));
-      await edit(tester, 'film');
-      await tap(tester, _key('status-onHold'));
-      expect(rows(tester).length, lessThan(30));
-      expect(rows(tester), contains('film'), reason: 'the last by name');
-      expect(focused(), 'list-row');
-    });
+    for (final scale in [1.0, 2.0]) {
+      testWidgets(
+        'a long list × $scale: only what is near the screen is built, '
+        'and a title that moves far down is shown',
+        (tester) async {
+          for (var i = 0; i < 1200; i++) {
+            server.put(
+              'w$i',
+              'Show ${i.toString().padLeft(4, '0')}',
+              ListStatus.onHold,
+            );
+          }
+          await open(tester, textScale: scale);
+          expect(find.bySemanticsLabel('En pause, 1200'), findsOneWidget);
+          await tap(tester, _key('list-planned'));
+          await edit(tester, 'film');
+          await tap(tester, _key('status-onHold'));
+          expect(rows(tester).length, lessThan(30));
+          expect(rows(tester), contains('film'), reason: 'the last by name');
+          expect(focused(), 'list-row');
+        },
+      );
+    }
   });
 
   group('changing a status', () {
@@ -490,7 +498,15 @@ void main() {
         );
         Future<void> check(String what) async {
           expect(tester.takeException(), isNull, reason: what);
-          expect(touchProblems(tester), isEmpty, reason: what);
+          // What is around the sheet closes it too, whatever its size.
+          final around = MaterialLocalizations.of(
+            tester.element(find.byType(MyListScreen)),
+          ).scrimLabel;
+          expect(
+            touchProblems(tester).where((p) => !p.contains(around)),
+            isEmpty,
+            reason: what,
+          );
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
           expect(await readingProblems(tester), isEmpty, reason: what);
         }
