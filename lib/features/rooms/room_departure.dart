@@ -151,15 +151,9 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
       for (final one in view.members)
         if (one != me) one,
     ];
-    if (others.isEmpty) {
-      setState(() => _status = null);
-      final sure = await askToClose(context, view.room.name);
-      if (!mounted) return;
-      return sure
-          ? _send(view.room, me, null, closes: true)
-          : focusOn(_leaveFocus);
-    }
-    if (others.every((one) => _cannot.contains(one.membershipId))) {
+    // Alone, they close the room (#64).
+    final alone = others.isEmpty;
+    if (!alone && others.every((one) => _cannot.contains(one.membershipId))) {
       setState(() => _status = null);
       await sayNobodyTakesOver(context, others);
       if (mounted) focusOnRemove(others.first);
@@ -167,10 +161,13 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
     }
     var said = await readEnds();
     if (!mounted || !_shown) return;
-    setState(() => _status = null);
-    final heir = await askWhoTakesOver(context, others, _cannot);
-    if (!mounted) return;
-    if (heir == null) return focusOn(_leaveFocus);
+    Member? heir;
+    if (!alone) {
+      setState(() => _status = null);
+      heir = await askWhoTakesOver(context, others, _cannot);
+      if (!mounted) return;
+      if (heir == null) return focusOn(_leaveFocus);
+    }
     for (Ends? now = said; now != null; now = await moreEnds(said)) {
       if (!mounted || !_shown) return;
       said = now;
@@ -186,7 +183,7 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
       if (!sure) return focusOn(_leaveFocus);
       setState(() => _status = _labels.leaving);
     }
-    if (mounted) await _send(view.room, me, heir);
+    if (mounted) await _send(view.room, me, heir, closes: alone);
   }
 
   /// [me] and [heir] are those of the question, on every new try too: the

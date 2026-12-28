@@ -392,6 +392,24 @@ void main() {
       expect(_left, findsOneWidget);
     });
 
+    testWidgets('alone, a link that works and who waits are said, and asked '
+        'again when someone else asks', (tester) async {
+      final server = _server(role: MemberRole.creator, others: 0)
+        ..createLink('r1')
+        ..asked('r1', ['Zoé']);
+      await _open(tester, server);
+      await _press(tester, _leave);
+      String body(int count) =>
+          '${fr.closeBody} ${fr.removeEndsLinkAndRequests(count)}';
+      expect(find.text(body(1)), findsOneWidget);
+      server.asked('r1', ['Zoé', 'Max']);
+      await _press(tester, _other);
+      expect(server.departures, isEmpty);
+      expect(find.text(body(2)), findsOneWidget);
+      await _press(tester, _other);
+      expect(server.departures, hasLength(1));
+    });
+
     testWidgets('alone, a lost answer sends the closing again, never a simple '
         'departure', (tester) async {
       final server = _server(role: MemberRole.creator, others: 0);

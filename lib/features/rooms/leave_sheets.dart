@@ -25,16 +25,13 @@ import 'confirm_sheet.dart';
 Future<bool> askToLeave(BuildContext context, String room) =>
     _askToLeave(context, room, null, const []);
 
-/// The same for someone alone in the room they run: it closes for good (#64).
-Future<bool> askToClose(BuildContext context, String room) =>
-    _askToLeave(context, room, null, const [], closes: true);
-
-/// The same for the person who runs it: [heir] takes it over (#63), and its
-/// link ends with the requests that wait.
+/// The same for the person who runs it: [heir] takes it over (#63), or it closes
+/// for good when they are alone and [heir] is null (#64). Its link ends with the
+/// requests that wait.
 Future<bool> askToHandOver(
   BuildContext context,
   String room,
-  Member heir, {
+  Member? heir, {
   required bool live,
   required int? waiting,
 }) => _askToLeave(
@@ -42,6 +39,7 @@ Future<bool> askToHandOver(
   room,
   heir,
   whatEndsToo(AppLocalizations.of(context), live: live, waiting: waiting),
+  closes: heir == null,
 );
 
 Future<bool> _askToLeave(
@@ -62,11 +60,15 @@ Future<bool> _askToLeave(
         closes: closes,
         children: [
           Text(
-            closes
-                ? labels.closeBody
-                : heir == null
-                ? labels.leaveBody
-                : [labels.takeOverBody(heir.displayName), ...ends].join(' '),
+            [
+              if (closes)
+                labels.closeBody
+              else if (heir == null)
+                labels.leaveBody
+              else
+                labels.takeOverBody(heir.displayName),
+              ...ends,
+            ].join(' '),
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           const SizedBox(height: TiedSpacing.sm),
