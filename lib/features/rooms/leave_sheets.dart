@@ -136,7 +136,9 @@ Widget _button(
 }) {
   void close() => Navigator.of(context).pop(answer);
   final press = enabled && !working ? onPressed ?? close : null;
-  final child = working ? ButtonStatus(label) : Text(label);
+  final child = working
+      ? ButtonStatus(label)
+      : Text(label, textAlign: TextAlign.center);
   return TiedFocusRing(
     child: switch (kind) {
       _Kind.main => FilledButton(
