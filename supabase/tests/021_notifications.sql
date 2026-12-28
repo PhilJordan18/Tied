@@ -190,7 +190,7 @@ SELECT is(
   'someone blocked, an anonymous sign-in and nobody read and mark nothing'
 );
 UPDATE auth.users SET banned_until = NULL WHERE id = '00000000-0000-4000-8000-000000000077';
-SELECT is(pg_temp.news('77'), 'removed_from_room Room a shut new', 'Bob, unblocked, finds what happened meanwhile');
+SELECT is(pg_temp.news('77'), 'removed_from_room Renamed shut new', 'Bob, unblocked, finds what happened meanwhile');
 SELECT is(
   ARRAY(SELECT pg_temp.as_('72', q) ->> 'message' FROM unnest(ARRAY[
     'SELECT id FROM public.notifications', 'INSERT INTO public.notifications DEFAULT VALUES', 'UPDATE public.notifications SET read_at = NULL', 'DELETE FROM public.notifications'
