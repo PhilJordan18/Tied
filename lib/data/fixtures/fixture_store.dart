@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show mergeSort;
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../catalog_repository.dart';
 import '../data_errors.dart';
@@ -640,6 +641,51 @@ class FixtureStore {
     );
     _aloneByKey[key] = (asked: ids, answer: answer);
     if (answer.added.isNotEmpty) _aloneAt[titleId] = _clock();
+    return answer;
+  }
+
+  /// Episodes the sample viewer caught up alone in a room's viewing [cycleId]
+  /// (#24), as `record_solo_viewing` with its cycle: the gap of that room
+  /// shrinks, no other room's.
+  SoloRecording recordCatchUp(
+    String titleId,
+    String cycleId,
+    Set<String> ids,
+    String key,
+  ) {
+    if (_aloneByKey[key] case (:final asked, :final answer)) {
+      return asked.length == ids.length && asked.containsAll(ids)
+          ? answer
+          : throw const DataFailure(FailureKind.refused);
+    }
+    final [roomId, workId] = cycleId.substring('fx-cycle-'.length).split('|');
+    if (workId != titleId || !memberIds(roomId).contains(Fx.phil)) {
+      throw DataFailure(
+        FailureKind.notFound,
+        PostgrestException(code: '42501', message: 'room_unavailable'),
+      );
+    }
+    if (room(roomId).archived) {
+      throw const SessionRefused(SessionRefusal.archived);
+    }
+    final episodes = {for (final id in ids) int.parse(id.split('#').last)};
+    _checkEpisodes(titleId, episodes);
+    final before = roomViewing(Fx.phil, roomId, titleId)?.watched ?? const {};
+    final viewing = _addToRoomViewing(
+      Fx.phil,
+      roomId,
+      titleId,
+      episodes,
+      solo: true,
+    );
+    final answer = SoloRecording(
+      covered: {for (final n in viewing.watched) fixtureEpisodeId(titleId, n)},
+      added: {
+        for (final n in episodes)
+          if (!before.contains(n)) fixtureEpisodeId(titleId, n),
+      },
+    );
+    _aloneByKey[key] = (asked: ids, answer: answer);
     return answer;
   }
 

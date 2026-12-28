@@ -30,10 +30,18 @@ abstract interface class SoloRepository {
   Future<SoloSeen> seen(String workId);
 
   /// Records [episodeIds] as watched alone. Sent again with the same [key], it
-  /// records nothing more; another selection needs another key.
+  /// records nothing more; another selection or cycle needs another key.
+  ///
+  /// With [catchUpCycleId], from a gap the person opened (#24), it reduces the
+  /// gap of that room's viewing only. Refused as `SessionRefused` with
+  /// `SessionRefusal.cycleClosed` or `.archived`, or as
+  /// `room_unavailable` (see `isRoomUnavailable`); never sent again without
+  /// the cycle. What is left is read again with `SessionsRepository.catchUps`:
+  /// [SoloRecording.added] does not say the gap shrank.
   Future<SoloRecording> record(
     String workId, {
     required Set<String> episodeIds,
     required String key,
+    String? catchUpCycleId,
   });
 }
