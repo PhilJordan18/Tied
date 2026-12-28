@@ -246,9 +246,9 @@ SELECT is(
 SELECT is(pg_temp.people(:'ra'), 'Bob Phil Noah*', 'Noah, chosen, not the oldest, is the creator, and nobody else moves');
 SELECT is((SELECT creator_id::text FROM public.rooms WHERE id = :'ra'), '00000000-0000-4000-8000-000000000061', 'the room still says who created it');
 SELECT is(
-  ARRAY[pg_temp.links(:'ra'), pg_temp.waiting('62', :'ra')::text, (SELECT outcome FROM public.join_requests WHERE id = :'request')],
-  ARRAY['ended', '[]', 'closed'],
-  'the link and the request waiting on it end, without a refusal'
+  ARRAY[pg_temp.links(:'ra'), pg_temp.waiting('62', :'ra')::text, (SELECT outcome FROM public.join_requests WHERE id = :'request'), pg_temp.links(:'rb')],
+  ARRAY['ended', '[]', 'closed', 'live'],
+  'the link and the request waiting on it end, without a refusal; the link of another room stays'
 );
 SELECT is(
   ARRAY[pg_temp.room('62', :'ra', :'cycle'), pg_temp.room('63', :'ra', :'cycle')],
