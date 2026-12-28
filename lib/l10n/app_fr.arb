@@ -502,5 +502,15 @@
   "listGoneRemoved": "Titre retiré",
   "listNotRemoved": "Pas encore retiré",
   "listUndo": "Annuler",
-  "listNotPutBack": "Pas encore remis"
+  "listNotPutBack": "Pas encore remis",
+  "catchUpAction": "Rattraper",
+  "catchUpAsk": "Qu’as-tu rattrapé ?",
+  "catchUpAll": "Tout",
+  "catchUpPick": "Confirmer",
+  "catchUpUpToDate": "Tu es à jour",
+  "catchUpLeft": "Reste · {episodes}",
+  "catchUpWhere": "Saison {season} · {room}",
+  "catchUpSummary": "{title} {episodes} · {room}",
+  "catchUpLeaves": "Effacé si le salon revoit le titre",
+  "catchUpRowSpoken": "Rattraper, {title}, épisodes {episodes}, {room}"
 }

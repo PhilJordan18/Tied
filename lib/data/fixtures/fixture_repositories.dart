@@ -574,7 +574,7 @@ class FixtureSessionsRepository implements SessionsRepository {
   @override
   Future<CycleProgress> cycleProgress(String? cycleId) => _store.answer(() {
     if (cycleId == null) return const CycleProgress();
-    final [roomId, workId] = cycleId.substring('fx-cycle-'.length).split('|');
+    final [roomId, workId] = cycleId.substring('fx-cycle-'.length).split('__');
     return CycleProgress(
       roomSeen: {
         for (final session in _store.sessionsOf(roomId, workId))
@@ -705,7 +705,7 @@ class FixtureHistoryRepository implements HistoryRepository {
   }
 
   static (String, String) _parts(String cycleId) {
-    final [room, work] = cycleId.substring('fx-cycle-'.length).split('|');
+    final [room, work] = cycleId.substring('fx-cycle-'.length).split('__');
     return (room, work);
   }
 }

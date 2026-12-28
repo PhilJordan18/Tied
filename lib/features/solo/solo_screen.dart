@@ -79,10 +79,10 @@ class _SoloScreenState extends ConsumerState<SoloScreen> {
       );
     }
     final name = _nameOf(context, work.value);
-    return _Frame(
+    return SoloFrame(
       back: name,
       onBack: widget.onTitle,
-      size: _PanelSize.asking,
+      size: SoloPanel.asking,
       pose: ({required bool words}) => const KnotPose(vertical: 0),
       children: [
         if (_shown != null)
@@ -374,13 +374,13 @@ class _RecordingState extends ConsumerState<_Recording>
         final saved = _saved;
         final word = _film ? null : _ribbon().toUpperCase();
         final t = _recoil.value, tie = _tie.value;
-        return _Frame(
+        return SoloFrame(
           back: _nameOf(context, widget.work),
           onBack: widget.onTitle,
           size: switch (_phase) {
-            _Phase.saved => _PanelSize.saved,
-            _Phase.failed => _PanelSize.failed,
-            _ => _PanelSize.asking,
+            _Phase.saved => SoloPanel.saved,
+            _Phase.failed => SoloPanel.failed,
+            _ => SoloPanel.asking,
           },
           pose: ({required bool words}) => KnotPose(
             vertical: 0,
@@ -417,7 +417,7 @@ class _RecordingState extends ConsumerState<_Recording>
           atFirst: locked || season == _seasons.first,
           atLast: locked || season == _seasons.last,
         ),
-      const _OnlyYou(),
+      const OnlyYouTag(),
       if (!_film) ...[
         _Dimmed(
           when: locked,
@@ -505,7 +505,7 @@ class _RecordingState extends ConsumerState<_Recording>
     return [
       PageHeading(title: _outcome(saved), poster: true),
       Text(_summary(saved), style: Theme.of(context).textTheme.bodyLarge),
-      const _OnlyYou(),
+      const OnlyYouTag(),
       if (next != null)
         Semantics(
           label: next,
@@ -585,7 +585,7 @@ class _RecordingState extends ConsumerState<_Recording>
   }
 }
 
-enum _PanelSize { asking, failed, saved }
+enum SoloPanel { asking, failed, saved }
 
 /// A part of the page that goes from one side to the other, and is told how
 /// much to keep free at both ends.
@@ -593,8 +593,9 @@ typedef _Wide = Widget Function(double edge);
 
 /// The ribbon of the title above what the page says, or on its left in a wide
 /// window; the actions at the bottom.
-class _Frame extends StatelessWidget {
-  const _Frame({
+class SoloFrame extends StatelessWidget {
+  const SoloFrame({
+    super.key,
     required this.back,
     required this.onBack,
     required this.size,
@@ -606,7 +607,7 @@ class _Frame extends StatelessWidget {
 
   final String back;
   final VoidCallback onBack;
-  final _PanelSize size;
+  final SoloPanel size;
 
   /// The ribbon, with [words] on it or without.
   final KnotPose Function({required bool words}) pose;
@@ -637,9 +638,9 @@ class _Frame extends StatelessWidget {
             : TiedSpacing.xl;
         final (most, share) = switch (size) {
           _ when scale > 1.3 => (200.0, 0.25),
-          _PanelSize.saved => (440.0, 0.52),
-          _PanelSize.failed => (216.0, 0.28),
-          _PanelSize.asking => (290.0, 0.36),
+          SoloPanel.saved => (440.0, 0.52),
+          SoloPanel.failed => (216.0, 0.28),
+          SoloPanel.asking => (290.0, 0.36),
         };
         final panel = Stack(
           children: [
@@ -828,8 +829,8 @@ class _SeasonLine extends StatelessWidget {
 }
 
 /// Nobody else sees it.
-class _OnlyYou extends StatelessWidget {
-  const _OnlyYou();
+class OnlyYouTag extends StatelessWidget {
+  const OnlyYouTag({super.key});
 
   @override
   Widget build(BuildContext context) {

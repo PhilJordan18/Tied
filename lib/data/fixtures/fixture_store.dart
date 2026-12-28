@@ -21,9 +21,10 @@ import 'progress_rules.dart' as rules;
 /// The id of an episode of the fixtures: its work and its ordinal.
 String fixtureEpisodeId(String workId, int ordinal) => '$workId#$ordinal';
 
-/// The id of the one cycle a fixture room has of a title.
+/// The id of the one cycle a fixture room has of a title. It goes in an
+/// address (#24): only letters, digits, `-` and `_`.
 String fixtureCycleId(String roomId, String workId) =>
-    'fx-cycle-$roomId|$workId';
+    'fx-cycle-${roomId}__$workId';
 
 /// The in-memory state shared by the five fixture repositories, so that a
 /// confirmed session is seen at once by the library and the catch-ups.
@@ -627,7 +628,7 @@ class FixtureStore {
           ? answer
           : throw const DataFailure(FailureKind.refused);
     }
-    final [roomId, workId] = cycleId.substring('fx-cycle-'.length).split('|');
+    final [roomId, workId] = cycleId.substring('fx-cycle-'.length).split('__');
     if (workId != titleId || !memberIds(roomId).contains(Fx.phil)) {
       throw DataFailure(
         FailureKind.notFound,
