@@ -13,34 +13,7 @@ import 'solo_support.dart';
 
 Finder key(String name) => find.byKey(ValueKey(name));
 final confirm = key('catch-up-confirm');
-Finder cell(int n) => key('catch-up-$n-1');
-
-/// The gaps of Phil on a server the test controls. What a recording changes
-/// is set by the test, as the server would after it.
-class FakeGaps extends Fake implements SessionsRepository {
-  FakeGaps(this.gaps);
-
-  List<CatchUp> gaps;
-  int reads = 0;
-
-  /// Thrown instead of the reads after the first one.
-  Object? laterFailure;
-
-  @override
-  Future<List<CatchUp>> catchUps(String memberId) async {
-    if (reads++ > 0 && laterFailure != null) throw laterFailure!;
-    return [...gaps];
-  }
-}
-
-CatchUp gap(String room, Iterable<int> episodes, {String work = 'w1'}) =>
-    CatchUp(
-      memberId: Fx.phil,
-      roomId: room,
-      titleId: work,
-      cycleId: 'cycle-$room',
-      episodeIds: {for (final n in episodes) n: '$n'},
-    );
+Finder cell(int n, [int season = 1]) => key('catch-up-$n-$season');
 
 void main() {
   setUpAll(loadTiedFonts);
@@ -109,7 +82,7 @@ void main() {
     await tap(tester, confirm);
     expect(solo.sent.single.episodes, {'6', '7'});
     expect(solo.cycles, ['cycle-${Fx.lesCorbeaux}']);
-    expect(find.text('C’est noté'), findsOneWidget);
+    expect(find.text('C’EST NOTÉ'), findsOneWidget);
     expect(find.text('Reste · 8 à 9'), findsOneWidget);
     expect(says('Terminé'), findsOneWidget);
   });
@@ -119,7 +92,7 @@ void main() {
     await tap(tester, cell(6));
     server.laterFailure = const DataFailure(FailureKind.offline);
     await tap(tester, confirm);
-    expect(find.text('C’est noté'), findsOneWidget);
+    expect(find.text('C’EST NOTÉ'), findsOneWidget);
     expect(find.textContaining('Reste'), findsNothing);
   });
 
@@ -130,7 +103,7 @@ void main() {
     server.gaps = [];
     await tap(tester, confirm);
     expect(solo.sent.single.episodes, {'6', '7', '8', '9'});
-    expect(find.text('Tu es à jour'), findsOneWidget);
+    expect(find.text('TU ES À JOUR'), findsOneWidget);
     expect(find.textContaining('Reste'), findsNothing);
   });
 
@@ -148,7 +121,8 @@ void main() {
     ];
     await tap(tester, confirm);
     expect(solo.sent, hasLength(2));
-    expect(solo.sent.last, solo.sent.first);
+    expect(solo.sent.last.key, solo.sent.first.key);
+    expect(solo.sent.last.episodes, solo.sent.first.episodes);
     expect(solo.cycles, ['cycle-${Fx.lesCorbeaux}', 'cycle-${Fx.lesCorbeaux}']);
     expect(find.text('Reste · 6, 7 et 9'), findsOneWidget);
   });
@@ -204,7 +178,7 @@ void main() {
 
   testWidgets('a viewing of another room is not offered', (tester) async {
     await open(tester, room: Fx.nousDeux, cycle: 'cycle-${Fx.lesCorbeaux}');
-    expect(find.text('Tu es à jour'), findsOneWidget);
+    expect(find.text('TU ES À JOUR'), findsOneWidget);
     expect(cell(6), findsNothing);
   });
 
@@ -214,6 +188,56 @@ void main() {
     await tap(tester, cell(6));
     await tap(tester, cell(7));
     expect(says('Confirm 6–7'), findsOneWidget);
+  });
+
+  testWidgets('a cell is a button a screen reader can press', (tester) async {
+    final handle = tester.ensureSemantics();
+    await open(tester);
+    expect(
+      tester.getSemantics(cell(6)),
+      matchesSemantics(
+        label: 'Épisode 6',
+        isButton: true,
+        hasSelectedState: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        hasTapAction: true,
+        isFocusable: true,
+        hasFocusAction: true,
+      ),
+    );
+    tester.semantics.tap(find.semantics.byLabel('Épisode 6'));
+    await tester.pumpAndSettle();
+    expect(says('Confirmer l’épisode 6'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('the main button keeps the focus when a note comes above', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, cell(6));
+    final button = tester.widget<FilledButton>(confirm);
+    button.focusNode!.requestFocus();
+    await tester.pump();
+    solo.failure = offline;
+    await tap(tester, confirm);
+    expect(says('Réessayer'), findsOneWidget);
+    expect(tester.widget<FilledButton>(confirm).focusNode!.hasFocus, isTrue);
+    solo.failure = null;
+    await tap(tester, confirm);
+    expect(tester.widget<FilledButton>(confirm).focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('a gap over two seasons reads season by season', (tester) async {
+    // Episodes 12 of season 1 and 1–2 of season 2.
+    server.gaps = [
+      gap(Fx.lesCorbeaux, [12, 13, 14]),
+    ];
+    await open(tester);
+    expect(find.text('Les Corbeaux'), findsOneWidget);
+    await tap(tester, key('catch-up-all'));
+    expect(says('Confirmer S1 12, S2 1 à 2'), findsOneWidget);
   });
 
   for (final (width, scale) in [(320.0, 1.0), (390.0, 2.0)]) {

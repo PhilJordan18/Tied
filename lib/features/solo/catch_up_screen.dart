@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -130,7 +132,7 @@ class _CatchUpScreenState extends ConsumerState<CatchUpScreen> {
               ..invalidate(catchUpsProvider)
               ..invalidate(roomProvider(widget.roomId)),
             onSignIn: widget.onSignIn,
-            leaveLabel: labels.soloBack(back),
+            leaveLabel: widget.backSpoken ?? labels.soloBack(back),
             onLeave: widget.onBack,
             errorTitle: labels.loadErrorTitle,
             builder: (_) => const LoadingSkeleton.rows(count: 1),
@@ -212,10 +214,23 @@ class _ChoosingState extends ConsumerState<_Choosing> {
           ? _labels.episodeNumbersSpoken(numbers)
           : _labels.episodeNumbers(numbers);
     }
+    // One part per season, so that ranges still read as ranges.
+    final bySeason = <int, List<int>>{};
+    for (final e in list) {
+      (bySeason[e.seasonNumber ?? 0] ??= []).add(_number(e));
+    }
     return [
-      for (final e in list)
-        _labels.soloShortPlace(e.seasonNumber ?? 0, _number(e)),
-    ].join(_labels.sessionSeparator);
+      for (final MapEntry(key: season, value: numbers) in bySeason.entries)
+        spoken
+            ? _labels.catchUpSeasonSpoken(
+                season,
+                _labels.episodeNumbersSpoken(numbers),
+              )
+            : _labels.catchUpSeasonPart(
+                season,
+                _labels.episodeNumbers(numbers),
+              ),
+    ].join(_labels.catchUpSeasonsJoin);
   }
 
   List<WorkEpisode> get _picked => [
@@ -281,23 +296,32 @@ class _ChoosingState extends ConsumerState<_Choosing> {
       _phase = _Phase.saved;
       _left = left;
     });
-    _say([_headline(), _summary(), ?_rest()].join(_labels.sessionSeparator));
+    _say(
+      [
+        _headline(),
+        _summary(spoken: true),
+        ?_rest(spoken: true),
+      ].join(_labels.sessionSeparator),
+    );
   }
 
   String _headline() =>
       _left?.isEmpty ?? false ? _labels.catchUpUpToDate : _labels.soloSaved;
 
-  String _summary() =>
-      _labels.catchUpSummary(_gap.title, _words(_picked), _gap.room);
+  String _summary({bool spoken = false}) => _labels.catchUpSummary(
+    _gap.title,
+    _words(_picked, spoken: spoken),
+    _gap.room,
+  );
 
-  String? _rest() {
+  String? _rest({bool spoken = false}) {
     final left = _left;
     if (left == null || left.isEmpty) return null;
     return _labels.catchUpLeft(
       _words([
         for (final e in _episodes)
           if (left.contains(e.id)) e,
-      ]),
+      ], spoken: spoken),
     );
   }
 
@@ -325,6 +349,19 @@ class _ChoosingState extends ConsumerState<_Choosing> {
         vertical: 0,
         word: words ? word : null,
         written: (word?.characters.length ?? 0).toDouble(),
+      ),
+      marks: (inset) => _Holes(
+        missed: [for (final e in _episodes) _number(e)],
+        open: [
+          for (final e in _episodes)
+            if (!_on.contains(e.id)) _number(e),
+        ],
+        color: Color.lerp(
+          TiedTheme.of(context).palette.accent,
+          TiedTheme.of(context).palette.onAccent,
+          0.16,
+        )!,
+        topInset: inset,
       ),
       actions: _actions(context),
       children: _phase == _Phase.saved ? _done(context) : _asking(context),
@@ -356,7 +393,6 @@ class _ChoosingState extends ConsumerState<_Choosing> {
       Semantics(
         container: true,
         explicitChildNodes: true,
-        label: labels.catchUpAsk,
         child: Wrap(
           spacing: TiedSpacing.sm,
           runSpacing: TiedSpacing.sm,
@@ -400,7 +436,7 @@ class _ChoosingState extends ConsumerState<_Choosing> {
       const OnlyYouTag(),
       if (rest != null)
         Semantics(
-          label: rest,
+          label: _rest(spoken: true),
           excludeSemantics: true,
           child: PreviewPill(label: rest),
         ),
@@ -443,6 +479,8 @@ class _ChoosingState extends ConsumerState<_Choosing> {
           ),
         ),
       TiedFocusRing(
+        // A note above must not rebuild it: it keeps the focus.
+        key: const ValueKey('catch-up-main'),
         child: FilledButton(
           key: const ValueKey('catch-up-confirm'),
           focusNode: _main,
@@ -450,7 +488,17 @@ class _ChoosingState extends ConsumerState<_Choosing> {
           onPressed: _phase == _Phase.sending ? () {} : onPressed,
           child: _phase == _Phase.sending
               ? ButtonStatus(labels.sessionSaving)
-              : Text(label, textAlign: TextAlign.center),
+              : Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  semanticsLabel: switch (_phase) {
+                    _Phase.choosing when picked.length == 1 =>
+                      labels.soloConfirmOne(_words(picked, spoken: true)),
+                    _Phase.choosing when picked.length > 1 =>
+                      labels.soloConfirmRange(_words(picked, spoken: true)),
+                    _ => null,
+                  },
+                ),
         ),
       ),
     ];
@@ -488,31 +536,87 @@ class _Cell extends StatelessWidget {
         child: Center(widthFactor: 1, child: text),
       ),
     );
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        toggled: on,
-        label: spoken,
-        excludeSemantics: true,
-        child: TiedFocusRing(
-          radius: TiedRadii.control,
-          child: Material(
-            color: on ? palette.accent : Colors.transparent,
-            borderRadius: BorderRadius.circular(TiedRadii.control),
-            child: InkWell(
+    return Opacity(
+      // Locked once the server refused: told by the note, and seen here.
+      opacity: onPressed == null ? 0.45 : 1,
+      child: MergeSemantics(
+        child: Semantics(
+          button: true,
+          selected: on,
+          enabled: onPressed != null,
+          onTap: onPressed,
+          label: spoken,
+          excludeSemantics: true,
+          child: TiedFocusRing(
+            radius: TiedRadii.control,
+            child: Material(
+              color: on ? palette.accent : Colors.transparent,
               borderRadius: BorderRadius.circular(TiedRadii.control),
-              onTap: onPressed,
-              child: on
-                  ? face
-                  : DashedBorder(
-                      color: palette.onSurface,
-                      radius: TiedRadii.control,
-                      child: face,
-                    ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(TiedRadii.control),
+                onTap: onPressed,
+                child: on
+                    ? face
+                    : DashedBorder(
+                        color: palette.onSurface,
+                        radius: TiedRadii.control,
+                        child: face,
+                      ),
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// One hole in the top of the ribbon per missed episode, as drawn: it fills
+/// once the episode is chosen. Decoration: the cells say the same.
+class _Holes extends CustomPainter {
+  const _Holes({
+    required this.missed,
+    required this.open,
+    required this.color,
+    required this.topInset,
+  });
+
+  final List<int> missed;
+  final List<int> open;
+  final Color color;
+  final double topInset;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // shortcut: only one season's numbers line up; with several seasons the
+    // holes stay in order but their gaps follow the numbers, which is enough
+    // for a decoration.
+    if (missed.isEmpty || open.isEmpty) return;
+    final height = size.height - topInset;
+    if (height <= 0) return;
+    final from = missed.reduce(math.min);
+    final span = missed.reduce(math.max) - from + 1;
+    final each = math.min(72.0, 420 / span);
+    final at = 300 - each * span / 2;
+    // The board of [TiedKnot]: its top ribbon runs along y = 400, 96 wide.
+    canvas
+      ..clipRect(Offset.zero & size)
+      ..translate(size.width * 440 / 720, topInset + height * 590 / 900)
+      ..scale(math.min(size.width / 720, height / 800))
+      ..translate(-440, -590);
+    final paint = Paint()..color = color;
+    for (final n in open) {
+      canvas.drawRect(
+        Rect.fromLTWH(at + (n - from) * each, 352, each - 8, 96),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Holes old) =>
+      old.color != color ||
+      old.topInset != topInset ||
+      old.missed.join() != missed.join() ||
+      old.open.join() != open.join();
 }

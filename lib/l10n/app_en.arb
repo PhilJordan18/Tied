@@ -2504,6 +2504,34 @@
       }
     }
   },
+  "catchUpSeasonPart": "S{season} {episodes}",
+  "@catchUpSeasonPart": {
+    "description": "Missed episodes of one season, when the gap spans several.",
+    "placeholders": {
+      "season": {
+        "type": "int"
+      },
+      "episodes": {
+        "type": "String"
+      }
+    }
+  },
+  "catchUpSeasonSpoken": "season {season}: {episodes}",
+  "@catchUpSeasonSpoken": {
+    "description": "The same, as a screen reader says it.",
+    "placeholders": {
+      "season": {
+        "type": "int"
+      },
+      "episodes": {
+        "type": "String"
+      }
+    }
+  },
+  "catchUpSeasonsJoin": ", ",
+  "@catchUpSeasonsJoin": {
+    "description": "Between the seasons of a gap: not the separator used before the room."
+  },
   "soloRangeSpoken": "Episodes watched: {range}",
   "@soloRangeSpoken": {
     "description": "Said when the range changes.",

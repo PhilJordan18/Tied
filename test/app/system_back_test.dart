@@ -217,7 +217,12 @@ void main() {
     testWidgets('catching up, opened from $back: back returns there (#24)', (
       tester,
     ) async {
-      await _open(tester, location: '$_room/catch-up/c1$from');
+      await _open(
+        tester,
+        location: '$_room/catch-up/c1$from',
+        // Home is where the link comes from: it is shown.
+        destinations: AppDestination.values,
+      );
       await _back(tester);
       expect(location(tester), back);
       expect(_left, isFalse);

@@ -505,7 +505,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     style: layout.wide ? Theme.of(context).textTheme.displayLarge : null,
   );
 
+  /// Keeps the main button, and its focus, when Rattraper comes or goes
+  /// beside it and the row around it changes (#24).
+  final _mainSlot = GlobalKey(debugLabel: 'home-main');
+
   Widget _button(String label, VoidCallback onPressed, {bool working = false}) {
+    return KeyedSubtree(
+      key: _mainSlot,
+      child: _ring(label, onPressed, working),
+    );
+  }
+
+  Widget _ring(String label, VoidCallback onPressed, bool working) {
     return TiedFocusRing(
       key: const ValueKey('home-main-ring'),
       child: FilledButton(

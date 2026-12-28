@@ -601,6 +601,7 @@ class SoloFrame extends StatelessWidget {
     required this.onBack,
     required this.size,
     required this.pose,
+    this.marks,
     required this.children,
     this.actions = const [],
     this.scroll,
@@ -615,6 +616,9 @@ class SoloFrame extends StatelessWidget {
 
   /// The ribbon, with [words] on it or without.
   final KnotPose Function({required bool words}) pose;
+
+  /// Drawn over the ribbon, on the board of [TiedKnot] below [topInset].
+  final CustomPainter Function(double topInset)? marks;
 
   /// Widgets, and [_Wide] ones.
   final List<Object> children;
@@ -668,11 +672,18 @@ class SoloFrame extends StatelessWidget {
                     panel.maxWidth / 720,
                     (panel.maxHeight - inset) / 800,
                   );
-                  return TiedKnot(
+                  final knot = TiedKnot(
                     topInset: inset,
                     // Too small to be read, and the page says it.
                     pose: AlwaysStoppedAnimation(pose(words: 72 * unit >= 14)),
                   );
+                  return switch (marks) {
+                    final marks? => CustomPaint(
+                      foregroundPainter: marks(inset),
+                      child: knot,
+                    ),
+                    null => knot,
+                  };
                 },
               ),
             ),

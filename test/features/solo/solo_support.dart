@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:tied/data/catalog_repository.dart' show TitleKind;
+import 'package:flutter_test/flutter_test.dart' show Fake;
 import 'package:tied/data/data_errors.dart';
+import 'package:tied/data/fixtures/fixture_data.dart' show Fx;
+import 'package:tied/data/sessions_repository.dart';
 import 'package:tied/data/solo_repository.dart';
 import 'package:tied/data/work_repository.dart';
 
@@ -108,3 +111,30 @@ class FakeWorks implements WorkRepository {
     for (final id in workIds) id: const WorkTitles(title: 'Show'),
   };
 }
+
+/// The gaps of Phil on a server the test controls. What a recording changes
+/// is set by the test, as the server would after it.
+class FakeGaps extends Fake implements SessionsRepository {
+  FakeGaps(this.gaps);
+
+  List<CatchUp> gaps;
+  int reads = 0;
+
+  /// Thrown instead of the reads after the first one.
+  Object? laterFailure;
+
+  @override
+  Future<List<CatchUp>> catchUps(String memberId) async {
+    if (reads++ > 0 && laterFailure != null) throw laterFailure!;
+    return [...gaps];
+  }
+}
+
+CatchUp gap(String room, Iterable<int> episodes, {String work = 'w1'}) =>
+    CatchUp(
+      memberId: Fx.phil,
+      roomId: room,
+      titleId: work,
+      cycleId: 'cycle-$room',
+      episodeIds: {for (final n in episodes) n: '$n'},
+    );
