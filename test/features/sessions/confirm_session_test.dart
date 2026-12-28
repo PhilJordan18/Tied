@@ -859,6 +859,31 @@ void main() {
     expect(store.read(FakeServer().viewer), isEmpty);
   });
 
+  testWidgets('lost, then someone unticked on the same screen: the server '
+      'is asked about the first key, then a new key goes (QA condition 3)', (
+    tester,
+  ) async {
+    final store = MemoryPendingSessionStore();
+    final sessions = FakeSessions()
+      ..failures.add(const DataFailure(FailureKind.offline));
+    await _open(tester, sessions, pending: store);
+    await _continue(tester);
+    await _confirm(tester);
+    final first = sessions.sent.single.key;
+    final people = {...sessions.sent.single.attendees};
+    await _press(tester, find.widgetWithText(OutlinedButton, fr.sessionChange));
+    final checked = find.byWidgetPredicate(
+      (widget) => widget is CheckboxListTile && widget.value == true,
+    );
+    await _press(tester, checked);
+    await _confirm(tester);
+    expect(sessions.asked, [first]);
+    expect(sessions.sent, hasLength(2));
+    expect(sessions.sent.last.key, isNot(first));
+    expect(sessions.sent.last.attendees, hasLength(people.length - 1));
+    expect(_text(fr.sessionSaved), findsOneWidget);
+  });
+
   group('an evening already waiting with other content (QA condition 3)', () {
     Future<MemoryPendingSessionStore> waiting() async {
       final store = MemoryPendingSessionStore();
