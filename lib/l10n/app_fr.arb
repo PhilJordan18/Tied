@@ -481,6 +481,7 @@
   "catchUpSummary": "{title} {episodes} · {room}",
   "catchUpLeaves": "Effacé si le salon revoit le titre",
   "catchUpRowSpoken": "Rattraper, {title}, épisodes {episodes}, {room}",
+  "catchUpNothingHere": "Rien à rattraper ici",
   "catchUpSeasonPart": "S{season} {episodes}",
   "catchUpSeasonSpoken": "saison {season} : {episodes}",
   "catchUpSeasonsJoin": ", ",

@@ -81,6 +81,8 @@ void main() {
     ('/', '/me/language'),
     ('/my-list', '/nowhere'),
     (_title, 'tied://rooms/${Fx.nousDeux}'),
+    // Two viewings of one room are two pages (#24).
+    ('$_room/catch-up/c1', '$_room/catch-up/c2'),
   ]) {
     testWidgets('from $start, a link to $link: back returns to $start', (
       tester,

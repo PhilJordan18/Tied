@@ -2603,6 +2603,10 @@
       }
     }
   },
+  "catchUpNothingHere": "Nothing to catch up here",
+  "@catchUpNothingHere": {
+    "description": "The catch-up page opened on a gap that is gone: caught up elsewhere, or the room started the title again."
+  },
   "catchUpSeasonPart": "S{season} {episodes}",
   "@catchUpSeasonPart": {
     "description": "Missed episodes of one season, when the gap spans several.",
