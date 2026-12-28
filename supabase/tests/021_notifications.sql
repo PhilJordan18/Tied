@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(18);
+SELECT plan(21);
 
 -- Room A: Lina, with Noah, Phil, Max and Bob, who is blocked. Room B: Lina and Max. Omar
 -- creates his own room below. Ann signed in anonymously.
@@ -217,15 +217,47 @@ SELECT is(
   'marking both keeps the first date, and leaves that of Max alone'
 );
 INSERT INTO public.notifications (membership_id, kind, room_name, created_at)
-SELECT :'noah', 'removed_from_room', 'Old ' || n, '2026-01-01'::timestamptz + n * interval '1 day' FROM generate_series(1, 60) n;
+SELECT :'noah', 'removed_from_room', 'Old ' || n, clock_timestamp() - n * interval '1 day' FROM generate_series(1, 60) n;
 SELECT is(
-  (SELECT concat_ws(' ', count(*), min(n ->> 'created_at') = (SELECT to_jsonb(created_at) #>> '{}' FROM public.notifications WHERE room_name = 'Old 13')) FROM jsonb_array_elements(pg_temp.told('72')) n),
+  (SELECT concat_ws(' ', count(*), min(n ->> 'created_at') = (SELECT to_jsonb(created_at) #>> '{}' FROM public.notifications WHERE room_name = 'Old 48')) FROM jsonb_array_elements(pg_temp.told('72')) n),
   '50 t',
   'the newest fifty are listed'
 );
 
 -- ---------------------------------------------------------------------------
--- 6. Together or not at all
+-- 6. Ninety days
+-- ---------------------------------------------------------------------------
+
+DELETE FROM public.notifications WHERE room_name LIKE 'Old %';
+CREATE FUNCTION pg_temp.kept(p_name text) RETURNS text LANGUAGE sql AS $$
+  SELECT string_agg(right(m.member_id::text, 2) || ' ' || n.room_name, ', ' ORDER BY m.member_id, n.room_name)
+  FROM public.notifications n JOIN public.memberships m ON m.id = n.membership_id WHERE n.room_name LIKE p_name
+$$;
+INSERT INTO public.notifications (membership_id, kind, room_name, created_at, read_at)
+SELECT membership, 'removed_from_room', name, clock_timestamp() - age, CASE WHEN name = 'Past read' THEN clock_timestamp() END
+FROM (VALUES (:'noah'::uuid), (:'bob'), (:'max_b')) m(membership),
+  (VALUES ('Past', interval '90 days 1 minute'), ('Past read', interval '91 days'), ('Recent', interval '89 days 23 hours')) o(name, age);
+SELECT is(
+  ARRAY(SELECT n ->> 'room_name' FROM jsonb_array_elements(pg_temp.told('72')) n),
+  ARRAY['Room a', 'Room a', 'Recent'],
+  'after 90 days, read or not, one is no longer listed'
+);
+SELECT pg_temp.mark('72', '{}') AS noah_reads \gset
+SELECT is(
+  pg_temp.kept('%ec%') || ' / ' || pg_temp.kept('Past%'),
+  '72 Recent, 74 Recent, 77 Recent / 74 Past, 74 Past read, 77 Past, 77 Past read',
+  'Noah reads: his old ones are erased, and nobody else''s'
+);
+SELECT pg_temp.remove('71', :'rb', :'max_b') AS max_removed \gset
+SELECT is(
+  ARRAY[pg_temp.kept('Past%'), pg_temp.kept('Recent'), pg_temp.kept('Room b')],
+  ARRAY['77 Past, 77 Past read', '72 Recent, 74 Recent, 77 Recent', '74 Room b'],
+  'Max receives one: his old ones are erased; Bob, who does neither, keeps his'
+);
+SELECT pg_temp.come_in('71', '74', :'rb') AS max_b \gset
+
+-- ---------------------------------------------------------------------------
+-- 7. Together or not at all
 -- ---------------------------------------------------------------------------
 
 SELECT pg_temp.new_link('71', :'rb') AS link_b \gset

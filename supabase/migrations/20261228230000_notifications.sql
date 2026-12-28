@@ -21,6 +21,26 @@ CREATE INDEX notifications_membership_idx ON public.notifications (membership_id
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.notifications FROM PUBLIC, anon, authenticated;
 
+-- Kept 90 days, read or not (Philippe, 2026-12-28). Without a scheduled job: one person's
+-- old ones are erased when they receive or read one, and never listed meanwhile. Rows held
+-- by another call are left for the next time, so that no two calls wait for each other.
+CREATE FUNCTION public.erase_old_notifications(p_member_id uuid)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  DELETE FROM public.notifications
+  WHERE id IN (
+    SELECT n.id
+    FROM public.notifications n
+    JOIN public.memberships m ON m.id = n.membership_id
+    WHERE m.member_id = p_member_id
+      AND n.created_at <= pg_catalog.clock_timestamp() - interval '90 days'
+    FOR UPDATE OF n SKIP LOCKED
+  );
+$$;
+
 CREATE FUNCTION public.notify_member()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -32,6 +52,8 @@ BEGIN
   SELECT NEW.id, CASE WHEN NEW.ended_at IS NULL THEN 'became_creator' ELSE 'removed_from_room' END, r.name
   FROM public.rooms r
   WHERE r.id = NEW.room_id;
+
+  PERFORM public.erase_old_notifications(NEW.member_id);
   RETURN NULL;
 END;
 $$;
@@ -47,7 +69,7 @@ CREATE TRIGGER memberships_notify_trg
   )
   EXECUTE FUNCTION public.notify_member();
 
--- The newest 50. Once a membership has ended, only its removal is shown: the rest would
+-- The newest 50 of the last 90 days. Once a membership has ended, only its removal is shown: the rest would
 -- keep the name of a room they left.
 CREATE FUNCTION public.list_notifications()
 RETURNS TABLE (id uuid, kind text, room_name text, room_id uuid, created_at timestamptz, read_at timestamptz)
@@ -65,6 +87,7 @@ BEGIN
   JOIN public.memberships m ON m.id = n.membership_id
   WHERE m.member_id = v_actor_id
     AND (m.ended_at IS NULL OR n.kind = 'removed_from_room')
+    AND n.created_at > pg_catalog.clock_timestamp() - interval '90 days'
   ORDER BY n.created_at DESC, n.id
   LIMIT 50;
 END;
@@ -84,6 +107,8 @@ BEGIN
   IF pg_catalog.cardinality(p_notification_ids) > 50 THEN
     RAISE EXCEPTION 'too_many_notifications' USING ERRCODE = 'invalid_parameter_value';
   END IF;
+
+  PERFORM public.erase_old_notifications(v_actor_id);
 
   -- In one order, for two devices at once.
   PERFORM 1
