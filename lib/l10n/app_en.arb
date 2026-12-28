@@ -1351,7 +1351,7 @@
   "@privacyKeepTitle": {
     "description": "Heading."
   },
-  "privacyKeep": "Your e-mail address, your name, your language, your rooms and what you do in them.",
+  "privacyKeep": "Your e-mail address, your name, your language, your list of titles, your rooms and what you do in them.",
   "@privacyKeep": {
     "description": "Under privacyKeepTitle."
   },
@@ -1411,7 +1411,7 @@
   "@privacyLeaveTitle": {
     "description": "Heading about erasing an account."
   },
-  "privacyLeave": "Write to Philippe. Your address, your name, your language and your personal history are erased by hand. What you did in a shared room stays, without your name.",
+  "privacyLeave": "Write to Philippe. Your address, your name, your language, your list of titles and your personal history are erased by hand. What you did in a shared room stays, without your name.",
   "@privacyLeave": {
     "description": "How an account is erased. Say “without your name”, never “anonymous” (#67)."
   },
@@ -2514,5 +2514,129 @@
         "type": "int"
       }
     }
+  },
+  "listStatus": "Status",
+  "@listStatus": {
+    "description": "Name of the five statuses of My list, for a screen reader."
+  },
+  "listWatching": "Watching",
+  "@listWatching": {
+    "description": "A status of My list."
+  },
+  "listPlanned": "Planned",
+  "@listPlanned": {
+    "description": "A status of My list."
+  },
+  "listOnHold": "On hold",
+  "@listOnHold": {
+    "description": "A status of My list."
+  },
+  "listCompleted": "Completed",
+  "@listCompleted": {
+    "description": "A status of My list."
+  },
+  "listDropped": "Dropped",
+  "@listDropped": {
+    "description": "A status of My list."
+  },
+  "listNoWatching": "Nothing in progress",
+  "@listNoWatching": {
+    "description": "My list, a status without a title."
+  },
+  "listNoPlanned": "Nothing planned",
+  "@listNoPlanned": {
+    "description": "My list, a status without a title."
+  },
+  "listNoOnHold": "Nothing on hold",
+  "@listNoOnHold": {
+    "description": "My list, a status without a title."
+  },
+  "listNoCompleted": "Nothing completed",
+  "@listNoCompleted": {
+    "description": "My list, a status without a title."
+  },
+  "listNoDropped": "Nothing dropped",
+  "@listNoDropped": {
+    "description": "My list, a status without a title."
+  },
+  "listEmpty": "Your list is empty",
+  "@listEmpty": {
+    "description": "My list without any title."
+  },
+  "listProgress": "{seen} of {total}",
+  "@listProgress": {
+    "description": "Episodes seen of a title.",
+    "placeholders": {
+      "seen": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "listEpisodes": "{count, plural, =1{1 episode} other{{count} episodes}}",
+  "@listEpisodes": {
+    "description": "A title with nothing seen yet.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listSeen": "{count} watched",
+  "@listSeen": {
+    "description": "Episodes seen of a title whose number of episodes is unknown.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listFilmSeen": "Watched",
+  "@listFilmSeen": {
+    "description": "A film that was seen."
+  },
+  "listGone": "Title unavailable",
+  "@listGone": {
+    "description": "A title that Tied had to erase."
+  },
+  "listChange": "Change the status of {title}",
+  "@listChange": {
+    "description": "Button of a title in My list, for a screen reader.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "listNotChanged": "Not changed yet",
+  "@listNotChanged": {
+    "description": "A status that could not be saved."
+  },
+  "listRemove": "Remove from my list",
+  "@listRemove": {
+    "description": "Button."
+  },
+  "listRemoved": "{title} removed",
+  "@listRemoved": {
+    "description": "A title was taken out of My list.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "listNotRemoved": "Not removed yet",
+  "@listNotRemoved": {
+    "description": "A title that could not be taken out of My list."
+  },
+  "listUndo": "Undo",
+  "@listUndo": {
+    "description": "Puts back the title just taken out."
+  },
+  "listNotPutBack": "Not put back yet",
+  "@listNotPutBack": {
+    "description": "A title taken out that could not be put back."
   }
 }
