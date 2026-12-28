@@ -550,7 +550,8 @@ class _Cell extends StatelessWidget {
           child: TiedFocusRing(
             radius: TiedRadii.control,
             child: Material(
-              color: on ? palette.accent : Colors.transparent,
+              type: on ? MaterialType.canvas : MaterialType.transparency,
+              color: on ? palette.accent : null,
               borderRadius: BorderRadius.circular(TiedRadii.control),
               child: InkWell(
                 borderRadius: BorderRadius.circular(TiedRadii.control),
