@@ -20,11 +20,12 @@ const _oldCopyLife = Duration(milliseconds: 60);
 /// A start of the app.
 Future<SecureSessionStorage> _start({
   Duration readLimit = const Duration(seconds: 4),
+  Duration oldCopyLife = _oldCopyLife,
 }) async {
   final storage = SecureSessionStorage(
     storageKey,
     readLimit: readLimit,
-    oldCopyLife: _oldCopyLife,
+    oldCopyLife: oldCopyLife,
   );
   await storage.initialize();
   return storage;
@@ -95,6 +96,27 @@ void main() {
     await next.persistSession(_session('b'));
     store.kill();
     expect(await (await _start()).accessToken(), _session('b'));
+  });
+
+  test('the app is killed before the store has erased: signed out, and '
+      'neither a refused read nor a sign-in brings anything back', () async {
+    final first = await _start();
+    await first.persistSession(_session('a'));
+    store.late = Completer();
+    unawaited(first.removePersistedSession());
+    await pumpEventQueue();
+    // The app is killed here.
+    store
+      ..late = null
+      ..refuses = {'read', 'write'};
+    final refused = await _start();
+    expect(await refused.hasAccessToken(), isFalse);
+    await refused.persistSession(_session('b'));
+    expect(store.disk.values.single, contains('refresh-a'));
+    store.refuses = {};
+    expect(await (await _start()).hasAccessToken(), isFalse);
+    await pumpEventQueue();
+    expect(store.disk, isEmpty);
   });
 
   group('a session from before the update', () {
@@ -174,6 +196,19 @@ void main() {
         await write;
         await next.removePersistedSession();
       }
+    });
+
+    test('a refresh just before its old copy goes gives it a whole new '
+        'delay', () async {
+      oldCopy(_session('a'));
+      const life = Duration(milliseconds: 300);
+      final first = await _start(oldCopyLife: life);
+      await Future<void>.delayed(life * (2 / 3));
+      store.flushes = false;
+      await first.persistSession(_session('a', 1));
+      await Future<void>.delayed(life * (2 / 3));
+      store.kill();
+      expect(await (await _start()).accessToken(), _session('a', 1));
     });
 
     test('its old copy stays while the store has an older session', () async {

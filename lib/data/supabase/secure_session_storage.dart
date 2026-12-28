@@ -49,6 +49,8 @@ class SecureSessionStorage extends LocalStorage {
   /// Null when nobody is signed in.
   String? _mark;
 
+  Timer? _oldCopyEnd;
+
   /// The store does one thing at a time, in the order asked for. Never cut
   /// short: a call that ended out of its turn could replace a newer one.
   Future<void> _queue = Future.value();
@@ -132,7 +134,9 @@ class SecureSessionStorage extends LocalStorage {
     if (_mark != mark) return;
     await preferences.setString(_markKey, mark);
     if (preferences.containsKey(_key)) {
-      Timer(oldCopyLife, () => unawaited(_dropOldCopy(mark)));
+      // Counted from the last write: an earlier timer would be too soon for it.
+      _oldCopyEnd?.cancel();
+      _oldCopyEnd = Timer(oldCopyLife, () => unawaited(_dropOldCopy(mark)));
     }
   });
 
