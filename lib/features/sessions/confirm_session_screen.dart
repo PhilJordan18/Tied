@@ -27,6 +27,8 @@ import '../rooms/confirm_sheet.dart' show ChoiceSheet, showTiedSheet;
 import '../rooms/room_loader.dart';
 import '../rooms/room_provider.dart';
 import '../solo/solo_provider.dart';
+import 'pending_session_store.dart';
+import 'pending_sessions.dart';
 import 'session_provider.dart';
 import 'session_selection.dart';
 
@@ -213,9 +215,10 @@ class _Confirmation extends ConsumerStatefulWidget {
 }
 
 class _ConfirmationState extends ConsumerState<_Confirmation> {
-  /// One per draft: trying again, or changing the selection after an error,
-  /// sends the same one, so the server never records a second session (#46).
-  late final String _key = newRequestKey();
+  /// The key of the last send, so trying again never records a second
+  /// session (#46). While an evening waits on the device, its key is decided
+  /// by [PendingSessions.keyFor] instead (#50, QA condition 3).
+  String? _key;
 
   late SessionSelection _selection;
   late Set<String> _attendees;
@@ -276,6 +279,14 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
       resumeToSend(_setup.title, _setup.episodes),
     );
     _attendees = _defaultAttendees();
+    // "Modifier" and "Revoir la séance" start from the waiting evening (#50).
+    final waiting = ref.read(pendingSessionsProvider)[widget.view.room.id];
+    if (waiting != null && waiting.workId == _setup.title.workId) {
+      _selection = _selection.chosen(waiting.episodeIds);
+      final here = {for (final m in widget.view.members) m.membershipId};
+      final kept = waiting.attendeeMembershipIds.intersection(here);
+      if (kept.isNotEmpty) _attendees = kept;
+    }
     _step = _film ? _Step.attendees : _Step.episodes;
   }
 
@@ -454,7 +465,44 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
       _sent = true;
     });
     final sessions = ref.read(sessionsRepositoryProvider);
+    final waiting = ref.read(pendingSessionsProvider.notifier);
+    final roomId = widget.view.room.id;
+    final draft = PendingSession(
+      roomId: roomId,
+      roomName: widget.view.room.name,
+      workId: _setup.title.workId,
+      cycleId: _setup.title.cycleId,
+      resumeOrdinal: _selection.resume,
+      episodeIds: {for (final e in _selection.selected) e.id},
+      episodeNumbers: [
+        for (final e in _selection.selected) e.number ?? e.ordinal,
+      ],
+      film: _film,
+      // A copy: the screen's set still changes after this (#50, rule 3).
+      attendeeMembershipIds: {..._attendees},
+      key: '',
+    );
     try {
+      if (ref.read(pendingSessionsProvider).containsKey(roomId)) {
+        switch (await waiting.keyFor(draft)) {
+          case PendingKeySend(:final key):
+            _key = key;
+          case PendingKeySaved(:final sessionId):
+            // The first send arrived after all: say so, save nothing else.
+            throw SessionRefused(
+              SessionRefusal.alreadySaved,
+              savedSessionId: sessionId,
+            );
+        }
+      }
+      final key = _key ??= newRequestKey();
+      // Written before it is sent (#50); a device that cannot keep it still
+      // sends.
+      final before = ref.read(pendingSessionsProvider)[roomId]?.key;
+      if (!await waiting.keep(draft.withKey(key)) && before != key) {
+        // The server said the old key is absent: no evening to resend.
+        await waiting.forget(roomId, key: before);
+      }
       final saved = await sessions.confirmSession(
         roomId: widget.view.room.id,
         workId: _setup.title.workId,
@@ -462,8 +510,9 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
         resumeOrdinal: _selection.resume,
         episodeIds: {for (final e in _selection.selected) e.id},
         attendeeMembershipIds: _attendees,
-        key: _key,
+        key: key,
       );
+      await waiting.forget(roomId, key: key);
       if (!mounted) return;
       _change(() {
         _phase = _Phase.saved;
@@ -475,6 +524,10 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
         Directionality.of(context),
       );
     } on SessionRefused catch (refused) {
+      // Answered: only a room that moved on keeps the evening, to review.
+      if (refused.refusal != SessionRefusal.progressChanged) {
+        await waiting.forget(roomId, key: _key);
+      }
       if (mounted) _refused(refused);
     } on DataFailure catch (failure) {
       if (!mounted) return;

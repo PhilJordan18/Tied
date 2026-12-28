@@ -14,6 +14,8 @@ import 'package:tied/data/repository_providers.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/features/rooms/rooms_list_provider.dart';
 import 'package:tied/features/rooms/rooms_list_screen.dart';
+import 'package:tied/features/sessions/pending_session_store.dart';
+import 'package:tied/features/sessions/pending_sessions.dart';
 import 'package:tied/l10n/failure_text.dart';
 import 'package:tied/session/session_gate.dart';
 
@@ -304,4 +306,48 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('evenings waiting to be sent (#50)', () {
+    PendingSession evening(String roomId, String name) => PendingSession(
+      roomId: roomId,
+      roomName: name,
+      workId: 'w1',
+      cycleId: null,
+      resumeOrdinal: 1,
+      episodeIds: const {'e1'},
+      episodeNumbers: const [1],
+      film: false,
+      attendeeMembershipIds: const {'m1'},
+      key: 'k-$roomId',
+    );
+
+    testWidgets('a dashed tag on the card of its room; a room no longer '
+        'open stays in the list with "Envoi non confirmé"', (tester) async {
+      final store = MemoryPendingSessionStore();
+      await store.write(Fx.phil, evening(Fx.lesCorbeaux, 'Les Corbeaux'));
+      await store.write(Fx.phil, evening('fx-room-gone', 'Le Club'));
+      await pumpApp(
+        tester,
+        language: AppLanguage.fr,
+        location: '/rooms',
+        session: MemorySessionGate(Fx.phil),
+        overrides: [pendingSessionStoreProvider.overrideWithValue(store)],
+      );
+      expect(
+        find.descendant(
+          of: _card(Fx.lesCorbeaux),
+          matching: find.text(fr.pendingTag),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(fr.pendingTag), findsOneWidget);
+      expect(find.text('Le Club'), findsOneWidget);
+      expect(find.text(fr.pendingUnconfirmed), findsOneWidget);
+
+      await tester.tap(find.text('Le Club'));
+      await tester.pumpAndSettle();
+      expect(find.text(fr.roomClosedTitle.toUpperCase()), findsOneWidget);
+      expect(find.text(fr.pendingUnconfirmed), findsOneWidget);
+    });
+  });
 }

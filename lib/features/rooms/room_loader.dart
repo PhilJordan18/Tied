@@ -11,6 +11,8 @@ import '../../theme/tied_focus_ring.dart';
 import '../auth/sign_in_layout.dart';
 import 'join_request_screen.dart' show DoorPage;
 import 'room_motion.dart';
+import '../sessions/pending_session_widgets.dart' show UnconfirmedSessionCard;
+import '../sessions/pending_sessions.dart';
 import 'room_provider.dart';
 
 /// Shows the room with [builder] once it is read, and otherwise why it is not
@@ -72,8 +74,10 @@ class RoomLoader extends ConsumerWidget {
         ],
       ),
       data: (view) =>
-          view == null && ref.read(roomsSeenProvider).contains(roomId)
-          ? _ClosedRoom(onRooms: onRooms)
+          view == null &&
+              (ref.read(roomsSeenProvider).contains(roomId) ||
+                  ref.read(pendingSessionsProvider).containsKey(roomId))
+          ? _ClosedRoom(roomId: roomId, onRooms: onRooms)
           : view == null
           ? PlaceholderScreen(
               title: labels.noAccessTitle,
@@ -89,8 +93,9 @@ class RoomLoader extends ConsumerWidget {
 
 /// The person was in this room, and is not any more (#58). It names nobody.
 class _ClosedRoom extends ConsumerStatefulWidget {
-  const _ClosedRoom({required this.onRooms});
+  const _ClosedRoom({required this.roomId, required this.onRooms});
 
+  final String roomId;
   final VoidCallback onRooms;
 
   @override
@@ -141,6 +146,7 @@ class _ClosedRoomState extends ConsumerState<_ClosedRoom>
           title: labels.roomClosedTitle,
           body: labels.roomClosedBody,
           children: [
+            UnconfirmedSessionCard(roomId: widget.roomId),
             SizedBox(
               width: double.infinity,
               child: TiedFocusRing(

@@ -3,6 +3,7 @@ import '../history_repository.dart';
 import '../invitations_repository.dart';
 import '../join_requests_repository.dart';
 import '../library_repository.dart';
+import '../my_list_repository.dart';
 import '../playlist_repository.dart';
 import '../profile_repository.dart';
 import '../resumes_repository.dart';
@@ -258,6 +259,33 @@ class FixtureLibraryRepository implements LibraryRepository {
       idempotencyKey: idempotencyKey,
     ),
   );
+}
+
+class FixtureMyListRepository implements MyListRepository {
+  const FixtureMyListRepository(this._store);
+
+  final FixtureStore _store;
+
+  @override
+  Future<List<ListEntry>> entries() => _store.answer(_store.listEntries);
+
+  @override
+  Future<ListEntry?> entry(String workId) => _store.answer(
+    () => _store.listEntries().where((e) => e.workId == workId).firstOrNull,
+  );
+
+  @override
+  Future<void> add(String workId, ListStatus status) => _store.answer(
+    () => _store.myList.putIfAbsent(_store.title(workId).id, () => status),
+  );
+
+  @override
+  Future<void> change(String workId, ListStatus status) =>
+      _store.answer(() => _store.myList[_store.title(workId).id] = status);
+
+  @override
+  Future<void> remove(String workId) =>
+      _store.answer(() => _store.myList.remove(workId));
 }
 
 class FixtureProfileRepository implements ProfileRepository {
@@ -518,6 +546,13 @@ class FixtureSessionsRepository implements SessionsRepository {
       alreadyRecorded: again,
     );
   });
+
+  @override
+  Future<String?> confirmation({required String roomId, required String key}) =>
+      _store.answer(() {
+        _store.room(roomId);
+        return _store.sessionIdByKey(roomId, key);
+      });
 
   @override
   Future<Set<String>> lastAttendees(String roomId) => _store.answer(() {

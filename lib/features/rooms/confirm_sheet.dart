@@ -87,6 +87,19 @@ Future<bool> askToRemove(
   );
 }
 
+/// Asks before signing out while [waiting] evenings wait on this device to
+/// be sent (#50): Tied could not send them any more.
+Future<bool> askToSignOut(BuildContext context, int waiting) {
+  final labels = AppLocalizations.of(context);
+  return _ask(
+    context,
+    title: labels.signOutTitle,
+    body: labels.signOutPendingBody(waiting),
+    keep: labels.signOutKeep(waiting),
+    confirm: labels.authSignOut,
+  );
+}
+
 Future<bool> _ask(
   BuildContext context, {
   required String title,

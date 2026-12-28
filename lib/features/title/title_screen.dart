@@ -25,7 +25,9 @@ class TitleScreen extends ConsumerStatefulWidget {
   const TitleScreen({
     super.key,
     required this.workId,
-    required this.onSearch,
+    required this.backLabel,
+    required this.backSpoken,
+    required this.onBack,
     required this.onWork,
     required this.onNewRoom,
     required this.onNameNeeded,
@@ -34,7 +36,11 @@ class TitleScreen extends ConsumerStatefulWidget {
   });
 
   final String workId;
-  final VoidCallback onSearch;
+
+  /// The page it was opened from, as shown and as said.
+  final String backLabel;
+  final String backSpoken;
+  final VoidCallback onBack;
 
   /// A related work was chosen.
   final ValueChanged<String> onWork;
@@ -71,10 +77,10 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
     final labels = AppLocalizations.of(context);
     final work = ref.watch(workProvider(widget.workId));
     final back = BackLink(
-      label: labels.shellBackLink(labels.titleBack),
-      semanticsLabel: labels.titleBackSpoken,
+      label: labels.shellBackLink(widget.backLabel),
+      semanticsLabel: widget.backSpoken,
       color: TiedTheme.of(context).palette.onAccent,
-      onTap: widget.onSearch,
+      onTap: widget.onBack,
     );
     // A refresh keeps the page on screen until the new read arrives.
     final loaded = work.value;
@@ -135,8 +141,8 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
             value: work,
             onRetry: () => ref.invalidate(workProvider(widget.workId)),
             onSignIn: widget.onSignIn,
-            leaveLabel: labels.titleBackSpoken,
-            onLeave: widget.onSearch,
+            leaveLabel: widget.backSpoken,
+            onLeave: widget.onBack,
             errorTitle: labels.loadErrorTitle,
             builder: (_) => const SizedBox.shrink(),
           ),

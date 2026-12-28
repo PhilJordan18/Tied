@@ -1,5 +1,6 @@
 import '../catalog_repository.dart';
 import '../library_repository.dart';
+import '../my_list_repository.dart' show ListStatus;
 import '../rooms_repository.dart';
 import '../sessions_repository.dart';
 import '../title_search_repository.dart';
@@ -239,6 +240,13 @@ abstract final class Fx {
         watched: const {1, 2, 3, 4, 5},
       ),
   ];
+
+  /// The sample viewer's list (#21).
+  static const myList = {
+    haikyu: ListStatus.watching,
+    haikyuFilm: ListStatus.planned,
+    eightySix: ListStatus.completed,
+  };
 
   static const rewatchReminders = [
     RewatchReminder(memberId: phil, titleId: eightySix, episode: 11),

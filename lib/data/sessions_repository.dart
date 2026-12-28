@@ -75,6 +75,12 @@ abstract interface class SessionsRepository {
     required String key,
   });
 
+  /// The session recorded under [key] in [roomId] when the viewer confirmed
+  /// it, else null (#50, `get_confirmation`). Null means "not there now": a
+  /// request still on its way may arrive later. Throws a [DataFailure] of
+  /// [FailureKind.notFound] when the viewer is no longer in the room.
+  Future<String?> confirmation({required String roomId, required String key});
+
   /// The admissions, open now, of the people of the room's latest session,
   /// whatever its title. Empty before the first session, or when they all
   /// left.

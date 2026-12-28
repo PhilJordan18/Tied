@@ -4,11 +4,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/invitations_repository.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/rooms_repository.dart';
+import 'package:tied/data/sessions_repository.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/sessions/pending_session_store.dart';
+import 'package:tied/features/sessions/pending_sessions.dart';
+import 'package:tied/l10n/episode_format.dart';
 import 'package:tied/session/session_gate.dart';
 
 import '../../app/support.dart';
@@ -25,6 +30,24 @@ Finder _remove(int friend) =>
     find.byKey(ValueKey('member-remove-other$friend'));
 
 const _offline = DataFailure(FailureKind.offline);
+
+/// What `get_confirmation` answers for the evening that waited.
+class _Confirmation implements SessionsRepository {
+  _Confirmation(this.answer);
+  final Object? answer;
+
+  @override
+  Future<String?> confirmation({
+    required String roomId,
+    required String key,
+  }) async {
+    if (answer case final Exception failure) throw failure;
+    return answer as String?;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 /// "Les Corbeaux", with Ami 0 and Ami 1.
 FakeServer _server({
@@ -47,6 +70,8 @@ Future<void> _open(
   Size size = const Size(390, 1200),
   double textScale = 1,
   MemorySessionGate? session,
+  PendingSessionStore? pending,
+  SessionsRepository? sessions,
 }) => pumpApp(
   tester,
   language: language,
@@ -59,6 +84,9 @@ Future<void> _open(
     invitationsRepositoryProvider.overrideWithValue(server),
     joinRequestsRepositoryProvider.overrideWithValue(server),
     roomTitlesAvailableProvider.overrideWithValue(false),
+    if (pending != null) pendingSessionStoreProvider.overrideWithValue(pending),
+    if (sessions != null)
+      sessionsRepositoryProvider.overrideWithValue(sessions),
   ],
 );
 
@@ -587,6 +615,81 @@ void main() {
         await _press(tester, _closed);
         expect(location(tester), '/rooms');
         expect(find.text('Les Corbeaux'), findsNothing);
+      });
+    }
+
+    for (final (answer, said, kept, outcome) in [
+      (
+        null,
+        fr.pendingUnconfirmed,
+        true,
+        'absent, which only answers someone still in the room: it stays',
+      ),
+      ('s0', fr.pendingSaved, false, 'arrived: "C\'est noté"'),
+      (
+        const DataFailure(FailureKind.notFound),
+        fr.pendingUnconfirmed,
+        true,
+        'a 404: it stays on the device',
+      ),
+      (_offline, fr.pendingUnconfirmed, true, 'no answer: it stays'),
+      (
+        const DataFailure(
+          FailureKind.notFound,
+          PostgrestException(message: 'room_unavailable', code: '42501'),
+        ),
+        fr.pendingUnconfirmed,
+        false,
+        'refused as room_unavailable, the person removed: it goes',
+      ),
+      (
+        const DataFailure(
+          FailureKind.notFound,
+          PostgrestException(message: 'permission denied', code: '42501'),
+        ),
+        fr.pendingUnconfirmed,
+        true,
+        'another 42501: it stays',
+      ),
+    ]) {
+      testWidgets('an evening that waited for the room, the server asked '
+          'first (#50); $outcome', (tester) async {
+        final server = _server(role: MemberRole.member);
+        final store = MemoryPendingSessionStore();
+        await store.write(
+          server.viewer,
+          PendingSession(
+            roomId: 'r1',
+            roomName: 'Les Corbeaux',
+            workId: 'w1',
+            cycleId: 'c1',
+            resumeOrdinal: 6,
+            episodeIds: const {'e6', 'e7', 'e8', 'e9'},
+            episodeNumbers: const [6, 7, 8, 9],
+            film: false,
+            attendeeMembershipIds: const {'m1'},
+            key: 'k1',
+          ),
+        );
+        await _open(
+          tester,
+          server,
+          location: '/rooms/r1',
+          pending: store,
+          sessions: _Confirmation(answer),
+        );
+        server.all.remove('r1');
+        _resume(tester);
+        await tester.pumpAndSettle();
+        expect(heading(tester), fr.roomClosedTitle);
+        expect(find.text(said), findsOneWidget);
+        expect(
+          find.text(fr.sessionEpisodes(4, fr.episodeNumbers([6, 7, 8, 9]))),
+          findsOneWidget,
+        );
+        expect(store.read(server.viewer), contains('r1'));
+        await _press(tester, _closed);
+        expect(store.read(server.viewer).containsKey('r1'), kept);
       });
     }
 
