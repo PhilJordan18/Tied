@@ -49,7 +49,6 @@ class RoomsListScreen extends ConsumerStatefulWidget {
 
 class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
   late final AppLifecycleListener _lifecycle;
-  final _list = GlobalKey();
 
   @override
   void initState() {
@@ -93,11 +92,6 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
       }
     });
     final departed = ref.watch(departedRoomProvider);
-    // At the top, or it would neither be built nor be said.
-    ref.listen(departedRoomProvider, (_, room) {
-      final list = _list.currentContext;
-      if (room != null && list != null) Scrollable.of(list).position.jumpTo(0);
-    });
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
@@ -109,7 +103,6 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
           if (departed != null)
             _DepartedCard(departed, key: ObjectKey(departed)),
           AsyncStateView(
-            key: _list,
             value: ref.watch(roomsListProvider),
             onRetry: ref.read(readRoomsAgainProvider),
             onSignIn: () => ref.read(authClientProvider).signOut(),
@@ -151,15 +144,13 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
                     ),
                   ),
                 for (final room in rooms)
-                  // The last reading may still have it.
-                  if (room.id != departed?.id)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: TiedSpacing.md),
-                      child: _RoomCard(
-                        room: room,
-                        onTap: () => widget.onRoom(room.id),
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: TiedSpacing.md),
+                    child: _RoomCard(
+                      room: room,
+                      onTap: () => widget.onRoom(room.id),
                     ),
+                  ),
                 if (rooms.isEmpty && waiting.isEmpty && mine.hasValue)
                   StateCard.empty(
                     title: labels.roomsEmptyTitle,

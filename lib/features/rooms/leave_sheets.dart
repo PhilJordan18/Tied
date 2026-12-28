@@ -146,7 +146,6 @@ Widget _button(
   VoidCallback? onPressed,
   bool working = false,
   bool enabled = true,
-  bool autofocus = true,
   FocusNode? focusNode,
 }) {
   void close() => Navigator.of(context).pop(answer);
@@ -158,7 +157,7 @@ Widget _button(
     child: switch (kind) {
       _Kind.main => FilledButton(
         key: const ValueKey('leave-main'),
-        autofocus: autofocus,
+        autofocus: true,
         focusNode: focusNode,
         style: bigButtonStyle(Theme.of(context), working: working),
         onPressed: press,
@@ -211,7 +210,7 @@ class _HeirSheetState extends State<_HeirSheet> {
             colorScheme: scheme.copyWith(surfaceContainer: scheme.surface),
           ),
           child: TiedChoiceGroup<Member>(
-            // Heard first: the next person is ticked after a refusal.
+            // Before the button, and heard first: the next person is ticked after a refusal.
             autofocus: true,
             label: labels.takeOverTitle,
             values: widget.others,
@@ -246,7 +245,6 @@ class _HeirSheetState extends State<_HeirSheet> {
           labels.takeOverNext,
           null,
           onPressed: () => Navigator.of(context).pop(_heir),
-          autofocus: false,
         ),
         _button(context, _Kind.plain, labels.leaveStay, null),
       ],

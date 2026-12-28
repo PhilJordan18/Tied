@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/rooms_repository.dart';
 import 'package:tied/data/sessions_repository.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/rooms/room_departure.dart';
 import 'package:tied/features/sessions/pending_session_store.dart';
 import 'package:tied/features/sessions/pending_sessions.dart';
 import 'package:tied/session/session_gate.dart';
@@ -45,6 +47,7 @@ class _Sessions implements SessionsRepository {
   /// The answer to sending it: null is saved.
   Object? refusal;
   final List<String> sent = [];
+  Completer<void>? hold;
   int asked = 0;
 
   @override
@@ -68,6 +71,7 @@ class _Sessions implements SessionsRepository {
     required String key,
   }) async {
     sent.add(key);
+    await hold?.future;
     if (refusal case final Exception failure) throw failure;
     return ConfirmedSession(
       id: 's1',
@@ -661,9 +665,15 @@ void main() {
       tester,
     ) async {
       await start(tester);
-      sessions.refusal = _offline;
+      sessions
+        ..refusal = _offline
+        ..hold = Completer();
       await _press(tester, _leave);
-      await _press(tester, _main);
+      // Disabled for a while: that is when the focus is lost.
+      await _pressAndHold(tester, _main);
+      expect(_enabled(tester, _main), isFalse);
+      sessions.hold!.complete();
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('leave-unsent-failed')), findsOneWidget);
       expect(find.text(fr.pendingNoNetwork), findsWidgets);
       expect(_focused(tester, find.text(fr.pendingSend).last), isTrue);
@@ -748,6 +758,14 @@ void main() {
     await _press(tester, _other);
     expect(_left.hitTestable(), findsOneWidget);
     expect(_focused(tester, _left), isTrue);
+  });
+
+  test('an answer after the sign-out writes nothing', () {
+    // The data of a person goes with their container (#14).
+    final container = ProviderContainer();
+    final left = container.read(roomLeftProvider);
+    container.dispose();
+    expect(() => left(const Room(id: 'r1', name: 'A')), returnsNormally);
   });
 
   testWidgets('signed out during the call: nothing of theirs is touched', (
