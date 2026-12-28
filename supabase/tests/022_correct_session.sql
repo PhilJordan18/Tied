@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(65);
+SELECT plan(66);
 
 -- Room A: Lina created it, with Noah, Phil and Max. Zoe is in no room. Omar created room B.
 -- Ann signed in anonymously, and is a member of room A on purpose.
@@ -338,6 +338,14 @@ SELECT is(
     pg_temp.as_('83', 'SELECT * FROM public.list_session_corrections(%L)', :'s1') ->> 'message'],
   array_fill('room_unavailable'::text, ARRAY[4]), 'removed, Phil does nothing more, and his own correction sent again says nothing'
 );
+-- The same row whether he left or was removed; nothing for someone outside.
+SELECT pg_temp.history('82', :'s1') AS removed \gset
+UPDATE public.memberships SET end_reason = 'left' WHERE id = '50000000-0000-4000-8000-000000000083';
+SELECT is(
+  ARRAY[pg_temp.history('82', :'s1'), :'removed'::jsonb -> 'former_attendee_names', pg_temp.as_('85', 'SELECT * FROM public.list_room_sessions(%L, NULL)', '40000000-0000-4000-8000-000000000081') -> 'message'],
+  ARRAY[:'removed'::jsonb, '["Phil"]', '"room_unavailable"'], 'the room reads that he is no longer there, not how he went; nobody outside reads it'
+);
+UPDATE public.memberships SET end_reason = 'removed' WHERE id = '50000000-0000-4000-8000-000000000083';
 SELECT is(pg_temp.correct('81', :'s1', '1 2 3 4', '81 82 83', '2', 'd2'), 'invalid_attendee_admission', 'nobody sends someone who left');
 INSERT INTO public.memberships (id, room_id, member_id, role, display_name_snapshot) VALUES
   ('50000000-0000-4000-8000-000000000093', '40000000-0000-4000-8000-000000000081', '00000000-0000-4000-8000-000000000083', 'member', 'Phil'),
