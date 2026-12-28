@@ -313,6 +313,13 @@ void main() {
           isA<DataFailure>().having((e) => e.kind, 'kind', FailureKind.refused),
         ),
       );
+      await expectLater(
+        solo.record(title, episodeIds: {gap.episodeIds[6]!}, key: 'same'),
+        throwsA(
+          isA<DataFailure>().having((e) => e.kind, 'kind', FailureKind.refused),
+        ),
+        reason: 'the same key without its cycle, as request_key_conflict',
+      );
       expect(await toCatchUp(Fx.phil), {7, 8, 9});
     });
   });
