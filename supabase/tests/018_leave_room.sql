@@ -129,7 +129,7 @@ CREATE FUNCTION pg_temp.watch(p_room text, p_cycle text, p_episode integer, p_wi
   SELECT pg_temp.as_('61', 'SELECT * FROM public.confirm_watch_session(%L, %L, %L, %L, ARRAY[%L]::uuid[], %L, %L)',
     p_room, '10000000-0000-4000-8000-000000000061', p_cycle, 's' || p_episode, '20000000-0000-4000-8000-00000000006' || p_episode, p_with, p_episode::text)
 $$;
--- "removed 12:00" style: the reason, and whether the date is the one given.
+-- The row leave_room and remove_member return, then the reason.
 CREATE FUNCTION pg_temp.end_of(p_membership text) RETURNS jsonb LANGUAGE sql AS $$
   SELECT jsonb_build_array(jsonb_build_object('membership_id', id, 'ended_at', ended_at)) || to_jsonb(end_reason) FROM public.memberships WHERE id = p_membership::uuid
 $$;
@@ -209,8 +209,8 @@ SELECT pg_temp.own('63') AS own \gset
 SELECT pg_temp.room('62', :'ra', :'cycle') AS room \gset
 SELECT is(
   ARRAY[jsonb_array_length(:'own'::jsonb -> 2), jsonb_array_length(:'own'::jsonb -> 3), (:'own'::jsonb #>> '{4,0,seen_count}')::int, jsonb_array_length(:'room'::jsonb -> 0), jsonb_array_length(:'room'::jsonb -> 1), jsonb_array_length(:'room'::jsonb -> 4)],
-  ARRAY[2, 2, 2, 1, 2, 3],
-  'there is something to keep: two viewings, two episodes, one evening, two titles, three names'
+  ARRAY[2, 2, 2, 1, 1, 3],
+  'there is something to keep: two viewings, two episodes, one evening, their proposal, three names'
 );
 SELECT pg_temp.leave('63', :'ra', :'phil') AS left_ \gset
 SELECT is(pg_temp.end_of(:'phil'), :'left_'::jsonb || '"left"', 'a member leaves');
