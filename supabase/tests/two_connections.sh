@@ -58,7 +58,8 @@
 #    creator, or closed with nobody in it, and nobody outside waits.
 # 21. Who is told (#62): a removal and a handover twice, one against the other in both
 #    orders, and a removal against a departure in both orders. One notification for each
-#    event that took place. Two devices read the same ones at once.
+#    event that took place. Two devices read the same ones at once,
+#    and old ones are erased without a wait.
 # 22. A block (#183) set while a member waits to withdraw someone else's title: refused, and
 #    the title stays. One set on the person chosen while a handover waits: refused.
 # A refusal counts only with the message it should have, and a concurrent call
@@ -1133,7 +1134,29 @@ if [ "$(psql_exec -c "SELECT count(*) FROM public.notifications WHERE id = ANY (
   echo "FAIL: the second reading replaced the date of the first"
   exit 1
 fi
-echo "PASS: one notification for each event that took place, and the first reading counts."
+# Old ones being erased hold up nobody: a list open while they are removed, then the reverse.
+for race in list_remove remove_list; do
+  declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('no-$race-$run_id', 'no-$race');")"
+  room_id="room_$race"
+  declare "member_$race=$(psql_exec -q -c "INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES ('${!room_id}', '90000000-0000-4000-8000-000000000002', 'Member') RETURNING id;")"
+done
+list="SELECT count(*) FROM public.list_notifications();"
+old="INSERT INTO public.notifications (membership_id, kind, room_name, created_at) VALUES ('$member_remove_twice', 'removed_from_room', 'old', clock_timestamp() - interval '91 days');"
+psql_exec -q -c "$old"
+hold "$as_member" "$list" 0 & p1=$!
+held
+psql_exec -q -c "SET lock_timeout = '200ms'; $as_creator $(remove "$room_list_remove" "$member_list_remove")" >/dev/null || { echo "FAIL: a removal waited for a list"; exit 1; }
+wait "$p1"
+psql_exec -q -c "$old"
+hold "$as_creator" "$(remove "$room_remove_list" "$member_remove_list")" 0 & p1=$!
+held
+psql_exec -q -c "SET lock_timeout = '200ms'; $as_member $list" >/dev/null || { echo "FAIL: a list waited for a removal"; exit 1; }
+wait "$p1"
+if [ "$(psql_exec -c "SELECT count(*) FROM public.notifications WHERE room_name = 'old';")" != 0 ]; then
+  echo "FAIL: an old notification is still there"
+  exit 1
+fi
+echo "PASS: one notification for each event that took place, the first reading counts, and erasing holds up nobody."
 
 echo "[22/22] Test: a block set while a call waits..."
 # Last: the member stays blocked until cleanup removes the account.

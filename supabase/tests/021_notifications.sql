@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(21);
+SELECT plan(22);
 
 -- Room A: Lina, with Noah, Phil, Max and Bob, who is blocked. Room B: Lina and Max. Omar
 -- creates his own room below. Ann signed in anonymously.
@@ -115,6 +115,11 @@ SELECT pg_temp.membership('75', :'rx') AS omar \gset
 SELECT pg_temp.come_in('75', '72', :'rx') AS noah_x \gset
 SELECT pg_temp.leave('72', :'rx', :'noah_x') AS noah_left \gset
 SELECT pg_temp.remove('75', :'rx', :'noah_x') AS noah_removed \gset
+SELECT is(
+  :'noah_removed'::jsonb,
+  (SELECT jsonb_build_array(jsonb_build_object('membership_id', id, 'ended_at', ended_at)) FROM public.memberships WHERE id = :'noah_x'),
+  'who removes someone already gone gets the usual answer'
+);
 SELECT pg_temp.close('75', :'rx', :'omar') AS omar_closed \gset
 UPDATE public.memberships SET display_name_snapshot = 'Phil', role = role, ended_at = ended_at, end_reason = end_reason;
 SELECT is(
@@ -242,11 +247,10 @@ SELECT is(
   ARRAY['Room a', 'Room a', 'Recent'],
   'after 90 days, read or not, one is no longer listed'
 );
-SELECT pg_temp.mark('72', '{}') AS noah_reads \gset
 SELECT is(
   pg_temp.kept('%ec%') || ' / ' || pg_temp.kept('Past%'),
   '72 Recent, 74 Recent, 77 Recent / 74 Past, 74 Past read, 77 Past, 77 Past read',
-  'Noah reads: his old ones are erased, and nobody else''s'
+  'Noah has read his list: his old ones are erased, and nobody else''s'
 );
 SELECT pg_temp.remove('71', :'rb', :'max_b') AS max_removed \gset
 SELECT is(
@@ -270,7 +274,7 @@ SELECT pg_temp.hand('71', :'rb', :'lina_b', NULL) ->> 'message' AS at_handover \
 DROP TRIGGER fail_trg ON public.notifications;
 SELECT is(
   ARRAY[:'at_removal', :'at_handover', pg_temp.links(:'rb'), (SELECT jsonb_agg(to_jsonb(m) ORDER BY id)::text FROM public.memberships m WHERE room_id = :'rb')],
-  ARRAY['midway', 'midway', 'live', :'before_b'],
+  ARRAY['midway', 'midway', 'ended live', :'before_b'],
   'if telling them fails, the removal and the handover have not happened'
 );
 
