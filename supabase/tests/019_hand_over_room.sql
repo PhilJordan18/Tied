@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(35);
+SELECT plan(36);
 
 -- Room A: Lina created it; Bob (blocked), Phil then Noah joined. Max asks to join.
 -- Room B: Omar and Bob. Room C: Omar, then Phil and Noah on the same date; Zoe joined
@@ -147,14 +147,17 @@ FROM (VALUES
   ('c4', '4', 'member', 'Zoe', '2026-01-05', NULL, NULL)
 ) m(id, who, role, name, started, ended, reason);
 INSERT INTO public.works (id, kind, title, airing) VALUES
-  ('10000000-0000-4000-8000-000000000061', 'series', 'Series', false), ('10000000-0000-4000-8000-000000000062', 'film', 'Film', NULL);
+  ('10000000-0000-4000-8000-000000000061', 'series', 'Series', false), ('10000000-0000-4000-8000-000000000062', 'film', 'Film', NULL),
+  ('10000000-0000-4000-8000-000000000063', 'film', 'Film 2', NULL);
 INSERT INTO public.episodes (id, work_id, kind, season_number, episode_number, ordinal)
 SELECT ('20000000-0000-4000-8000-00000000006' || n)::uuid, '10000000-0000-4000-8000-000000000061'::uuid, 'regular', 1, n, n FROM generate_series(1, 4) n
-UNION ALL SELECT '20000000-0000-4000-8000-000000000069'::uuid, '10000000-0000-4000-8000-000000000062'::uuid, 'film', NULL, NULL, 1;
+UNION ALL SELECT '20000000-0000-4000-8000-000000000069'::uuid, '10000000-0000-4000-8000-000000000062'::uuid, 'film', NULL, NULL, 1
+UNION ALL SELECT '20000000-0000-4000-8000-000000000068'::uuid, '10000000-0000-4000-8000-000000000063'::uuid, 'film', NULL, NULL, 1;
 
 SELECT pg_temp.as_('61', 'SELECT * FROM public.propose_title(%L, %L)', :'ra', '10000000-0000-4000-8000-000000000061') -> 0 ->> 'entry_id' AS current \gset
 SELECT pg_temp.as_('61', 'SELECT * FROM public.start_title(%L, %L)', :'ra', :'current') AS started \gset
-SELECT pg_temp.as_('62', 'SELECT * FROM public.propose_title(%L, %L)', :'ra', '10000000-0000-4000-8000-000000000062') -> 0 ->> 'entry_id' AS entry \gset
+SELECT pg_temp.as_('62', 'SELECT * FROM public.propose_title(%L, %L)', :'ra', '10000000-0000-4000-8000-000000000062') -> 0 ->> 'entry_id' AS of_noah \gset
+SELECT pg_temp.as_('63', 'SELECT * FROM public.propose_title(%L, %L)', :'ra', '10000000-0000-4000-8000-000000000063') -> 0 ->> 'entry_id' AS of_phil \gset
 SELECT pg_temp.as_('61', 'SELECT public.start_next_cycle(%L, %L) AS id', :'ra', '10000000-0000-4000-8000-000000000061') -> 0 ->> 'id' AS cycle \gset
 -- Phil missed the second evening: he has something to catch up.
 SELECT pg_temp.as_('61', 'SELECT * FROM public.confirm_watch_session(%L, %L, %L, %L, ARRAY[%L]::uuid[], %L, 1)', :'ra', '10000000-0000-4000-8000-000000000061', :'cycle', 's1', '20000000-0000-4000-8000-000000000061', format('{%s,%s,%s}', :'lina', :'noah', :'phil')) AS s1 \gset
@@ -220,17 +223,18 @@ SELECT is(
 -- ---------------------------------------------------------------------------
 
 SELECT is(
-  ARRAY[pg_temp.rights('61', :'link', :'request', :'noah', :'entry'), pg_temp.rights('62', :'link', :'request', :'phil', :'current')],
-  ARRAY['ok ok ok ok ok ok ok ok', 'room_unavailable room_unavailable room_unavailable room_unavailable room_unavailable room_unavailable proposal_not_yours room_unavailable'],
-  'before: Lina has every right of the creator, Noah none'
+  ARRAY[pg_temp.rights('61', :'link', :'request', :'noah', :'of_phil'), pg_temp.rights('62', :'link', :'request', :'phil', :'of_phil'), pg_temp.rights('63', :'link', :'request', :'noah', :'of_noah')],
+  ARRAY['ok ok ok ok ok ok ok ok'] || array_fill('room_unavailable room_unavailable room_unavailable room_unavailable room_unavailable room_unavailable proposal_not_yours room_unavailable'::text, ARRAY[2]),
+  'before: Lina has every right of the creator, Noah and Phil none'
 );
+SELECT pg_temp.as_('62', 'SELECT can_withdraw AS c FROM public.list_playlist(%L) ORDER BY entry_id = %L', :'ra', :'of_phil') AS offered \gset
 SELECT pg_temp.own('61') AS own61 \gset
 SELECT pg_temp.own('62') AS own62 \gset
 SELECT pg_temp.room('62', :'ra', :'cycle') AS room62 \gset
 SELECT pg_temp.room('63', :'ra', :'cycle') AS room63 \gset
 SELECT is(
   ARRAY[jsonb_array_length(:'room63'::jsonb -> 0), jsonb_array_length(:'room63'::jsonb -> 1), jsonb_array_length(:'room63'::jsonb -> 2), jsonb_array_length(:'room63'::jsonb -> 3), jsonb_array_length(:'room63'::jsonb -> 4), jsonb_array_length(:'own61'::jsonb -> 3)],
-  ARRAY[2, 1, 1, 3, 1, 2],
+  ARRAY[2, 2, 1, 3, 1, 2],
   'there is something to compare: evenings, playlist, title, progress, a gap, and what Lina watched'
 );
 SELECT pg_temp.hand('61', :'ra', :'lina', :'noah') AS handed \gset
@@ -268,17 +272,22 @@ SELECT id AS link2 FROM public.invitations WHERE room_id = :'ra' AND revoked_at 
 SELECT is(pg_temp.ask('68', :'la') ->> 'message', 'invitation_unavailable', 'the link of Lina no longer works');
 SELECT pg_temp.ask('68', :'la2') -> 0 ->> 'request_id' AS request2 \gset
 SELECT is(
-  pg_temp.rights('62', :'link2', :'request2', :'phil', :'entry'),
+  pg_temp.rights('62', :'link2', :'request2', :'phil', :'of_phil'),
   'ok ok ok ok ok ok ok ok',
   'Noah has every right of the creator, and Max can ask again with his link'
 );
 SELECT is(
-  pg_temp.rights('61', :'link2', :'request2', :'phil', :'entry'),
+  ARRAY[:'offered'::jsonb, pg_temp.as_('62', 'SELECT can_withdraw AS c FROM public.list_playlist(%L) ORDER BY entry_id = %L', :'ra', :'of_phil')],
+  ARRAY['[{"c": true}, {"c": false}]', '[{"c": true}, {"c": true}]']::jsonb[],
+  'and the playlist now offers him to take out the proposal of Phil too'
+);
+SELECT is(
+  pg_temp.rights('61', :'link2', :'request2', :'phil', :'of_phil'),
   'room_unavailable room_unavailable room_unavailable room_unavailable room_unavailable room_unavailable room_unavailable room_unavailable',
   'Lina has none, with the same session'
 );
 SELECT is(
-  pg_temp.rights('63', :'link2', :'request2', :'noah', :'entry'),
+  pg_temp.rights('63', :'link2', :'request2', :'noah', :'of_noah'),
   'room_unavailable room_unavailable room_unavailable room_unavailable room_unavailable room_unavailable proposal_not_yours room_unavailable',
   'nor has Phil'
 );

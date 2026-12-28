@@ -51,10 +51,10 @@
 #    catch-up in both orders, and against a new link and an archive. Nobody who left is
 #    recorded, the removal wins, and neither someone outside nor someone gone waits.
 # 19. The creator hands the room over (#63): twice at once with two names, against the
-#    departure or the removal of the person chosen, a link, an approval, a session and an
-#    archive. One creator per room, no link outlives it, and nobody outside waits.
+#    departure or the removal of the person chosen, a link, an approval, a new viewing, a
+#    session and an archive. One creator per room, no link outlives it, and nobody outside waits.
 # 20. A block (#183) set while a member waits to withdraw someone else's title: refused, and
-#    the title stays.
+#    the title stays. One set on the person chosen while a handover waits: refused.
 # A refusal counts only with the message it should have, and a concurrent call
 # only if it really waited for the other one.
 set -euo pipefail
@@ -944,11 +944,11 @@ if [ "$gone" != "$(cat "$answers")" ]; then
 fi
 echo "PASS: nobody who left is recorded, and the removal wins."
 
-echo "[19/20] Test: the creator hands the room over, thirteen races side by side..."
+echo "[19/20] Test: the creator hands the room over, fourteen races side by side..."
 # hand <race> [successor]: without one, the oldest member.
 hand() { local room="room_$1" me="me_$1" to=NULL; if [ -n "${2:-}" ]; then to="'$2'"; fi; echo "SELECT ended_at FROM public.hand_over_room('${!room}', '${!me}', $to);"; }
 # ho_<race>: what the first call does, then the second.
-for race in twice gone_chosen removed_chosen oldest_left alone hand_leave hand_remove hand_link link_hand hand_approve save_hand hand_save archive_hand; do
+for race in twice gone_chosen removed_chosen oldest_left alone hand_leave hand_remove hand_link link_hand hand_approve hand_again save_hand hand_save archive_hand; do
   declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('ho-$race-$run_id', 'ho-$race');")"
   room_id="room_$race"
   declare "me_$race=$(psql_exec -q -c "SELECT id FROM public.memberships WHERE room_id = '${!room_id}';")"
@@ -966,7 +966,7 @@ hold "$as_member" "$(leave gone_chosen)" & pids+=($!)
 hold "$as_creator" "$(remove "$room_removed_chosen" "$member_removed_chosen")" & pids+=($!)
 hold "$as_member" "$(leave oldest_left)" & pids+=($!)
 hold "$as_member" "$(leave alone)" & pids+=($!)
-for race in hand_leave hand_remove hand_link hand_approve hand_save; do
+for race in hand_leave hand_remove hand_link hand_approve hand_again hand_save; do
   hold "$as_creator" "$(hand $race)" & pids+=($!)
 done
 hold "$as_creator" "$(new_link "$room_link_hand")" & pids+=($!)
@@ -982,6 +982,7 @@ expect_refused "creator_cannot_leave" "$as_member $(leave hand_leave)" & pids+=(
 expect_refused "room_unavailable" "$as_creator $(remove "$room_hand_remove" "$member_hand_remove")" & pids+=($!)
 expect_refused "room_unavailable" "$as_creator $(new_link "$room_hand_link")" & pids+=($!)
 expect_refused "room_unavailable" "$as_creator $(answer "$request_hand" true)" & pids+=($!)
+expect_refused "room_unavailable" "$as_creator $(again "$room_hand_again")" & pids+=($!)
 expect_refused "invalid_attendee_admission" "$as_member $(save "$room_hand_save" "$me_hand_save")" & pids+=($!)
 expect_waited "$as_creator $(hand link_hand)" >/dev/null & pids+=($!)
 expect_waited "$as_creator $(hand save_hand)" >/dev/null & pids+=($!)
@@ -989,7 +990,7 @@ expect_refused "room_archived" "$as_creator $(hand archive_hand)" & pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done
 # Per room: its creators now, live links, evenings the first one attended.
 found=$(psql_exec -c "SELECT string_agg(r.name || ':' || (SELECT string_agg(right(m.member_id::text, 1), '+') FROM public.memberships m WHERE m.room_id = r.id AND m.role = 'creator' AND m.ended_at IS NULL) || ':' || (SELECT count(*) FROM public.invitations i WHERE i.room_id = r.id AND i.revoked_at IS NULL) || ':' || (SELECT count(*) FROM public.watch_session_attendees a JOIN public.memberships m ON m.id = a.membership_id WHERE a.room_id = r.id AND m.member_id = r.creator_id), ' ' ORDER BY r.name COLLATE \"C\") FROM public.rooms r WHERE r.create_request_key LIKE 'ho-%-$run_id';")
-if [ "$found" != "ho-alone:1:1:0 ho-archive_hand:1:1:0 ho-gone_chosen:1:1:0 ho-hand_approve:2:0:0 ho-hand_leave:2:0:0 ho-hand_link:2:0:0 ho-hand_remove:2:0:0 ho-hand_save:2:0:0 ho-link_hand:2:0:0 ho-oldest_left:3:0:0 ho-removed_chosen:1:0:0 ho-save_hand:2:0:1 ho-twice:2:0:0" ]; then
+if [ "$found" != "ho-alone:1:1:0 ho-archive_hand:1:1:0 ho-gone_chosen:1:1:0 ho-hand_again:2:0:0 ho-hand_approve:2:0:0 ho-hand_leave:2:0:0 ho-hand_link:2:0:0 ho-hand_remove:2:0:0 ho-hand_save:2:0:0 ho-link_hand:2:0:0 ho-oldest_left:3:0:0 ho-removed_chosen:1:0:0 ho-save_hand:2:0:1 ho-twice:2:0:0" ]; then
   echo "FAIL: unexpected creators, links and evenings: $found"
   exit 1
 fi
@@ -1028,6 +1029,14 @@ if [ "$(psql_exec -c "SELECT count(*) FROM public.playlist_entries WHERE id = '$
   echo "FAIL: someone blocked withdrew a title that is not theirs"
   exit 1
 fi
+room_chosen=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('bc-$run_id', 'bc');")
+me_chosen=$(psql_exec -q -c "SELECT id FROM public.memberships WHERE room_id = '$room_chosen';")
+guest_chosen=$(psql_exec -q -c "INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES ('$room_chosen', '90000000-0000-4000-8000-000000000003', 'Guest') RETURNING id;")
+hold "" "SELECT 1 FROM public.rooms WHERE id = '$room_chosen' FOR UPDATE; UPDATE auth.users SET banned_until = 'infinity' WHERE id = '90000000-0000-4000-8000-000000000003';" &
+p1=$!
+held
+expect_refused "member_unavailable" "$as_creator $(hand chosen "$guest_chosen")"
+wait "$p1"
 echo "PASS: someone blocked during a call loses their rights, and gains none."
 
 echo "ALL TWO-CONNECTION TESTS PASSED."
