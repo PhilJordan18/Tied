@@ -1062,9 +1062,9 @@ for race in ask_close leave_close link_close save_close; do
   expect_waited "$as_creator $(close $race)" >/dev/null & pids+=($!)
 done
 for pid in "${pids[@]}"; do wait "$pid"; done
-# Per room: closed or not, people, requests waiting, evenings.
-found=$(psql_exec -c "SELECT string_agg(r.name || ':' || CASE WHEN r.archived_at IS NULL THEN 'open' ELSE 'closed' END || ':' || (SELECT count(*) FROM public.memberships m WHERE m.room_id = r.id AND m.ended_at IS NULL) || ':' || (SELECT count(*) FROM public.join_requests q WHERE q.room_id = r.id AND q.closed_at IS NULL) || ':' || (SELECT count(*) FROM public.watch_sessions s WHERE s.room_id = r.id), ' ' ORDER BY r.name COLLATE \"C\") FROM public.rooms r WHERE r.create_request_key LIKE 'cl-%-$run_id';")
-if [ "$found" != "cl-approve_close:open:2:0:0 cl-ask_close:closed:0:0:0 cl-close_approve:closed:0:0:0 cl-close_ask:closed:0:0:0 cl-close_hand:closed:0:0:0 cl-close_link:closed:0:0:0 cl-close_save:closed:0:0:0 cl-hand_close:open:1:0:0 cl-leave_close:closed:0:0:0 cl-link_close:closed:0:0:0 cl-save_close:closed:0:0:1 cl-twice:closed:0:0:0" ]; then
+# Per room: closed or not, people, creators, requests waiting, evenings.
+found=$(psql_exec -c "SELECT string_agg(r.name || ':' || CASE WHEN r.archived_at IS NULL THEN 'open' ELSE 'closed' END || ':' || (SELECT count(*) || ':' || count(*) FILTER (WHERE m.role = 'creator') FROM public.memberships m WHERE m.room_id = r.id AND m.ended_at IS NULL) || ':' || (SELECT count(*) FROM public.join_requests q WHERE q.room_id = r.id AND q.closed_at IS NULL) || ':' || (SELECT count(*) FROM public.watch_sessions s WHERE s.room_id = r.id), ' ' ORDER BY r.name COLLATE \"C\") FROM public.rooms r WHERE r.create_request_key LIKE 'cl-%-$run_id';")
+if [ "$found" != "cl-approve_close:open:2:1:0:0 cl-ask_close:closed:0:0:0:0 cl-close_approve:closed:0:0:0:0 cl-close_ask:closed:0:0:0:0 cl-close_hand:closed:0:0:0:0 cl-close_link:closed:0:0:0:0 cl-close_save:closed:0:0:0:0 cl-hand_close:open:1:1:0:0 cl-leave_close:closed:0:0:0:0 cl-link_close:closed:0:0:0:0 cl-save_close:closed:0:0:0:1 cl-twice:closed:0:0:0:0" ]; then
   echo "FAIL: unexpected rooms: $found"
   exit 1
 fi

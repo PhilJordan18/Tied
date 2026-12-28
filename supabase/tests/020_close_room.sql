@@ -92,6 +92,7 @@ CREATE FUNCTION pg_temp.kept(p_room uuid) RETURNS jsonb LANGUAGE sql AS $$
     (SELECT jsonb_agg(to_jsonb(p) ORDER BY id) FROM public.playlist_entries p WHERE room_id = p_room),
     (SELECT jsonb_agg(to_jsonb(c) ORDER BY id) FROM public.collective_cycles c WHERE room_id = p_room),
     (SELECT jsonb_agg(to_jsonb(s) ORDER BY id) FROM public.watch_sessions s WHERE room_id = p_room),
+    (SELECT jsonb_agg(to_jsonb(e) ORDER BY e.episode_id) FROM public.watch_session_episodes e JOIN public.watch_sessions s ON s.id = e.session_id WHERE s.room_id = p_room),
     (SELECT jsonb_agg(to_jsonb(a) ORDER BY membership_id) FROM public.watch_session_attendees a WHERE room_id = p_room),
     (SELECT jsonb_agg(to_jsonb(v) ORDER BY id) FROM public.viewings v WHERE room_id = p_room))
 $$;
@@ -102,15 +103,19 @@ CREATE FUNCTION pg_temp.state(p_room text) RETURNS text LANGUAGE sql AS $$
     (SELECT count(*) FROM public.join_requests q WHERE q.room_id = r.id AND q.closed_at IS NULL), pg_temp.links(p_room))
   FROM public.rooms r WHERE r.id = p_room::uuid
 $$;
--- What one person reads of a room: rows of four tables, then two functions.
+-- What one person reads of a room: rows of its six tables, then four functions.
 CREATE FUNCTION pg_temp.reads(p_who text, p_room text) RETURNS text LANGUAGE sql AS $$
   SELECT concat_ws(' ',
     jsonb_array_length(pg_temp.as_(p_who, 'SELECT id FROM public.rooms WHERE id = %L', p_room)),
     jsonb_array_length(pg_temp.as_(p_who, 'SELECT id FROM public.playlist_entries WHERE room_id = %L', p_room)),
+    jsonb_array_length(pg_temp.as_(p_who, 'SELECT id FROM public.collective_cycles WHERE room_id = %L', p_room)),
     jsonb_array_length(pg_temp.as_(p_who, 'SELECT id FROM public.watch_sessions WHERE room_id = %L', p_room)),
+    jsonb_array_length(pg_temp.as_(p_who, 'SELECT session_id FROM public.watch_session_episodes')),
     jsonb_array_length(pg_temp.as_(p_who, 'SELECT session_id FROM public.watch_session_attendees WHERE room_id = %L', p_room)),
     COALESCE(pg_temp.as_(p_who, 'SELECT count(*) AS n FROM public.list_room_members(%L)', p_room) #>> '{0,n}', 'refused'),
-    COALESCE(pg_temp.as_(p_who, 'SELECT count(*) AS n FROM public.list_room_sessions(%L, NULL)', p_room) #>> '{0,n}', 'refused'))
+    COALESCE(pg_temp.as_(p_who, 'SELECT count(*) AS n FROM public.list_room_sessions(%L, NULL)', p_room) #>> '{0,n}', 'refused'),
+    COALESCE(pg_temp.as_(p_who, 'SELECT count(*) AS n FROM public.list_playlist(%L)', p_room) #>> '{0,n}', 'refused'),
+    COALESCE(pg_temp.as_(p_who, 'SELECT count(*) AS n FROM public.list_invitations(%L)', p_room) #>> '{0,n}', 'refused'))
 $$;
 
 \set ra 40000000-0000-4000-8000-0000000000a0
@@ -206,7 +211,7 @@ SELECT is(
 
 SELECT is(
   ARRAY[pg_temp.reads('61', :'ra'), pg_temp.reads('63', :'ra')],
-  ARRAY['1 1 1 2 1 1', '0 0 0 0 refused refused'],
+  ARRAY['1 1 1 1 1 2 1 1 1 1', '0 0 0 0 0 0 refused refused refused refused'],
   'before: Lina reads her room, Phil who left does not'
 );
 SELECT pg_temp.own('61') AS own61 \gset
@@ -226,7 +231,7 @@ SELECT is(
 );
 SELECT is(
   ARRAY[pg_temp.reads('61', :'ra'), pg_temp.reads('63', :'ra'), pg_temp.reads('68', :'ra')],
-  array_fill('0 0 0 0 refused refused'::text, ARRAY[3]),
+  array_fill('0 0 0 0 0 0 refused refused refused refused'::text, ARRAY[3]),
   'nobody reads the room any more: Lina, Phil who left before, and Max'
 );
 SELECT is(pg_temp.kept(:'ra'), :'kept'::jsonb, 'nothing of it is erased');
