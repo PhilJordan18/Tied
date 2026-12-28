@@ -34,7 +34,8 @@ CREATE TABLE public.watch_session_corrections (
   FOREIGN KEY (corrected_by_membership_id, room_id) REFERENCES public.memberships (id, room_id) ON DELETE RESTRICT
 );
 
--- Closed to everyone: the function below is the only way to read it.
+-- Closed to everyone. list_room_sessions gives the last correction of a session; the earlier
+-- ones are kept, and nothing reads them yet.
 ALTER TABLE public.watch_session_corrections ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.watch_session_corrections FROM PUBLIC, anon, authenticated;
 
@@ -443,47 +444,9 @@ BEGIN
 END;
 $$;
 
--- The corrections of one session, latest first, for everyone in the room now (Philippe,
--- 2026-12-28). Names are those of the time.
-CREATE FUNCTION public.list_session_corrections(p_session_id uuid)
-RETURNS TABLE (
-  revision integer,
-  corrected_at timestamptz,
-  corrected_by_name text,
-  episode_ordinals_before integer[],
-  episode_ordinals_after integer[],
-  attendee_names_before text[],
-  attendee_names_after text[]
-)
-LANGUAGE plpgsql
-STABLE
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-BEGIN
-  PERFORM public.require_actor_id();
-
-  IF NOT EXISTS (
-    SELECT 1 FROM public.watch_sessions s
-    WHERE s.id = p_session_id
-      AND s.room_id IN (SELECT a.id FROM public.my_active_room_ids() AS a(id))
-  ) THEN
-    RAISE EXCEPTION 'room_unavailable' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-
-  RETURN QUERY
-  SELECT c.revision, c.corrected_at, c.corrected_by_name,
-    ARRAY(SELECT e.ordinal FROM public.episodes e WHERE e.id = ANY (c.episode_ids_before) ORDER BY e.ordinal),
-    ARRAY(SELECT e.ordinal FROM public.episodes e WHERE e.id = ANY (c.episode_ids_after) ORDER BY e.ordinal),
-    c.attendee_names_before, c.attendee_names_after
-  FROM public.watch_session_corrections c
-  WHERE c.session_id = p_session_id
-  ORDER BY c.revision DESC;
-END;
-$$;
-
 -- The history says the revision, the last correction and what it replaced, who can be sent
--- back as attendee, who stays because they left, and whether to offer the correction. New columns: dropped and created again, the old ones first.
+-- back as attendee, who stays because they left, and whether to offer the correction.
+-- New columns: dropped and created again, the old ones first.
 -- Newest first, 50 at a time. p_before_session_id: the last session received, NULL
 -- for the first call. An unknown one, or one of another room, is room_unavailable.
 DROP FUNCTION public.list_room_sessions(uuid, uuid);
@@ -504,7 +467,8 @@ RETURNS TABLE (
   can_correct boolean,
   former_attendee_names text[],
   previous_episode_ordinals integer[],
-  previous_attendee_names text[]
+  previous_attended boolean,
+  previous_other_attendee_names text[]
 )
 LANGUAGE plpgsql
 STABLE
@@ -571,12 +535,23 @@ BEGIN
       WHERE a.session_id = s.id AND m.ended_at IS NOT NULL
       ORDER BY a.display_name_snapshot
     ),
-    -- Only what the last correction changed.
+    -- Only what the last correction changed; the caller apart from the others, by person.
     CASE WHEN last.episode_ids_before <> last.episode_ids_after THEN ARRAY(
       SELECT e.ordinal FROM public.episodes e WHERE e.id = ANY (last.episode_ids_before) ORDER BY e.ordinal
     ) END,
     CASE WHEN last.attendee_membership_ids_before <> last.attendee_membership_ids_after
-      THEN last.attendee_names_before END
+      THEN EXISTS (
+        SELECT 1 FROM public.memberships m
+        WHERE m.id = ANY (last.attendee_membership_ids_before) AND m.member_id = v_actor_id
+      ) END,
+    CASE WHEN last.attendee_membership_ids_before <> last.attendee_membership_ids_after
+      THEN ARRAY(
+        SELECT b.name
+        FROM unnest(last.attendee_membership_ids_before, last.attendee_names_before) AS b(id, name)
+        JOIN public.memberships m ON m.id = b.id
+        WHERE m.member_id <> v_actor_id
+        ORDER BY b.name
+      ) END
   FROM public.watch_sessions s
   JOIN public.rooms r ON r.id = s.room_id
   JOIN public.collective_cycles cc ON cc.id = s.cycle_id
@@ -592,4 +567,3 @@ $$;
 GRANT EXECUTE ON FUNCTION public.list_room_sessions(uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.correct_watch_session(uuid, uuid[], uuid[], integer, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.preview_session_correction(uuid, uuid[], uuid[], integer) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.list_session_corrections(uuid) TO authenticated;

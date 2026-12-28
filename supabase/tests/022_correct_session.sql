@@ -120,6 +120,10 @@ CREATE FUNCTION pg_temp.history(p_who text, p_session text) RETURNS jsonb LANGUA
   SELECT s FROM jsonb_array_elements(pg_temp.as_(p_who, 'SELECT * FROM public.list_room_sessions(%L, NULL)', '40000000-0000-4000-8000-000000000081')) s
   WHERE s ->> 'session_id' = p_session
 $$;
+-- Who was there before the last correction: the caller or not, then the others.
+CREATE FUNCTION pg_temp.before(p_who text, p_session text) RETURNS text LANGUAGE sql AS $$
+  SELECT (h ->> 'previous_attended') || ' ' || (h ->> 'previous_other_attendee_names') FROM pg_temp.history(p_who, p_session) h
+$$;
 -- Everything a correction can touch, but the date it gives.
 CREATE FUNCTION pg_temp.everything() RETURNS text LANGUAGE sql AS $$
   SELECT md5(string_agg(x, ',' ORDER BY x)) FROM (
@@ -159,18 +163,20 @@ SELECT is(
 
 SELECT pg_temp.as_('82', 'SELECT * FROM public.set_my_display_name(%L)', 'Noé') AS renamed \gset
 SELECT is(
-  pg_temp.as_('84', 'SELECT * FROM public.list_session_corrections(%L)', :'s2') -> 0 #- '{corrected_at}',
-  '{"revision": 2, "corrected_by_name": "Noah", "episode_ordinals_before": [6, 7, 8, 9], "episode_ordinals_after": [6, 7, 8], "attendee_names_before": ["Lina", "Noah"], "attendee_names_after": ["Lina", "Noah"]}'::jsonb,
-  'Max was not there, and reads who corrected it and what changed, with the name of the time'
+  (SELECT jsonb_build_object('revision', revision, 'corrected_by_name', corrected_by_name, 'episode_ordinals_before', pg_temp.numbers(episode_ids_before),
+      'episode_ordinals_after', pg_temp.numbers(episode_ids_after), 'attendee_names_before', attendee_names_before, 'attendee_names_after', attendee_names_after)
+    FROM public.watch_session_corrections WHERE session_id = :'s2'),
+  '{"revision": 2, "corrected_by_name": "Noah", "episode_ordinals_before": "6 7 8 9", "episode_ordinals_after": "6 7 8", "attendee_names_before": ["Lina", "Noah"], "attendee_names_after": ["Lina", "Noah"]}'::jsonb,
+  'kept: who corrected it and what changed, with the name of the time'
 );
 SELECT is(
   pg_temp.history('83', :'s2') #- '{confirmed_at}' #- '{corrected_at}' #- '{session_id}' #- '{work_id}' #- '{cycle_id}',
-  '{"cycle_number": 1, "episode_ordinals": [6, 7, 8], "attended": false, "other_attendee_names": ["Lina", "Noah"], "revision": 2, "corrected_by_name": "Noah", "attendee_membership_ids": ["50000000-0000-4000-8000-000000000081", "50000000-0000-4000-8000-000000000082"], "can_correct": false, "former_attendee_names": [], "previous_episode_ordinals": [6, 7, 8, 9], "previous_attendee_names": null}'::jsonb,
+  '{"cycle_number": 1, "episode_ordinals": [6, 7, 8], "attended": false, "other_attendee_names": ["Lina", "Noah"], "revision": 2, "corrected_by_name": "Noah", "attendee_membership_ids": ["50000000-0000-4000-8000-000000000081", "50000000-0000-4000-8000-000000000082"], "can_correct": false, "former_attendee_names": [], "previous_episode_ordinals": [6, 7, 8, 9], "previous_attended": null, "previous_other_attendee_names": null}'::jsonb,
   'the history says it too, and does not offer Phil to correct an evening he missed'
 );
 SELECT is(
-  ARRAY[pg_temp.history('83', :'s1') ->> 'revision', pg_temp.history('83', :'s1') ->> 'corrected_by_name', pg_temp.history('83', :'s1') ->> 'previous_episode_ordinals', pg_temp.history('83', :'s1') ->> 'previous_attendee_names', pg_temp.history('83', :'s1') ->> 'can_correct'],
-  ARRAY['1', NULL, NULL, NULL, 'true'], 'an evening never corrected has no author of a correction; Phil was there and may correct it'
+  ARRAY[pg_temp.history('83', :'s1') ->> 'revision', pg_temp.history('83', :'s1') ->> 'corrected_by_name', pg_temp.history('83', :'s1') ->> 'previous_episode_ordinals', pg_temp.history('83', :'s1') ->> 'previous_attended', pg_temp.history('83', :'s1') ->> 'previous_other_attendee_names', pg_temp.history('83', :'s1') ->> 'can_correct'],
+  ARRAY['1', NULL, NULL, NULL, NULL, 'true'], 'an evening never corrected has no author of a correction; Phil was there and may correct it'
 );
 SELECT is(
   (SELECT concat_ws(' ', confirmation_key, request_payload_hash, confirmed_at, confirmed_by_membership_id) FROM public.watch_sessions WHERE id = :'s2'),
@@ -195,17 +201,11 @@ SELECT is(
   array_fill('room_unavailable'::text, ARRAY[3]), 'the effect is told only to someone who may correct'
 );
 SELECT is(
-  ARRAY[pg_temp.as_('85', 'SELECT * FROM public.list_session_corrections(%L)', :'s2') ->> 'message', pg_temp.as_('86', 'SELECT * FROM public.list_session_corrections(%L)', :'s2') ->> 'message'],
-  array_fill('room_unavailable'::text, ARRAY[2]), 'nobody outside the room reads the trace'
-);
-SELECT is(
   ARRAY[pg_temp.correct('87', :'s2', '6', '81', '2', 'n7'), pg_temp.preview('87', :'s2', '6', '81', '2'),
-    pg_temp.as_('87', 'SELECT * FROM public.list_session_corrections(%L)', :'s2') ->> 'message',
     pg_temp.run_as(NULL, 'SELECT * FROM public.correct_watch_session(NULL, NULL, NULL, NULL, NULL)') ->> 'message',
-    pg_temp.run_as(NULL, 'SELECT * FROM public.preview_session_correction(NULL, NULL, NULL, NULL)') ->> 'message',
-    pg_temp.run_as(NULL, 'SELECT * FROM public.list_session_corrections(NULL)') ->> 'message'],
-  ARRAY['not_authenticated', 'not_authenticated', 'not_authenticated', 'permission denied for function correct_watch_session',
-    'permission denied for function preview_session_correction', 'permission denied for function list_session_corrections'],
+    pg_temp.run_as(NULL, 'SELECT * FROM public.preview_session_correction(NULL, NULL, NULL, NULL)') ->> 'message'],
+  ARRAY['not_authenticated', 'not_authenticated', 'permission denied for function correct_watch_session',
+    'permission denied for function preview_session_correction'],
   'an anonymous sign-in and nobody are refused'
 );
 SELECT is(
@@ -246,15 +246,21 @@ SELECT is(
   1::bigint, 'and what he saw alone is still his'
 );
 SELECT is(
-  ARRAY[pg_temp.as_('81', 'SELECT * FROM public.list_session_corrections(%L)', :'s2') -> 0 ->> 'attendee_names_after',
-    pg_temp.history('81', :'s2') ->> 'previous_episode_ordinals', pg_temp.history('81', :'s2') ->> 'previous_attendee_names'],
-  ARRAY['["Lina", "Max"]', NULL, '["Lina", "Noah"]'], 'the latest correction first; the history says only what it changed');
+  ARRAY[pg_temp.history('81', :'s2') ->> 'previous_episode_ordinals', pg_temp.before('81', :'s2'), pg_temp.before('82', :'s2'), pg_temp.before('84', :'s2')],
+  ARRAY[NULL, 'true ["Noah"]', 'true ["Lina"]', 'false ["Lina", "Noah"]'],
+  'the history says only what the last correction changed: Noah, now Noé, was there before, and Max was not');
 
--- Everyone in but one: a viewing left empty shows nowhere.
+-- Everyone in but one: a viewing left empty shows nowhere. That evening, Max was called Lina too.
+SELECT pg_temp.as_('84', 'SELECT * FROM public.set_my_display_name(%L)', 'Lina') AS renamed \gset
 SELECT pg_temp.confirm('81', '82', NULL, 'k4', '1', '81 84', '1') -> 0 ->> 'session_id' AS film \gset
 SELECT pg_temp.as_('84', 'SELECT * FROM public.set_library_status(%L, %L)', '10000000-0000-4000-8000-000000000082', 'watching') AS listed \gset
 SELECT is(pg_temp.as_('84', 'SELECT * FROM public.list_library(%L)', '10000000-0000-4000-8000-000000000082') -> 0 ->> 'seen_count', '1', 'Max saw the film');
 SELECT pg_temp.as_('81', 'SELECT * FROM public.correct_watch_session(%L, %L, %L, 1, %L)', :'film', pg_temp.eps('82', '1'), pg_temp.people('81'), 'c3') -> 0 ->> 'revision' AS r \gset
+SELECT pg_temp.as_('84', 'SELECT * FROM public.set_my_display_name(%L)', 'Max') AS renamed \gset
+SELECT is(
+  ARRAY[pg_temp.before('81', :'film'), pg_temp.before('84', :'film'), pg_temp.before('83', :'film')],
+  ARRAY['true ["Lina"]', 'true ["Lina"]', 'false ["Lina", "Lina"]'], 'two people with one name: each is told apart from the other, by person'
+);
 SELECT is(
   ARRAY[:'r', pg_temp.as_('84', 'SELECT * FROM public.list_library(%L)', '10000000-0000-4000-8000-000000000082') -> 0 ->> 'seen_count',
     pg_temp.as_('84', 'SELECT * FROM public.list_library(%L)', '10000000-0000-4000-8000-000000000082') -> 0 ->> 'status',
@@ -334,9 +340,8 @@ SELECT is(pg_temp.start('81') || ', ' || pg_temp.on_screen() || ', ' || (SELECT 
 SELECT pg_temp.as_('81', 'SELECT * FROM public.remove_member(%L, %L)', '40000000-0000-4000-8000-000000000081', '50000000-0000-4000-8000-000000000083') AS x \gset
 SELECT pg_temp.seen('83') AS old_phil \gset
 SELECT is(
-  ARRAY[pg_temp.correct('83', :'s1', '1', '81', '2', 'd1'), pg_temp.correct('83', :'s1', '1 2 3 4', '81 82 83', '1', 'c1'), pg_temp.preview('83', :'s1', '1', '81', '2'),
-    pg_temp.as_('83', 'SELECT * FROM public.list_session_corrections(%L)', :'s1') ->> 'message'],
-  array_fill('room_unavailable'::text, ARRAY[4]), 'removed, Phil does nothing more, and his own correction sent again says nothing'
+  ARRAY[pg_temp.correct('83', :'s1', '1', '81', '2', 'd1'), pg_temp.correct('83', :'s1', '1 2 3 4', '81 82 83', '1', 'c1'), pg_temp.preview('83', :'s1', '1', '81', '2')],
+  array_fill('room_unavailable'::text, ARRAY[3]), 'removed, Phil does nothing more, and his own correction sent again says nothing'
 );
 -- The same row whether he left or was removed; nothing for someone outside.
 SELECT pg_temp.history('82', :'s1') AS removed \gset
@@ -403,8 +408,8 @@ UPDATE public.rooms SET archived_at = now() WHERE id = '40000000-0000-4000-8000-
 SELECT is(
   ARRAY[pg_temp.as_('85', 'SELECT * FROM public.correct_watch_session(%L, %L, %L, 2, %L)', :'film', pg_temp.eps('82', '1'), '{}', 'e5') ->> 'message',
     pg_temp.history('85', :'film') ->> 'can_correct', pg_temp.correct('82', :'s3', '8', '82', '1', 'e3'),
-    jsonb_array_length(pg_temp.as_('85', 'SELECT * FROM public.list_session_corrections(%L)', :'s1'))::text],
-  ARRAY['room_archived', 'false', '2: 8, Noé Phil, 11 again', '4'], 'an archived room keeps its trace and corrects nothing'
+    pg_temp.history('85', :'s1') ->> 'corrected_by_name', (SELECT count(*)::text FROM public.watch_session_corrections WHERE session_id = :'s1')],
+  ARRAY['room_archived', 'false', '2: 8, Noé Phil, 11 again', 'Zoe', '4'], 'an archived room keeps its trace and corrects nothing'
 );
 
 SELECT * FROM finish();

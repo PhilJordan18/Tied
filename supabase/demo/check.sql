@@ -55,7 +55,7 @@ BEGIN
     FROM public.rooms r, public.list_room_sessions(r.id, NULL) WITH ORDINALITY
       h(session_id, work_id, cycle_id, cycle_number, confirmed_at, episode_ordinals, attended, other_attendee_names,
         revision, corrected_by_name, corrected_at, attendee_membership_ids, can_correct, former_attendee_names,
-        previous_episode_ordinals, previous_attendee_names, n)
+        previous_episode_ordinals, previous_attended, previous_other_attendee_names, n)
       JOIN public.works w ON w.id = h.work_id
   ) facts WHERE line IS NOT NULL;
   RESET ROLE;

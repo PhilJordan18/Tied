@@ -106,7 +106,7 @@ SELECT is(pg_temp.short(pg_temp.history('c7')), 'c1/1: 6 7 8 9, Lina Noah | c1/1
 SELECT is(pg_temp.resume(:'cycle'), '10', 'after 6-9 the room resumes at 10');
 SELECT is(
   (SELECT string_agg(k, ' ' ORDER BY k) FROM jsonb_object_keys(pg_temp.history('c1') -> 0) k),
-  'attended attendee_membership_ids can_correct confirmed_at corrected_at corrected_by_name cycle_id cycle_number episode_ordinals former_attendee_names other_attendee_names previous_attendee_names previous_episode_ordinals revision session_id work_id',
+  'attended attendee_membership_ids can_correct confirmed_at corrected_at corrected_by_name cycle_id cycle_number episode_ordinals former_attendee_names other_attendee_names previous_attended previous_episode_ordinals previous_other_attendee_names revision session_id work_id',
   'nothing else comes out: no identifier of a person but the admissions open now, which the room already reads'
 );
 SELECT is(
