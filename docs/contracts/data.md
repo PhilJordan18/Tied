@@ -45,7 +45,7 @@ Enable RLS on every table in the exposed schema and deny client table operations
 
 - **Tables**: the client role reads named columns only, filtered by row policies. A client names its columns: `select=*` is refused on any table that has a closed column. No client role writes a table, and nobody without a session reads anything.
 - **Reads that need more than the caller's own rows**: `list_room_members`, `get_cycle_progress`, `get_cycle_resume`, `get_last_attendees`, `list_room_sessions`, `list_playlist`, `get_current_title`, `list_resumes`, `list_catch_ups`, `get_confirmation`.
-- **The caller's own rows, from a table that stays closed**: `list_library`.
+- **The caller's own rows, from a table that stays closed**: `list_library`, `list_notifications`.
 - **Writes**: `set_my_display_name`, `start_next_cycle`, `confirm_watch_session`, `record_solo_viewing`, `propose_title`, `withdraw_title`, `start_title`, `stop_title`, `move_title`, `set_library_status`, `remove_from_library`. The caller comes from Auth. The versions that take a caller ID are never granted.
 - **Confirm a session** (#46, `20261223180000_confirm_session.sql`): `confirm_watch_session(room, work, cycle, key, episodes, attendees, resume point)` returns the session, its cycle and date, its episodes, the attendees' names, the room's resume point now (null when finished) and `already_recorded`.
   - **Resume point sent**: the one the screen showed. Nothing watched yet: the ordinal of the first episode. Finished: `0`. If the room has moved since, the answer is `room_progress_changed` and nothing is saved: this is how two people confirming the same evening leave one session. It does not see a re-watch of earlier episodes, which leaves the resume point where it is.
