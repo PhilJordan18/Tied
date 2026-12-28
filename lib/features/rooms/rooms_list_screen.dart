@@ -328,9 +328,15 @@ class _DepartedCardState extends ConsumerState<_DepartedCard> {
     final shown = TickerMode.valuesOf(context).enabled;
     if (shown && !_seen) {
       _seen = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        // Not from under a sheet, or when the person is elsewhere.
-        if (mounted && onTop(context)) _focus.requestFocus();
+      // The frame after: the shell takes the focus back when a page closes.
+      final binding = WidgetsBinding.instance;
+      binding.addPostFrameCallback((_) {
+        binding
+          ..addPostFrameCallback((_) {
+            // Not from under a sheet, or when the person is elsewhere.
+            if (mounted && onTop(context)) _focus.requestFocus();
+          })
+          ..scheduleFrame();
       });
     } else if (!shown && _seen) {
       // A provider cannot change while the tree is built.

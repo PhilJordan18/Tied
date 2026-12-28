@@ -30,6 +30,9 @@ final _stay = find.byKey(const ValueKey('leave-stay'));
 final _again = find.widgetWithText(FilledButton, fr.loadErrorRetry);
 final _left = find.text(fr.leftTitle('Les Corbeaux'));
 final _closed = find.byKey(const ValueKey('closed-rooms'));
+
+/// Headings are drawn in capitals.
+Finder _heading(String title) => find.text(title.toUpperCase());
 Finder _heir(int friend) => find.byKey(ValueKey('heir-other$friend'));
 
 const _offline = DataFailure(FailureKind.offline);
@@ -185,7 +188,7 @@ void main() {
       final mine = _membership(server, 'me');
       await _open(tester, server);
       await _press(tester, _leave);
-      expect(find.text(fr.leaveTitle('Les Corbeaux')), findsOneWidget);
+      expect(_heading(fr.leaveTitle('Les Corbeaux')), findsOneWidget);
       expect(find.text(fr.leaveBody), findsOneWidget);
       expect(server.departures, isEmpty);
       await _press(tester, _other);
@@ -251,7 +254,7 @@ void main() {
       await _press(tester, _leave);
       server.promote('r1', 'me');
       await _press(tester, _other);
-      expect(find.text(fr.takeOverTitle), findsOneWidget);
+      expect(_heading(fr.takeOverTitle), findsOneWidget);
       expect(server.departures, hasLength(1));
     });
 
@@ -373,7 +376,7 @@ void main() {
   group('who runs the room', () {
     testWidgets('alone, there is no button yet', (tester) async {
       await _open(tester, _server(role: MemberRole.creator, others: 0));
-      expect(find.text(fr.membersTitle), findsOneWidget);
+      expect(_heading(fr.membersTitle), findsOneWidget);
       expect(_leave, findsNothing);
     });
 
@@ -484,7 +487,7 @@ void main() {
         await _press(tester, _main);
         await _press(tester, _other);
       }
-      expect(find.text(fr.takeOverNobodyTitle), findsOneWidget);
+      expect(_heading(fr.takeOverNobodyTitle), findsOneWidget);
       expect(find.text(fr.takeOverNobodyBody(2, 'Ami 0')), findsOneWidget);
       await _press(tester, _main);
       expect(server.departures, hasLength(2));
@@ -500,7 +503,7 @@ void main() {
         isTrue,
       );
       await _press(tester, _leave);
-      expect(find.text(fr.takeOverNobodyTitle), findsOneWidget);
+      expect(_heading(fr.takeOverNobodyTitle), findsOneWidget);
     });
   });
 
@@ -521,11 +524,11 @@ void main() {
     ) async {
       await start(tester);
       await _press(tester, _leave);
-      expect(find.text(fr.leaveUnsentTitle), findsOneWidget);
+      expect(_heading(fr.leaveUnsentTitle), findsOneWidget);
       expect(find.textContaining('6 à 7'), findsWidgets);
       expect(find.textContaining('Ami 0'), findsWidgets);
       await _press(tester, _other);
-      expect(find.text(fr.leaveTitle('Les Corbeaux')), findsOneWidget);
+      expect(_heading(fr.leaveTitle('Les Corbeaux')), findsOneWidget);
       expect(store.read('me'), contains('r1'));
       server.holds['leave'] = Completer();
       await _pressAndHold(tester, _other);
@@ -560,8 +563,8 @@ void main() {
       await start(tester);
       sessions.found = 's1';
       await _press(tester, _leave);
-      expect(find.text(fr.leaveUnsentTitle), findsNothing);
-      expect(find.text(fr.leaveTitle('Les Corbeaux')), findsOneWidget);
+      expect(_heading(fr.leaveUnsentTitle), findsNothing);
+      expect(_heading(fr.leaveTitle('Les Corbeaux')), findsOneWidget);
       expect(store.read('me'), isEmpty);
     });
 
@@ -572,11 +575,11 @@ void main() {
       sessions.found = _offline;
       await _press(tester, _leave);
       expect(find.text(fr.leaveFailedTitle), findsOneWidget);
-      expect(find.text(fr.leaveUnsentTitle), findsNothing);
+      expect(_heading(fr.leaveUnsentTitle), findsNothing);
       expect(store.read('me'), contains('r1'));
       sessions.found = null;
       await _press(tester, _again);
-      expect(find.text(fr.leaveUnsentTitle), findsOneWidget);
+      expect(_heading(fr.leaveUnsentTitle), findsOneWidget);
     });
 
     testWidgets('is sent, then the question comes', (tester) async {
@@ -585,7 +588,7 @@ void main() {
       await _press(tester, _main);
       expect(sessions.sent, ['k1']);
       expect(store.read('me'), isEmpty);
-      expect(find.text(fr.leaveTitle('Les Corbeaux')), findsOneWidget);
+      expect(_heading(fr.leaveTitle('Les Corbeaux')), findsOneWidget);
       expect(server.departures, isEmpty);
     });
 
@@ -627,7 +630,7 @@ void main() {
     await _press(tester, _leave);
     await _press(tester, _other);
     await _pressAndHold(tester, _other);
-    await tester.tap(find.text(fr.shellDiscover).last);
+    await tester.tap(find.text(fr.shellDiscover.toUpperCase()).last);
     await tester.pump(const Duration(seconds: 1));
     final before = _address(tester);
     expect(before, '/discover');
@@ -654,7 +657,7 @@ void main() {
         server.holds['members'] = Completer();
         await _pressAndHold(tester, _leave);
       }
-      await tester.tap(find.text(fr.shellDiscover).last);
+      await tester.tap(find.text(fr.shellDiscover.toUpperCase()).last);
       await tester.pump(const Duration(seconds: 1));
       final focus = FocusManager.instance.primaryFocus;
       server.holds[held]!.complete();
@@ -727,7 +730,7 @@ void main() {
         await _press(tester, _main);
         await _press(tester, _other);
       }
-      expect(find.text(l10nOf(language).takeOverNobodyTitle), findsOneWidget);
+      expect(_heading(l10nOf(language).takeOverNobodyTitle), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
