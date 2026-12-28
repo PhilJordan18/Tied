@@ -20,6 +20,7 @@ Recorded decisions are in [decisions/](decisions/README.md), one record each. Th
 | Frozen sequence | Any member unfreezes it, and the others see who did. While it is frozen, only the person who proposed a title and the person who runs the room today can remove it. The title in progress cannot be removed | [#65](https://github.com/PhilJordan18/Tied/issues/65#issuecomment-8162738976) |
 | Reading an archived room | Only the people who were members when it was archived. Those who had left before keep their own history. A room closed by the last person in it (#64) stays shut for everybody, that person included | [#66](https://github.com/PhilJordan18/Tied/issues/66#issuecomment-8162739491) |
 | Notifications | Kept 90 days, read or not. This decides nothing else of #67 | [#62](https://github.com/PhilJordan18/Tied/issues/62#issuecomment-8162676421) |
+| Correcting a session | By the people who attended it and the person who runs the room today. Every current member sees who corrected it and what changed. The history of someone who left never changes, and they stay in the session. A title finished by mistake does not reopen by itself. An episode taken out in the middle is missing for nobody | [#51](https://github.com/PhilJordan18/Tied/issues/51#issuecomment-8166392626) |
 
 Source layout and ownership of shared files: [decisions/README.md](decisions/README.md#shared-conventions).
 
