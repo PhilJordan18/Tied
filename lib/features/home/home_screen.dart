@@ -965,6 +965,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               title: _name(view, gap.titleId),
               place: names[gap.roomId]!,
               spoken: _labels.catchUpRowSpoken(
+                gap.episodes.length,
                 _name(view, gap.titleId),
                 _labels.episodeNumbersSpoken(gap.episodes),
                 names[gap.roomId]!,
@@ -1256,13 +1257,22 @@ class _ResumeRow extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [?number, words],
                           )
-                        : Row(
-                            spacing: 14,
-                            children: [
-                              // Long gaps wrap between their ranges.
-                              if (number != null) Flexible(child: number),
-                              Expanded(child: words),
-                            ],
+                        : LayoutBuilder(
+                            builder: (context, room) => Row(
+                              spacing: 14,
+                              children: [
+                                // A long gap wraps between its ranges; the
+                                // title keeps the rest of the row.
+                                if (number != null)
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxWidth: room.maxWidth * .45,
+                                    ),
+                                    child: number,
+                                  ),
+                                Expanded(child: words),
+                              ],
+                            ),
                           ),
                   ),
                 ),

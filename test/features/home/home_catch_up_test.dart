@@ -127,6 +127,15 @@ void main() {
       expect(find.text('Effacé si le salon revoit le titre'), findsOneWidget);
       expect(row('room-Corbeaux', 'c-h'), findsNothing);
       expect(row('room-Autres', 'a-h'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: row('room-Autres', 'a-h'),
+          matching: find.bySemanticsLabel(
+            'Rattraper, Haikyu, épisode 3, Autres',
+          ),
+        ),
+        findsOneWidget,
+      );
       expect(row('room-Corbeaux', 'c-v'), findsOneWidget);
       expect(
         find.descendant(
@@ -137,6 +146,16 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('the title keeps the rest of the row', (tester) async {
+      await open(tester);
+      final title = find.descendant(
+        of: row('room-Corbeaux', 'c-v'),
+        matching: find.text('Vinland Saga'),
+      );
+      // Right after the short mark, not at half the row.
+      expect(tester.getTopLeft(title).dx, lessThan(160));
     });
 
     testWidgets('a row opens the catch-up of its own viewing', (tester) async {
