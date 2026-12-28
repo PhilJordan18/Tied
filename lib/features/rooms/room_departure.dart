@@ -31,8 +31,9 @@ final roomLeftProvider = Provider<void Function(Room room)>(
 );
 
 /// Leaving the room (#59), and handing it over first for the person who runs it
-/// (#63) or closing it when they are alone (#64), for the page of the members. The server decides; after an answer that
-/// was lost, the page asks it before it says anything.
+/// (#63) or closing it when they are alone (#64), for the page of the members.
+/// The server decides; after an answer that was lost, the page asks it before it
+/// says anything.
 mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
   VoidCallback get onRooms;
   VoidCallback get onRoom;
@@ -219,8 +220,8 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
     }
     if (!mounted) return readAgain(roomId);
     switch (failure) {
-      // They run the room since: someone has to take it over.
-      // Or someone came in: the room does not close under them.
+      // They run the room since, so someone has to take it over; or someone
+      // came in, and the room does not close under them.
       case LeaveRefused(
         refusal: LeaveRefusal.creatorCannotLeave || LeaveRefusal.membersRemain,
       ):
