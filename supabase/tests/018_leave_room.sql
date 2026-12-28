@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(34);
+SELECT plan(36);
 
 -- Lina created room A; Noah and Phil are members. Omar created room B. Max asks to join
 -- room A. Zoe is in no room. Ann signed in anonymously. Bob is blocked, a member of A.
@@ -287,7 +287,14 @@ SELECT is(
 -- 4. Leaving just before being removed
 -- ---------------------------------------------------------------------------
 
+SELECT pg_temp.as_('63', 'SELECT * FROM public.record_solo_viewing(%L, ARRAY[%L]::uuid[], %L, %L)', '10000000-0000-4000-8000-000000000061', '20000000-0000-4000-8000-000000000063', 'up', :'cycle') AS caught_up \gset
+SELECT pg_temp.own('63') AS own2 \gset
 SELECT pg_temp.leave('63', :'ra', :'phil2') AS left2 \gset
+SELECT is(
+  ARRAY[pg_temp.own('63'), to_jsonb((SELECT count(*) FROM jsonb_array_elements(pg_temp.own('63') -> 2) v WHERE v ->> 'catch_up_target_viewing_id' IS NOT NULL))],
+  ARRAY[:'own2'::jsonb, '1'],
+  'leaving a second time, they also keep what they caught up'
+);
 SELECT pg_temp.ask('63', :'la') -> 0 ->> 'state' AS asked_again \gset
 SELECT is(pg_temp.remove('61', :'ra', :'phil2'), :'left2'::jsonb, 'the creator removes someone who has just left: the date does not move');
 SELECT is(
@@ -304,10 +311,11 @@ SELECT is(
 SELECT pg_temp.leave('62', :'ra', :'noah') AS left3 \gset
 SELECT pg_temp.new_link('61', :'ra') AS la3 \gset
 SELECT pg_temp.ask('68', :'la3') AS asked3 \gset
+SELECT pg_temp.ask('62', :'la3') AS asked4 \gset
 SELECT is(
   ARRAY[pg_temp.remove('61', :'ra', :'noah'), pg_temp.end_of(:'noah') -> 1, to_jsonb(pg_temp.links(:'ra')), pg_temp.waiting('61', :'ra')],
-  ARRAY[:'left3'::jsonb, '"removed"', '"ended ended live"', '["Max"]'],
-  'a link created after they left stays live, with its requests'
+  ARRAY[:'left3'::jsonb, '"removed"', '"ended ended live"', '["Max", "Noah"]'],
+  'a link created after they left stays live, with its requests, theirs included'
 );
 UPDATE public.memberships SET end_reason = 'left', ended_at = (SELECT max(created_at) FROM public.invitations WHERE room_id = :'ra') WHERE id = :'noah';
 SELECT pg_temp.remove('61', :'ra', :'noah') AS same_instant \gset
@@ -317,6 +325,14 @@ SELECT is(
   '{"rooms": 0, "playlist_entries": 0, "collective_cycles": 0, "watch_sessions": 0, "watch_session_episodes": 0, "watch_session_attendees": 0, "profiles": 1, "memberships": 1, "viewings": 2, "library_entries": "permission denied for table library_entries", "solo_recordings": "permission denied for table solo_recordings", "viewing_episode_coverage": 3, "invitations": "permission denied for table invitations", "join_requests": "permission denied for table join_requests", "external_mappings": "permission denied for table external_mappings", "catalog_refresh_issues": "permission denied for table catalog_refresh_issues", "members()": "room_unavailable", "progress()": "room_unavailable", "resume()": "room_unavailable", "last()": "room_unavailable", "playlist()": "room_unavailable", "propose()": "room_unavailable", "withdraw()": "room_unavailable", "history()": "room_unavailable", "current()": "room_unavailable", "start()": "room_unavailable", "stop()": "room_unavailable", "move()": "room_unavailable", "links()": "room_unavailable", "new link()": "room_unavailable", "requests()": "room_unavailable", "cycle()": "room_unavailable", "confirm()": "room_unavailable", "someone else leaves()": "room_unavailable", "saved?()": "room_unavailable", "remove()": "room_unavailable", "catch-up()": "room_unavailable"}'::jsonb,
   'someone who left then was removed reads exactly as much as someone who left'
 );
+
+-- A clock set back: the link looks newer than the removal.
+SELECT pg_temp.new_link('61', :'ra') AS la4 \gset
+UPDATE public.invitations SET created_at = created_at + interval '1 minute' WHERE room_id = :'ra' AND revoked_at IS NULL;
+INSERT INTO public.memberships (id, room_id, member_id, display_name_snapshot, started_at)
+VALUES ('50000000-0000-4000-8000-000000000069', :'ra', '00000000-0000-4000-8000-000000000068', 'Max', '2026-01-01');
+SELECT pg_temp.remove('61', :'ra', '50000000-0000-4000-8000-000000000069') AS max_out \gset
+SELECT is(pg_temp.links(:'ra'), 'ended ended ended ended', 'removing someone still in the room ends its link, whatever its date');
 
 -- ---------------------------------------------------------------------------
 -- 5. Archived room

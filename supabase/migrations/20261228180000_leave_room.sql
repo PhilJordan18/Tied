@@ -100,12 +100,13 @@ BEGIN
   )) THEN
     v_ended_at := COALESCE(v_ended_at, pg_catalog.clock_timestamp());
 
-    -- A link created after they left stays live: they never had it as a member.
+    -- If they had already left, a link created since stays live: they never had it as a
+    -- member.
     UPDATE public.invitations i
     SET revoked_at = pg_catalog.clock_timestamp()
     WHERE i.room_id = p_room_id
       AND i.revoked_at IS NULL
-      AND i.created_at <= v_ended_at;
+      AND (v_end_reason IS NULL OR i.created_at <= v_ended_at);
 
     UPDATE public.memberships m
     SET ended_at = v_ended_at, end_reason = 'removed'
