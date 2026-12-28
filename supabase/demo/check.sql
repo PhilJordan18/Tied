@@ -53,7 +53,9 @@ BEGIN
     SELECT r.name, 6 + h.n::integer, format('evening: %s %s, with %s, %s', w.title, array_to_string(h.episode_ordinals, ' '),
       COALESCE(NULLIF(array_to_string(h.other_attendee_names, ' '), ''), 'nobody else'), CASE WHEN h.attended THEN 'there' ELSE 'not there' END)
     FROM public.rooms r, public.list_room_sessions(r.id, NULL) WITH ORDINALITY
-      h(session_id, work_id, cycle_id, cycle_number, confirmed_at, episode_ordinals, attended, other_attendee_names, n)
+      h(session_id, work_id, cycle_id, cycle_number, confirmed_at, episode_ordinals, attended, other_attendee_names,
+        revision, corrected_by_name, corrected_at, attendee_membership_ids, can_correct, former_attendee_names,
+        previous_episode_ordinals, previous_attendee_names, n)
       JOIN public.works w ON w.id = h.work_id
   ) facts WHERE line IS NOT NULL;
   RESET ROLE;

@@ -26,6 +26,8 @@ CREATE TABLE public.watch_session_corrections (
   attendee_names_after text[] NOT NULL,
   correction_key text NOT NULL,
   request_payload_hash text NOT NULL,
+  CHECK (pg_catalog.cardinality(attendee_membership_ids_before) = pg_catalog.cardinality(attendee_names_before)),
+  CHECK (pg_catalog.cardinality(attendee_membership_ids_after) = pg_catalog.cardinality(attendee_names_after)),
   PRIMARY KEY (session_id, revision),
   UNIQUE (session_id, correction_key),
   FOREIGN KEY (session_id, room_id) REFERENCES public.watch_sessions (id, room_id) ON DELETE RESTRICT,
@@ -476,8 +478,7 @@ BEGIN
     c.attendee_names_before, c.attendee_names_after
   FROM public.watch_session_corrections c
   WHERE c.session_id = p_session_id
-  ORDER BY c.revision DESC
-  LIMIT 50;
+  ORDER BY c.revision DESC;
 END;
 $$;
 

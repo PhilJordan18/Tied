@@ -119,7 +119,7 @@ $$;
 -- What the people who stay see, names included.
 CREATE FUNCTION pg_temp.room(p_who text, p_room text, p_cycle text) RETURNS jsonb LANGUAGE sql AS $$
   SELECT jsonb_build_array(
-    pg_temp.as_(p_who, 'SELECT * FROM public.list_room_sessions(%L, NULL)', p_room),
+    pg_temp.as_(p_who, 'SELECT session_id, work_id, cycle_id, cycle_number, confirmed_at, episode_ordinals, attended, other_attendee_names FROM public.list_room_sessions(%L, NULL)', p_room),
     pg_temp.as_(p_who, 'SELECT * FROM public.list_playlist(%L)', p_room),
     pg_temp.as_(p_who, 'SELECT * FROM public.get_current_title(%L)', p_room),
     pg_temp.as_(p_who, 'SELECT public.get_cycle_resume(%L)', p_cycle),

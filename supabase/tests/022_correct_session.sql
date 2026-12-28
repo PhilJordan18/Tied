@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(63);
+SELECT plan(65);
 
 -- Room A: Lina created it, with Noah, Phil and Max. Zoe is in no room. Omar created room B.
 -- Ann signed in anonymously, and is a member of room A on purpose.
@@ -95,7 +95,7 @@ $$;
 CREATE FUNCTION pg_temp.preview(p_who text, p_session text, p_episodes text, p_people text, p_revision text)
 RETURNS text LANGUAGE sql AS $$
   SELECT CASE WHEN jsonb_typeof(r) = 'array' THEN COALESCE(r -> 0 ->> 'resume_ordinal', 'end') || COALESCE((
-    SELECT string_agg(format(' | %s +%s -%s', x ->> 'display_name', x ->> 'entering_ordinals', x ->> 'leaving_ordinals'), '' ORDER BY x ->> 'display_name')
+    SELECT string_agg(format(' | %s +%s -%s', x ->> 'display_name', translate(x ->> 'entering_ordinals', '[] ', '{}'), translate(x ->> 'leaving_ordinals', '[] ', '{}')), '' ORDER BY x ->> 'display_name')
     FROM jsonb_array_elements(r) x WHERE x ->> 'membership_id' IS NOT NULL), '') ELSE r ->> 'message' END
   FROM pg_temp.as_(p_who, 'SELECT * FROM public.preview_session_correction(%L, %L, %L, %L)',
     p_session, pg_temp.eps('81', p_episodes), pg_temp.people(p_people), p_revision) r
@@ -143,6 +143,7 @@ SELECT pg_temp.everything() AS before \gset
 SELECT pg_temp.preview('82', :'s2', '6 7 8', '81 82', '1') AS told \gset
 SELECT is(:'told', '9 | Ann +{} -{9} | Max +{} -{9} | Phil +{} -{9}', 'announced: the room resumes at 9, and 9 is missing for nobody');
 SELECT is(pg_temp.everything(), :'before', 'announcing changes nothing');
+SELECT concat_ws(' ', confirmation_key, request_payload_hash, confirmed_at, confirmed_by_membership_id) AS confirmation FROM public.watch_sessions WHERE id = :'s2' \gset
 
 SELECT is(pg_temp.correct('82', :'s2', '8 6 7 6', '82 81', '1', 'c1'), '2: 6 7 8, Lina Noah, 9', 'Noah was there and corrects it, in any order');
 SELECT is(ARRAY[pg_temp.gap('83'), pg_temp.gap('84'), pg_temp.gap('81')], ARRAY['6 7 8', '1 2 3 4 5 6 7 8', '-'], 'as announced');
@@ -172,10 +173,10 @@ SELECT is(
   ARRAY['1', NULL, NULL, NULL, 'true'], 'an evening never corrected has no author of a correction; Phil was there and may correct it'
 );
 SELECT is(
-  (SELECT concat_ws(' ', confirmation_key, (pg_temp.history('81', :'s2') ->> 'corrected_at')::timestamptz > confirmed_at, corrected_by_membership_id)
-   FROM public.watch_sessions s JOIN public.watch_session_corrections c ON c.session_id = s.id WHERE s.id = :'s2'),
-  'k2 t 50000000-0000-4000-8000-000000000082', 'the confirmation keeps its key and its date; the correction has its own'
+  (SELECT concat_ws(' ', confirmation_key, request_payload_hash, confirmed_at, confirmed_by_membership_id) FROM public.watch_sessions WHERE id = :'s2'),
+  :'confirmation', 'the confirmation keeps its key, its payload, its date and its author'
 );
+SELECT ok((pg_temp.history('81', :'s2') ->> 'corrected_at')::timestamptz > (pg_temp.history('81', :'s2') ->> 'confirmed_at')::timestamptz, 'the correction has its own date');
 
 -- ---------------------------------------------------------------------------
 -- 3. Who may, and the refusals
@@ -269,10 +270,9 @@ SELECT is(
 SELECT is(pg_temp.correct('84', :'s2', '6 7 8', '81', '3', 'c4'), '4: 6 7 8, Lina, 10', 'Max takes himself out');
 SELECT is(pg_temp.correct('84', :'s2', '6 7 8', '81', '3', 'c4'), '4: 6 7 8, Lina, 10 again', 'the answer was lost: he gets it, with no right left');
 SELECT is(pg_temp.correct('84', :'s2', '6 7', '81', '4', 'c5'), 'room_unavailable', 'and corrects no more');
-SELECT is(pg_temp.correct('82', :'s2', '6 7 8', '81 82', '1', 'c1'), 'correction_key_conflict', 'one key, two contents');
+SELECT is(ARRAY[pg_temp.correct('82', :'s2', '6 7', '81 82', '1', 'c1'), pg_temp.correct('82', :'s2', '6 7 8', '81 82', '4', 'c1')], array_fill('correction_key_conflict'::text, ARRAY[2]), 'one key, two contents, or two revisions');
 SELECT is(pg_temp.correct('81', :'s2', '6 7 8', '81', '3', 'c4'), 'correction_key_conflict', 'the key of someone else');
-SELECT is(pg_temp.correct('82', :'s2', '6 7 8', '81 82', '1', 'c1') || ' ' || pg_temp.correct('82', :'s2', '8 6 7 6', '82 81', '1', 'c1'),
-  'correction_key_conflict 4: 6 7 8, Lina, 10 again', 'an old correction sent again gives the session as it is now, and changes nothing');
+SELECT is(pg_temp.correct('82', :'s2', '6 7 8', '81 82', '1', 'c1'), '4: 6 7 8, Lina, 10 again', 'an old correction sent again gives the session as it is now, and changes nothing');
 
 -- An evening waiting on a phone, corrected meanwhile (#50).
 SELECT is(
@@ -366,6 +366,9 @@ SELECT is(
   ARRAY[pg_temp.correct('85', :'s1', '1 2 3', '', '4', 'd7'), pg_temp.correct('81', :'s1', '1 2', '', '5', 'd8')],
   ARRAY['5: 1 2 3, Phil, 11', 'room_unavailable'], 'Zoe runs the room now, and Lina does nothing there'
 );
+INSERT INTO public.memberships (id, room_id, member_id, role, display_name_snapshot)
+VALUES ('50000000-0000-4000-8000-000000000091', '40000000-0000-4000-8000-000000000081', '00000000-0000-4000-8000-000000000081', 'member', 'Lina');
+SELECT is(pg_temp.correct('81', :'s3', '8', '82', '1', 'd9'), 'room_unavailable', 'back as a member, Lina corrects no evening she missed, although she ran the room then');
 
 -- ---------------------------------------------------------------------------
 -- 9. A closed viewing, an archived room, someone blocked, a failure midway
