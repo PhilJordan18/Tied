@@ -8,6 +8,7 @@ import 'package:tied/app/tied_app.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/my_list_repository.dart';
 import 'package:tied/data/repository_providers.dart';
+import 'package:tied/data/retry.dart' show operationBudget;
 import 'package:tied/features/my_list/my_list_screen.dart';
 import 'package:tied/l10n/app_localizations.dart';
 import 'package:tied/theme/appearance_mode.dart';
@@ -175,6 +176,17 @@ void main() {
       server.failures.clear();
       await tap(tester, _key('list-main'));
       expect(rows(tester), hasLength(4));
+    });
+
+    testWidgets('a read that never ends: an error, never an empty list', (
+      tester,
+    ) async {
+      server.holds['entries'] = Completer();
+      await open(tester, settle: false);
+      await tester.pump(operationBudget);
+      await tester.pumpAndSettle();
+      expect(find.text('LISTE INDISPONIBLE'), findsOneWidget);
+      expect(find.text('TA LISTE EST VIDE'), findsNothing);
     });
 
     testWidgets('read once, then cut off: it stays and says so', (
