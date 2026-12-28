@@ -83,6 +83,11 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   /// and not the keyboard.
   bool _pointer = false;
 
+  /// The pages left with the keyboard, and the control that was used there.
+  /// Flutter remembers it too, but not when the next page is in another tab.
+  /// Coming back to one forgets it, and those left after it (#226).
+  final List<({String address, FocusNode control})> _left = [];
+
   void _onPointer(PointerEvent event) {
     if (event is PointerDownEvent) _pointer = true;
   }
@@ -105,7 +110,9 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   @override
   void didUpdateWidget(AdaptiveShell oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.address == oldWidget.address || !_pointer) return;
+    if (widget.address == oldWidget.address) return;
+    if (!_pointer) return _keepControl(oldWidget.address);
+    _left.clear();
     // Flutter gives the focus back to the control a page had when it was left.
     // That is where a person with a keyboard was; a ring would come from
     // nowhere for one who changed page in another way (#226).
@@ -116,6 +123,39 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
         if (mounted && _pointer) _forgetControl();
       }),
     );
+  }
+
+  void _keepControl(String address) {
+    final back = _left.indexWhere((page) => page.address == widget.address);
+    if (back >= 0) {
+      final control = _left[back].control;
+      _left.removeRange(back, _left.length);
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => scheduleMicrotask(() {
+          // Only if nothing in the page took the focus, and the control is on
+          // screen.
+          if (mounted &&
+              !_pointer &&
+              _focusInPage == null &&
+              (ModalRoute.of(context)?.isCurrent ?? true) &&
+              _contentStops().contains(control)) {
+            control.requestFocus();
+          }
+        }),
+      );
+      return;
+    }
+    final control = _focusInPage;
+    if (control != null) _left.add((address: address, control: control));
+  }
+
+  /// The control of the page that has the focus, if one has it.
+  FocusNode? get _focusInPage {
+    final current = FocusManager.instance.primaryFocus;
+    return current is! FocusScopeNode &&
+            _contentNode.descendants.contains(current)
+        ? current
+        : null;
   }
 
   /// Takes the focus from a control of the page or of the navigation. A page
@@ -240,6 +280,8 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   /// given back to it, so the person keeps their place in the navigation.
   void _activate(FocusNode node, VoidCallback action) {
     final hadFocus = node.hasPrimaryFocus;
+    // A destination starts again from there: nothing to come back to (#226).
+    _left.clear();
     action();
     if (!hadFocus) return;
     // After the page has given its own focus: the search gives it to the
