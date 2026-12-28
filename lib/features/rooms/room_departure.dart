@@ -50,7 +50,8 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
 
   ({bool unknown, String? message, bool signIn, VoidCallback? again})? _problem;
 
-  /// Whether the tab of this page is the one on screen.
+  /// Whether the tab of this page is the one on screen. If not, no question
+  /// opens and the focus stays where it is.
   bool _shown = true;
 
   @override
@@ -107,6 +108,7 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
     if (saved != null) await waiting.forget(roomId, key: pending.key);
     if (!mounted) return false;
     if (saved != null) return true;
+    if (!_shown) return false;
     setState(() => _status = null);
     final choice = await askAboutUnsent(
       context,
@@ -131,7 +133,7 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
     try {
       final view = await ref.refresh(roomProvider(roomId).future);
       // Null: the page says that it is closed.
-      if (mounted && view != null) await _ask(view);
+      if (mounted && _shown && view != null) await _ask(view);
     } on Object catch (error) {
       if (mounted) _notLeft(error);
     }
@@ -158,13 +160,13 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
       return;
     }
     var said = await readEnds();
-    if (!mounted) return;
+    if (!mounted || !_shown) return;
     setState(() => _status = null);
     final heir = await askWhoTakesOver(context, others, _cannot);
     if (!mounted) return;
     if (heir == null) return focusOn(_leaveFocus);
     for (Ends? now = said; now != null; now = await moreEnds(said)) {
-      if (!mounted) return;
+      if (!mounted || !_shown) return;
       said = now;
       setState(() => _status = null);
       final sure = await askToHandOver(
@@ -265,6 +267,7 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
     ({bool unknown, String? message, bool signIn, VoidCallback? again}) problem,
   ) {
     setState(() => _problem = problem);
+    if (!_shown) return;
     focusOn(_problemFocus);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final card = _problemFocus.context;

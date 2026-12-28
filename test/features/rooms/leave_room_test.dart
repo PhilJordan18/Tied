@@ -390,9 +390,7 @@ void main() {
       final second = _membership(server, 'other1');
       await _open(tester, server);
       await _press(tester, _leave);
-      final group = tester.element(_heir(0));
-      Focus.of(group).requestFocus();
-      await tester.pump();
+      // The choice has the focus, not the button under it.
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
       await _press(tester, _main);
@@ -450,7 +448,9 @@ void main() {
       expect(server.departures.map((one) => one.$2), [first]);
       expect(find.text(fr.takeOverCannot), findsOneWidget);
 
+      // Neither a tap nor the arrows tick the one who cannot.
       await tester.tap(_heir(0));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
       await _press(tester, _main);
       expect(find.text(fr.takeOverBody('Ami 1')), findsOneWidget);
@@ -587,6 +587,7 @@ void main() {
       await _press(tester, _main);
       expect(find.byKey(const ValueKey('leave-unsent-failed')), findsOneWidget);
       expect(find.text(fr.pendingNoNetwork), findsWidgets);
+      expect(_focused(tester, find.text(fr.pendingSend).last), isTrue);
       expect(store.read('me'), contains('r1'));
       expect(server.departures, isEmpty);
     });
@@ -623,6 +624,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(_address(tester), before);
     expect(store.read('me'), isEmpty);
+  });
+
+  testWidgets('a failure or a question on another tab takes nothing there', (
+    tester,
+  ) async {
+    for (final held in ['leave', 'members']) {
+      final server = _server();
+      await tester.pumpWidget(const SizedBox());
+      await _open(tester, server);
+      if (held == 'leave') {
+        await _press(tester, _leave);
+        server
+          ..failures['leave'] = _offline
+          ..holds['leave'] = Completer();
+        await _pressAndHold(tester, _other);
+      } else {
+        server.holds['members'] = Completer();
+        await _pressAndHold(tester, _leave);
+      }
+      await tester.tap(find.text(fr.shellDiscover).last);
+      await tester.pump(const Duration(seconds: 1));
+      final focus = FocusManager.instance.primaryFocus;
+      server.holds[held]!.complete();
+      await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus, focus, reason: held);
+      expect(find.byType(BottomSheet), findsNothing, reason: held);
+    }
+  });
+
+  testWidgets('from a long list of rooms, scrolled down, it is still said', (
+    tester,
+  ) async {
+    final server = _server();
+    for (var i = 2; i < 14; i++) {
+      server.addRoom('r$i', 'Salon $i');
+    }
+    await _open(tester, server, location: '/rooms', size: const Size(390, 640));
+    await tester.drag(find.byType(ListView), const Offset(0, -900));
+    await tester.pumpAndSettle();
+    GoRouter.of(tester.element(find.byType(ListView))).go('/rooms/r1/members');
+    await tester.pumpAndSettle();
+    await _press(tester, _leave);
+    await _press(tester, _other);
+    expect(_left.hitTestable(), findsOneWidget);
+    expect(_focused(tester, _left), isTrue);
   });
 
   testWidgets('signed out during the call: nothing of theirs is touched', (

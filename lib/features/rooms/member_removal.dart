@@ -243,6 +243,11 @@ mixin MemberRemoval<T extends ConsumerStatefulWidget> on RoomLinkActions<T> {
   void focusOnRemove(Member member) {
     setState(() => _target = member.membershipId);
     focusOn(_removeFocus);
+    // The row may be far above.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final button = _removeFocus.context;
+      if (mounted && button != null) Scrollable.ensureVisible(button);
+    });
   }
 
   /// To call from `build`. The room is also read when the app comes back: the

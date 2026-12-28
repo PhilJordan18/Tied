@@ -131,6 +131,8 @@ Widget _button(
   VoidCallback? onPressed,
   bool working = false,
   bool enabled = true,
+  bool autofocus = true,
+  FocusNode? focusNode,
 }) {
   void close() => Navigator.of(context).pop(answer);
   final press = enabled && !working ? onPressed ?? close : null;
@@ -139,7 +141,8 @@ Widget _button(
     child: switch (kind) {
       _Kind.main => FilledButton(
         key: const ValueKey('leave-main'),
-        autofocus: true,
+        autofocus: autofocus,
+        focusNode: focusNode,
         style: bigButtonStyle(Theme.of(context), working: working),
         onPressed: press,
         child: child,
@@ -191,6 +194,8 @@ class _HeirSheetState extends State<_HeirSheet> {
             colorScheme: scheme.copyWith(surfaceContainer: scheme.surface),
           ),
           child: TiedChoiceGroup<Member>(
+            // Heard first: the next person is ticked after a refusal.
+            autofocus: true,
             label: labels.takeOverTitle,
             values: widget.others,
             selected: _heir,
@@ -224,6 +229,7 @@ class _HeirSheetState extends State<_HeirSheet> {
           labels.takeOverNext,
           null,
           onPressed: () => Navigator.of(context).pop(_heir),
+          autofocus: false,
         ),
         _button(context, _Kind.plain, labels.leaveStay, null),
       ],
@@ -246,11 +252,19 @@ class _UnsentSheetState extends ConsumerState<_UnsentSheet> {
   bool _failed = false;
 
   late final _send = pendingSendProvider(widget.pending.roomId);
+  final _focus = FocusNode(debugLabel: 'leave-send');
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
 
   Future<void> _press() async {
     setState(() => _failed = false);
     await ref.read(_send.notifier).send();
-    if (!mounted) return;
+    // Closed meanwhile, it is still there while it moves away.
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
     switch (ref.read(_send)) {
       case PendingSendState.saved:
         Navigator.of(context).pop(UnsentChoice.sent);
@@ -258,6 +272,10 @@ class _UnsentSheetState extends ConsumerState<_UnsentSheet> {
         Navigator.of(context).pop(UnsentChoice.refused);
       case PendingSendState.noNetwork || PendingSendState.failed:
         setState(() => _failed = true);
+        // Disabled while it was sent, the button lost the focus.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _focus.requestFocus();
+        });
       case PendingSendState.idle || PendingSendState.sending:
     }
   }
@@ -303,6 +321,7 @@ class _UnsentSheetState extends ConsumerState<_UnsentSheet> {
           sending ? labels.playlistSending : labels.pendingSend,
           null,
           onPressed: _press,
+          focusNode: _focus,
           working: sending,
         ),
         _button(

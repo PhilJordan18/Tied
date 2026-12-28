@@ -58,6 +58,7 @@ class TiedChoiceGroup<T> extends StatefulWidget {
     required this.choiceOf,
     required this.label,
     this.activeLabel,
+    this.autofocus = false,
     required this.positionLabel,
   });
 
@@ -71,6 +72,9 @@ class TiedChoiceGroup<T> extends StatefulWidget {
 
   /// Text of the tag on the chosen row.
   final String? activeLabel;
+
+  /// Whether the choice has the focus when it appears.
+  final bool autofocus;
 
   /// "2 of 3": the place of a row in the group, for a screen reader.
   final String Function(int index, int count) positionLabel;
@@ -116,6 +120,7 @@ class _TiedChoiceGroupState<T> extends State<TiedChoiceGroup<T>> {
   @override
   Widget build(BuildContext context) {
     return FocusableActionDetector(
+      autofocus: widget.autofocus,
       // The rows carry the focus semantics, so a screen reader hears the
       // focused radio and not an unnamed group.
       includeFocusSemantics: false,
