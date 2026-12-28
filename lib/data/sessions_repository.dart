@@ -29,15 +29,23 @@ class CatchUp {
     required this.memberId,
     required this.roomId,
     required this.titleId,
-    required this.episodes,
+    required this.cycleId,
+    required this.episodeIds,
   });
 
   final String memberId;
   final String roomId;
   final String titleId;
 
+  /// The room's viewing the gap belongs to. A catch-up is recorded against
+  /// this one, never against the title read again later (#24).
+  final String cycleId;
+
+  /// Each missed episode's number, with the id a recording sends.
+  final Map<int, String> episodeIds;
+
   /// A set, not a range: after 6 and 8, the episodes 7 and 9 remain.
-  final Set<int> episodes;
+  Set<int> get episodes => episodeIds.keys.toSet();
 
   /// [episodes] as it is shown.
   List<EpisodeRange> get ranges => contiguousRanges(episodes);
@@ -54,7 +62,8 @@ abstract interface class SessionsRepository {
   Future<int?> resumeEpisode({required String roomId, required String titleId});
 
   /// What [memberId] has to catch up, one entry per room and title. Empty
-  /// entries are left out.
+  /// entries are left out. Only viewings still open, in rooms the person is
+  /// in and that are not archived.
   Future<List<CatchUp>> catchUps(String memberId);
 
   /// Confirms one session of the title [workId] in progress (#46, #47): the
