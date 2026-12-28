@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(72);
+SELECT plan(73);
 
 -- Room A: Lina created it, with Noah, Phil and Max. Zoe is in no room. Omar created room B.
 -- Ann signed in anonymously, and is a member of room A on purpose.
@@ -301,6 +301,12 @@ SELECT is(pg_temp.correct('84', :'s2', '6 7', '81', '4', 'c5'), 'room_unavailabl
 SELECT is(ARRAY[pg_temp.correct('82', :'s2', '6 7', '81 82', '1', 'c1'), pg_temp.correct('82', :'s2', '6 7 8', '81 82', '4', 'c1')], array_fill('correction_key_conflict'::text, ARRAY[2]), 'one key, two contents, or two revisions');
 SELECT is(pg_temp.correct('81', :'s2', '6 7 8', '81', '3', 'c4'), 'correction_key_conflict', 'the key of someone else');
 SELECT is(pg_temp.correct('82', :'s2', '6 7 8', '81 82', '1', 'c1'), '4: 6 7 8, Lina, 10 again', 'an old correction sent again gives the session as it is now, and changes nothing');
+
+SELECT is(
+  (SELECT string_agg(format('%s:%s', h ->> 'revision', jsonb_array_length(pg_temp.as_('81', 'SELECT * FROM public.list_session_corrections(%L)', h ->> 'session_id'))), ' ' ORDER BY (h ->> 'revision')::integer)
+   FROM jsonb_array_elements(pg_temp.as_('81', 'SELECT * FROM public.list_room_sessions(%L, NULL)', '40000000-0000-4000-8000-000000000081')) h),
+  '1:0 1:0 2:1 4:3', 'as many corrections as the revision minus 1: nothing changed and sent again do not count'
+);
 
 -- An evening waiting on a phone, corrected meanwhile (#50).
 SELECT is(
