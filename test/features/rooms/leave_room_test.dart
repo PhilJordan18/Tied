@@ -724,10 +724,10 @@ void main() {
       await _open(tester, server);
       if (held == 'leave') {
         await _press(tester, _leave);
-        server
-          ..failures['leave'] = _offline
-          ..holds['leave'] = Completer();
+        server.holds['leave'] = Completer();
         await _pressAndHold(tester, _other);
+        expect(find.text(fr.leaving), findsOneWidget);
+        server.failures['members'] = _offline;
       } else {
         server.holds['members'] = Completer();
         await _pressAndHold(tester, _leave);
@@ -735,7 +735,12 @@ void main() {
       await tester.tap(find.text(fr.shellDiscover.toUpperCase()).last);
       await tester.pump(const Duration(seconds: 1));
       final focus = FocusManager.instance.primaryFocus;
-      server.holds[held]!.complete();
+      if (held == 'leave') {
+        // The answer is lost, and so is the read that follows.
+        server.holds[held]!.completeError(_offline);
+      } else {
+        server.holds[held]!.complete();
+      }
       await tester.pumpAndSettle();
       expect(FocusManager.instance.primaryFocus, focus, reason: held);
       expect(find.byType(BottomSheet), findsNothing, reason: held);
