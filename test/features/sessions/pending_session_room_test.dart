@@ -16,6 +16,9 @@ import '../rooms/playlist_support.dart';
 import '../rooms/support.dart';
 
 final fr = l10nOf(AppLanguage.fr);
+
+/// The server of the last [_open].
+late FakeServer _server;
 final _card = find.byKey(const ValueKey('pending-session-r1'));
 final _sendButton = find.byKey(const ValueKey('pending-send-button'));
 
@@ -55,7 +58,7 @@ class _Sessions implements SessionsRepository {
 Future<(MemoryPendingSessionStore, _Sessions)> _open(
   WidgetTester tester,
 ) async {
-  final server = FakeServer()
+  final server = _server = FakeServer()
     ..addRoom('r1', 'Les Corbeaux', role: MemberRole.member, others: 2);
   final members = server.all['r1']!.members;
   final lina = members.firstWhere((member) => member.id != server.viewer);
@@ -170,5 +173,29 @@ void main() {
     expect(find.byKey(const ValueKey('pending-erase')), findsNothing);
     expect(_card, findsOneWidget);
     expect(_sendButton, findsOneWidget);
+  });
+
+  testWidgets('a 404 on sending, the room closed meanwhile: read again, its '
+      'page takes over', (tester) async {
+    final (_, sessions) = await _open(tester);
+    sessions.answer = const DataFailure(FailureKind.notFound);
+    _server.all.remove('r1');
+    await tester.tap(_sendButton);
+    await tester.pumpAndSettle();
+    expect(find.text(fr.roomClosedBody), findsOneWidget);
+    expect(find.text(fr.pendingUnconfirmed), findsOneWidget);
+  });
+
+  testWidgets('a 404 on sending, the room still there: said with the words '
+      'of a 404, the room stays', (tester) async {
+    final (store, sessions) = await _open(tester);
+    sessions.answer = const DataFailure(FailureKind.notFound);
+    await tester.tap(_sendButton);
+    await tester.pumpAndSettle();
+    expect(find.text(fr.roomClosedBody), findsNothing);
+    expect(find.text(fr.errorNotFound), findsOneWidget);
+    expect(find.text(fr.pendingNoNetwork), findsNothing);
+    expect(_sendButton, findsOneWidget);
+    expect(store.read(_server.viewer), contains('r1'));
   });
 }

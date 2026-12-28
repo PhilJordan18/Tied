@@ -248,8 +248,13 @@ class PendingSend extends Notifier<PendingSendState> {
   void _answer(PendingSendState answer) {
     if (!ref.mounted) return;
     state = answer;
-    if (answer != PendingSendState.noNetwork &&
-        answer != PendingSendState.failed) {
+    final reread = switch (answer) {
+      PendingSendState.noNetwork => false,
+      // notFound may mean the room closed: read again, its page takes over.
+      PendingSendState.failed => failure?.kind == FailureKind.notFound,
+      _ => true,
+    };
+    if (reread) {
       // Something was written or refused: the room reads its resume again.
       ref.invalidate(titleInProgressProvider(roomId));
       ref.read(readRoomAgainProvider)(roomId);
