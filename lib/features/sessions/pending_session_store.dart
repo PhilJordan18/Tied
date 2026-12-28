@@ -16,7 +16,6 @@ class PendingSession {
     required this.film,
     required this.attendeeMembershipIds,
     required this.key,
-    required this.createdAt,
   });
 
   final String roomId;
@@ -40,7 +39,6 @@ class PendingSession {
   /// The confirmation key: sent again unchanged, the server records nothing
   /// new (#46).
   final String key;
-  final DateTime createdAt;
 
   PendingSession withKey(String key) => PendingSession(
     roomId: roomId,
@@ -53,7 +51,6 @@ class PendingSession {
     film: film,
     attendeeMembershipIds: attendeeMembershipIds,
     key: key,
-    createdAt: createdAt,
   );
 
   /// The same evening: what the server compares under one key.
@@ -75,7 +72,6 @@ class PendingSession {
     'film': film,
     'attendee_membership_ids': [...attendeeMembershipIds],
     'key': key,
-    'created_at': createdAt.toUtc().toIso8601String(),
   };
 
   /// Null when [json] is not a whole evening: a damaged entry is dropped
@@ -92,9 +88,8 @@ class PendingSession {
       'film': final bool film,
       'attendee_membership_ids': final List<dynamic> attendees,
       'key': final String key,
-      'created_at': final String createdAt,
     }
-        when key.isNotEmpty && DateTime.tryParse(createdAt) != null =>
+        when key.isNotEmpty =>
       PendingSession(
         roomId: roomId,
         roomName: roomName,
@@ -106,7 +101,6 @@ class PendingSession {
         film: film,
         attendeeMembershipIds: {...attendees.whereType<String>()},
         key: key,
-        createdAt: DateTime.parse(createdAt),
       ),
     _ => null,
   };

@@ -191,7 +191,6 @@ void main() {
         film: false,
         attendeeMembershipIds: const {'m1'},
         key: 'k1',
-        createdAt: DateTime.utc(2026, 12, 25),
       ),
     );
     final client = await _pump(

@@ -8,6 +8,7 @@ import '../../components/dashed_border.dart';
 import '../../components/big_form.dart' show bigButtonStyle;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/episode_format.dart';
+import '../../data/repository_providers.dart';
 import '../../data/sessions_repository.dart' show SessionRefusal;
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
@@ -38,8 +39,9 @@ String pendingWatched(AppLocalizations labels, PendingSession pending) =>
       );
 
 /// On the page of a room that is no longer open (#50, UI & Design): the
-/// evening that waited for it, with no action. Neither saved nor lost: the
-/// server cannot say. It leaves the device with the page.
+/// evening that waited for it, with no action. The server is asked for its
+/// key first: arrived, it says so; plainly absent, the evening leaves the
+/// device with the page; any failure, a 404 included, keeps it.
 class UnconfirmedSessionCard extends ConsumerStatefulWidget {
   const UnconfirmedSessionCard({super.key, required this.roomId});
 
@@ -54,6 +56,8 @@ class _UnconfirmedSessionCardState
     extends ConsumerState<UnconfirmedSessionCard> {
   PendingSession? _pending;
   late Future<void> Function(String, {String? key}) _forget;
+  var _saved = false;
+  var _answered = false;
 
   @override
   void initState() {
@@ -61,6 +65,21 @@ class _UnconfirmedSessionCardState
     // Read now: a ref cannot be used once the page is gone.
     _pending = ref.read(pendingSessionsProvider)[widget.roomId];
     _forget = ref.read(pendingSessionsProvider.notifier).forget;
+    if (_pending case final pending?) _ask(pending);
+  }
+
+  Future<void> _ask(PendingSession pending) async {
+    final sessions = ref.read(sessionsRepositoryProvider);
+    try {
+      final id = await sessions.confirmation(
+        roomId: pending.roomId,
+        key: pending.key,
+      );
+      _answered = true;
+      if (id != null && mounted) setState(() => _saved = true);
+    } on Object {
+      // Not an answer: "not found" may only mean the room is gone.
+    }
   }
 
   @override
@@ -68,7 +87,9 @@ class _UnconfirmedSessionCardState
     // After the frame: a provider cannot change while the tree is torn down.
     final roomId = widget.roomId;
     final key = _pending?.key;
-    if (key != null) Future.microtask(() => _forget(roomId, key: key)).ignore();
+    if (key != null && _answered) {
+      Future.microtask(() => _forget(roomId, key: key)).ignore();
+    }
     super.dispose();
   }
 
@@ -93,7 +114,7 @@ class _UnconfirmedSessionCardState
               spacing: TiedSpacing.xs,
               children: [
                 Text(
-                  labels.pendingUnconfirmed,
+                  _saved ? labels.pendingSaved : labels.pendingUnconfirmed,
                   style: theme.textTheme.titleSmall,
                 ),
                 Text(

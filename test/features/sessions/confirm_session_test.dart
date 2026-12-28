@@ -875,7 +875,6 @@ void main() {
           film: false,
           attendeeMembershipIds: const {'m-gone'},
           key: 'k0',
-          createdAt: DateTime.utc(2026, 12, 25),
         ),
       );
       return store;

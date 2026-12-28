@@ -319,7 +319,6 @@ void main() {
       film: false,
       attendeeMembershipIds: const {'m1'},
       key: 'k-$roomId',
-      createdAt: DateTime.utc(2026, 12, 25),
     );
 
     testWidgets('a dashed tag on the card of its room; a room no longer '

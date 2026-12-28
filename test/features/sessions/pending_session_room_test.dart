@@ -73,7 +73,6 @@ Future<(MemoryPendingSessionStore, _Sessions)> _open(
       film: false,
       attendeeMembershipIds: {lina.membershipId},
       key: 'k1',
-      createdAt: DateTime.utc(2026, 12, 25),
     ),
   );
   final sessions = _Sessions();

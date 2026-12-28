@@ -481,7 +481,6 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
       // A copy: the screen's set still changes after this (#50, rule 3).
       attendeeMembershipIds: {..._attendees},
       key: '',
-      createdAt: DateTime.now().toUtc(),
     );
     try {
       if (ref.read(pendingSessionsProvider).containsKey(roomId)) {

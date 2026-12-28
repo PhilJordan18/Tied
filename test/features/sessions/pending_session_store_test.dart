@@ -17,7 +17,6 @@ PendingSession _evening({
   film: false,
   attendeeMembershipIds: const {'m1', 'm2'},
   key: key,
-  createdAt: DateTime.utc(2026, 12, 25, 21),
 );
 
 void main() {
@@ -38,7 +37,6 @@ void main() {
     expect(read.key, 'k1');
     expect(read.roomName, 'Les Corbeaux');
     expect(read.sameContent(_evening()), isTrue);
-    expect(read.createdAt, DateTime.utc(2026, 12, 25, 21));
     expect(read.episodeNumbers, [6, 7]);
     expect(read.film, isFalse);
   });
