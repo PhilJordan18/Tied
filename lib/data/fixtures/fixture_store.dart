@@ -7,6 +7,7 @@ import '../data_errors.dart';
 import '../invitations_repository.dart';
 import '../join_requests_repository.dart';
 import '../library_repository.dart';
+import '../my_list_repository.dart';
 import '../playlist_repository.dart';
 import '../resumes_repository.dart';
 import '../rooms_repository.dart';
@@ -56,6 +57,7 @@ class FixtureStore {
   final Map<String, ({String entry, int sessions})> _current = {};
   final List<WatchSession> sessions = [...Fx.sessions];
   final List<Viewing> viewings = [...Fx.viewings];
+  final Map<String, ListStatus> myList = {...Fx.myList};
   final Map<String, WatchSession> _sessionsByKey = {};
   final Map<String, String> _soloViewingsByKey = {};
   final Map<String, ({Set<String> asked, SoloRecording answer})> _aloneByKey =
@@ -558,6 +560,16 @@ class FixtureStore {
         fixtureEpisodeId(titleId, episode),
     },
   );
+
+  List<ListEntry> listEntries() => [
+    for (final MapEntry(key: id, value: status) in myList.entries)
+      (
+        workId: id,
+        status: status,
+        seen: seenOf(id).all.length,
+        total: title(id).episodeCount,
+      ),
+  ];
 
   SoloRecording recordAlone(String titleId, Set<String> ids, String key) {
     if (_aloneByKey[key] case (:final asked, :final answer)) {
