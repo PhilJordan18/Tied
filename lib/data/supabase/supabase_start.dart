@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../config/supabase_config.dart';
+import 'secure_session_storage.dart';
 
 /// Sign-in is a code typed in the app (#13): no session ever arrives through
 /// an address, so the SDK never reads one from the page address or from an
@@ -23,6 +25,9 @@ const Duration startLimit = Duration(seconds: 5);
 /// refreshes in the background. [limit] bounds the wait all the same: past
 /// it the app starts with what the device gave so far.
 ///
+/// On a phone the session is in the secure store (#128); in a browser, where
+/// the SDK keeps it.
+///
 /// [config] must be `ready`: its check refuses any key that is not public.
 Future<void> startSupabase(
   SupabaseConfig config, {
@@ -37,7 +42,11 @@ Future<void> startSupabase(
     await Supabase.initialize(
       url: config.url,
       publishableKey: config.publishableKey,
-      authOptions: authOptions,
+      authOptions: kIsWeb || authOptions.localStorage != null
+          ? authOptions
+          : authOptions.copyWith(
+              localStorage: SecureSessionStorage(_sessionKey(config.url)),
+            ),
       httpClient: httpClient,
       debug: false,
     ).timeout(limit);
@@ -46,3 +55,8 @@ Future<void> startSupabase(
     // any, reaches the gate when the device answers.
   }
 }
+
+/// The name the SDK gives to the session it keeps: the one of an app from
+/// before #128 is found there.
+String _sessionKey(String url) =>
+    'sb-${Uri.parse(url).host.split('.').first}-auth-token';

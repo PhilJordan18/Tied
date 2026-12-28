@@ -106,7 +106,7 @@ Everything above, and:
 | [Icon 512 px, banner 1024 × 500, two screenshots or more](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en) | Not made | UI & Design |
 | The forms | [Drafts below](#draft-answers-for-googles-forms) | Philippe |
 
-Asked by us, not by Google: the session in secure storage ([#128](https://github.com/PhilJordan18/Tied/issues/128)), links that open the app ([#81](https://github.com/PhilJordan18/Tied/issues/81), which needs the fingerprint of **Google's** key, known after step 5), the device matrix ([#84](https://github.com/PhilJordan18/Tied/issues/84)), and a paid Supabase plan, for its backups, before opening sign-up.
+Asked by us, not by Google: the session in secure storage (done with [#128](https://github.com/PhilJordan18/Tied/issues/128), **not yet tried on a real Android phone**), links that open the app ([#81](https://github.com/PhilJordan18/Tied/issues/81), which needs the fingerprint of **Google's** key, known after step 5), the device matrix ([#84](https://github.com/PhilJordan18/Tied/issues/84)), and a paid Supabase plan, for its backups, before opening sign-up.
 
 ### Draft answers for Google's forms
 
@@ -142,7 +142,7 @@ Prepared from [Google's definitions](https://support.google.com/googleplay/andro
 | Archive | **Builds, unsigned**: `flutter build ipa --no-codesign` on 2026-12-24, at `9c11eb0`, with made-up values. Identifier, name, version `1.0.0` (1) and iOS 15.0 as the minimum are right. It proves neither the signature, nor the upload, nor that this build starts on an iPhone |
 | Xcode | 26.3. Apple asks for [Xcode 26 or later](https://developer.apple.com/news/upcoming-requirements/) |
 | Icon and launch image | The knot ([#206](https://github.com/PhilJordan18/Tied/issues/206)): light, dark and tinted icon, one launch image on black. Seen on simulators, **not yet on an iPhone** |
-| Phone backups | Not studied: #85 covers Android only. To settle with [#128](https://github.com/PhilJordan18/Tied/issues/128) |
+| Phone backups | The session is in the Keychain, readable on this phone only ([#128](https://github.com/PhilJordan18/Tied/issues/128)): on another phone the person signs in again. Language and appearance follow the backup. Not tried with a real restore |
 
 ### Without paying
 
