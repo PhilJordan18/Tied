@@ -64,15 +64,17 @@ class SupabaseMyListRepository implements MyListRepository {
   );
 
   @override
-  Future<void> add(String workId, ListStatus status) {
+  Future<ListStatus> add(String workId, ListStatus status) {
     final member = _client.auth.currentUser?.id;
     return withRetry(() async {
-      if ((await _read(checkedUuid(workId))).isNotEmpty) return;
+      final there = (await _read(checkedUuid(workId))).firstOrNull;
+      if (there != null) return there.status;
       // It must never go into the list of whoever signed in meanwhile.
       if (_client.auth.currentUser?.id != member) {
         throw const DataFailure(FailureKind.authExpired);
       }
       await _set(workId, status);
+      return status;
     }, idempotent: false);
   }
 

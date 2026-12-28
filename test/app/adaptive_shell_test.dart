@@ -6,6 +6,7 @@ import 'package:tied/app/adaptive_shell.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/app/app_routes.dart';
 import 'package:tied/app/shell_strings.dart';
+import 'package:tied/features/my_list/my_list_screen.dart';
 import 'package:tied/theme/appearance_mode.dart';
 import 'package:tied/theme/tied_focus_ring.dart';
 import 'package:tied/theme/tied_tokens.dart';
@@ -59,6 +60,13 @@ Future<void> _pumpAll(
 Future<void> _tab(WidgetTester tester) async {
   await tester.sendKeyEvent(LogicalKeyboardKey.tab);
   await tester.pump();
+}
+
+Future<void> _tabTo(WidgetTester tester, String label) async {
+  for (var i = 0; focusedLabel() != label; i++) {
+    expect(i, lessThan(40), reason: '$label is out of reach');
+    await _tab(tester);
+  }
 }
 
 void main() {
@@ -161,8 +169,8 @@ void main() {
         location: '/my-list',
         size: const Size(720, 800),
       );
-      final title = tester.getRect(find.text('MA LISTE').first);
-      expect(title.left, (720 - 600) / 2 + TiedSpacing.lg);
+      final page = tester.getRect(find.byType(MyListScreen));
+      expect((page.left, page.width), ((720 - 600) / 2, 600.0));
     });
   });
 
@@ -351,10 +359,13 @@ void main() {
     ) async {
       await _pumpAll(tester, language: AppLanguage.fr, location: '/my-list');
       final order = <String?>[];
-      for (var i = 0; i < 5; i++) {
+      while (order.lastOrNull != 'nav-myList') {
+        expect(order.length, lessThan(40));
         await _tab(tester);
         order.add(focusedLabel());
       }
+      // Between the avatar and the bar, the controls of the page.
+      order.removeWhere((stop) => !(stop?.startsWith('nav-') ?? false));
       expect(order, [
         'nav-profile',
         'nav-home',
@@ -391,10 +402,7 @@ void main() {
         tester,
       ) async {
         await _pumpAll(tester, language: AppLanguage.fr, location: '/my-list');
-        await _tab(tester);
-        await _tab(tester);
-        await _tab(tester);
-        expect(focusedLabel(), 'nav-rooms');
+        await _tabTo(tester, 'nav-rooms');
         expect(_ringOn(tester, 'rooms'), isTrue);
         expect(_ringOn(tester, 'home'), isFalse);
         expect(
@@ -432,10 +440,7 @@ void main() {
       'focus stays on the same destination when the layout switches',
       (tester) async {
         await _pumpAll(tester, language: AppLanguage.fr, location: '/my-list');
-        for (var i = 0; i < 4; i++) {
-          await _tab(tester);
-        }
-        expect(focusedLabel(), 'nav-discover');
+        await _tabTo(tester, 'nav-discover');
 
         setWindow(tester, const Size(1280, 844));
         await tester.pumpAndSettle();

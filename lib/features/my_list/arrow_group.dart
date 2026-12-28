@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -29,7 +31,7 @@ class ArrowGroup extends StatefulWidget {
 class _ArrowGroupState extends State<ArrowGroup> {
   late final _nodes = [
     for (var i = 0; i < widget.count; i++)
-      FocusNode(debugLabel: 'choice-$i')..addListener(_oneStop),
+      FocusNode(debugLabel: 'choice-$i')..addListener(_later),
   ];
 
   @override
@@ -51,6 +53,12 @@ class _ArrowGroupState extends State<ArrowGroup> {
     }
     super.dispose();
   }
+
+  /// Not at once: the focus manager is still going through the nodes it tells,
+  /// and changing another one then makes it stop there.
+  void _later() => scheduleMicrotask(() {
+    if (mounted) _oneStop();
+  });
 
   void _oneStop() {
     final at = _nodes.indexWhere((node) => node.hasFocus);

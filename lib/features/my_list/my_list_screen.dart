@@ -166,6 +166,27 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
     } else if (before?.value == null) {
       _run(_unroll);
     }
+    _keepFocus();
+  }
+
+  /// The row with the focus may be gone: its status was changed on the page of
+  /// the title, or elsewhere. The focus then goes to the one in its place.
+  void _keepFocus() {
+    final shown = _shown;
+    final id = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<_Row>()
+        ?.title
+        .entry
+        .workId;
+    if (id == null || shown == null) return;
+    // Still the order on screen: `_of` makes the new one.
+    final at = _sorted
+        .where((title) => title.entry.status == shown)
+        .toList()
+        .indexWhere((title) => title.entry.workId == id);
+    final now = _of(shown);
+    if (now.any((title) => title.entry.workId == id)) return;
+    _aimAt(now.isEmpty ? null : now[at.clamp(0, now.length - 1)].entry.workId);
   }
 
   // The list ------------------------------------------------------------------
@@ -604,6 +625,10 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
     }
     final shown = _shown!;
     final rows = _of(shown);
+    final places = {
+      for (final (i, title) in rows.indexed)
+        ValueKey('list-row-${title.entry.workId}'): i,
+    };
     return [
       ?stale,
       one(
@@ -636,6 +661,8 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
         // Only the rows near the screen are built: a list can be long.
         SliverList.separated(
           itemCount: rows.length,
+          // A row that changes place keeps the focus.
+          findItemIndexCallback: (key) => places[key],
           separatorBuilder: (_, _) => const SizedBox(height: _Row.gap),
           itemBuilder: (context, i) {
             final title = rows[i];
@@ -644,12 +671,13 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
               key: ValueKey('list-row-$id'),
               title: title,
               layout: layout,
-              motion: CurvedAnimation(
-                parent: _unroll,
-                curve: Interval(
-                  math.min(i, 6) * 0.05,
-                  0.7 + math.min(i, 6) * 0.05,
-                  curve: Curves.easeOutExpo,
+              motion: _unroll.drive(
+                CurveTween(
+                  curve: Interval(
+                    math.min(i, 6) * 0.05,
+                    0.7 + math.min(i, 6) * 0.05,
+                    curve: Curves.easeOutExpo,
+                  ),
                 ),
               ),
               focusNode: id == _aimed ? _row : null,

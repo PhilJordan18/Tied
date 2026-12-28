@@ -40,10 +40,6 @@
   "@shellLanguage": {
     "description": "Button on the profile page and browser tab title."
   },
-  "shellPlaceholderBody": "This screen is coming soon.",
-  "@shellPlaceholderBody": {
-    "description": "Body of a page that is not built yet."
-  },
   "shellBackToProfile": "Back to Profile",
   "@shellBackToProfile": {
     "description": "Screen-reader label of the back control on a page under the profile. \"Profile\" is the name of the page."
@@ -332,6 +328,10 @@
   "shellBackToHome": "Back to Home",
   "@shellBackToHome": {
     "description": "Spoken label of the back link of a title opened from Home."
+  },
+  "shellBackToMyList": "Back to My list",
+  "@shellBackToMyList": {
+    "description": "Spoken label of the back link of a title opened from My list."
   },
   "shellBackToRooms": "Back to Rooms",
   "@shellBackToRooms": {
@@ -2914,5 +2914,13 @@
   "listNotPutBack": "Not put back yet",
   "@listNotPutBack": {
     "description": "A title taken out that could not be put back."
+  },
+  "listAdd": "Add to my list",
+  "@listAdd": {
+    "description": "Page of a title: spoken name of the button that shows a plus and My list."
+  },
+  "listNotAdded": "Not in your list yet",
+  "@listNotAdded": {
+    "description": "Page of a title: adding it to My list failed."
   }
 }

@@ -12,6 +12,7 @@ import '../features/appearance/appearance_screen.dart';
 import '../features/history/room_history_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/language/language_screen.dart';
+import '../features/my_list/my_list_screen.dart';
 import '../features/name/rename_screen.dart';
 import '../features/rooms/new_room_screen.dart' show leaveNewRoom;
 import '../features/rooms/room_members_screen.dart';
@@ -27,7 +28,6 @@ import '../features/title/title_screen.dart';
 import '../l10n/app_localizations.dart';
 import 'screens/link_pages.dart';
 import 'screens/not_found_screen.dart';
-import 'screens/placeholder_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/profile_sub_page.dart';
 import 'shell_strings.dart';
@@ -252,11 +252,14 @@ GoRouter createAppRouter({
                         ),
                       );
                     }
-                    final labels = AppLocalizations.of(context);
                     return scoped(
-                      PlaceholderScreen(
-                        title: labels.destination(destination),
-                        body: labels.shellPlaceholderBody,
+                      MyListScreen(
+                        onTitle: (id) => back.openTitle(
+                          AppPaths.title(id),
+                          from: AppDestination.myList,
+                        ),
+                        onSearch: () => context.go(AppPaths.discover),
+                        onSignIn: () => signOut(context),
                       ),
                     );
                   },
@@ -423,6 +426,10 @@ GoRouter createAppRouter({
                             AppDestination.home => (
                               labels.shellHome,
                               labels.shellBackToHome,
+                            ),
+                            AppDestination.myList => (
+                              labels.shellMyList,
+                              labels.shellBackToMyList,
                             ),
                             _ => (labels.titleBack, labels.titleBackSpoken),
                           };

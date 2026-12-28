@@ -24,9 +24,10 @@ abstract interface class MyListRepository {
   Future<ListEntry?> entry(String workId);
 
   /// Puts a title in the list with [status], unless it is there already: its
-  /// status is then left as it is. Nothing is written when that cannot be
-  /// read. Two devices at the same instant: the last one wins.
-  Future<void> add(String workId, ListStatus status);
+  /// status is then left as it is. Gives the status it has now. Nothing is
+  /// written when that cannot be read. Two devices at the same instant: the
+  /// last one wins.
+  Future<ListStatus> add(String workId, ListStatus status);
 
   /// Changes the status. The last call wins.
   Future<void> change(String workId, ListStatus status);

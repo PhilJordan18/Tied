@@ -59,8 +59,9 @@ class FakeList implements MyListRepository {
       answer('entry', () => rows[workId]);
 
   @override
-  Future<void> add(String workId, ListStatus status) => answer('add', () {
+  Future<ListStatus> add(String workId, ListStatus status) => answer('add', () {
     if (!rows.containsKey(workId)) _set(workId, status);
+    return rows[workId]!.status;
   });
 
   @override
