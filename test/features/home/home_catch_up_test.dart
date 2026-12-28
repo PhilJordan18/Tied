@@ -1,8 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/repository_providers.dart';
+import 'package:tied/data/sessions_repository.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/solo/catch_up_provider.dart';
 
 import '../../app/support.dart';
 import '../../support/fonts.dart';
@@ -12,7 +15,8 @@ import 'home_support.dart';
 Finder _key(String name) => find.byKey(ValueKey(name));
 final _catchUp = _key('home-catch-up');
 
-/// Rattraper beside the main button of the first card (#24).
+/// Rattraper beside the main button of the first card, and the section of the
+/// other gaps (#24).
 void main() {
   setUpAll(loadTiedFonts);
 
@@ -26,10 +30,16 @@ void main() {
     ]);
   });
 
-  Future<void> open(WidgetTester tester, {double textScale = 1}) => pumpApp(
+  Future<void> open(
+    WidgetTester tester, {
+    double textScale = 1,
+    AppLanguage language = AppLanguage.fr,
+    Size size = const Size(390, 1600),
+  }) => pumpApp(
     tester,
-    language: AppLanguage.fr,
+    language: language,
     textScale: textScale,
+    size: size,
     destinations: null,
     overrides: [
       playlistShownProvider.overrideWithValue(true),
@@ -81,5 +91,135 @@ void main() {
       tester.getTopLeft(_catchUp).dy,
       greaterThan(tester.getBottomLeft(_key('home-main')).dy),
     );
+  });
+
+  group('the section', () {
+    Finder row(String room, String cycle) => _key('home-gap-$room-$cycle');
+
+    CatchUp of(String room, String work, String cycle, List<int> episodes) =>
+        CatchUp(
+          memberId: 'me',
+          roomId: 'room-$room',
+          titleId: work,
+          cycleId: cycle,
+          episodeIds: {for (final n in episodes) n: '$n'},
+        );
+
+    setUp(() {
+      server
+        ..names = {'haikyu': named('Haikyu'), 'vinland': named('Vinland Saga')}
+        ..cards = [
+          inRoom('Corbeaux', work: 'haikyu', resume: 8, missed: [6, 7]),
+          inRoom('Autres', work: 'haikyu', resume: 4),
+        ];
+      gaps.gaps = [
+        of('Corbeaux', 'haikyu', 'c-h', [6, 7]),
+        of('Autres', 'haikyu', 'a-h', [3]),
+        of('Corbeaux', 'vinland', 'c-v', [7, 9]),
+      ];
+    });
+
+    testWidgets('every gap but the first card\'s, by room and viewing', (
+      tester,
+    ) async {
+      await open(tester);
+      expect(find.text('À RATTRAPER'), findsOneWidget);
+      expect(find.text('Effacé si le salon revoit le titre'), findsOneWidget);
+      expect(row('room-Corbeaux', 'c-h'), findsNothing);
+      expect(row('room-Autres', 'a-h'), findsOneWidget);
+      expect(row('room-Corbeaux', 'c-v'), findsOneWidget);
+      expect(
+        tester.getSemantics(
+          find
+              .descendant(
+                of: row('room-Corbeaux', 'c-v'),
+                matching: find.byType(Semantics),
+              )
+              .first,
+        ),
+        matchesSemantics(
+          label: 'Rattraper, Vinland Saga, épisodes 7 et 9, Corbeaux',
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+    });
+
+    testWidgets('a row opens the catch-up of its own viewing', (tester) async {
+      await open(tester);
+      await tester.ensureVisible(row('room-Autres', 'a-h'));
+      await tester.tap(row('room-Autres', 'a-h'));
+      await tester.pumpAndSettle();
+      expect(location(tester), '/rooms/room-Autres/catch-up/a-h?from=%2F');
+    });
+
+    testWidgets('a name that cannot be read: the row stays', (tester) async {
+      server.names = {'haikyu': named('Haikyu')};
+      await open(tester);
+      expect(
+        find.descendant(
+          of: row('room-Corbeaux', 'c-v'),
+          matching: find.text('Titre inconnu'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('HAIKYU'), findsWidgets);
+    });
+
+    testWidgets('no list: no section, Home stands', (tester) async {
+      gaps.laterFailure = const DataFailure(FailureKind.offline);
+      gaps.reads = 1;
+      await open(tester);
+      expect(find.text('À RATTRAPER'), findsNothing);
+      expect(_key('home-main'), findsOneWidget);
+    });
+
+    testWidgets('read again on return to the app', (tester) async {
+      await open(tester);
+      gaps.gaps = [
+        of('Corbeaux', 'haikyu', 'c-h', [6, 7]),
+      ];
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('À RATTRAPER'), findsNothing);
+    });
+
+    testWidgets('read again when the gaps are (after a catch-up)', (
+      tester,
+    ) async {
+      await open(tester);
+      gaps.gaps = gaps.gaps.take(2).toList();
+      ProviderScope.containerOf(tester.element(_key('home-main')))
+          .invalidate(catchUpsProvider);
+      await tester.pumpAndSettle();
+      expect(row('room-Corbeaux', 'c-v'), findsNothing);
+      expect(row('room-Autres', 'a-h'), findsOneWidget);
+    });
+
+    for (final (language, size, scale) in [
+      (AppLanguage.fr, const Size(320, 2400), 2.0),
+      (AppLanguage.en, const Size(320, 1600), 1.0),
+    ]) {
+      testWidgets('${language.name} at ${size.width}, x$scale: it fits', (
+        tester,
+      ) async {
+        gaps.gaps.add(of('Autres', 'vinland', 'a-v', [1, 2, 3, 5, 7, 8, 9]));
+        server.names['vinland'] = named(
+          'Vinland Saga : la très longue saison deux',
+        );
+        await open(tester, language: language, size: size, textScale: scale);
+        expect(tester.takeException(), isNull);
+        final words = tester.widget<Text>(
+          find.descendant(
+            of: row('room-Autres', 'a-v'),
+            matching: find.textContaining('1'),
+          ),
+        );
+        // Ranges never break inside: their spaces do not wrap.
+        expect(words.data, isNot(contains(RegExp(r'\d \D+ \d'))));
+      });
+    }
   });
 }
