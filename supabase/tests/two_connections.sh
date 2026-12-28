@@ -1096,7 +1096,7 @@ if [ "$gone" != "$found" ]; then
 fi
 echo "PASS: a room is open with one creator, or closed with nobody in it."
 
-echo "[21/22] Test: who is told, seven races side by side..."
+echo "[21/22] Test: who is told, then read and erased, eleven races..."
 # no_<race>: what the first call does, then the second.
 for race in remove_twice hand_twice remove_hand hand_remove leave_remove remove_leave; do
   declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('no-$race-$run_id', 'no-$race');")"
