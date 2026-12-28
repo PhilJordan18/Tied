@@ -769,6 +769,26 @@ void main() {
     expect(_focused(tester, _left), isTrue);
   });
 
+  testWidgets('the list read before is never shown under the note, nor when it '
+      'cannot be read again', (tester) async {
+    final server = _server();
+    final card = find.byKey(const ValueKey('room-card-r1'));
+    await _open(tester, server, location: '/rooms');
+    expect(card, findsOneWidget);
+    GoRouter.of(tester.element(card)).go('/rooms/r1/members');
+    await tester.pumpAndSettle();
+    await _press(tester, _leave);
+    server.holds['rooms'] = Completer();
+    await _pressAndHold(tester, _other);
+    expect(_left, findsOneWidget);
+    expect(card, findsNothing);
+    server.holds['rooms']!.completeError(_offline);
+    await tester.pumpAndSettle();
+    expect(find.text(fr.roomsLoadError), findsOneWidget);
+    expect(_left, findsOneWidget);
+    expect(card, findsNothing);
+  });
+
   test('an answer after the sign-out writes nothing', () {
     // The data of a person goes with their container (#14).
     final container = ProviderContainer();
