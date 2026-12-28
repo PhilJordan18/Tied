@@ -944,11 +944,11 @@ if [ "$gone" != "$(cat "$answers")" ]; then
 fi
 echo "PASS: nobody who left is recorded, and the removal wins."
 
-echo "[19/20] Test: the creator hands the room over, fourteen races side by side..."
+echo "[19/20] Test: the creator hands the room over, fifteen races side by side..."
 # hand <race> [successor]: without one, the oldest member.
 hand() { local room="room_$1" me="me_$1" to=NULL; if [ -n "${2:-}" ]; then to="'$2'"; fi; echo "SELECT ended_at FROM public.hand_over_room('${!room}', '${!me}', $to);"; }
 # ho_<race>: what the first call does, then the second.
-for race in twice gone_chosen removed_chosen oldest_left alone hand_leave hand_remove hand_link link_hand hand_approve hand_again save_hand hand_save archive_hand; do
+for race in twice gone_chosen removed_chosen oldest_left alone hand_leave hand_remove hand_link link_hand hand_approve hand_again save_hand hand_save archive_hand closed_hand; do
   declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('ho-$race-$run_id', 'ho-$race');")"
   room_id="room_$race"
   declare "me_$race=$(psql_exec -q -c "SELECT id FROM public.memberships WHERE room_id = '${!room_id}';")"
@@ -972,6 +972,8 @@ done
 hold "$as_creator" "$(new_link "$room_link_hand")" & pids+=($!)
 hold "$as_creator" "$(save "$room_save_hand" "$me_save_hand")" & pids+=($!)
 hold "" "$(archive archive_hand)" & pids+=($!)
+# The creator's membership ends another way, as closing the room (#64) will.
+hold "" "SELECT 1 FROM public.rooms WHERE id = '$room_closed_hand' FOR UPDATE; UPDATE public.memberships SET ended_at = clock_timestamp(), end_reason = 'left' WHERE id = '$me_closed_hand';" & pids+=($!)
 held
 expect_waited "$as_creator $(hand twice "$guest_twice")" >"$answers" & pids+=($!)
 expect_refused "member_unavailable" "$as_creator $(hand gone_chosen "$member_gone_chosen")" & pids+=($!)
@@ -987,10 +989,11 @@ expect_refused "invalid_attendee_admission" "$as_member $(save "$room_hand_save"
 expect_waited "$as_creator $(hand link_hand)" >/dev/null & pids+=($!)
 expect_waited "$as_creator $(hand save_hand)" >/dev/null & pids+=($!)
 expect_refused "room_archived" "$as_creator $(hand archive_hand)" & pids+=($!)
+expect_refused "room_unavailable" "$as_creator $(hand closed_hand)" & pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done
 # Per room: its creators now, live links, evenings the first one attended.
-found=$(psql_exec -c "SELECT string_agg(r.name || ':' || (SELECT string_agg(right(m.member_id::text, 1), '+') FROM public.memberships m WHERE m.room_id = r.id AND m.role = 'creator' AND m.ended_at IS NULL) || ':' || (SELECT count(*) FROM public.invitations i WHERE i.room_id = r.id AND i.revoked_at IS NULL) || ':' || (SELECT count(*) FROM public.watch_session_attendees a JOIN public.memberships m ON m.id = a.membership_id WHERE a.room_id = r.id AND m.member_id = r.creator_id), ' ' ORDER BY r.name COLLATE \"C\") FROM public.rooms r WHERE r.create_request_key LIKE 'ho-%-$run_id';")
-if [ "$found" != "ho-alone:1:1:0 ho-archive_hand:1:1:0 ho-gone_chosen:1:1:0 ho-hand_again:2:0:0 ho-hand_approve:2:0:0 ho-hand_leave:2:0:0 ho-hand_link:2:0:0 ho-hand_remove:2:0:0 ho-hand_save:2:0:0 ho-link_hand:2:0:0 ho-oldest_left:3:0:0 ho-removed_chosen:1:0:0 ho-save_hand:2:0:1 ho-twice:2:0:0" ]; then
+found=$(psql_exec -c "SELECT string_agg(r.name || ':' || coalesce((SELECT string_agg(right(m.member_id::text, 1), '+') FROM public.memberships m WHERE m.room_id = r.id AND m.role = 'creator' AND m.ended_at IS NULL), '-') || ':' || (SELECT count(*) FROM public.invitations i WHERE i.room_id = r.id AND i.revoked_at IS NULL) || ':' || (SELECT count(*) FROM public.watch_session_attendees a JOIN public.memberships m ON m.id = a.membership_id WHERE a.room_id = r.id AND m.member_id = r.creator_id), ' ' ORDER BY r.name COLLATE \"C\") FROM public.rooms r WHERE r.create_request_key LIKE 'ho-%-$run_id';")
+if [ "$found" != "ho-alone:1:1:0 ho-archive_hand:1:1:0 ho-closed_hand:-:1:0 ho-gone_chosen:1:1:0 ho-hand_again:2:0:0 ho-hand_approve:2:0:0 ho-hand_leave:2:0:0 ho-hand_link:2:0:0 ho-hand_remove:2:0:0 ho-hand_save:2:0:0 ho-link_hand:2:0:0 ho-oldest_left:3:0:0 ho-removed_chosen:1:0:0 ho-save_hand:2:0:1 ho-twice:2:0:0" ]; then
   echo "FAIL: unexpected creators, links and evenings: $found"
   exit 1
 fi

@@ -36,10 +36,16 @@ BEGIN
     WHERE r.id = p_room_id
     FOR UPDATE;
 
-    -- Again under the lock: the same call may have been sent twice.
+    -- Again under the lock: the same call may have been sent twice, or their membership
+    -- ended in another way.
     SELECT m.ended_at INTO v_ended_at
     FROM public.memberships m
-    WHERE m.id = p_membership_id;
+    WHERE m.id = p_membership_id
+      AND (m.ended_at IS NULL OR m.end_reason = 'succession');
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'room_unavailable' USING ERRCODE = 'insufficient_privilege';
+    END IF;
 
     IF v_ended_at IS NULL THEN
       IF v_archived_at IS NOT NULL THEN
