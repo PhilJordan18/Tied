@@ -133,7 +133,10 @@ void main() {
     await _press(tester, 'Haikyu');
     await _go(tester, AppPaths.nameFrom(_title));
     expect(location(tester), AppPaths.nameFrom(_title));
-    await _go(tester, _title);
+    await tester.enterText(find.byType(TextField), 'Noah');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(location(tester), _title);
     expect(find.text(_home), findsOneWidget);
     await _press(tester, _fr.shellBackToHome);
     expect(location(tester), AppPaths.home);
