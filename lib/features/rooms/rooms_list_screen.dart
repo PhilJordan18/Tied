@@ -10,12 +10,14 @@ import '../../components/title_row.dart';
 import '../../components/waiting_card.dart';
 import '../../data/join_requests_repository.dart';
 import '../../data/repository_providers.dart';
+import '../../data/rooms_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
 import '../sessions/pending_sessions.dart';
 import 'paste_link.dart';
+import 'room_link.dart' show onTop;
 import 'room_provider.dart';
 import 'rooms_list_provider.dart';
 
@@ -89,6 +91,7 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
         ref.invalidate(roomsListProvider);
       }
     });
+    final departed = ref.watch(departedRoomProvider);
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
@@ -97,6 +100,8 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
         children: [
           PageHeading(title: labels.shellRooms),
           const SizedBox(height: TiedSpacing.lg),
+          if (departed != null)
+            _DepartedCard(departed, key: ObjectKey(departed)),
           AsyncStateView(
             value: ref.watch(roomsListProvider),
             onRetry: ref.read(readRoomsAgainProvider),
@@ -139,13 +144,15 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
                     ),
                   ),
                 for (final room in rooms)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: TiedSpacing.md),
-                    child: _RoomCard(
-                      room: room,
-                      onTap: () => widget.onRoom(room.id),
+                  // The last reading may still have it.
+                  if (room.id != departed?.id)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: TiedSpacing.md),
+                      child: _RoomCard(
+                        room: room,
+                        onTap: () => widget.onRoom(room.id),
+                      ),
                     ),
-                  ),
                 if (rooms.isEmpty && waiting.isEmpty && mine.hasValue)
                   StateCard.empty(
                     title: labels.roomsEmptyTitle,
@@ -285,6 +292,66 @@ class _RoomCard extends ConsumerWidget {
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Tu as quitté Les Corbeaux", until the person looks at something else.
+class _DepartedCard extends ConsumerStatefulWidget {
+  const _DepartedCard(this.room, {super.key});
+
+  final Room room;
+
+  @override
+  ConsumerState<_DepartedCard> createState() => _DepartedCardState();
+}
+
+class _DepartedCardState extends ConsumerState<_DepartedCard> {
+  final _focus = FocusNode(debugLabel: 'departed');
+  late final _departed = ref.read(departedRoomProvider.notifier);
+  bool _seen = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The page stays alive under the others and behind the other tabs.
+    final shown = TickerMode.valuesOf(context).enabled;
+    if (shown && !_seen) {
+      _seen = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        // Not from under a sheet, or when the person is elsewhere.
+        if (mounted && onTop(context)) _focus.requestFocus();
+      });
+    } else if (!shown && _seen) {
+      // A provider cannot change while the tree is built.
+      Future.microtask(() {
+        if (mounted) _departed.said();
+      }).ignore();
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: TiedSpacing.md),
+      child: TiedFocusRing(
+        radius: TiedRadii.card,
+        child: Focus(
+          focusNode: _focus,
+          skipTraversal: true,
+          child: StateCard(
+            title: labels.leftTitle(widget.room.name),
+            message: labels.roomClosedBody,
           ),
         ),
       ),

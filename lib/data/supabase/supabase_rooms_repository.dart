@@ -83,6 +83,49 @@ class SupabaseRoomsRepository implements RoomsRepository {
   );
 
   @override
+  Future<void> leave(String roomId, String membershipId) => _depart(
+    'leave_room',
+    () => {
+      'p_room_id': checkedUuid(roomId),
+      'p_membership_id': checkedUuid(membershipId),
+    },
+  );
+
+  @override
+  Future<void> handOver(
+    String roomId,
+    String membershipId,
+    String successorMembershipId,
+  ) => _depart(
+    'hand_over_room',
+    () => {
+      'p_room_id': checkedUuid(roomId),
+      'p_membership_id': checkedUuid(membershipId),
+      'p_successor_id': checkedUuid(successorMembershipId),
+    },
+  );
+
+  /// Tried again by itself: the same admission gives the same row (#59, #63).
+  Future<void> _depart(
+    String function,
+    Map<String, String> Function() params,
+  ) => withRetry(() async {
+    try {
+      await _client.rpc<void>(function, params: params()).retry(enabled: false);
+    } on PostgrestException catch (error) {
+      final refusal = switch (error.message) {
+        'creator_cannot_leave' => LeaveRefusal.creatorCannotLeave,
+        'member_unavailable' => LeaveRefusal.memberUnavailable,
+        'no_successor' => LeaveRefusal.noSuccessor,
+        'room_archived' => LeaveRefusal.archived,
+        _ => null,
+      };
+      if (refusal == null) rethrow;
+      throw LeaveRefused(refusal, error);
+    }
+  }, idempotent: true);
+
+  @override
   Future<Room> createRoom({required String name, required String requestKey}) =>
       withRetry(() async {
         try {

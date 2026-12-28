@@ -15,6 +15,7 @@ import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 import '../auth/sign_in_layout.dart' show SignInLayout;
 import 'member_removal.dart';
+import 'room_departure.dart';
 import 'room_link.dart';
 import 'room_loader.dart';
 import 'room_provider.dart';
@@ -38,9 +39,15 @@ class RoomMembersScreen extends ConsumerStatefulWidget {
 }
 
 class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
-    with RoomLinkActions, MemberRemoval {
+    with RoomLinkActions, MemberRemoval, RoomDeparture {
   @override
   String get roomId => widget.roomId;
+
+  @override
+  VoidCallback get onRooms => widget.onRooms;
+
+  @override
+  VoidCallback get onRoom => widget.onRoom;
 
   @override
   Widget build(BuildContext context) {
@@ -98,6 +105,7 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
                       : null,
                 ),
               ),
+            buildLeave(view),
           ],
         ],
       ),

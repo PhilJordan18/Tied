@@ -21,6 +21,7 @@ class TiedChoice {
     this.leading,
     required this.semanticsLabel,
     this.semanticsAttributes = const [],
+    this.enabled = true,
   });
 
   /// Key of the row, for tests.
@@ -37,13 +38,17 @@ class TiedChoice {
   /// Parts of [semanticsLabel] in another language than the interface, so
   /// that a screen reader says them with the right voice.
   final List<StringAttribute> semanticsAttributes;
+
+  /// Whether the row can be chosen. Its [description] says why not.
+  final bool enabled;
 }
 
 /// One radio group of rows: a single tab stop. Arrow keys move the selection
 /// and apply it; Tab leaves the group. Choosing a row applies it at once.
 ///
 /// The chosen row is told three ways that do not depend on colour: the radio
-/// is checked, the row is outlined, and it carries the [activeLabel] tag.
+/// is checked, the row is outlined, and it carries the [activeLabel] tag, if
+/// there is one.
 class TiedChoiceGroup<T> extends StatefulWidget {
   const TiedChoiceGroup({
     super.key,
@@ -52,7 +57,7 @@ class TiedChoiceGroup<T> extends StatefulWidget {
     required this.onSelected,
     required this.choiceOf,
     required this.label,
-    required this.activeLabel,
+    this.activeLabel,
     required this.positionLabel,
   });
 
@@ -65,7 +70,7 @@ class TiedChoiceGroup<T> extends StatefulWidget {
   final String label;
 
   /// Text of the tag on the chosen row.
-  final String activeLabel;
+  final String? activeLabel;
 
   /// "2 of 3": the place of a row in the group, for a screen reader.
   final String Function(int index, int count) positionLabel;
@@ -82,8 +87,12 @@ class _TiedChoiceGroupState<T> extends State<TiedChoiceGroup<T>> {
   bool _showFocus = false;
 
   void _move(int step) {
-    final next =
-        _modes[(_modes.indexOf(widget.selected) + step) % _modes.length];
+    var at = _modes.indexOf(widget.selected);
+    do {
+      at = (at + step) % _modes.length;
+    } while (!widget.choiceOf(_modes[at]).enabled &&
+        _modes[at] != widget.selected);
+    final next = _modes[at];
     widget.onSelected(next);
     // The ring follows the selection: bring its row into view, as moving
     // focus would.
@@ -173,7 +182,7 @@ class _ChoiceRow extends StatelessWidget {
   static const double _stackTagAbove = 1.3;
 
   final TiedChoice choice;
-  final String activeLabel;
+  final String? activeLabel;
   final String position;
   final bool selected;
   final bool focused;
@@ -192,22 +201,26 @@ class _ChoiceRow extends StatelessWidget {
         width: TiedSizes.stateOutline,
       ),
     );
-    final tag = Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: TiedSpacing.sm,
-        vertical: TiedSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.primary,
-        borderRadius: BorderRadius.circular(TiedSpacing.sm),
-      ),
-      child: Text(activeLabel, style: tied.tag),
-    );
+    final onTap = choice.enabled ? this.onTap : null;
+    final tag = activeLabel == null || !selected
+        ? null
+        : Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: TiedSpacing.sm,
+              vertical: TiedSpacing.xs,
+            ),
+            decoration: BoxDecoration(
+              color: scheme.primary,
+              borderRadius: BorderRadius.circular(TiedSpacing.sm),
+            ),
+            child: Text(activeLabel!, style: tied.tag),
+          );
     final stackTag = MediaQuery.textScalerOf(context).scale(1) > _stackTagAbove;
     return Semantics(
       container: true,
       inMutuallyExclusiveGroup: true,
       checked: selected,
+      enabled: choice.enabled ? null : false,
       focusable: selected,
       focused: focused,
       attributedLabel: AttributedString(
@@ -251,19 +264,21 @@ class _ChoiceRow extends StatelessWidget {
                               choice.description!,
                               style: theme.textTheme.bodySmall,
                             ),
-                          if (selected && stackTag) ...[
+                          if (stackTag && tag != null) ...[
                             const SizedBox(height: TiedSpacing.xs),
                             tag,
                           ],
                         ],
                       ),
                     ),
-                    if (selected && !stackTag) ...[
+                    if (!stackTag && tag != null) ...[
                       const SizedBox(width: TiedSpacing.sm),
                       tag,
                     ],
-                    const SizedBox(width: TiedSpacing.md),
-                    _RadioMark(selected: selected),
+                    if (choice.enabled) ...[
+                      const SizedBox(width: TiedSpacing.md),
+                      _RadioMark(selected: selected),
+                    ],
                   ],
                 ),
               ),

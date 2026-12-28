@@ -292,4 +292,68 @@ void main() {
       },
     );
   }
+
+  test('leaves with one admission, and hands over to someone', () async {
+    final (rooms, _, sent) = _on(
+      () => _rows([
+        {'membership_id': _id, 'ended_at': '2026-12-28T12:00:00Z'},
+      ]),
+    );
+    const heir = '7f0d2c1e-8f1a-4f0e-9c55-0a1b2c3d4e5f';
+    await rooms.leave(_id, _id);
+    await rooms.handOver(_id, _id, heir);
+    expect(
+      [for (final one in sent) (one.url.path, jsonDecode(one.body))],
+      [
+        ('/rest/v1/rpc/leave_room', {'p_room_id': _id, 'p_membership_id': _id}),
+        (
+          '/rest/v1/rpc/hand_over_room',
+          {'p_room_id': _id, 'p_membership_id': _id, 'p_successor_id': heir},
+        ),
+      ],
+    );
+  });
+
+  test('a departure that did not arrive is sent again as it was', () async {
+    var down = true;
+    final (rooms, _, sent) = _on(() {
+      if (down) {
+        down = false;
+        return json(503, {'code': '503', 'message': 'down'});
+      }
+      return _rows([]);
+    });
+    await rooms.leave(_id, _id);
+    expect(sent, hasLength(2));
+    expect(sent.first.body, sent.last.body);
+  });
+
+  for (final (code, message, refusal) in [
+    ('23514', 'creator_cannot_leave', LeaveRefusal.creatorCannotLeave),
+    ('22023', 'member_unavailable', LeaveRefusal.memberUnavailable),
+    ('23514', 'no_successor', LeaveRefusal.noSuccessor),
+    ('23514', 'room_archived', LeaveRefusal.archived),
+  ]) {
+    test('a departure answered $message is refused, and sent once', () async {
+      final (rooms, _, sent) = _on(
+        () => json(400, {'code': code, 'message': message}),
+      );
+      await expectLater(
+        rooms.handOver(_id, _id, _id),
+        throwsA(
+          isA<LeaveRefused>()
+              .having((e) => e.refusal, 'refusal', refusal)
+              .having((e) => e.kind, 'kind', FailureKind.refused),
+        ),
+      );
+      expect(sent, hasLength(1));
+    });
+  }
+
+  test('a room closed to them is not a refusal of the departure', () async {
+    final (rooms, _, _) = _on(
+      () => json(403, {'code': '42501', 'message': 'room_unavailable'}),
+    );
+    await expectLater(rooms.leave(_id, _id), _fails(FailureKind.notFound));
+  });
 }

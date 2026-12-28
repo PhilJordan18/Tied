@@ -15,9 +15,9 @@ import 'confirm_sheet.dart';
 import 'room_link.dart';
 import 'room_provider.dart';
 
-/// What ends with a removal: a link that works, and how many requests, or null
+/// What ends with a removal or a handover: a link that works, and how many requests, or null
 /// when nobody knows.
-typedef _Ends = ({bool live, int? waiting});
+typedef Ends = ({bool live, int? waiting});
 
 /// Removing a member (#58), for the page of the members. The server decides;
 /// after a failure the members are read again before anything is said.
@@ -34,7 +34,7 @@ mixin MemberRemoval<T extends ConsumerStatefulWidget> on RoomLinkActions<T> {
   @override
   bool get otherwiseBusy => _working;
 
-  bool get _linkBusy => creatingLink || endingLink || checkingLink;
+  bool get linkBusy => creatingLink || endingLink || checkingLink;
 
   /// What the button says while it works; null while the question is open.
   String? _status;
@@ -58,7 +58,7 @@ mixin MemberRemoval<T extends ConsumerStatefulWidget> on RoomLinkActions<T> {
   ];
 
   Future<void> _work(Member member, Future<void> Function() act) async {
-    if (_working || _linkBusy) return;
+    if (otherwiseBusy || linkBusy) return;
     setState(() {
       _working = true;
       _status = AppLocalizations.of(context).loadingLabel;
@@ -74,17 +74,17 @@ mixin MemberRemoval<T extends ConsumerStatefulWidget> on RoomLinkActions<T> {
 
   Future<RoomView?> _readRoom() => ref.refresh(roomProvider(roomId).future);
 
-  Future<_Ends> _ends() async {
+  Future<Ends> readEnds() async {
     final waiting = countWaiting();
     return (live: works(await readNewest()), waiting: await waiting);
   }
 
   /// Whether more would end now than what [said] told. A failed read stops
   /// nobody: the removal says what fails.
-  Future<_Ends?> _more(_Ends said) async {
-    final _Ends now;
+  Future<Ends?> moreEnds(Ends said) async {
+    final Ends now;
     try {
-      now = await _ends();
+      now = await readEnds();
     } on Object {
       return null;
     }
@@ -98,14 +98,14 @@ mixin MemberRemoval<T extends ConsumerStatefulWidget> on RoomLinkActions<T> {
 
   Future<void> _remove(Member member) => _work(member, () async {
     final Member? now;
-    final _Ends ends;
+    final Ends ends;
     try {
       // An old admission would be ended again, and nobody would leave.
       final view = await _readRoom();
       if (!mounted || view == null) return;
       now = view.members.where((one) => one.id == member.id).firstOrNull;
       if (now == null) return _gone(member, view);
-      ends = await _ends();
+      ends = await readEnds();
       if (!mounted) return;
     } on Object catch (error) {
       if (mounted) _notRemoved(member, error, () => _remove(member));
@@ -115,8 +115,8 @@ mixin MemberRemoval<T extends ConsumerStatefulWidget> on RoomLinkActions<T> {
     await _askThenSend(now, ends);
   });
 
-  Future<void> _askThenSend(Member member, _Ends ends) async {
-    for (_Ends? more = ends; more != null; more = await _more(ends)) {
+  Future<void> _askThenSend(Member member, Ends ends) async {
+    for (Ends? more = ends; more != null; more = await moreEnds(ends)) {
       if (!mounted) return;
       ends = more;
       setState(() => _status = null);
@@ -134,13 +134,13 @@ mixin MemberRemoval<T extends ConsumerStatefulWidget> on RoomLinkActions<T> {
   }
 
   /// The same admission, with a question only if more would end than [said].
-  Future<void> _sendAgain(Member member, _Ends said) => _work(member, () async {
-    final more = await _more(said);
+  Future<void> _sendAgain(Member member, Ends said) => _work(member, () async {
+    final more = await moreEnds(said);
     if (!mounted) return;
     await (more == null ? _send(member, said) : _askThenSend(member, more));
   });
 
-  Future<void> _send(Member member, _Ends said) async {
+  Future<void> _send(Member member, Ends said) async {
     setState(() => _status = AppLocalizations.of(context).memberRemoving);
     final readAgain = ref.read(readRoomAgainProvider);
     Object? failure;
@@ -157,7 +157,7 @@ mixin MemberRemoval<T extends ConsumerStatefulWidget> on RoomLinkActions<T> {
 
   /// Reads the members, then says what became of [member]. [failure] is that of
   /// the removal, or null when the server confirmed it.
-  Future<void> _look(Member member, _Ends said, Object? failure) async {
+  Future<void> _look(Member member, Ends said, Object? failure) async {
     try {
       final view = await _readRoom();
       if (!mounted || view == null) return; // The page says it is closed.
@@ -173,7 +173,7 @@ mixin MemberRemoval<T extends ConsumerStatefulWidget> on RoomLinkActions<T> {
     } on Object {
       if (!mounted) return;
       if (failure == null) return _gone(member, null);
-      if (_unanswered(failure)) {
+      if (unanswered(failure)) {
         return _fail((
           member: member,
           unknown: true,
@@ -186,7 +186,7 @@ mixin MemberRemoval<T extends ConsumerStatefulWidget> on RoomLinkActions<T> {
   }
 
   /// Whether the server may have done it all the same.
-  static bool _unanswered(Object failure) =>
+  bool unanswered(Object failure) =>
       switch (failure is DataFailure ? failure.kind : FailureKind.unexpected) {
         FailureKind.offline ||
         FailureKind.timeout ||
@@ -237,6 +237,12 @@ mixin MemberRemoval<T extends ConsumerStatefulWidget> on RoomLinkActions<T> {
       final card = _problemFocus.context;
       if (mounted && card != null) Scrollable.ensureVisible(card);
     });
+  }
+
+  /// On the button that removes [member].
+  void focusOnRemove(Member member) {
+    setState(() => _target = member.membershipId);
+    focusOn(_removeFocus);
   }
 
   /// To call from `build`. The room is also read when the app comes back: the
@@ -294,7 +300,7 @@ mixin MemberRemoval<T extends ConsumerStatefulWidget> on RoomLinkActions<T> {
       child: OutlinedButton(
         key: ValueKey('member-remove-${member.id}'),
         focusNode: target ? _removeFocus : null,
-        onPressed: _working || unknown || _linkBusy
+        onPressed: otherwiseBusy || unknown || linkBusy
             ? null
             : () => _remove(member),
         child: _working && target && _status != null
