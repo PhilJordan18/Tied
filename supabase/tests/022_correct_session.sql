@@ -141,7 +141,7 @@ SELECT is(ARRAY[pg_temp.gap('83'), pg_temp.gap('84')], ARRAY['6 7 8 9', '1 2 3 4
 
 SELECT pg_temp.everything() AS before \gset
 SELECT pg_temp.preview('82', :'s2', '6 7 8', '81 82', '1') AS told \gset
-SELECT is(:'told', '9 | Ann +{} -{9} | Max +{} -{9} | Phil +{} -{9}', 'announced: the room resumes at 9, and 9 is missing for nobody');
+SELECT is(:'told'::text, '9 | Ann +{} -{9} | Max +{} -{9} | Phil +{} -{9}', 'announced: the room resumes at 9, and 9 is missing for nobody');
 SELECT is(pg_temp.everything(), :'before', 'announcing changes nothing');
 SELECT concat_ws(' ', confirmation_key, request_payload_hash, confirmed_at, confirmed_by_membership_id) AS confirmation FROM public.watch_sessions WHERE id = :'s2' \gset
 
