@@ -10,6 +10,7 @@ enum AppLinkKind {
   members,
   session,
   history,
+  catchUp,
   request,
   discover,
   searchResult,
@@ -56,6 +57,10 @@ AppLink? parseAppLink(Uri uri) {
     ['rooms', _, AppPaths.membersSegment] => withId(AppLinkKind.members),
     ['rooms', _, AppPaths.sessionSegment] => withId(AppLinkKind.session),
     ['rooms', _, AppPaths.historySegment] => withId(AppLinkKind.history),
+    // The room is the id; the viewing must be one too.
+    ['rooms', _, AppPaths.catchUpSegment, final cycle]
+        when _identifier.hasMatch(cycle) =>
+      withId(AppLinkKind.catchUp),
     ['discover'] => page(AppLinkKind.discover),
     ['discover', AppPaths.searchResultSegment] => page(
       AppLinkKind.searchResult,

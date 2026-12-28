@@ -30,6 +30,8 @@ void main() {
       AppPaths.members(Fx.lesCorbeaux),
       AppPaths.session(Fx.lesCorbeaux),
       AppPaths.history(Fx.lesCorbeaux),
+      // Its gap is not there: the page says so (#24).
+      AppPaths.catchUp(Fx.lesCorbeaux, 'c1'),
       AppPaths.discover,
       AppPaths.title(Fx.haikyu),
       AppPaths.title(Fx.haikyuFilm),

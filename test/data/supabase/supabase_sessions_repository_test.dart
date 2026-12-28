@@ -401,6 +401,20 @@ void main() {
       expect(all.first.titleId, _work);
     });
 
+    test('a read lost twice is asked again, then answered', () async {
+      var calls = 0;
+      final (client, sent) = _on(
+        (_) => ++calls < 3
+            ? http.Response('', 503)
+            : _rows([
+                gap(_room, _cycle, [8]),
+              ]),
+      );
+      final all = await SupabaseSessionsRepository(client).catchUps('me');
+      expect(sent, hasLength(3));
+      expect(all.single.cycleId, _cycle);
+    });
+
     test('a row not as agreed, or a list that may be cut, fails', () async {
       for (final rows in [
         [

@@ -7,6 +7,7 @@ import '../../data/playlist_repository.dart';
 import '../../data/repository_providers.dart';
 import '../../data/rooms_repository.dart';
 import '../../data/work_repository.dart';
+import '../solo/catch_up_provider.dart';
 import 'rooms_list_provider.dart';
 
 /// A room as the signed-in person sees it.
@@ -111,6 +112,8 @@ final readRoomAgainProvider = Provider<void Function(String roomId)>(
       ..invalidate(joinRequestsProvider(roomId))
       ..invalidate(newestInvitationProvider(roomId))
       ..invalidate(roomProvider(roomId))
+      // A session confirmed opens or keeps a gap (#24).
+      ..invalidate(catchUpsProvider)
       ..invalidate(roomsListProvider);
   },
 );

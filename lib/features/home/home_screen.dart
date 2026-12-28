@@ -30,6 +30,7 @@ import '../rooms/paste_link.dart';
 import '../rooms/room_playlist.dart' show NoteBox;
 import '../rooms/room_provider.dart';
 import '../search/title_search_screen.dart' show searchMaxLength;
+import '../solo/catch_up_provider.dart';
 import 'home_provider.dart';
 
 /// The Home tab (#22): what to resume first, alone or in a room, then what
@@ -41,6 +42,7 @@ class HomeScreen extends ConsumerStatefulWidget {
     required this.onRoomSession,
     required this.onTitle,
     required this.onWatched,
+    required this.onCatchUp,
     required this.onSearch,
     required this.onCreate,
     required this.onRequest,
@@ -56,6 +58,9 @@ class HomeScreen extends ConsumerStatefulWidget {
 
   /// Recording what was watched alone (#49).
   final ValueChanged<String> onWatched;
+
+  /// Catching up a gap (#24): the room, and the viewing the gap belongs to.
+  final void Function(String roomId, String cycleId) onCatchUp;
 
   /// Opens the search, for the words written here or for none.
   final ValueChanged<String?> onSearch;
@@ -500,7 +505,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     style: layout.wide ? Theme.of(context).textTheme.displayLarge : null,
   );
 
+  /// Keeps the main button, and its focus, when Rattraper comes or goes
+  /// beside it and the row around it changes (#24).
+  final _mainSlot = GlobalKey(debugLabel: 'home-main');
+
   Widget _button(String label, VoidCallback onPressed, {bool working = false}) {
+    return KeyedSubtree(
+      key: _mainSlot,
+      child: _ring(label, onPressed, working),
+    );
+  }
+
+  Widget _ring(String label, VoidCallback onPressed, bool working) {
     return TiedFocusRing(
       key: const ValueKey('home-main-ring'),
       child: FilledButton(
@@ -809,7 +825,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         ),
       ..._stale(layout),
       if (_note case final note?) _in(layout, _NoteLine(note)),
-      _in(layout, _button(label, onPressed, working: _starting)),
+      _in(layout, switch ((room, missed.isEmpty ? null : first.workId)) {
+        // The gap as the server has it now: its viewing goes with the tap.
+        (final room?, final work?) when !_starting => switch (gapOf(
+          ref.watch(catchUpsProvider).value,
+          room.id,
+          work,
+        )) {
+          final gap? => () {
+            final catchUp = TiedFocusRing(
+              child: OutlinedButton(
+                key: const ValueKey('home-catch-up'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 64),
+                  textStyle: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 18,
+                  ),
+                ),
+                onPressed: () => widget.onCatchUp(room.id, gap.cycleId),
+                child: Text(_labels.catchUpAction),
+              ),
+            );
+            // Side by side as drawn; large, one under the other.
+            return layout.large
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: TiedSpacing.sm,
+                    children: [_button(label, onPressed), catchUp],
+                  )
+                : Row(
+                    spacing: TiedSpacing.sm,
+                    children: [
+                      Expanded(child: _button(label, onPressed)),
+                      catchUp,
+                    ],
+                  );
+          }(),
+          null => _button(label, onPressed),
+        },
+        _ => _button(label, onPressed, working: _starting),
+      }),
       if (rows.isNotEmpty) ...[
         const SizedBox(height: TiedSpacing.xs),
         _in(

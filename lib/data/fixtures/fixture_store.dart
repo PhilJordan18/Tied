@@ -21,9 +21,10 @@ import 'progress_rules.dart' as rules;
 /// The id of an episode of the fixtures: its work and its ordinal.
 String fixtureEpisodeId(String workId, int ordinal) => '$workId#$ordinal';
 
-/// The id of the one cycle a fixture room has of a title.
+/// The id of the one cycle a fixture room has of a title. It goes in an
+/// address (#24): only letters, digits, `-` and `_`.
 String fixtureCycleId(String roomId, String workId) =>
-    'fx-cycle-$roomId|$workId';
+    'fx-cycle-${roomId}__$workId';
 
 /// The in-memory state shared by the five fixture repositories, so that a
 /// confirmed session is seen at once by the library and the catch-ups.
@@ -61,8 +62,10 @@ class FixtureStore {
   final Map<String, ListStatus> myList = {...Fx.myList};
   final Map<String, WatchSession> _sessionsByKey = {};
   final Map<String, String> _soloViewingsByKey = {};
-  final Map<String, ({Set<String> asked, SoloRecording answer})> _aloneByKey =
-      {};
+  // As on the server, a key holds its episodes and its cycle: either changed is
+  // refused.
+  final Map<String, ({Set<String> asked, String? cycle, SoloRecording answer})>
+  _aloneByKey = {};
 
   /// When the last new episode was recorded alone, by title.
   final Map<String, DateTime> _aloneAt = {};
@@ -610,8 +613,10 @@ class FixtureStore {
   ];
 
   SoloRecording recordAlone(String titleId, Set<String> ids, String key) {
-    if (_aloneByKey[key] case (:final asked, :final answer)) {
-      return asked.length == ids.length && asked.containsAll(ids)
+    if (_aloneByKey[key] case (:final asked, :final cycle, :final answer)) {
+      return asked.length == ids.length &&
+              asked.containsAll(ids) &&
+              cycle == null
           ? answer
           : throw const DataFailure(FailureKind.refused);
     }
@@ -639,7 +644,7 @@ class FixtureStore {
             fixtureEpisodeId(titleId, n),
       },
     );
-    _aloneByKey[key] = (asked: ids, answer: answer);
+    _aloneByKey[key] = (asked: ids, cycle: null, answer: answer);
     if (answer.added.isNotEmpty) _aloneAt[titleId] = _clock();
     return answer;
   }
@@ -653,12 +658,14 @@ class FixtureStore {
     Set<String> ids,
     String key,
   ) {
-    if (_aloneByKey[key] case (:final asked, :final answer)) {
-      return asked.length == ids.length && asked.containsAll(ids)
+    if (_aloneByKey[key] case (:final asked, :final cycle, :final answer)) {
+      return asked.length == ids.length &&
+              asked.containsAll(ids) &&
+              cycle == cycleId
           ? answer
           : throw const DataFailure(FailureKind.refused);
     }
-    final [roomId, workId] = cycleId.substring('fx-cycle-'.length).split('|');
+    final [roomId, workId] = cycleId.substring('fx-cycle-'.length).split('__');
     if (workId != titleId || !memberIds(roomId).contains(Fx.phil)) {
       throw DataFailure(
         FailureKind.notFound,
@@ -685,7 +692,7 @@ class FixtureStore {
           if (!before.contains(n)) fixtureEpisodeId(titleId, n),
       },
     );
-    _aloneByKey[key] = (asked: ids, answer: answer);
+    _aloneByKey[key] = (asked: ids, cycle: cycleId, answer: answer);
     return answer;
   }
 

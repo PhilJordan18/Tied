@@ -2528,6 +2528,109 @@
       }
     }
   },
+  "catchUpAction": "Catch up",
+  "@catchUpAction": {
+    "description": "Opens the choice of the missed episodes of a room (#24)."
+  },
+  "catchUpAsk": "What did you catch up on?",
+  "@catchUpAsk": {
+    "description": "Heading above the missed episodes."
+  },
+  "catchUpAll": "All",
+  "@catchUpAll": {
+    "description": "Chooses every missed episode at once."
+  },
+  "catchUpPick": "Confirm",
+  "@catchUpPick": {
+    "description": "The button while nothing is chosen."
+  },
+  "catchUpUpToDate": "You’re up to date",
+  "@catchUpUpToDate": {
+    "description": "Nothing is left to catch up in this room."
+  },
+  "catchUpLeft": "Left · {episodes}",
+  "@catchUpLeft": {
+    "description": "What is still missed, read again from the server after saving.",
+    "placeholders": {
+      "episodes": {
+        "type": "String"
+      }
+    }
+  },
+  "catchUpWhere": "Season {season} · {room}",
+  "@catchUpWhere": {
+    "description": "The season and the room the gap belongs to.",
+    "placeholders": {
+      "season": {
+        "type": "int"
+      },
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "catchUpSummary": "{title} {episodes} · {room}",
+  "@catchUpSummary": {
+    "description": "What was saved: the title, the episodes and the room.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "episodes": {
+        "type": "String"
+      },
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "catchUpLeaves": "Cleared if the room rewatches the title",
+  "@catchUpLeaves": {
+    "description": "Under the Home section: the gap leaves for good when the room starts the title again."
+  },
+  "catchUpRowSpoken": "Catch up, {title}, episodes {episodes}, {room}",
+  "@catchUpRowSpoken": {
+    "description": "A row of the Home section, as a screen reader says it.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "episodes": {
+        "type": "String"
+      },
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "catchUpSeasonPart": "S{season} {episodes}",
+  "@catchUpSeasonPart": {
+    "description": "Missed episodes of one season, when the gap spans several.",
+    "placeholders": {
+      "season": {
+        "type": "int"
+      },
+      "episodes": {
+        "type": "String"
+      }
+    }
+  },
+  "catchUpSeasonSpoken": "season {season}: {episodes}",
+  "@catchUpSeasonSpoken": {
+    "description": "The same, as a screen reader says it.",
+    "placeholders": {
+      "season": {
+        "type": "int"
+      },
+      "episodes": {
+        "type": "String"
+      }
+    }
+  },
+  "catchUpSeasonsJoin": ", ",
+  "@catchUpSeasonsJoin": {
+    "description": "Between the seasons of a gap: not the separator used before the room."
+  },
   "soloRangeSpoken": "Episodes watched: {range}",
   "@soloRangeSpoken": {
     "description": "Said when the range changes.",

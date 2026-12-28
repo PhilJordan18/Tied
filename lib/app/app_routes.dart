@@ -43,6 +43,20 @@ abstract final class AppPaths {
   /// What the room watched together (#48).
   static String history(String roomId) => '${room(roomId)}/$historySegment';
 
+  static const String catchUpSegment = 'catch-up';
+
+  /// Catching up a gap of [roomId] (#24): the room's viewing [cycleId], the
+  /// one the person opened, never one read again later. From Home, the way
+  /// back leads there.
+  static String catchUp(
+    String roomId,
+    String cycleId, {
+    bool fromHome = false,
+  }) => Uri(
+    path: '${room(roomId)}/$catchUpSegment/$cycleId',
+    queryParameters: fromHome ? {'from': home} : null,
+  ).toString();
+
   /// A request of the signed-in person to join a room (#17).
   static String request(String requestId) =>
       '$rooms/$requestsSegment/$requestId';

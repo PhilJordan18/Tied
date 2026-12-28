@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/config/data_source.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
+import 'package:tied/data/fixtures/fixture_providers.dart';
 import 'package:tied/data/library_repository.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/sessions_repository.dart';
@@ -313,7 +314,64 @@ void main() {
           isA<DataFailure>().having((e) => e.kind, 'kind', FailureKind.refused),
         ),
       );
+      await expectLater(
+        solo.record(title, episodeIds: {gap.episodeIds[6]!}, key: 'same'),
+        throwsA(
+          isA<DataFailure>().having((e) => e.kind, 'kind', FailureKind.refused),
+        ),
+        reason: 'the same key without its cycle, as request_key_conflict',
+      );
       expect(await toCatchUp(Fx.phil), {7, 8, 9});
+    });
+
+    test('the same key for the gap of another room is refused', () async {
+      await confirmSixToNine();
+      await sessions.confirmNumbers(
+        roomId: Fx.nousDeux,
+        titleId: title,
+        episodes: {1, 2},
+        attendeeIds: {Fx.lina},
+        idempotencyKey: 'nous-deux-1-2',
+      );
+      final gaps = await sessions.catchUps(Fx.phil);
+      final here = gaps.firstWhere((g) => g.roomId == room);
+      final there = gaps.firstWhere((g) => g.roomId == Fx.nousDeux);
+      await catchUp(here, {6}, 'same');
+      await expectLater(
+        catchUp(there, {1}, 'same'),
+        throwsA(
+          isA<DataFailure>().having((e) => e.kind, 'kind', FailureKind.refused),
+        ),
+      );
+      expect(
+        (await sessions.catchUps(Fx.phil))
+            .firstWhere((g) => g.roomId == Fx.nousDeux)
+            .episodes,
+        {1, 2},
+      );
+    });
+
+    test('no longer in the room: room_unavailable, nothing recorded', () async {
+      await confirmSixToNine();
+      final gap = (await sessions.catchUps(Fx.phil)).single;
+      final store = container.read(fixtureStoreProvider);
+      final me = store
+          .members(room)
+          .firstWhere((m) => m.id == Fx.phil)
+          .membershipId;
+      store.removeMember(room, me);
+      await expectLater(
+        catchUp(gap, {6}, 'gone'),
+        throwsA(
+          isA<DataFailure>()
+              .having((e) => e.kind, 'kind', FailureKind.notFound)
+              .having(isRoomUnavailable, 'room unavailable', isTrue),
+        ),
+      );
+      expect(
+        store.roomViewing(Fx.phil, room, title)?.watched ?? const {},
+        isNot(contains(6)),
+      );
     });
   });
 

@@ -21,6 +21,7 @@ import '../data/repository_providers.dart';
 import '../features/rooms/rooms_list_screen.dart';
 import '../features/search/title_search_controller.dart';
 import '../features/search/title_search_screen.dart';
+import '../features/solo/catch_up_screen.dart';
 import '../features/solo/solo_screen.dart';
 import '../features/title/title_screen.dart';
 import '../l10n/app_localizations.dart';
@@ -208,6 +209,9 @@ GoRouter createAppRouter({
                             AppPaths.watched(id),
                             from: AppDestination.home,
                           ),
+                          onCatchUp: (room, cycle) => context.go(
+                            AppPaths.catchUp(room, cycle, fromHome: true),
+                          ),
                           onSearch: (words) {
                             if (words != null) {
                               ProviderScope.containerOf(context)
@@ -349,6 +353,40 @@ GoRouter createAppRouter({
                                     )
                                   : notFound(context),
                             ),
+                          ),
+                          GoRoute(
+                            path: '${AppPaths.catchUpSegment}/:cycleId',
+                            builder: (context, state) =>
+                                checked(context, state, (roomId) {
+                                  final labels = AppLocalizations.of(context);
+                                  final home =
+                                      state.uri.queryParameters['from'] ==
+                                      AppPaths.home;
+                                  return ProviderScope.containerOf(context)
+                                          .read(playlistShownProvider)
+                                      ? CatchUpScreen(
+                                          key: ValueKey(state.uri.path),
+                                          roomId: roomId,
+                                          cycleId:
+                                              state.pathParameters['cycleId']!,
+                                          // From the room, its name.
+                                          backLabel: home
+                                              ? labels.destination(
+                                                  destinations.first,
+                                                )
+                                              : null,
+                                          backSpoken: home
+                                              ? labels.shellBackToHome
+                                              : null,
+                                          onBack: () => context.go(
+                                            home
+                                                ? AppPaths.home
+                                                : AppPaths.room(roomId),
+                                          ),
+                                          onSignIn: () => signOut(context),
+                                        )
+                                      : notFound(context);
+                                }),
                           ),
                           GoRoute(
                             path: AppPaths.membersSegment,
@@ -506,6 +544,7 @@ String pageName(AppLocalizations labels, String path) =>
       AppLinkKind.discover ||
       AppLinkKind.searchResult ||
       AppLinkKind.title => labels.shellDiscover,
+      AppLinkKind.catchUp => labels.catchUpAction,
       AppLinkKind.watched => labels.soloWatched,
       AppLinkKind.myList => labels.shellMyList,
       AppLinkKind.profile => labels.shellProfile,
