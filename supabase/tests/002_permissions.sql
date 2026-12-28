@@ -122,6 +122,7 @@ SELECT set_eq(
     'call list_room_sessions(uuid,uuid) -> TABLE(session_id uuid, work_id uuid, cycle_id uuid, cycle_number integer, confirmed_at timestamp with time zone, episode_ordinals integer[], attended boolean, other_attendee_names text[], revision integer, corrected_by_name text, corrected_at timestamp with time zone, attendee_membership_ids uuid[], can_correct boolean, former_attendee_names text[], previous_episode_ordinals integer[], previous_attended boolean, previous_other_attendee_names text[])',
     'call correct_watch_session(uuid,uuid[],uuid[],integer,text) -> TABLE(session_id uuid, revision integer, episode_ids uuid[], attendee_names text[], resume_ordinal integer, already_recorded boolean)',
     'call preview_session_correction(uuid,uuid[],uuid[],integer) -> TABLE(resume_ordinal integer, membership_id uuid, display_name text, entering_ordinals integer[], leaving_ordinals integer[])',
+    'call list_session_corrections(uuid) -> TABLE(revision integer, corrected_by_name text, corrected_at timestamp with time zone, episode_ordinals_before integer[], episode_ordinals_after integer[], attended_before boolean, other_attendee_names_before text[], attended_after boolean, other_attendee_names_after text[])',
     'call record_solo_viewing(uuid,uuid[],text,uuid) -> TABLE(viewing_id uuid, episode_ids uuid[], added_episode_ids uuid[], already_recorded boolean)',
     'call set_library_status(uuid,text) -> void',
     'call remove_from_library(uuid) -> boolean',

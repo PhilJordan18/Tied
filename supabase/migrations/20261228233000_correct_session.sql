@@ -34,8 +34,8 @@ CREATE TABLE public.watch_session_corrections (
   FOREIGN KEY (corrected_by_membership_id, room_id) REFERENCES public.memberships (id, room_id) ON DELETE RESTRICT
 );
 
--- Closed to everyone. list_room_sessions gives the last correction of a session; the earlier
--- ones are kept, and nothing reads them yet.
+-- Closed to everyone. list_room_sessions gives the last correction of a session, and
+-- list_session_corrections all of them.
 ALTER TABLE public.watch_session_corrections ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.watch_session_corrections FROM PUBLIC, anon, authenticated;
 
@@ -131,6 +131,24 @@ AS $$
     COALESCE(pg_catalog.array_agg(a.display_name_snapshot ORDER BY a.display_name_snapshot, a.membership_id), '{}')
   FROM public.watch_session_attendees a
   WHERE a.session_id = p_session_id;
+$$;
+
+-- Internal. One person apart from the others, by person: names change, and two can be the same.
+CREATE FUNCTION public.split_attendees(p_ids uuid[], p_names text[], p_member_id uuid, OUT attended boolean, OUT other_names text[])
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+      SELECT 1 FROM public.memberships m WHERE m.id = ANY (p_ids) AND m.member_id = p_member_id
+    ),
+    ARRAY(
+      SELECT t.name
+      FROM unnest(p_ids, p_names) AS t(id, name)
+      JOIN public.memberships m ON m.id = t.id
+      WHERE m.member_id <> p_member_id
+      ORDER BY t.name
+    );
 $$;
 
 -- Internal. The gap of each person in the room now, as ordinals, by membership.
@@ -444,6 +462,56 @@ BEGIN
 END;
 $$;
 
+-- Every correction of one session, latest first, for everyone in the room now (Philippe,
+-- 2026-12-28): who, when, and only the side that changed, the caller apart from the others.
+-- Names are those of the time.
+CREATE FUNCTION public.list_session_corrections(p_session_id uuid)
+RETURNS TABLE (
+  revision integer,
+  corrected_by_name text,
+  corrected_at timestamptz,
+  episode_ordinals_before integer[],
+  episode_ordinals_after integer[],
+  attended_before boolean,
+  other_attendee_names_before text[],
+  attended_after boolean,
+  other_attendee_names_after text[]
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_actor_id uuid := public.require_actor_id();
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.watch_sessions s
+    WHERE s.id = p_session_id
+      AND s.room_id IN (SELECT a.id FROM public.my_active_room_ids() AS a(id))
+  ) THEN
+    RAISE EXCEPTION 'room_unavailable' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  RETURN QUERY
+  SELECT c.revision, c.corrected_by_name, c.corrected_at,
+    CASE WHEN c.episode_ids_before <> c.episode_ids_after THEN ARRAY(
+      SELECT e.ordinal FROM public.episodes e WHERE e.id = ANY (c.episode_ids_before) ORDER BY e.ordinal
+    ) END,
+    CASE WHEN c.episode_ids_before <> c.episode_ids_after THEN ARRAY(
+      SELECT e.ordinal FROM public.episodes e WHERE e.id = ANY (c.episode_ids_after) ORDER BY e.ordinal
+    ) END,
+    b.attended, b.other_names, a.attended, a.other_names
+  FROM public.watch_session_corrections c
+  LEFT JOIN LATERAL public.split_attendees(c.attendee_membership_ids_before, c.attendee_names_before, v_actor_id) b
+    ON c.attendee_membership_ids_before <> c.attendee_membership_ids_after
+  LEFT JOIN LATERAL public.split_attendees(c.attendee_membership_ids_after, c.attendee_names_after, v_actor_id) a
+    ON c.attendee_membership_ids_before <> c.attendee_membership_ids_after
+  WHERE c.session_id = p_session_id
+  ORDER BY c.revision DESC;
+END;
+$$;
+
 -- The history says the revision, the last correction and what it replaced, who can be sent
 -- back as attendee, who stays because they left, and whether to offer the correction.
 -- New columns: dropped and created again, the old ones first.
@@ -539,24 +607,14 @@ BEGIN
     CASE WHEN last.episode_ids_before <> last.episode_ids_after THEN ARRAY(
       SELECT e.ordinal FROM public.episodes e WHERE e.id = ANY (last.episode_ids_before) ORDER BY e.ordinal
     ) END,
-    CASE WHEN last.attendee_membership_ids_before <> last.attendee_membership_ids_after
-      THEN EXISTS (
-        SELECT 1 FROM public.memberships m
-        WHERE m.id = ANY (last.attendee_membership_ids_before) AND m.member_id = v_actor_id
-      ) END,
-    CASE WHEN last.attendee_membership_ids_before <> last.attendee_membership_ids_after
-      THEN ARRAY(
-        SELECT b.name
-        FROM unnest(last.attendee_membership_ids_before, last.attendee_names_before) AS b(id, name)
-        JOIN public.memberships m ON m.id = b.id
-        WHERE m.member_id <> v_actor_id
-        ORDER BY b.name
-      ) END
+    before.attended, before.other_names
   FROM public.watch_sessions s
   JOIN public.rooms r ON r.id = s.room_id
   JOIN public.collective_cycles cc ON cc.id = s.cycle_id
   LEFT JOIN public.watch_session_corrections last
     ON last.session_id = s.id AND last.revision = s.revision
+  LEFT JOIN LATERAL public.split_attendees(last.attendee_membership_ids_before, last.attendee_names_before, v_actor_id) before
+    ON last.attendee_membership_ids_before <> last.attendee_membership_ids_after
   WHERE s.room_id = p_room_id
     AND (p_before_session_id IS NULL OR (s.confirmed_at, s.id) < (v_before_at, p_before_session_id))
   ORDER BY s.confirmed_at DESC, s.id DESC
@@ -567,3 +625,4 @@ $$;
 GRANT EXECUTE ON FUNCTION public.list_room_sessions(uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.correct_watch_session(uuid, uuid[], uuid[], integer, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.preview_session_correction(uuid, uuid[], uuid[], integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.list_session_corrections(uuid) TO authenticated;
