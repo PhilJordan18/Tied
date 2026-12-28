@@ -1134,13 +1134,14 @@ if [ "$(psql_exec -c "SELECT count(*) FROM public.notifications WHERE id = ANY (
   echo "FAIL: the second reading replaced the date of the first"
   exit 1
 fi
-# Old ones being erased hold up nobody: a list open while they are removed, then the reverse.
+# Old ones hold up nobody and are never listed: a list open while the person is removed, the
+# reverse, two lists at once, and a row held by a call that does not erase it.
 for race in list_remove remove_list; do
   declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('no-$race-$run_id', 'no-$race');")"
   room_id="room_$race"
   declare "member_$race=$(psql_exec -q -c "INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES ('${!room_id}', '90000000-0000-4000-8000-000000000002', 'Member') RETURNING id;")"
 done
-list="SELECT count(*) FROM public.list_notifications();"
+list="SELECT count(*) FILTER (WHERE room_name = 'old') FROM public.list_notifications();"
 old="INSERT INTO public.notifications (membership_id, kind, room_name, created_at) VALUES ('$member_remove_twice', 'removed_from_room', 'old', clock_timestamp() - interval '91 days');"
 psql_exec -q -c "$old"
 hold "$as_member" "$list" 0 & p1=$!
@@ -1152,6 +1153,21 @@ hold "$as_creator" "$(remove "$room_remove_list" "$member_remove_list")" 0 & p1=
 held
 psql_exec -q -c "SET lock_timeout = '200ms'; $as_member $list" >/dev/null || { echo "FAIL: a list waited for a removal"; exit 1; }
 wait "$p1"
+psql_exec -q -c "$old"
+hold "$as_member" "$list" 0 & p1=$!
+held
+twice=$(psql_exec -q -c "SET lock_timeout = '200ms'; $as_member $list") || { echo "FAIL: a list waited for another"; exit 1; }
+wait "$p1"
+psql_exec -q -c "$old"
+hold "" "SELECT 1 FROM public.notifications WHERE room_name = 'old' FOR UPDATE;" 0 & p1=$!
+held
+kept=$(psql_exec -q -c "SET lock_timeout = '200ms'; $as_member $list") || { echo "FAIL: a list waited for a row"; exit 1; }
+wait "$p1"
+if [ "$twice $kept" != "0 0" ]; then
+  echo "FAIL: an old notification was listed: $twice $kept"
+  exit 1
+fi
+psql_exec -q -c "$as_member $list" >/dev/null
 if [ "$(psql_exec -c "SELECT count(*) FROM public.notifications WHERE room_name = 'old';")" != 0 ]; then
   echo "FAIL: an old notification is still there"
   exit 1

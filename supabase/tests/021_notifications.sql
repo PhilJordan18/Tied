@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(22);
+SELECT plan(23);
 
 -- Room A: Lina, with Noah, Phil, Max and Bob, who is blocked. Room B: Lina and Max. Omar
 -- creates his own room below. Ann signed in anonymously.
@@ -251,6 +251,11 @@ SELECT is(
   pg_temp.kept('%ec%') || ' / ' || pg_temp.kept('Past%'),
   '72 Recent, 74 Recent, 77 Recent / 74 Past, 74 Past read, 77 Past, 77 Past read',
   'Noah has read his list: his old ones are erased, and nobody else''s'
+);
+SELECT is(
+  (SELECT string_agg(provolatile::text, '' ORDER BY proname) FROM pg_proc WHERE oid IN ('public.list_notifications()'::regprocedure, 'public.mark_notifications_read(uuid[])'::regprocedure)),
+  'vv',
+  'both write, and say so: the API does not run them in a read-only transaction'
 );
 SELECT pg_temp.remove('71', :'rb', :'max_b') AS max_removed \gset
 SELECT is(

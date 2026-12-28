@@ -69,7 +69,8 @@ CREATE TRIGGER memberships_notify_trg
   )
   EXECUTE FUNCTION public.notify_member();
 
--- The newest 50, once those older than 90 days are erased. Once a membership has ended, only its removal is shown: the rest would
+-- The newest 50 of the last 90 days. It writes, so it cannot run in a read-only transaction;
+-- it filters too, since a row held by another call is not erased here. Once a membership has ended, only its removal is shown: the rest would
 -- keep the name of a room they left.
 CREATE FUNCTION public.list_notifications()
 RETURNS TABLE (id uuid, kind text, room_name text, room_id uuid, created_at timestamptz, read_at timestamptz)
@@ -88,6 +89,7 @@ BEGIN
   JOIN public.memberships m ON m.id = n.membership_id
   WHERE m.member_id = v_actor_id
     AND (m.ended_at IS NULL OR n.kind = 'removed_from_room')
+    AND n.created_at > pg_catalog.clock_timestamp() - interval '90 days'
   ORDER BY n.created_at DESC, n.id
   LIMIT 50;
 END;
