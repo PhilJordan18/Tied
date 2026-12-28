@@ -653,15 +653,12 @@ void main() {
       expect(server.count('resumes'), 0);
     });
 
-    testWidgets('on: Home, Rooms, Discover, and still no My list', (
-      tester,
-    ) async {
+    testWidgets('on: Home, Rooms, Discover, My list', (tester) async {
       await open(tester);
       expect(find.byType(HomeScreen), findsOneWidget);
-      for (final id in ['home', 'rooms', 'discover']) {
+      for (final id in ['home', 'rooms', 'discover', 'myList']) {
         expect(nav(id), findsOneWidget);
       }
-      expect(nav('myList'), findsNothing);
     });
   });
 
