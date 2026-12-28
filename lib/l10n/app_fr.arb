@@ -503,5 +503,6 @@
   "listNotRemoved": "Pas encore retiré",
   "listUndo": "Annuler",
   "listNotPutBack": "Pas encore remis",
+  "listAdd": "Ajouter à ma liste",
   "listNotAdded": "Pas encore dans ta liste"
 }

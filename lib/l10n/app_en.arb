@@ -2705,6 +2705,10 @@
   "@listNotPutBack": {
     "description": "A title taken out that could not be put back."
   },
+  "listAdd": "Add to my list",
+  "@listAdd": {
+    "description": "Page of a title: spoken name of the button that shows a plus and My list."
+  },
   "listNotAdded": "Not in your list yet",
   "@listNotAdded": {
     "description": "Page of a title: adding it to My list failed."

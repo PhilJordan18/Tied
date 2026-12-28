@@ -1139,11 +1139,24 @@ class _Actions extends ConsumerStatefulWidget {
 }
 
 class _ActionsState extends ConsumerState<_Actions> {
-  /// The button keeps what it is doing when the layout changes.
+  /// The buttons keep the focus, and what they do, when the layout changes.
   final _list = GlobalKey();
+  final _watched = GlobalKey();
+  final _said = GlobalKey();
 
   /// What went wrong with the list (#21).
   String? _problem;
+
+  void _say(String? problem) {
+    if (problem == _problem) return;
+    setState(() => _problem = problem);
+    if (problem == null) return;
+    // It is above the buttons: in large text, maybe out of sight.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final said = _said.currentContext;
+      if (said != null) Scrollable.ensureVisible(said).ignore();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1151,6 +1164,7 @@ class _ActionsState extends ConsumerState<_Actions> {
     final wide = widget.wide;
     final watched = switch (widget.alone) {
       final alone? => TiedFocusRing(
+        key: _watched,
         child: OutlinedButton(
           key: const ValueKey('watched-alone'),
           onPressed: () => alone.open(null),
@@ -1165,7 +1179,7 @@ class _ActionsState extends ConsumerState<_Actions> {
     final list = MyListButton(
       key: _list,
       work: widget.work,
-      onProblem: (text) => setState(() => _problem = text),
+      onProblem: _say,
       onSignIn: widget.onSignIn,
     );
     return ConstrainedBox(
@@ -1190,6 +1204,7 @@ class _ActionsState extends ConsumerState<_Actions> {
               children: [
                 if (_problem case final problem?)
                   Semantics(
+                    key: _said,
                     container: true,
                     liveRegion: true,
                     child: Text(

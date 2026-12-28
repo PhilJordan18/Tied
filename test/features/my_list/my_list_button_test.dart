@@ -64,6 +64,8 @@ void main() {
     final server = FakeList();
     await _open(tester, server);
     expect(_says(_fr.shellMyList), findsOneWidget);
+    // Not the name of the destination.
+    expect(find.bySemanticsLabel(_fr.listAdd), findsOneWidget);
     await _press(tester, _button);
     expect(server.rows[Fx.haikyu]?.status, ListStatus.planned);
     expect(_says(_fr.listPlanned), findsOneWidget);
@@ -141,6 +143,50 @@ void main() {
     expect(_says(_fr.errorSignInAgain), findsOneWidget);
     await _press(tester, _button);
     expect(location(tester), startsWith(AppPaths.signIn));
+  });
+
+  testWidgets('added elsewhere after a failure: the page no longer says it is '
+      'not there', (tester) async {
+    final server = FakeList()
+      ..failures['add'] = const DataFailure(FailureKind.authExpired);
+    await _open(tester, server);
+    await _press(tester, _button);
+    expect(find.text(_fr.listNotAdded), findsOneWidget);
+    server.put(Fx.haikyu, 'Haikyu!!', ListStatus.planned);
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text(_fr.listNotAdded), findsNothing);
+    expect(_says(_fr.listPlanned), findsOneWidget);
+  });
+
+  testWidgets('the buttons keep the focus when the window changes', (
+    tester,
+  ) async {
+    await _open(tester, FakeList());
+    for (final key in ['watched-alone', 'my-list-button']) {
+      final label = find
+          .descendant(
+            of: find.byKey(ValueKey(key)),
+            matching: find.byType(Text),
+          )
+          .first;
+      Focus.of(tester.element(label)).requestFocus();
+      for (final size in const [
+        Size(1280, 800),
+        Size(320, 640),
+        Size(390, 844),
+      ]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        expect(
+          Focus.of(tester.element(label)).hasPrimaryFocus,
+          isTrue,
+          reason: '$key at $size',
+        );
+      }
+    }
   });
 
   testWidgets('changes the status, then takes it out', (tester) async {
@@ -256,10 +302,26 @@ void main() {
           textScale: scale,
         );
         await _press(tester, _button);
-        expect(find.text(l10n.listNotAdded), findsOneWidget);
+        expect(find.text(l10n.listNotAdded).hitTestable(), findsOneWidget);
         expect(touchProblems(tester), isEmpty);
         expect(await readingProblems(tester), isEmpty);
         server.failures.clear();
+        server.holds['add'] = Completer();
+        await tester.ensureVisible(_button);
+        await tester.tap(_button);
+        await tester.pump();
+        final saving = find.descendant(
+          of: _button,
+          matching: find.text(l10n.sessionSaving),
+        );
+        final words = tester.renderObject<RenderBox>(saving);
+        expect(
+          words.getMinIntrinsicWidth(double.infinity),
+          lessThanOrEqualTo(words.size.width + 0.01),
+          reason: 'a word is cut',
+        );
+        server.holds.remove('add')!.complete();
+        await tester.pumpAndSettle();
         for (final status in ListStatus.values) {
           server.put(Fx.haikyu, 'Haikyu!!', status);
           tester.binding.handleAppLifecycleStateChanged(

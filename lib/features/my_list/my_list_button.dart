@@ -152,6 +152,13 @@ class _MyListButtonState extends ConsumerState<MyListButton> {
     if (mounted) ref.invalidate(titleEntryProvider(widget.work.id));
   }
 
+  /// What an earlier try said may no longer be true.
+  void _onRead(AsyncValue<ListEntry?>? _, AsyncValue<ListEntry?> now) {
+    if (_sending || now.isLoading || now.hasError) return;
+    if (_signIn) setState(() => _signIn = false);
+    if (now.value != null) widget.onProblem(null);
+  }
+
   /// Null once it is done.
   Future<DataFailure?> _send(
     Future<void> Function() what, {
@@ -246,6 +253,7 @@ class _MyListButtonState extends ConsumerState<MyListButton> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(titleEntryProvider(widget.work.id), _onRead);
     final entry = ref.watch(titleEntryProvider(widget.work.id)).value;
     return TiedFocusRing(
       child: OutlinedButton(
@@ -274,7 +282,7 @@ class _MyListButtonState extends ConsumerState<MyListButton> {
                           ? _labels.shellMyList
                           : statusWord(_labels, entry.status),
                       semanticsLabel: entry == null
-                          ? null
+                          ? _labels.listAdd
                           : _spoken(entry.status),
                     ),
                   ),
