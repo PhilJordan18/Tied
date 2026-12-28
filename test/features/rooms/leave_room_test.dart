@@ -386,6 +386,7 @@ void main() {
       await _open(tester, server);
       await _press(tester, _leave);
       expect(find.text(fr.closeBody), findsOneWidget);
+      expect(find.text(fr.closeConfirm), findsOneWidget);
       await _press(tester, _main);
       expect(server.departures, isEmpty);
       expect(_focused(tester, find.text(fr.leaveRoom)), isTrue);
