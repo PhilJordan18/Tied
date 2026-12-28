@@ -614,6 +614,11 @@ void main() {
         ListStatus.watching,
       );
       await open(tester, size: size, textScale: 2);
+      await tester.scrollUntilVisible(
+        _key('list-edit-a'),
+        80,
+        scrollable: find.byType(Scrollable).first,
+      );
       await edit(tester, 'a');
       await tap(tester, _key('status-remove'));
       expect(tester.takeException(), isNull);
