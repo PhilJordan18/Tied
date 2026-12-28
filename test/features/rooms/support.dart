@@ -118,6 +118,19 @@ class FakeServer
     return _answer('handOver', () => depart(roomId, membershipId, successor));
   }
 
+  @override
+  Future<void> close(String roomId, String membershipId) {
+    departures.add((membershipId, null));
+    return _answer('close', () {
+      final members = _find(roomId).members;
+      if (members.length > 1) {
+        throw const LeaveRefused(LeaveRefusal.membersRemain);
+      }
+      members.clear();
+      _left.add(roomId);
+    });
+  }
+
   /// Also what a departure whose reply was lost does.
   void depart(String roomId, String membershipId, [String? successor]) {
     final members = all[roomId]!.members;

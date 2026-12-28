@@ -1281,6 +1281,14 @@
   "@leaveConfirm": {
     "description": "Button of the question: the person leaves."
   },
+  "closeBody": "Nobody else is here: the room closes for good. You keep your history.",
+  "@closeBody": {
+    "description": "Under leaveTitle, for someone alone in the room they run."
+  },
+  "closeConfirm": "Leave and close",
+  "@closeConfirm": {
+    "description": "Button of that question: the person leaves and the room closes."
+  },
   "leaveUnsentTitle": "Session to send",
   "@leaveUnsentTitle": {
     "description": "Title before leaveTitle, when a session of this room is only on the device."

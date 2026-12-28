@@ -378,10 +378,76 @@ void main() {
   });
 
   group('who runs the room', () {
-    testWidgets('alone, there is no button yet', (tester) async {
-      await _open(tester, _server(role: MemberRole.creator, others: 0));
-      expect(_heading(fr.membersTitle), findsOneWidget);
-      expect(_leave, findsNothing);
+    testWidgets('alone, the room closes with them, and only once agreed', (
+      tester,
+    ) async {
+      final server = _server(role: MemberRole.creator, others: 0);
+      final mine = _membership(server, 'me');
+      await _open(tester, server);
+      await _press(tester, _leave);
+      expect(find.text(fr.closeBody), findsOneWidget);
+      expect(find.text(fr.closeConfirm), findsOneWidget);
+      await _press(tester, _main);
+      expect(server.departures, isEmpty);
+      expect(_focused(tester, find.text(fr.leaveRoom)), isTrue);
+      await _press(tester, _leave);
+      await _press(tester, _other);
+      expect(server.calls, contains('close'));
+      expect(server.departures, [(mine, null)]);
+      expect(_left, findsOneWidget);
+    });
+
+    testWidgets('alone, a link that works and who waits are said, and asked '
+        'again when someone else asks', (tester) async {
+      final server = _server(role: MemberRole.creator, others: 0)
+        ..createLink('r1')
+        ..asked('r1', ['Zoé']);
+      await _open(tester, server);
+      await _press(tester, _leave);
+      String body(int count) =>
+          '${fr.closeBody} ${fr.removeEndsLinkAndRequests(count)}';
+      expect(find.text(body(1)), findsOneWidget);
+      server.asked('r1', ['Zoé', 'Max']);
+      await _press(tester, _other);
+      expect(server.departures, isEmpty);
+      expect(find.text(body(2)), findsOneWidget);
+      await _press(tester, _other);
+      expect(server.departures, hasLength(1));
+    });
+
+    testWidgets('alone, a lost answer sends the closing again, never a simple '
+        'departure', (tester) async {
+      final server = _server(role: MemberRole.creator, others: 0);
+      await _open(tester, server);
+      await _press(tester, _leave);
+      server.failures['close'] = _offline;
+      await _press(tester, _other);
+      expect(find.text(fr.leaveFailedTitle), findsOneWidget);
+      server.failures.clear();
+      await _press(tester, _again);
+      expect(server.calls, isNot(contains('leave')));
+      expect(server.calls.where((one) => one == 'close'), hasLength(2));
+      expect(_left, findsOneWidget);
+    });
+
+    testWidgets('someone came in meanwhile: the room stays open and they are '
+        'the one to choose', (tester) async {
+      final server = _server(role: MemberRole.creator, others: 0);
+      await _open(tester, server);
+      await _press(tester, _leave);
+      server.all['r1']!.members.add(
+        Member(
+          id: 'new',
+          membershipId: 'in-new',
+          displayName: 'Zoé',
+          role: MemberRole.member,
+          since: DateTime.utc(2026, 12, 28),
+        ),
+      );
+      await _press(tester, _other);
+      expect(_left, findsNothing);
+      expect(_heading(fr.takeOverTitle), findsOneWidget);
+      expect(find.byKey(const ValueKey('heir-new')), findsOneWidget);
     });
 
     testWidgets('hands it to the one ticked, the oldest by default', (
@@ -659,10 +725,7 @@ void main() {
       await _open(tester, server);
       if (held == 'leave') {
         await _press(tester, _leave);
-        // The answer is lost, then the page looks whether they are still there.
-        server
-          ..failures['leave'] = _offline
-          ..holds['members'] = Completer();
+        server.holds['leave'] = Completer();
         await _pressAndHold(tester, _other);
         expect(find.text(fr.leaving), findsOneWidget);
       } else {
@@ -672,7 +735,14 @@ void main() {
       await tester.tap(find.text(fr.shellDiscover.toUpperCase()).last);
       await tester.pump(const Duration(seconds: 1));
       final focus = FocusManager.instance.primaryFocus;
-      server.holds['members']!.complete();
+      if (held == 'leave') {
+        // A refusal shows its card at once: the room is not read again.
+        server.holds[held]!.completeError(
+          const DataFailure(FailureKind.tooManyRequests),
+        );
+      } else {
+        server.holds[held]!.complete();
+      }
       await tester.pumpAndSettle();
       expect(FocusManager.instance.primaryFocus, focus, reason: held);
       expect(find.byType(BottomSheet), findsNothing, reason: held);

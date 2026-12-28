@@ -31,8 +31,9 @@ final roomLeftProvider = Provider<void Function(Room room)>(
 );
 
 /// Leaving the room (#59), and handing it over first for the person who runs it
-/// (#63), for the page of the members. The server decides; after an answer that
-/// was lost, the page asks it before it says anything.
+/// (#63) or closing it when they are alone (#64), for the page of the members.
+/// The server decides; after an answer that was lost, the page asks it before it
+/// says anything.
 mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
   VoidCallback get onRooms;
   VoidCallback get onRoom;
@@ -151,9 +152,9 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
       for (final one in view.members)
         if (one != me) one,
     ];
-    // Alone, they close the room (#64): not here yet.
-    if (others.isEmpty) return focusOn(membersFocus);
-    if (others.every((one) => _cannot.contains(one.membershipId))) {
+    // Alone, they close the room (#64).
+    final alone = others.isEmpty;
+    if (!alone && others.every((one) => _cannot.contains(one.membershipId))) {
       setState(() => _status = null);
       await sayNobodyTakesOver(context, others);
       if (mounted) focusOnRemove(others.first);
@@ -161,10 +162,13 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
     }
     var said = await readEnds();
     if (!mounted || !_shown) return;
-    setState(() => _status = null);
-    final heir = await askWhoTakesOver(context, others, _cannot);
-    if (!mounted) return;
-    if (heir == null) return focusOn(_leaveFocus);
+    Member? heir;
+    if (!alone) {
+      setState(() => _status = null);
+      heir = await askWhoTakesOver(context, others, _cannot);
+      if (!mounted) return;
+      if (heir == null) return focusOn(_leaveFocus);
+    }
     for (Ends? now = said; now != null; now = await moreEnds(said)) {
       if (!mounted || !_shown) return;
       said = now;
@@ -180,12 +184,17 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
       if (!sure) return focusOn(_leaveFocus);
       setState(() => _status = _labels.leaving);
     }
-    if (mounted) await _send(view.room, me, heir);
+    if (mounted) await _send(view.room, me, heir, closes: alone);
   }
 
   /// [me] and [heir] are those of the question, on every new try too: the
   /// server then gives its first answer again.
-  Future<void> _send(Room room, Member me, Member? heir) async {
+  Future<void> _send(
+    Room room,
+    Member me,
+    Member? heir, {
+    bool closes = false,
+  }) async {
     setState(() => _status = _labels.leaving);
     final rooms = ref.read(roomsRepositoryProvider);
     final readAgain = ref.read(readRoomAgainProvider);
@@ -193,7 +202,9 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
     bool? there;
     Object? failure;
     try {
-      await (heir == null
+      await (closes
+          ? rooms.close(roomId, me.membershipId)
+          : heir == null
           ? rooms.leave(roomId, me.membershipId)
           : rooms.handOver(roomId, me.membershipId, heir.membershipId));
       there = false;
@@ -209,8 +220,11 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
     }
     if (!mounted) return readAgain(roomId);
     switch (failure) {
-      // They run the room since: someone has to take it over.
-      case LeaveRefused(refusal: LeaveRefusal.creatorCannotLeave):
+      // They run the room since, so someone has to take it over; or someone
+      // came in, and the room does not close under them.
+      case LeaveRefused(
+        refusal: LeaveRefusal.creatorCannotLeave || LeaveRefusal.membersRemain,
+      ):
         return _readThenAsk();
       case LeaveRefused(refusal: LeaveRefusal.memberUnavailable)
           when heir != null:
@@ -227,7 +241,7 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
           unknown: there == null,
           message: null,
           signIn: false,
-          again: () => _work(() => _send(room, me, heir)),
+          again: () => _work(() => _send(room, me, heir, closes: closes)),
         ));
       case final error:
         _notLeft(error!);
@@ -267,7 +281,6 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
     ({bool unknown, String? message, bool signIn, VoidCallback? again}) problem,
   ) {
     setState(() => _problem = problem);
-    if (!_shown) return;
     focusOn(_problemFocus);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final card = _problemFocus.context;
@@ -277,10 +290,6 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
 
   /// The button at the end of the page, under what went wrong.
   Widget buildLeave(RoomView view) {
-    // Closing the room comes with #64.
-    if (view.creator && stillIn(view).length < 2) {
-      return const SizedBox.shrink();
-    }
     final problem = _problem;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
