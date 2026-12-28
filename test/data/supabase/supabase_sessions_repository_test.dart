@@ -365,4 +365,60 @@ void main() {
       ),
     );
   });
+
+  group('catch-ups (#24)', () {
+    const other = '44444444-5555-4666-8777-888888888888';
+    const otherCycle = '55555555-6666-4777-8888-999999999999';
+    Map<String, Object?> gap(String room, String cycle, List<int> numbers) => {
+      'room_id': room,
+      'work_id': _work,
+      'cycle_id': cycle,
+      'episode_ids': [for (final n in numbers) _episode(n)],
+      'episode_ordinals': numbers,
+    };
+
+    test('one entry per room, each with its own viewing: the same title in '
+        'two rooms stays apart', () async {
+      final (client, sent) = _on(
+        (_) => _rows([
+          gap(_room, _cycle, [8, 9]),
+          gap(other, otherCycle, [3, 5]),
+        ]),
+      );
+      final all = await SupabaseSessionsRepository(client).catchUps('me');
+      expect(sent.single.url.path, '/rest/v1/rpc/list_catch_ups');
+      expect(all.map((c) => (c.roomId, c.cycleId, c.episodes)), [
+        (_room, _cycle, {8, 9}),
+        (other, otherCycle, {3, 5}),
+      ]);
+      expect(all.last.ranges, [(first: 3, last: 3), (first: 5, last: 5)]);
+      expect(all.first.episodeIds, {8: _episode(8), 9: _episode(9)});
+      expect(all.first.titleId, _work);
+    });
+
+    test('a row not as agreed, or a list that may be cut, fails', () async {
+      for (final rows in [
+        [
+          {...gap(_room, _cycle, [8, 9]), 'episode_ordinals': [8]},
+        ],
+        [
+          {...gap(_room, _cycle, [8]), 'cycle_id': null},
+        ],
+        [gap(_room, _cycle, [])],
+        List.filled(1000, gap(_room, _cycle, [1])),
+      ]) {
+        final (client, _) = _on((_) => _rows(rows));
+        await expectLater(
+          SupabaseSessionsRepository(client).catchUps('me'),
+          throwsA(
+            isA<DataFailure>().having(
+              (e) => e.kind,
+              'kind',
+              FailureKind.unexpected,
+            ),
+          ),
+        );
+      }
+    });
+  });
 }

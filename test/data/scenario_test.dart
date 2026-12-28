@@ -9,6 +9,7 @@ import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/library_repository.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/sessions_repository.dart';
+import 'package:tied/data/solo_repository.dart';
 
 import 'support.dart';
 
@@ -230,6 +231,91 @@ void main() {
       expect(await library.rewatchReminders(Fx.lina), isEmpty);
     },
   );
+
+  group('catching up from a gap (#24)', () {
+    late SoloRepository solo;
+    setUp(() => solo = container.read(soloRepositoryProvider));
+
+    Future<SoloRecording> catchUp(CatchUp gap, Set<int> numbers, String key) =>
+        solo.record(
+          gap.titleId,
+          episodeIds: {for (final n in numbers) gap.episodeIds[n]!},
+          key: key,
+          catchUpCycleId: gap.cycleId,
+        );
+
+    test('the #1 steps: 6 and 7 caught up against the room viewing leave '
+        '8–9, then 9 leaves 8, then nothing', () async {
+      await confirmSixToNine();
+      await confirmTenWithEveryone();
+      final gap = (await sessions.catchUps(Fx.phil)).single;
+      expect(gap.cycleId, isNotEmpty);
+      await catchUp(gap, {6, 7}, 'c-6-7');
+      expect(await toCatchUp(Fx.phil), {8, 9});
+      await catchUp(gap, {9}, 'c-9');
+      expect(await toCatchUp(Fx.phil), {8});
+      await catchUp(gap, {8}, 'c-8');
+      expect(await sessions.catchUps(Fx.phil), isEmpty);
+      expect(await sessions.resumeEpisode(roomId: room, titleId: title), 11);
+    });
+
+    test('6 and 8 leave 7 and 9, two pieces', () async {
+      await confirmSixToNine();
+      final gap = (await sessions.catchUps(Fx.phil)).single;
+      await catchUp(gap, {6, 8}, 'c-6-8');
+      final left = (await sessions.catchUps(Fx.phil)).single;
+      expect(left.ranges, [(first: 7, last: 7), (first: 9, last: 9)]);
+    });
+
+    test('without the cycle, from a title, the gap stays', () async {
+      await confirmSixToNine();
+      final gap = (await sessions.catchUps(Fx.phil)).single;
+      await solo.record(
+        title,
+        episodeIds: {gap.episodeIds[6]!, gap.episodeIds[7]!},
+        key: 'alone-6-7',
+      );
+      expect(await toCatchUp(Fx.phil), {6, 7, 8, 9});
+    });
+
+    test('the same title in two rooms: only the gap opened shrinks', () async {
+      await confirmSixToNine();
+      await sessions.confirmNumbers(
+        roomId: Fx.nousDeux,
+        titleId: title,
+        episodes: {1, 2},
+        attendeeIds: {Fx.lina},
+        idempotencyKey: 'nous-deux-1-2',
+      );
+      final gaps = await sessions.catchUps(Fx.phil);
+      expect(gaps.map((g) => g.roomId).toSet(), {room, Fx.nousDeux});
+      expect(gaps.map((g) => g.cycleId).toSet(), hasLength(2));
+      await catchUp(gaps.firstWhere((g) => g.roomId == room), {6, 7}, 'c');
+      final after = {
+        for (final g in await sessions.catchUps(Fx.phil)) g.roomId: g.episodes,
+      };
+      expect(after, {
+        room: {8, 9},
+        Fx.nousDeux: {1, 2},
+      });
+    });
+
+    test('sent again with the same key: nothing more; another selection '
+        'with it is refused', () async {
+      await confirmSixToNine();
+      final gap = (await sessions.catchUps(Fx.phil)).single;
+      final first = await catchUp(gap, {6}, 'same');
+      final again = await catchUp(gap, {6}, 'same');
+      expect(again.added, first.added);
+      await expectLater(
+        catchUp(gap, {7}, 'same'),
+        throwsA(
+          isA<DataFailure>().having((e) => e.kind, 'kind', FailureKind.refused),
+        ),
+      );
+      expect(await toCatchUp(Fx.phil), {7, 8, 9});
+    });
+  });
 
   group('refused writes change nothing', () {
     Future<void> expectRefused(Future<Object?> write) async {

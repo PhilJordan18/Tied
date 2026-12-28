@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data_errors.dart';
 import '../retry.dart';
+import '../sessions_repository.dart';
 import '../solo_repository.dart';
 import 'rows.dart';
 
@@ -85,25 +86,47 @@ class SupabaseSoloRepository implements SoloRepository {
     }
   }
 
+  Future<List<dynamic>> _send(
+    String workId,
+    Set<String> episodeIds,
+    String key,
+    String? cycleId,
+  ) async {
+    try {
+      return await _client
+          .rpc<List<dynamic>>(
+            'record_solo_viewing',
+            params: {
+              'p_work_id': checkedUuid(workId),
+              'p_episode_ids': [for (final id in episodeIds) checkedUuid(id)],
+              'p_request_key': key,
+              if (cycleId != null) 'p_catch_up_cycle_id': checkedUuid(cycleId),
+            },
+          )
+          .retry(enabled: false);
+    } on PostgrestException catch (error) {
+      // The server adds the ids after a colon.
+      final refusal = switch (error.message.split(':').first) {
+        'room_archived' => SessionRefusal.archived,
+        'cycle_closed' => SessionRefusal.cycleClosed,
+        _ => null,
+      };
+      if (refusal == null) rethrow;
+      throw SessionRefused(refusal, cause: error);
+    }
+  }
+
   @override
   Future<SoloRecording> record(
     String workId, {
     required Set<String> episodeIds,
     required String key,
+    String? catchUpCycleId,
   }) {
     final member = _client.auth.currentUser?.id;
     return withRetry(
       () async => rowOf<SoloRecording>(
-        await _client
-            .rpc<List<dynamic>>(
-              'record_solo_viewing',
-              params: {
-                'p_work_id': checkedUuid(workId),
-                'p_episode_ids': [for (final id in episodeIds) checkedUuid(id)],
-                'p_request_key': key,
-              },
-            )
-            .retry(enabled: false),
+        await _send(workId, episodeIds, key, catchUpCycleId),
         (row) => switch (row) {
           {
             'episode_ids': final List<dynamic> covered,

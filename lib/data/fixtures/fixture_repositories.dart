@@ -450,7 +450,11 @@ class FixtureSessionsRepository implements SessionsRepository {
               memberId: memberId,
               roomId: room.id,
               titleId: titleId,
-              episodes: Set.unmodifiable(episodes),
+              cycleId: fixtureCycleId(room.id, titleId),
+              episodeIds: Map.unmodifiable({
+                for (final n in episodes.toList()..sort())
+                  n: fixtureEpisodeId(titleId, n),
+              }),
             ),
           );
         }
@@ -590,7 +594,12 @@ class FixtureSoloRepository implements SoloRepository {
     String workId, {
     required Set<String> episodeIds,
     required String key,
-  }) => _store.answer(() => _store.recordAlone(workId, episodeIds, key));
+    String? catchUpCycleId,
+  }) => _store.answer(
+    () => catchUpCycleId == null
+        ? _store.recordAlone(workId, episodeIds, key)
+        : _store.recordCatchUp(workId, catchUpCycleId, episodeIds, key),
+  );
 }
 
 /// The past sessions of the sample rooms. The rules of the server apply to the

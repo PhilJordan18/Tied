@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tied/data/data_errors.dart';
+import 'package:tied/data/sessions_repository.dart';
+import 'package:tied/data/solo_repository.dart';
 import 'package:tied/data/supabase/supabase_solo_repository.dart';
 
 import 'support.dart';
@@ -12,6 +14,7 @@ import 'support.dart';
 const _work = '7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
 const _alone = '11111111-2222-4333-8444-555555555555';
 const _room = '22222222-3333-4444-8555-666666666666';
+const _cycle = '33333333-4444-4555-8666-777777777777';
 
 String _ep(int n) =>
     'aaaaaaaa-bbbb-4ccc-8ddd-${n.toRadixString(16).padLeft(12, '0')}';
@@ -206,5 +209,94 @@ void main() {
     await _client.auth.setInitialSession(jsonEncode(sessionJson('b')));
     await outcome;
     expect(sent, hasLength(1));
+  });
+
+  group('record a catch-up (#24)', () {
+    http.Response refusal(String code, String message, int status) =>
+        http.Response(
+          jsonEncode({'code': code, 'message': message}),
+          status,
+          headers: {'content-type': 'application/json'},
+        );
+    Future<SoloRecording> send(SupabaseSoloRepository solo) => solo.record(
+      _work,
+      episodeIds: {_ep(6), _ep(7)},
+      key: 'k',
+      catchUpCycleId: _cycle,
+    );
+    final body = {
+      'p_work_id': _work,
+      'p_episode_ids': [_ep(6), _ep(7)],
+      'p_request_key': 'k',
+      'p_catch_up_cycle_id': _cycle,
+    };
+
+    test('the cycle of the gap is sent', () async {
+      final (solo, sent) = _on(
+        (_) => _rows([
+          {
+            'viewing_id': _alone,
+            'episode_ids': [_ep(6), _ep(7)],
+            'added_episode_ids': [_ep(6), _ep(7)],
+            'already_recorded': false,
+          },
+        ]),
+      );
+      expect((await send(solo)).added, {_ep(6), _ep(7)});
+      expect(jsonDecode(sent.single.body), body);
+    });
+
+    test('the room started the title again or was archived: told apart, '
+        'sent once, never again without the cycle', () async {
+      for (final (message, expected) in [
+        ('cycle_closed: cycle $_cycle is closed', SessionRefusal.cycleClosed),
+        ('room_archived: room $_room is archived', SessionRefusal.archived),
+      ]) {
+        final (solo, sent) = _on((_) => refusal('23514', message, 400));
+        await expectLater(
+          send(solo),
+          throwsA(
+            isA<SessionRefused>().having((e) => e.refusal, 'refusal', expected),
+          ),
+        );
+        expect(sent.map((r) => jsonDecode(r.body)), [body]);
+      }
+    });
+
+    test('no longer in the room: room_unavailable, sent once', () async {
+      final (solo, sent) = _on(
+        (_) => refusal('42501', 'room_unavailable', 403),
+      );
+      await expectLater(
+        send(solo),
+        throwsA(
+          isA<DataFailure>()
+              .having((e) => e.kind, 'kind', FailureKind.notFound)
+              .having(isRoomUnavailable, 'room unavailable', isTrue),
+        ),
+      );
+      expect(sent.map((r) => jsonDecode(r.body)), [body]);
+    });
+
+    test('an answer lost: sent again with the same key, episodes and '
+        'cycle', () async {
+      var down = true;
+      final (solo, sent) = _on((_) {
+        if (down) {
+          down = false;
+          return http.Response('{}', 503);
+        }
+        return _rows([
+          {
+            'viewing_id': _alone,
+            'episode_ids': [_ep(6), _ep(7)],
+            'added_episode_ids': <String>[],
+            'already_recorded': true,
+          },
+        ]);
+      });
+      await send(solo);
+      expect(sent.map((r) => jsonDecode(r.body)), [body, body]);
+    });
   });
 }
