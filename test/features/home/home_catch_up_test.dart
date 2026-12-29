@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/data/data_errors.dart';
@@ -79,6 +80,9 @@ void main() {
     await open(tester);
     expect(_catchUp, findsNothing);
     expect(_key('home-main'), findsOneWidget);
+    // The card itself, not a page of error that has the same button.
+    expect(find.text('HAIKYU'), findsOneWidget);
+    expect(find.text('REPRISE · ÉPISODE 8'), findsOneWidget);
   });
 
   testWidgets('large text: one under the other, and it fits', (tester) async {
@@ -124,6 +128,10 @@ void main() {
     ) async {
       await open(tester);
       expect(find.text('À RATTRAPER'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text('À RATTRAPER')),
+        matchesSemantics(label: 'À rattraper', isHeader: true),
+      );
       expect(find.text('Effacé si le salon revoit le titre'), findsOneWidget);
       expect(row('room-Corbeaux', 'c-h'), findsNothing);
       expect(row('room-Autres', 'a-h'), findsOneWidget);
@@ -158,12 +166,43 @@ void main() {
       expect(tester.getTopLeft(title).dx, lessThan(160));
     });
 
+    testWidgets('a long gap and a long title: the title keeps most of it', (
+      tester,
+    ) async {
+      const long =
+          'Vinland Saga : une saga très longue qui ne tient pas sur deux lignes';
+      server.names['vinland'] = named(long);
+      gaps.gaps = [
+        of('Corbeaux', 'vinland', 'c-v', [1, 3, 5, 7, 9, 11, 13, 15, 17]),
+      ];
+      await open(tester);
+      final line = row('room-Corbeaux', 'c-v');
+      final title = find.descendant(of: line, matching: find.text(long));
+      final mark = find.descendant(
+        of: line,
+        matching: find.textContaining('17'),
+      );
+      final width = tester.getSize(line).width;
+      // The number is capped at 45 % of the row; the title has the rest.
+      expect(tester.getSize(mark).width, lessThanOrEqualTo(width * .45));
+      // Of the space the two share, the title has more than half.
+      expect(
+        tester.getSize(title).width,
+        greaterThan(tester.getSize(mark).width),
+      );
+      // Shown whole: never cut after two lines.
+      final paragraph = tester.renderObject<RenderParagraph>(title);
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(paragraph.maxLines, isNull);
+    });
+
     testWidgets('a row opens the catch-up of its own viewing', (tester) async {
       await open(tester);
-      await tester.ensureVisible(row('room-Autres', 'a-h'));
-      await tester.tap(row('room-Autres', 'a-h'));
+      // The second row: not simply the first one opened.
+      await tester.ensureVisible(row('room-Corbeaux', 'c-v'));
+      await tester.tap(row('room-Corbeaux', 'c-v'));
       await tester.pumpAndSettle();
-      expect(location(tester), '/rooms/room-Autres/catch-up/a-h?from=%2F');
+      expect(location(tester), '/rooms/room-Corbeaux/catch-up/c-v?from=%2F');
     });
 
     testWidgets('a name that cannot be read: the row stays', (tester) async {
@@ -185,6 +224,9 @@ void main() {
       await open(tester);
       expect(find.text('À RATTRAPER'), findsNothing);
       expect(_key('home-main'), findsOneWidget);
+      // The card itself, not a page of error that has the same button.
+      expect(find.text('HAIKYU'), findsOneWidget);
+      expect(find.text('REPRISE · ÉPISODE 8'), findsOneWidget);
     });
 
     testWidgets('read again on return to the app', (tester) async {

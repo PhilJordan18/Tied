@@ -2588,7 +2588,7 @@
   "@catchUpLeaves": {
     "description": "Under the Home section: the gap leaves for good when the room starts the title again."
   },
-  "catchUpRowSpoken": "Catch up, {title}, {count, plural, =1{episode} other{episodes}} {episodes}, {room}",
+  "catchUpRowSpoken": "Catch up, {title}, {count, plural, =1{episode {episodes}} other{episodes {episodes}}}, {room}",
   "@catchUpRowSpoken": {
     "description": "A row of the Home section, as a screen reader says it.",
     "placeholders": {
