@@ -461,15 +461,16 @@ void main() {
       final server = _three()
         ..listFails = const DataFailure(FailureKind.offline);
       await _open(tester, server, at: AppPaths.notifications);
-      final said = find.bySemanticsLabel(_fr.notificationsUnavailable);
-      expect(tester.getSemantics(said).flagsCollection.isLiveRegion, isTrue);
+      // In the tree a screen reader gets.
+      final said = find.semantics.byLabel(_fr.notificationsUnavailable);
+      expect(said.evaluate().single.flagsCollection.isLiveRegion, isTrue);
       final hold = server.holdList = Completer();
       await tester.tap(find.text(_fr.loadErrorRetry));
       await tester.pump();
       expect(said, findsNothing);
       hold.complete();
       await tester.pumpAndSettle();
-      expect(tester.getSemantics(said).flagsCollection.isLiveRegion, isTrue);
+      expect(said.evaluate().single.flagsCollection.isLiveRegion, isTrue);
       semantics.dispose();
     });
 
@@ -627,7 +628,7 @@ void main() {
       await tester.pump();
     }
     final before = tester.getTopLeft(_row('3')).dy;
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(_row('3')).dy, lessThan(before));
   });
@@ -692,7 +693,10 @@ void main() {
       expect(heading(tester), _fr.notificationsTitle);
       // On one line, whatever the size of the text.
       final title = tester.renderObject<RenderParagraph>(
-        find.text(_fr.notificationsTitle.toUpperCase()),
+        find.descendant(
+          of: find.text(_fr.notificationsTitle.toUpperCase()),
+          matching: find.byType(RichText),
+        ),
       );
       expect(
         title.getBoxesForSelection(
