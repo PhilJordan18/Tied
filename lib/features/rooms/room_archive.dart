@@ -156,7 +156,7 @@ class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
                           ),
                           // On one line on a phone.
                           style: theme.textTheme.titleMedium?.copyWith(
-                            fontSize: 15,
+                            letterSpacing: 0,
                           ),
                         ),
                         if (by != null)

@@ -578,7 +578,7 @@
   "correctDeleted": "Cette séance a été supprimée",
   "correctNotAllowed": "Tu ne peux plus corriger cette séance",
   "archiveTag": "Archive",
-  "archivedReadOnly": "Archivé le {date} · lecture seule",
+  "archivedReadOnly": "Archivé le {date} · lecture seule",
   "archivedOn": "Archivé le {date}",
   "archivedBy": "Demandé par {asker}, accepté par {accepter}",
   "archivedByYou": "Par toi",

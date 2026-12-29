@@ -204,6 +204,11 @@ void main() {
       findsOneWidget,
       reason: 'the date, in full',
     );
+    expect(
+      tester.getSize(find.text(fr.archivedReadOnly('28 déc. 2026'))).height,
+      lessThan(30),
+      reason: 'one line on a phone',
+    );
     expect(find.text(fr.archivedBy('Phil', 'Lina')), findsOneWidget);
     expect(find.text(fr.archiveTag), findsOneWidget);
   });
