@@ -500,6 +500,8 @@
   "homeStale": "Non actualisé",
   "homeEpisodeShort": "Ép. {number}",
   "homeRoomSpoken": "salon {room}",
+  "homeNewEpisodes": "{count, plural, =1{Nouvel épisode} other{{count} nouveaux épisodes}}",
+  "homeWeeksAgo": "Il y a {count} semaines",
   "homeCatchUpCount": "Pour toi · {count} épisodes à rattraper",
   "pendingSend": "Envoyer la séance",
   "pendingSaved": "C’est noté",

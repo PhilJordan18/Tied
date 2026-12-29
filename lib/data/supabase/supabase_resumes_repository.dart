@@ -42,6 +42,19 @@ class SupabaseResumesRepository implements ResumesRepository {
             next: nextEntry == null || nextWork == null
                 ? null
                 : (entryId: nextEntry, workId: nextWork),
+            // Out of the pattern: a signal that cannot be read is not said,
+            // and the card stays.
+            newEpisodes: switch (row) {
+              {'signal': 'new_episodes', 'new_episode_count': final int count}
+                  when count > 0 =>
+                count,
+              _ => null,
+            },
+            quietSince: switch (row) {
+              {'signal': 'inactive', 'title_activity_at': final String at} =>
+                DateTime.tryParse(at),
+              _ => null,
+            },
           ),
         _ => null,
       },
