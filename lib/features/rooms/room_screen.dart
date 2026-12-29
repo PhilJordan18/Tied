@@ -28,12 +28,16 @@ class RoomScreen extends ConsumerStatefulWidget {
     super.key,
     required this.roomId,
     required this.onRooms,
+    this.onNotifications,
     required this.onMembers,
     required this.onPropose,
   });
 
   final String roomId;
   final VoidCallback onRooms;
+
+  /// Where the page leads back to when it was opened from there (#62).
+  final VoidCallback? onNotifications;
   final VoidCallback onMembers;
   final VoidCallback onPropose;
 
@@ -90,8 +94,23 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
       child: RoomLoader(
         roomId: widget.roomId,
         onRooms: widget.onRooms,
+        back: _back(AppLocalizations.of(context)),
         builder: (view) => _build(context, view),
       ),
+    );
+  }
+
+  Widget _back(AppLocalizations labels, [Color? color]) {
+    final notifications = widget.onNotifications;
+    return BackLink(
+      label: labels.shellBackLink(
+        notifications == null ? labels.shellRooms : labels.notificationsTitle,
+      ),
+      semanticsLabel: notifications == null
+          ? labels.shellBackToRooms
+          : labels.shellBackToNotifications,
+      color: color,
+      onTap: notifications ?? widget.onRooms,
     );
   }
 
@@ -184,12 +203,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
           child: SignInLayout(
             knot: _motion,
             back: link == null
-                ? BackLink(
-                    label: labels.shellBackLink(labels.shellRooms),
-                    semanticsLabel: labels.shellBackToRooms,
-                    color: color,
-                    onTap: widget.onRooms,
-                  )
+                ? _back(labels, color)
                 : BackLink(
                     label: labels.shellBackLink(view.room.name),
                     semanticsLabel: labels.roomBack(view.room.name),

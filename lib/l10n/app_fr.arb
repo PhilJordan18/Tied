@@ -500,6 +500,9 @@
   "homeStale": "Non actualisé",
   "homeEpisodeShort": "Ép. {number}",
   "homeRoomSpoken": "salon {room}",
+  "homeNewEpisodes": "{count, plural, =1{Nouvel épisode} other{{count} nouveaux épisodes}}",
+  "homeWeeksAgo": "Il y a {count} semaines",
+  "homeWeeksAgoSpoken": "regardé il y a {count} semaines",
   "homeCatchUpCount": "Pour toi · {count} épisodes à rattraper",
   "pendingSend": "Envoyer la séance",
   "pendingSaved": "C’est noté",
@@ -539,5 +542,14 @@
   "listUndo": "Annuler",
   "listNotPutBack": "Pas encore remis",
   "listAdd": "Ajouter à ma liste",
-  "listNotAdded": "Pas encore dans ta liste"
+  "listNotAdded": "Pas encore dans ta liste",
+  "notificationsTitle": "Notifications",
+  "notificationsBell": "Notifications, {count, plural, one{{count} nouvelle} other{{count} nouvelles}}",
+  "notificationsNew": "Nouveau",
+  "notificationsNone": "Rien pour l’instant",
+  "notificationsUnavailable": "Notifications indisponibles",
+  "notificationsLead": "Tu gères maintenant ce salon",
+  "notificationsOut": "Tu n’es plus dans ce salon",
+  "notificationsYesterday": "Hier",
+  "shellBackToNotifications": "Retour aux notifications"
 }

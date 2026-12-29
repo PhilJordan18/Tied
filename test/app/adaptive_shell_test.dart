@@ -354,48 +354,52 @@ void main() {
   });
 
   group('keyboard', () {
-    testWidgets('bar layout: avatar, then the four destinations, in order', (
-      tester,
-    ) async {
-      await _pumpAll(tester, language: AppLanguage.fr, location: '/my-list');
-      final order = <String?>[];
-      while (order.lastOrNull != 'nav-myList') {
-        expect(order.length, lessThan(40));
-        await _tab(tester);
-        order.add(focusedLabel());
-      }
-      // Between the avatar and the bar, the controls of the page.
-      order.removeWhere((stop) => !(stop?.startsWith('nav-') ?? false));
-      expect(order, [
-        'nav-profile',
-        'nav-home',
-        'nav-rooms',
-        'nav-discover',
-        'nav-myList',
-      ]);
-    });
+    testWidgets(
+      'bar layout: bell, avatar, then the four destinations, in order',
+      (tester) async {
+        await _pumpAll(tester, language: AppLanguage.fr, location: '/my-list');
+        final order = <String?>[];
+        while (order.lastOrNull != 'nav-myList') {
+          expect(order.length, lessThan(40));
+          await _tab(tester);
+          order.add(focusedLabel());
+        }
+        // Between the avatar and the bar, the controls of the page.
+        order.removeWhere((stop) => !(stop?.startsWith('nav-') ?? false));
+        expect(order, [
+          'nav-notifications',
+          'nav-profile',
+          'nav-home',
+          'nav-rooms',
+          'nav-discover',
+          'nav-myList',
+        ]);
+      },
+    );
 
-    testWidgets('rail layout: the four destinations, then the avatar', (
-      tester,
-    ) async {
-      await _pumpAll(
-        tester,
-        language: AppLanguage.fr,
-        size: const Size(1280, 800),
-      );
-      final order = <String?>[];
-      for (var i = 0; i < 5; i++) {
-        await _tab(tester);
-        order.add(focusedLabel());
-      }
-      expect(order, [
-        'nav-home',
-        'nav-rooms',
-        'nav-discover',
-        'nav-myList',
-        'nav-profile',
-      ]);
-    });
+    testWidgets(
+      'rail layout: the four destinations, then the bell and avatar',
+      (tester) async {
+        await _pumpAll(
+          tester,
+          language: AppLanguage.fr,
+          size: const Size(1280, 800),
+        );
+        final order = <String?>[];
+        for (var i = 0; i < 6; i++) {
+          await _tab(tester);
+          order.add(focusedLabel());
+        }
+        expect(order, [
+          'nav-home',
+          'nav-rooms',
+          'nav-discover',
+          'nav-myList',
+          'nav-notifications',
+          'nav-profile',
+        ]);
+      },
+    );
 
     for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space]) {
       testWidgets('${key.keyLabel} opens the focused destination, ring shown', (
@@ -422,7 +426,7 @@ void main() {
       tester,
     ) async {
       await _pumpAll(tester, language: AppLanguage.fr);
-      await _tab(tester);
+      await _tabTo(tester, 'nav-profile');
       expect(_ringOn(tester, 'profile'), isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
@@ -558,7 +562,7 @@ void main() {
 
   group('during the trial, Rooms and Discover only (#175)', () {
     for (final (size, first, last) in [
-      (const Size(390, 844), 'nav-profile', 'nav-discover'),
+      (const Size(390, 844), 'nav-notifications', 'nav-discover'),
       (const Size(1280, 800), 'nav-rooms', 'nav-profile'),
     ]) {
       testWidgets('at ${size.width}: two destinations, the right one is '
@@ -589,10 +593,10 @@ void main() {
         final around = stops.sublist(0, stops.length - 1);
         expect(around.where((stop) => stop?.startsWith('nav-') ?? false), [
           for (final id in [
-            if (first == 'nav-profile') 'nav-profile',
+            if (first == 'nav-notifications') ...[first, 'nav-profile'],
             'nav-rooms',
             'nav-discover',
-            if (last == 'nav-profile') 'nav-profile',
+            if (last == 'nav-profile') ...['nav-notifications', last],
           ])
             id,
         ]);

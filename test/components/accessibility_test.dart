@@ -200,6 +200,7 @@ final Map<String, Widget> _subjects = {
         profileInitial: 'P',
         onDestination: (_) {},
         onProfile: () {},
+        onNotifications: () {},
         child: const SizedBox(),
       ),
     ),

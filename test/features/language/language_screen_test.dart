@@ -167,8 +167,8 @@ void main() {
     expect(french.flagsCollection.isInMutuallyExclusiveGroup, isTrue);
     expect(find.bySemanticsLabel('Langue de l’interface'), findsOneWidget);
 
-    // Tab: avatar, back link, then the group as a single stop.
-    for (var i = 0; i < 3; i++) {
+    // Tab: bell, avatar, back link, then the group as a single stop.
+    for (var i = 0; i < 4; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
     }
