@@ -124,7 +124,7 @@ class _CatchUpScreenState extends ConsumerState<CatchUpScreen> {
       children: [
         // Nothing left here: caught up, or the room started the title again.
         if (read && gap == null)
-          PageHeading(title: labels.catchUpUpToDate)
+          PageHeading(title: labels.catchUpNothingHere)
         else
           AsyncStateView<Object?>(
             value: failed.isEmpty ? const AsyncLoading() : failed.first,

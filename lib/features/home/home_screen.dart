@@ -18,6 +18,7 @@ import '../../data/join_requests_repository.dart';
 import '../../data/playlist_repository.dart';
 import '../../data/repository_providers.dart';
 import '../../data/resumes_repository.dart';
+import '../../data/sessions_repository.dart' show CatchUp;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/episode_format.dart';
 import '../../l10n/failure_text.dart';
@@ -153,6 +154,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (!mounted) return;
     ref
       ..invalidate(myJoinRequestsProvider)
+      ..invalidate(catchUpsProvider)
       ..invalidate(homeProvider);
   }
 
@@ -731,6 +733,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     };
     final pill = _pill(view, first);
     final missed = first.missed;
+    final gaps = ref.watch(catchUpsProvider).value;
+    // The first card's gap has its own button; the section lists the others.
+    final firstGap = switch ((room, missed.isEmpty ? null : first.workId)) {
+      (final room?, final work?) => gapOf(gaps, room.id, work),
+      _ => null,
+    };
+    final names = {
+      for (final card in view.cards) ?card.room?.id: card.room?.name,
+    };
+    final others = [
+      for (final gap in gaps ?? const <CatchUp>[])
+        // An archived room has no card, and a catch-up there is refused.
+        if (gap != firstGap && names[gap.roomId] != null) gap,
+    ];
     final faces = view.people.isEmpty
         ? null
         : MemberAvatarStack(
@@ -827,11 +843,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       if (_note case final note?) _in(layout, _NoteLine(note)),
       _in(layout, switch ((room, missed.isEmpty ? null : first.workId)) {
         // The gap as the server has it now: its viewing goes with the tap.
-        (final room?, final work?) when !_starting => switch (gapOf(
-          ref.watch(catchUpsProvider).value,
-          room.id,
-          work,
-        )) {
+        (final room?, _?) when !_starting => switch (firstGap) {
           final gap? => () {
             final catchUp = TiedFocusRing(
               child: OutlinedButton(
@@ -916,8 +928,64 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ),
           ),
       ],
+      if (others.isNotEmpty) ...[
+        const SizedBox(height: TiedSpacing.xs),
+        _in(
+          layout,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 3,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  _labels.vocabCatchUp.toUpperCase(),
+                  semanticsLabel: _labels.vocabCatchUp,
+                  style: theme.textTheme.titleLarge,
+                ),
+              ),
+              Text(
+                _labels.catchUpLeaves,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: TiedTheme.of(context).palette.onSurfaceMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+        for (final gap in others)
+          Padding(
+            key: ValueKey('home-gap-${gap.roomId}-${gap.cycleId}'),
+            padding: EdgeInsetsDirectional.only(
+              start: layout.wide ? layout.edge : 0,
+              end: layout.edge,
+            ),
+            child: _ResumeRow(
+              mark: _whole(gap.episodes),
+              title: _name(view, gap.titleId),
+              place: names[gap.roomId]!,
+              spoken: _labels.catchUpRowSpoken(
+                gap.episodes.length,
+                _name(view, gap.titleId),
+                _labels.episodeNumbersSpoken(gap.episodes),
+                names[gap.roomId]!,
+              ),
+              people: null,
+              start: layout.wide ? 20 : layout.edge,
+              large: layout.large,
+              focusNode: null,
+              onTap: () => widget.onCatchUp(gap.roomId, gap.cycleId),
+            ),
+          ),
+      ],
     ];
   }
+
+  /// [episodes] in words, each range kept on one line: "6 à 9" never breaks.
+  String _whole(Iterable<int> episodes) => _labels.listOf([
+    for (final range in contiguousRanges(episodes.toSet()))
+      _labels.episodeSpan(range.first, range.last).replaceAll(' ', '\u00a0'),
+  ]);
 }
 
 /// The margins of the page, the width between them, whether the ribbon is on
@@ -1105,7 +1173,9 @@ class _ResumeRow extends StatelessWidget {
   final String title;
   final String place;
   final String spoken;
-  final int people;
+
+  /// One strand each; null for none, as in the rows of gaps.
+  final int? people;
 
   /// The space before the words.
   final double start;
@@ -1118,6 +1188,7 @@ class _ResumeRow extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = TiedTheme.of(context).palette;
     final mark = this.mark;
+    final people = this.people;
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -1125,8 +1196,8 @@ class _ResumeRow extends StatelessWidget {
         Text(
           title,
           style: theme.textTheme.titleMedium,
-          maxLines: large ? null : 2,
-          overflow: large ? null : TextOverflow.ellipsis,
+          maxLines: large || people == null ? null : 2,
+          overflow: large || people == null ? null : TextOverflow.ellipsis,
         ),
         Text(
           place,
@@ -1139,7 +1210,9 @@ class _ResumeRow extends StatelessWidget {
     final number = mark == null
         ? null
         : ConstrainedBox(
-            constraints: BoxConstraints(minWidth: large ? 0 : 58),
+            constraints: BoxConstraints(
+              minWidth: large ? 0 : (people == null ? 72 : 58),
+            ),
             child: Text(
               mark.toUpperCase(),
               style: theme.textTheme.headlineSmall,
@@ -1162,18 +1235,20 @@ class _ResumeRow extends StatelessWidget {
                 label: spoken,
                 excludeSemantics: true,
                 child: CustomPaint(
-                  painter: _StrandsPainter(
-                    people: people,
-                    ground: palette.background,
-                    strand: secondRibbon(context),
-                  ),
+                  painter: people == null
+                      ? null
+                      : _StrandsPainter(
+                          people: people,
+                          ground: palette.background,
+                          strand: secondRibbon(context),
+                        ),
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 64),
                     alignment: AlignmentDirectional.centerStart,
                     padding: EdgeInsetsDirectional.fromSTEB(
                       start,
                       TiedSpacing.sm,
-                      76,
+                      people == null ? 32 : 76,
                       TiedSpacing.sm,
                     ),
                     child: large
@@ -1182,12 +1257,22 @@ class _ResumeRow extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [?number, words],
                           )
-                        : Row(
-                            spacing: 14,
-                            children: [
-                              ?number,
-                              Expanded(child: words),
-                            ],
+                        : LayoutBuilder(
+                            builder: (context, room) => Row(
+                              spacing: 14,
+                              children: [
+                                // A long gap wraps between its ranges; the
+                                // title keeps the rest of the row.
+                                if (number != null)
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxWidth: room.maxWidth * .45,
+                                    ),
+                                    child: number,
+                                  ),
+                                Expanded(child: words),
+                              ],
+                            ),
                           ),
                   ),
                 ),

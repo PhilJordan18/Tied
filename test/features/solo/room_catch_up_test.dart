@@ -1,11 +1,14 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/app_routes.dart';
 import 'package:tied/data/fixtures/fixture_providers.dart';
 import 'package:tied/data/fixtures/fixture_repositories.dart';
+import 'package:tied/data/playlist_repository.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/sessions_repository.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/rooms/room_provider.dart';
 import 'package:tied/session/session_gate.dart';
 
 import '../../app/support.dart';
@@ -18,7 +21,7 @@ import 'solo_support.dart';
 class _Gaps extends FixtureSessionsRepository {
   _Gaps(super.store, this.gaps);
 
-  final List<CatchUp> gaps;
+  List<CatchUp> gaps;
 
   @override
   Future<List<CatchUp>> catchUps(String memberId) async => gaps;
@@ -28,9 +31,15 @@ class _Gaps extends FixtureSessionsRepository {
 void main() {
   setUpAll(loadTiedFonts);
 
-  Future<void> open(WidgetTester tester, List<CatchUp> gaps) async {
+  late _Gaps sessions;
+
+  Future<void> open(
+    WidgetTester tester,
+    List<CatchUp> gaps, {
+    TitleState state = TitleState.toWatch,
+  }) async {
     final server = FakeServer()..addRoom('r1', 'Les Corbeaux');
-    final playlists = FakePlaylists()..play('r1', 'z', resume: 8);
+    final playlists = FakePlaylists()..play('r1', 'z', state: state, resume: 8);
     await pumpApp(
       tester,
       language: AppLanguage.fr,
@@ -46,7 +55,7 @@ void main() {
         playlistShownProvider.overrideWithValue(true),
         roomTitlesAvailableProvider.overrideWithValue(false),
         sessionsRepositoryProvider.overrideWith(
-          (ref) => _Gaps(ref.watch(fixtureStoreProvider), gaps),
+          (ref) => sessions = _Gaps(ref.watch(fixtureStoreProvider), gaps),
         ),
       ],
     );
@@ -75,5 +84,30 @@ void main() {
     ]);
     expect(button, findsNothing);
     expect(find.textContaining('à rattraper'), findsNothing);
+  });
+
+  testWidgets('a title the room is not watching: no button', (tester) async {
+    await open(tester, [
+      gap('r1', [6, 7], work: 'z'),
+    ], state: TitleState.upToDate);
+    expect(button, findsNothing);
+    expect(find.textContaining('à rattraper'), findsNothing);
+  });
+
+  testWidgets('a session confirmed since: the gap is read again', (
+    tester,
+  ) async {
+    await open(tester, [
+      gap('r1', [6, 7], work: 'z'),
+    ]);
+    expect(find.text('Pour toi · 6 à 7 à rattraper'), findsOneWidget);
+    sessions.gaps = [
+      gap('r1', [7], work: 'z'),
+    ];
+    ProviderScope.containerOf(tester.element(button))
+        .read(readRoomAgainProvider)('r1');
+    await tester.pumpAndSettle();
+    expect(find.text('Pour toi · 7 à rattraper'), findsOneWidget);
+    expect(find.text('Pour toi · 6 à 7 à rattraper'), findsNothing);
   });
 }

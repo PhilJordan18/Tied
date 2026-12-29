@@ -5,8 +5,10 @@ import '../../data/data_errors.dart';
 import '../../data/history_repository.dart';
 import '../../data/repository_providers.dart';
 import '../../data/resumes_repository.dart';
+import '../../data/sessions_repository.dart' show CatchUp;
 import '../../data/retry.dart' show operationBudget;
 import '../../data/rooms_repository.dart' show Member;
+import '../solo/catch_up_provider.dart';
 
 /// What Home shows (#22).
 typedef HomeView = ({
@@ -48,6 +50,10 @@ Future<HomeView> _load(Ref ref) async {
     }
   }
 
+  // Read with the cards: the titles of the gaps come with theirs (#24).
+  final gaps = ref
+      .watch(catchUpsProvider.future)
+      .then((all) => all, onError: (Object _) => const <CatchUp>[]);
   final cards = await resumes.resumes();
   if (cards.isEmpty) {
     return (
@@ -61,6 +67,7 @@ Future<HomeView> _load(Ref ref) async {
   final works = or(
     history.works({
       for (final card in cards) ...[?card.workId, ?card.next?.workId],
+      for (final gap in await gaps) gap.titleId,
     }),
     const <String, PastWork>{},
   );

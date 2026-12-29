@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:tied/app/screens/not_found_screen.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_data.dart' show Fx;
 import 'package:tied/data/repository_providers.dart';
@@ -35,6 +36,7 @@ void main() {
     AppLanguage language = AppLanguage.fr,
     Size size = const Size(390, 844),
     double textScale = 1,
+    bool playlist = true,
   }) => pumpApp(
     tester,
     language: language,
@@ -42,7 +44,7 @@ void main() {
     textScale: textScale,
     location: '/rooms/$room/catch-up/${cycle ?? 'cycle-$room'}?from=/',
     overrides: [
-      playlistShownProvider.overrideWithValue(true),
+      playlistShownProvider.overrideWithValue(playlist),
       workRepositoryProvider.overrideWithValue(FakeWorks([12, 12])),
       soloRepositoryProvider.overrideWithValue(solo),
       sessionsRepositoryProvider.overrideWithValue(server),
@@ -54,6 +56,15 @@ void main() {
     await tester.tap(what);
     await tester.pumpAndSettle();
   }
+
+  /// Whether the cell of episode [n] is filled.
+  bool chosen(WidgetTester tester, int n) =>
+      tester
+          .widget<Material>(
+            find.descendant(of: cell(n), matching: find.byType(Material)),
+          )
+          .type ==
+      MaterialType.canvas;
 
   Finder says(String words) =>
       find.descendant(of: confirm, matching: find.text(words));
@@ -155,8 +166,10 @@ void main() {
       if (words != null) expect(find.text(words), findsOneWidget);
       expect(says('Terminé'), findsOneWidget);
       expect(find.text('Réessayer'), findsNothing);
-      // The choice is locked: nothing else can be sent.
+      // The choice is locked: nothing else can be chosen or sent.
       await tap(tester, cell(7));
+      expect(chosen(tester, 7), isFalse);
+      expect(chosen(tester, 6), isTrue);
       expect(solo.sent, hasLength(1));
     });
   }
@@ -178,7 +191,8 @@ void main() {
 
   testWidgets('a viewing of another room is not offered', (tester) async {
     await open(tester, room: Fx.nousDeux, cycle: 'cycle-${Fx.lesCorbeaux}');
-    expect(find.text('TU ES À JOUR'), findsOneWidget);
+    expect(find.text('RIEN À RATTRAPER ICI'), findsOneWidget);
+    expect(find.text('TU ES À JOUR'), findsNothing);
     expect(cell(6), findsNothing);
   });
 
@@ -188,6 +202,27 @@ void main() {
     await tap(tester, cell(6));
     await tap(tester, cell(7));
     expect(says('Confirm 6–7'), findsOneWidget);
+  });
+
+  testWidgets('another choice after a failure goes with another key', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, cell(6));
+    solo.failure = offline;
+    await tap(tester, confirm);
+    await tap(tester, cell(7));
+    solo.failure = null;
+    await tap(tester, confirm);
+    expect(solo.sent, hasLength(2));
+    expect(solo.sent.last.episodes, {'6', '7'});
+    expect(solo.sent.last.key, isNot(solo.sent.first.key));
+  });
+
+  testWidgets('without the playlist, the page is not found', (tester) async {
+    await open(tester, playlist: false);
+    expect(find.byType(NotFoundScreen), findsOneWidget);
+    expect(cell(6), findsNothing);
   });
 
   testWidgets('a cell is a button a screen reader can press', (tester) async {
