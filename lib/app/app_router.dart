@@ -10,6 +10,8 @@ import 'app_links.dart';
 import 'app_routes.dart';
 import '../features/appearance/appearance_screen.dart';
 import '../features/history/room_history_screen.dart';
+import '../features/history/session_corrections_screen.dart';
+import '../features/sessions/correct_session_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/language/language_screen.dart';
 import '../features/my_list/my_list_screen.dart';
@@ -371,9 +373,62 @@ GoRouter createAppRouter({
                                       onRooms: () => context.go(AppPaths.rooms),
                                       onRoom: () =>
                                           context.go(AppPaths.room(roomId)),
+                                      onCorrect: (id) => context.go(
+                                        AppPaths.correct(roomId, id),
+                                      ),
+                                      onCorrections: (id) => context.go(
+                                        AppPaths.corrections(roomId, id),
+                                      ),
                                     )
                                   : notFound(context),
                             ),
+                            routes: [
+                              GoRoute(
+                                path: '${AppPaths.correctSegment}/:sessionId',
+                                builder: (context, state) => checked(
+                                  context,
+                                  state,
+                                  (roomId) =>
+                                      ProviderScope.containerOf(context)
+                                          .read(playlistShownProvider)
+                                      ? CorrectSessionScreen(
+                                          key: ValueKey(state.uri.path),
+                                          roomId: roomId,
+                                          sessionId: state
+                                              .pathParameters['sessionId']!,
+                                          onRooms: () =>
+                                              context.go(AppPaths.rooms),
+                                          onDone: () => context.go(
+                                            AppPaths.history(roomId),
+                                          ),
+                                        )
+                                      : notFound(context),
+                                ),
+                              ),
+                              GoRoute(
+                                path:
+                                    '${AppPaths.correctionsSegment}/:sessionId',
+                                builder: (context, state) => checked(
+                                  context,
+                                  state,
+                                  (roomId) =>
+                                      ProviderScope.containerOf(context)
+                                          .read(playlistShownProvider)
+                                      ? SessionCorrectionsScreen(
+                                          key: ValueKey(state.uri.path),
+                                          roomId: roomId,
+                                          sessionId: state
+                                              .pathParameters['sessionId']!,
+                                          onRooms: () =>
+                                              context.go(AppPaths.rooms),
+                                          onBack: () => context.go(
+                                            AppPaths.history(roomId),
+                                          ),
+                                        )
+                                      : notFound(context),
+                                ),
+                              ),
+                            ],
                           ),
                           GoRoute(
                             path: '${AppPaths.catchUpSegment}/:cycleId',
@@ -583,6 +638,8 @@ String pageName(AppLocalizations labels, String path) =>
       AppLinkKind.searchResult ||
       AppLinkKind.title => labels.shellDiscover,
       AppLinkKind.catchUp => labels.catchUpAction,
+      AppLinkKind.correct => labels.correctTitle,
+      AppLinkKind.corrections => labels.correctionsTitle,
       AppLinkKind.watched => labels.soloWatched,
       AppLinkKind.myList => labels.shellMyList,
       AppLinkKind.profile => labels.shellProfile,

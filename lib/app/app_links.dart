@@ -11,6 +11,8 @@ enum AppLinkKind {
   session,
   history,
   catchUp,
+  correct,
+  corrections,
   request,
   discover,
   searchResult,
@@ -62,6 +64,25 @@ AppLink? parseAppLink(Uri uri) {
     ['rooms', _, AppPaths.catchUpSegment, final cycle]
         when _identifier.hasMatch(cycle) =>
       withId(AppLinkKind.catchUp),
+    // The room is the id; the session must be one too (#51).
+    [
+      'rooms',
+      _,
+      AppPaths.historySegment,
+      AppPaths.correctSegment,
+      final session,
+    ]
+        when _identifier.hasMatch(session) =>
+      withId(AppLinkKind.correct),
+    [
+      'rooms',
+      _,
+      AppPaths.historySegment,
+      AppPaths.correctionsSegment,
+      final session,
+    ]
+        when _identifier.hasMatch(session) =>
+      withId(AppLinkKind.corrections),
     ['discover'] => page(AppLinkKind.discover),
     ['discover', AppPaths.searchResultSegment] => page(
       AppLinkKind.searchResult,

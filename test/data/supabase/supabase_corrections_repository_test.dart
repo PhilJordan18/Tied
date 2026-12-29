@@ -76,10 +76,56 @@ void main() {
     );
   });
 
+  test('correct: sent again after a cut, with the same key', () async {
+    var calls = 0;
+    final sent = <http.Request>[];
+    final client = SupabaseClient(
+      origin,
+      'sb_publishable_test',
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+      httpClient: MockClient((request) async {
+        sent.add(request);
+        if (calls++ == 0) throw http.ClientException('cut', request.url);
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode([
+              {
+                'session_id': _session,
+                'revision': 2,
+                'episode_ids': [_ep],
+                'attendee_names': ['Lina'],
+                'resume_ordinal': 2,
+                'already_recorded': true,
+              },
+            ]),
+          ),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+          request: request,
+        );
+      }),
+    );
+    addTearDown(client.dispose);
+    final done = await SupabaseCorrectionsRepository(client).correct(
+      sessionId: _session,
+      episodeIds: {_ep},
+      attendeeMembershipIds: {_lina},
+      expectedRevision: 1,
+      key: 'k-cut',
+    );
+    expect(sent, hasLength(2));
+    expect(
+      sent.map((r) => _body(r)['p_correction_key']),
+      everyElement('k-cut'),
+    );
+    expect(done.alreadyRecorded, isTrue);
+  });
+
   // The SQLSTATEs the migration raises.
   for (final (state, code, refusal) in [
     ('23514', 'session_changed', CorrectionRefusal.changed),
     ('23514', 'room_archived', CorrectionRefusal.archived),
+    ('23514', 'session_deleted', CorrectionRefusal.deleted),
     ('23514', 'cycle_closed', CorrectionRefusal.cycleClosed),
     (
       '23514',

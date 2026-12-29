@@ -20,6 +20,9 @@ enum CorrectionRefusal {
 
   /// This key went with other values.
   keyConflict,
+
+  /// The session was deleted meanwhile (#256).
+  deleted,
 }
 
 class CorrectionRefused extends DataFailure {

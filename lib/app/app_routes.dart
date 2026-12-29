@@ -44,6 +44,17 @@ abstract final class AppPaths {
   /// What the room watched together (#48).
   static String history(String roomId) => '${room(roomId)}/$historySegment';
 
+  static const String correctSegment = 'correct';
+  static const String correctionsSegment = 'corrections';
+
+  /// Correcting a confirmed session (#51).
+  static String correct(String roomId, String sessionId) =>
+      '${history(roomId)}/$correctSegment/$sessionId';
+
+  /// Every correction of a session (#51).
+  static String corrections(String roomId, String sessionId) =>
+      '${history(roomId)}/$correctionsSegment/$sessionId';
+
   static const String catchUpSegment = 'catch-up';
 
   /// Catching up a gap of [roomId] (#24): the room's viewing [cycleId], the

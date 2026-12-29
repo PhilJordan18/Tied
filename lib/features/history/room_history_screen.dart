@@ -34,25 +34,45 @@ class RoomHistoryScreen extends StatelessWidget {
     required this.roomId,
     required this.onRooms,
     required this.onRoom,
+    this.onCorrect,
+    this.onCorrections,
   });
 
   final String roomId;
   final VoidCallback onRooms;
   final VoidCallback onRoom;
 
+  /// Opens the correction of a session (#51); without it, no button.
+  final ValueChanged<String>? onCorrect;
+
+  /// Opens every correction of a session (#51).
+  final ValueChanged<String>? onCorrections;
+
   @override
   Widget build(BuildContext context) => RoomLoader(
     roomId: roomId,
     onRooms: onRooms,
-    builder: (view) => _History(view: view, onRoom: onRoom),
+    builder: (view) => _History(
+      view: view,
+      onRoom: onRoom,
+      onCorrect: onCorrect,
+      onCorrections: onCorrections,
+    ),
   );
 }
 
 class _History extends ConsumerStatefulWidget {
-  const _History({required this.view, required this.onRoom});
+  const _History({
+    required this.view,
+    required this.onRoom,
+    this.onCorrect,
+    this.onCorrections,
+  });
 
   final RoomView view;
   final VoidCallback onRoom;
+  final ValueChanged<String>? onCorrect;
+  final ValueChanged<String>? onCorrections;
 
   @override
   ConsumerState<_History> createState() => _HistoryState();
@@ -207,11 +227,7 @@ class _HistoryState extends ConsumerState<_History>
     final aside = (width - column) / 2;
     return (
       column: column,
-      band: wide
-          ? 150
-          : scale > 1.3
-          ? 118
-          : 92,
+      band: ribbonBand(context, width),
       gap: wide ? 28 : 18,
       left: wide ? math.min(60, aside) : aside,
       right: wide ? 0 : aside,
@@ -715,98 +731,243 @@ class _HistoryState extends ConsumerState<_History>
           ]);
     final day = _day(context, session.confirmedAt);
     final bottom = last ? 32.0 : 10.0;
-    return MergeSemantics(
-      key: ValueKey('history-session-${session.id}'),
-      child: TiedFocusRing(
-        child: Focus(
-          focusNode: session.id == _focused ? _session : null,
-          canRequestFocus: session.id == _focused,
-          skipTraversal: true,
-          child: Semantics(
-            label: [
-              film
-                  ? labels.sessionFilm
-                  : labels.sessionEpisodes(
-                      session.episodes.length,
-                      labels.episodeNumbersSpoken(session.episodes),
-                    ),
-              who,
-              day,
-            ].join(labels.listSeparator),
-            excludeSemantics: true,
-            child: CustomPaint(
-              painter: HistoryRibbon(
-                ground: palette.background,
-                ribbon: palette.accent,
-                strand: secondRibbon(context),
+    final spoken = [
+      film
+          ? labels.sessionFilm
+          : labels.sessionEpisodes(
+              session.episodes.length,
+              labels.episodeNumbersSpoken(session.episodes),
+            ),
+      who,
+      day,
+    ].join(labels.listSeparator);
+    // The last correction and what it replaced (#51).
+    final correctedOn = session.correctedAt ?? session.confirmedAt;
+    final corrected = session.correctedBy == null
+        ? null
+        : labels.historyCorrectedBy(
+            session.correctedBy!,
+            // Inside a sentence: "aujourd'hui", not "Aujourd'hui".
+            DateUtils.isSameDay(correctedOn.toLocal(), DateTime.now())
+                ? labels.historyToday.toLowerCase()
+                : _day(context, correctedOn),
+          );
+    final before = corrected == null
+        ? null
+        : beforeOf(labels, session, film: film, spoken: false);
+    final beforeSpoken = corrected == null
+        ? null
+        : beforeOf(labels, session, film: film, spoken: true);
+    final muted = theme.textTheme.bodyMedium!.copyWith(
+      color: palette.onSurfaceMuted,
+    );
+    final onCorrect = widget.onCorrect;
+    final onCorrections = widget.onCorrections;
+    final correct = onCorrect != null && session.canCorrect
+        ? _LinkButton(
+            key: ValueKey('history-correct-${session.id}'),
+            label: labels.correctAction,
+            // "Corriger la séance, épisodes 6 à 9, 18 déc." (#51).
+            spoken: labels.correctActionSpoken(
+              [
+                film
+                    ? labels.sessionFilm.toLowerCase()
+                    : labels
+                          .sessionEpisodes(
+                            session.episodes.length,
+                            labels.episodeNumbersSpoken(session.episodes),
+                          )
+                          .toLowerCase(),
+                day,
+              ].join(labels.listSeparator),
+            ),
+            onPressed: () => onCorrect(session.id),
+          )
+        : null;
+    // Large words: the button goes under the words, or they get no room.
+    final under = MediaQuery.textScalerOf(context).scale(16) > 16 * 1.3;
+    return CustomPaint(
+      painter: HistoryRibbon(
+        ground: palette.background,
+        ribbon: palette.accent,
+        strand: secondRibbon(context),
+        width: sizes.band,
+        people: people,
+        bottom: bottom,
+        left: sizes.left,
+        right: sizes.right,
+        at: at,
+        time: _time,
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: strandsHeight(people.length) + bottom + 12,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ExcludeSemantics(
+              child: Container(
                 width: sizes.band,
-                people: people,
-                bottom: bottom,
-                left: sizes.left,
-                right: sizes.right,
-                at: at,
-                time: _time,
-              ),
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: strandsHeight(people.length) + bottom + 12,
+                padding: const EdgeInsets.fromLTRB(
+                  TiedSpacing.xs,
+                  TiedSpacing.lg,
+                  TiedSpacing.xs,
+                  TiedSpacing.sm,
                 ),
-                child: Row(
+                child: Text(
+                  (film
+                          ? labels.sessionFilm
+                          : labels.episodeNumbers(session.episodes))
+                      .toUpperCase(),
+                  textAlign: TextAlign.center,
+                  // The ribbon keeps its width: these are large already.
+                  textScaler: MediaQuery.textScalerOf(context)
+                      .clamp(maxScaleFactor: 1.3),
+                  style:
+                      (sizes.wide
+                              ? theme.textTheme.displaySmall
+                              : theme.textTheme.headlineMedium)
+                          ?.copyWith(color: palette.onAccent, height: 1),
+                ),
+              ),
+            ),
+            SizedBox(width: sizes.gap),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: TiedSpacing.md),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: sizes.band,
-                      padding: const EdgeInsets.fromLTRB(
-                        TiedSpacing.xs,
-                        TiedSpacing.lg,
-                        TiedSpacing.xs,
-                        TiedSpacing.sm,
-                      ),
-                      child: Text(
-                        (film
-                                ? labels.sessionFilm
-                                : labels.episodeNumbers(session.episodes))
-                            .toUpperCase(),
-                        textAlign: TextAlign.center,
-                        // The ribbon keeps its width: these are large already.
-                        textScaler: MediaQuery.textScalerOf(context)
-                            .clamp(maxScaleFactor: 1.3),
-                        style:
-                            (sizes.wide
-                                    ? theme.textTheme.displaySmall
-                                    : theme.textTheme.headlineMedium)
-                                ?.copyWith(color: palette.onAccent, height: 1),
-                      ),
-                    ),
-                    SizedBox(width: sizes.gap),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: TiedSpacing.md,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _Words(who, style: theme.textTheme.titleMedium!),
-                            _Words(
-                              day,
-                              style: theme.textTheme.bodyMedium!.copyWith(
-                                color: palette.onSurfaceMuted,
-                              ),
+                    MergeSemantics(
+                      key: ValueKey('history-session-${session.id}'),
+                      child: TiedFocusRing(
+                        child: Focus(
+                          focusNode: session.id == _focused ? _session : null,
+                          canRequestFocus: session.id == _focused,
+                          skipTraversal: true,
+                          child: Semantics(
+                            label: [
+                              spoken,
+                              ?corrected,
+                              ?beforeSpoken,
+                            ].join(labels.listSeparator),
+                            excludeSemantics: true,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _Words(
+                                  who,
+                                  style: theme.textTheme.titleMedium!,
+                                ),
+                                _Words(day, style: muted),
+                                if (corrected != null) ...[
+                                  const SizedBox(height: TiedSpacing.sm),
+                                  _Words(
+                                    corrected,
+                                    style: theme.textTheme.bodyMedium!,
+                                  ),
+                                ],
+                                if (before != null)
+                                  _Words(before, style: muted),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
+                    if (under && correct != null) correct,
+                    if (onCorrections != null && session.corrections >= 2)
+                      Padding(
+                        padding: const EdgeInsets.only(top: TiedSpacing.xs),
+                        child: _LinkButton(
+                          key: ValueKey('history-corrections-${session.id}'),
+                          label: labels.historySeeCorrections(
+                            session.corrections,
+                          ),
+                          onPressed: () => onCorrections(session.id),
+                        ),
+                      ),
                   ],
                 ),
               ),
             ),
-          ),
+            if (!under && correct != null)
+              Padding(
+                padding: const EdgeInsets.only(top: TiedSpacing.sm),
+                child: correct,
+              ),
+          ],
         ),
       ),
     );
   }
+}
+
+/// "Avant : 6 à 9 · Noah et toi": only what the last correction changed.
+String? beforeOf(
+  AppLocalizations labels,
+  PastSession session, {
+  required bool film,
+  required bool spoken,
+}) {
+  final episodes = session.previousEpisodes;
+  final attended = session.previousAttended;
+  final others = session.previousOthers;
+  final parts = [
+    if (episodes != null && !film)
+      spoken
+          ? labels.episodeNumbersSpoken(episodes)
+          : labels.episodeNumbers(episodes),
+    if (attended != null || others != null)
+      peopleOf(labels, others ?? const [], attended ?? false),
+  ];
+  return parts.isEmpty
+      ? null
+      : labels.historyBefore(parts.join(labels.sessionSeparator));
+}
+
+/// "Noah et toi", or "Toi" alone.
+String peopleOf(AppLocalizations labels, List<String> others, bool you) =>
+    others.isEmpty && you
+    ? labels.historyYouAlone
+    : labels.listOf([...others, if (you) labels.sessionYou]);
+
+/// An underlined action in a line, with a 48 px target.
+class _LinkButton extends StatelessWidget {
+  const _LinkButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.spoken,
+  });
+
+  final String label;
+  final String? spoken;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => TiedFocusRing(
+    child: TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(TiedSizes.button, TiedSizes.button),
+        // The words line up with the column, not 4 px inside it.
+        padding: EdgeInsets.zero,
+        alignment: AlignmentDirectional.centerStart,
+        foregroundColor: TiedTheme.of(context).palette.onSurface,
+      ),
+      // No word cut in two, even at 200 % on a small phone.
+      child: _Words(
+        label,
+        said: spoken,
+        style: Theme.of(context).textTheme.labelLarge!.copyWith(
+          decoration: TextDecoration.underline,
+          decorationColor: TiedTheme.of(context).palette.onSurface,
+        ),
+      ),
+    ),
+  );
 }
 
 /// Words of which none is cut in two: one that is wider than its place makes

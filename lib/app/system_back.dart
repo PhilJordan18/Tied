@@ -174,6 +174,8 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
   static Object _page(Uri uri) => switch (parseAppLink(uri)) {
     // Two viewings of one room are two pages (#24).
     (kind: AppLinkKind.catchUp, id: _) => uri.path,
+    // Two sessions of one room too (#51).
+    (kind: AppLinkKind.correct || AppLinkKind.corrections, id: _) => uri.path,
     final link? => link,
     null => uri.path,
   };

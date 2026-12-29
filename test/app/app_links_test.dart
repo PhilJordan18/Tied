@@ -32,6 +32,15 @@ void main() {
       expect(parse('/rooms/r1/members'), (kind: AppLinkKind.members, id: 'r1'));
       expect(parse('/rooms/r1/history'), (kind: AppLinkKind.history, id: 'r1'));
       expect(parse(AppPaths.history('r1'))?.kind, AppLinkKind.history);
+      // A session of the room: the room is the id (#51).
+      expect(parse('/rooms/r1/history/correct/s1'), (
+        kind: AppLinkKind.correct,
+        id: 'r1',
+      ));
+      expect(parse(AppPaths.corrections('r1', 's1')), (
+        kind: AppLinkKind.corrections,
+        id: 'r1',
+      ));
       expect(parse('/rooms/fx-room-nous-deux'), (
         kind: AppLinkKind.room,
         id: 'fx-room-nous-deux',
@@ -100,6 +109,10 @@ void main() {
         '/rooms/${'a' * 129}',
         '/titles/a%2Fb',
         '/me/appearance/x',
+        '/rooms/r1/history/correct',
+        '/rooms/r1/history/correct/a%20b',
+        '/rooms/r1/history/corrections/a.b',
+        '/rooms/r1/history/correct/s1/x',
       ]) {
         expect(parse(location), isNull, reason: location);
       }
@@ -244,6 +257,10 @@ void main() {
         expect(go('/', signedIn: false), '/sign-in?from=%2F');
         expect(go('/rooms/r1', signedIn: false), '/sign-in?from=%2Frooms%2Fr1');
         expect(go('/me', signedIn: false), '/sign-in?from=%2Fme');
+        expect(
+          go('/rooms/r1/history/correct/s1', signedIn: false),
+          '/sign-in?from=%2Frooms%2Fr1%2Fhistory%2Fcorrect%2Fs1',
+        );
       },
     );
 

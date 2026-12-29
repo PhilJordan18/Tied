@@ -184,6 +184,7 @@ class SupabaseCorrectionsRepository implements CorrectionsRepository {
         'cycle_closed' => CorrectionRefusal.cycleClosed,
         'invalid_attendee_admission' => CorrectionRefusal.attendeeNotAllowed,
         'correction_key_conflict' => CorrectionRefusal.keyConflict,
+        'session_deleted' => CorrectionRefusal.deleted,
         _ => null,
       };
       if (refusal == null) rethrow;

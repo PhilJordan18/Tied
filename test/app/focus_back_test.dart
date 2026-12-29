@@ -113,6 +113,8 @@ void main() {
       (AppPaths.profile, _fr.shellLanguage, 'Retour'),
       (AppPaths.profile, _fr.privacyTitle, 'Retour'),
       (AppPaths.title(Fx.haikyu), _fr.soloWatched, 'Retour'),
+      // From a session to its correction, and back (#51).
+      (AppPaths.history(Fx.lesCorbeaux), 'Corriger la séance', 'Annuler'),
     ]) {
       testWidgets('$width wide, back to $from: the focus is on "$control"', (
         tester,

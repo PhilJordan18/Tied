@@ -7,6 +7,7 @@ import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/fixtures/fixture_providers.dart';
 import 'package:tied/data/fixtures/fixture_store.dart' show fixtureEpisodeId;
 import 'package:tied/data/history_repository.dart';
+import 'package:tied/data/rooms_repository.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/sessions_repository.dart';
 
@@ -245,4 +246,109 @@ void main() {
       expect((done.revision, done.alreadyRecorded), (2, false));
     }
   });
+  test('an episode caught up alone stays seen after a correction', () async {
+    final store = container.read(fixtureStoreProvider);
+    // Noah missed 6 with the room and caught it up alone.
+    await sessions.confirmNumbers(
+      roomId: room,
+      titleId: title,
+      episodes: {6},
+      attendeeIds: {Fx.lina, Fx.phil},
+      idempotencyKey: 'k-6',
+    );
+    store.recordSoloViewing(
+      memberId: Fx.noah,
+      roomId: room,
+      titleId: title,
+      episodes: {6},
+      idempotencyKey: 'solo-6',
+    );
+    await corrections.correct(
+      sessionId: first,
+      episodeIds: ep([1, 2, 3, 4, 5]),
+      attendeeMembershipIds: {admission(Fx.lina), admission(Fx.phil)},
+      expectedRevision: 1,
+      key: 'noah-out',
+    );
+    expect(store.roomViewing(Fx.noah, room, title)?.watched, {6});
+  });
+
+  test('the creator, absent that evening, may correct', () async {
+    // Phil created Nous deux; Lina watched alone.
+    final alone = await sessions.confirmNumbers(
+      roomId: Fx.nousDeux,
+      titleId: title,
+      episodes: {1},
+      attendeeIds: {Fx.lina},
+      idempotencyKey: 'k-lina',
+    );
+    final before = (await history.sessions(
+      Fx.nousDeux,
+      before: null,
+    )).firstWhere((s) => s.id == alone.id);
+    expect(before.canCorrect, isTrue);
+    final done = await corrections.correct(
+      sessionId: alone.id,
+      episodeIds: ep([1, 2]),
+      attendeeMembershipIds: {'fx-membership-${Fx.nousDeux}-${Fx.lina}-0'},
+      expectedRevision: 1,
+      key: 'creator',
+    );
+    expect(done.revision, 2);
+  });
+
+  test(
+    'an archived room: canCorrect is false, and the correction refused',
+    () async {
+      final store = container.read(fixtureStoreProvider);
+      final i = store.rooms.indexWhere((r) => r.room.id == room);
+      final entry = store.rooms[i];
+      store.rooms[i] = (
+        room: Room(
+          id: room,
+          name: entry.room.name,
+          archivedAt: DateTime.utc(2026, 12, 29),
+        ),
+        memberIds: entry.memberIds,
+        since: entry.since,
+      );
+      expect((await past(first)).canCorrect, isFalse);
+      await expectLater(
+        corrections.correct(
+          sessionId: first,
+          episodeIds: ep([1, 2, 3]),
+          attendeeMembershipIds: {admission(Fx.phil)},
+          expectedRevision: 1,
+          key: 'archived',
+        ),
+        throwsA(
+          isA<CorrectionRefused>().having(
+            (e) => e.refusal,
+            'refusal',
+            CorrectionRefusal.archived,
+          ),
+        ),
+      );
+    },
+  );
+
+  test(
+    'the preview puts the viewings back too, not only the sessions',
+    () async {
+      final store = container.read(fixtureStoreProvider);
+      final watched = {
+        for (final m in [Fx.lina, Fx.noah, Fx.phil])
+          m: store.roomViewing(m, room, title)?.watched,
+      };
+      await corrections.preview(
+        sessionId: first,
+        episodeIds: ep([1, 2]),
+        attendeeMembershipIds: {admission(Fx.phil)},
+        expectedRevision: 1,
+      );
+      for (final m in [Fx.lina, Fx.noah, Fx.phil]) {
+        expect(store.roomViewing(m, room, title)?.watched, watched[m]);
+      }
+    },
+  );
 }

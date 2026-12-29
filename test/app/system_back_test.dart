@@ -1,10 +1,12 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/app_routes.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_controls.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
+import 'package:tied/data/repository_providers.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/session/session_gate.dart';
 
@@ -28,6 +30,7 @@ Future<void> _open(
   SessionGate? session,
   FixtureControls? controls,
   List<AppDestination> destinations = shownDestinations,
+  List<Override> overrides = const [],
 }) async {
   _handlesBack = null;
   _left = false;
@@ -50,6 +53,7 @@ Future<void> _open(
     session: session ?? MemorySessionGate(Fx.phil),
     controls: controls,
     destinations: destinations,
+    overrides: overrides,
   );
 }
 
@@ -227,6 +231,20 @@ void main() {
       );
       await _back(tester);
       expect(location(tester), back);
+      expect(_left, isFalse);
+    }, variant: _android);
+  }
+
+  for (final page in ['correct', 'corrections']) {
+    testWidgets('a session\'s $page page, opened directly: back to the past '
+        'sessions, then the room (#51)', (tester) async {
+      await _open(
+        tester,
+        location: '/rooms/${Fx.lesCorbeaux}/history/$page/fx-session-1',
+        overrides: [playlistShownProvider.overrideWithValue(true)],
+      );
+      await _back(tester);
+      expect(location(tester), '/rooms/${Fx.lesCorbeaux}/history');
       expect(_left, isFalse);
     }, variant: _android);
   }
