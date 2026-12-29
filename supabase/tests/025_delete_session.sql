@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(67);
+SELECT plan(70);
 
 -- Room A: Lina created it, with Noah, Phil and Max. Zoe is in no room. Omar created
 -- room B. Ann signed in anonymously, and is a member of room A on purpose.
@@ -203,6 +203,7 @@ SELECT pg_temp.start(entry) AS x FROM (SELECT id::text FROM public.playlist_entr
 SELECT pg_temp.confirm('81', '81', NULL, 'k2', '1 2 3 4 5', '81 82 84', '1') -> 0 ->> 'session_id' AS s2 \gset
 SELECT cycle_id AS cycle FROM public.watch_sessions WHERE id = :'s2' \gset
 SELECT is((SELECT count(*) FROM public.collective_cycles), 1::bigint, 'entered again, in the same viewing');
+SELECT matches(pg_temp.told('81', :'s2', '1'), ', current, only \|', 'the only one again: the deleted one does not count');
 
 -- A session in the middle of a title, not the first.
 SELECT pg_temp.reads() AS before \gset
@@ -425,10 +426,25 @@ SELECT pg_temp.confirm('84', '81', :'cycle', 'k11', '6', '94', '6') -> 0 ->> 'se
 SELECT pg_temp.as_('84', 'SELECT * FROM public.leave_room(%L, %L)', '40000000-0000-4000-8000-000000000081', '50000000-0000-4000-8000-000000000094') AS x \gset
 SELECT is(ARRAY[pg_temp.del('82', :'s11', '1'), pg_temp.del('81', :'s11', '1'), pg_temp.seen('94')], ARRAY['room_unavailable', '6', '6/k11'], 'whoever runs the room deletes it, and he keeps it');
 
+-- Another title: an evening corrected and kept.
+SELECT pg_temp.confirm('82', '83', NULL, 'm1', '1', '82', '1') -> 0 ->> 'session_id' AS m1 \gset
+SELECT pg_temp.as_('82', 'SELECT * FROM public.correct_watch_session(%L, %L, %L, 1, %L)', :'m1', pg_temp.eps('83', '1 2'), pg_temp.people('82'), 'c3') AS x \gset
+
 -- The room changes hands: the right follows.
 SELECT pg_temp.confirm('82', '81', :'cycle', 'k12', '6', '82', '6') -> 0 ->> 'session_id' AS s12 \gset
 SELECT pg_temp.as_('81', 'SELECT * FROM public.hand_over_room(%L, %L, %L)', '40000000-0000-4000-8000-000000000081', '50000000-0000-4000-8000-000000000081', '50000000-0000-4000-8000-000000000083') AS x \gset
 SELECT is(ARRAY[pg_temp.del('81', :'s12', '1'), pg_temp.told('83', :'s12', '2')], ARRAY['room_unavailable', 'session_changed'], 'Lina does nothing there any more, Phil runs the room');
+SELECT pg_temp.as_('83', 'SELECT * FROM public.record_solo_viewing(%L, %L, %L, %L)', '10000000-0000-4000-8000-000000000081', pg_temp.eps('81', '6'), 'solo 6', :'cycle') AS x \gset
+SELECT is(pg_temp.told('83', :'s12', '1'), '7 > 6, watching > watching, current, more | Ann x{} +{} -{6} | Noé x{6} +{} -{}', 'Phil has caught up alone: nothing changes for him, he is not named');
+
+-- What is left to catch up follows the latest evening kept.
+CREATE FUNCTION pg_temp.titles() RETURNS text LANGUAGE sql AS $$
+  SELECT string_agg(right(r ->> 'work_id', 2), ' ' ORDER BY i) FROM jsonb_array_elements(pg_temp.as_('83', 'SELECT * FROM public.list_catch_ups()')) WITH ORDINALITY l(r, i)
+$$;
+SELECT pg_temp.titles() AS first \gset
+SELECT pg_temp.confirm('82', '83', NULL, 'm2', '3', '82', '3') -> 0 ->> 'session_id' AS m2 \gset
+SELECT pg_temp.titles() AS second \gset
+SELECT is(ARRAY[:'first', :'second', pg_temp.del('82', :'m2', '1'), pg_temp.titles()], ARRAY['81 83', '83 81', '3', '81 83'], 'the titles to catch up are back in their order');
 
 -- ---------------------------------------------------------------------------
 -- 7. A failure midway, someone blocked, a closed viewing, an archived room
