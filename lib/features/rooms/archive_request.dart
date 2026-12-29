@@ -509,7 +509,10 @@ mixin ArchiveActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                 : _begin,
             child: archiving && _busy
                 ? ButtonStatus(_labels.loadingLabel)
-                : Text(waits ? _labels.archiveAsked : _labels.archiveRoom),
+                : Text(
+                    waits ? _labels.archiveAsked : _labels.archiveRoom,
+                    textAlign: TextAlign.center,
+                  ),
           ),
         ),
       ],

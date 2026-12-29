@@ -13,6 +13,7 @@ import 'package:tied/data/work_repository.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/features/sessions/pending_session_store.dart';
 import 'package:tied/features/sessions/pending_sessions.dart';
+import 'package:tied/l10n/episode_format.dart';
 import 'package:tied/session/session_gate.dart';
 
 import '../../app/support.dart';
@@ -507,7 +508,10 @@ void main() {
         ];
       await world.open(tester);
       await _press(tester, _accept);
-      expect(find.text(fr.archiveGap(4, '6 à 9')), findsOneWidget);
+      expect(
+        find.text(fr.archiveGap(4, fr.episodeNumbersKept([6, 7, 8, 9]))),
+        findsOneWidget,
+      );
       await _press(tester, _no);
       world.sessions.gaps = [
         _gap('w1', [6, 7, 8, 9]),
@@ -515,7 +519,12 @@ void main() {
       ];
       await _press(tester, _accept);
       expect(find.text(fr.archiveGaps), findsOneWidget);
-      expect(find.text('Haikyu!! épisodes 6 à 9'), findsOneWidget);
+      expect(
+        find.text(
+          'Haikyu!! ${fr.archiveGapEpisodes(4, fr.episodeNumbersKept([6, 7, 8, 9]))}',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Spy × Family épisode 3'), findsOneWidget);
     });
 
@@ -868,7 +877,7 @@ void main() {
               'r1',
               world.server.all['r1']!.members.first.membershipId,
             ),
-            find.text(fr.noAccessTitle),
+            _heading(fr.noAccessTitle),
           ),
         ]) {
       testWidgets('a request opened late, $name', (tester) async {

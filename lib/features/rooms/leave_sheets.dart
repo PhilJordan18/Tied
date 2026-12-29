@@ -189,7 +189,7 @@ Future<bool> askToArchive(
               Text(
                 labels.archiveGap(
                   gap.episodes.length,
-                  labels.episodeNumbers(gap.episodes),
+                  labels.episodeNumbersKept(gap.episodes),
                 ),
                 semanticsLabel: labels.archiveGap(
                   gap.episodes.length,
@@ -211,7 +211,7 @@ Future<bool> askToArchive(
                         children: [
                           TextSpan(
                             text:
-                                ' ${labels.archiveGapEpisodes(gap.episodes.length, labels.episodeNumbers(gap.episodes))}',
+                                ' ${labels.archiveGapEpisodes(gap.episodes.length, labels.episodeNumbersKept(gap.episodes))}',
                             style: body?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -659,8 +659,9 @@ class _LeavePainter extends CustomPainter {
       paint,
     );
     if (archived) {
-      for (var y = 12.0; y < 104; y += 26) {
-        canvas.drawRect(Rect.fromLTWH(274, y, 18, asks ? 14 : 26), paint);
+      // Whole, or in four pieces.
+      for (var y = 12.0; y < 104; y += asks ? 26 : 92) {
+        canvas.drawRect(Rect.fromLTWH(274, y, 18, asks ? 14 : 92), paint);
       }
     }
     final mine = leaves
