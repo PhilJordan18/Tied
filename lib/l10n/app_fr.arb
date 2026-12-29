@@ -565,7 +565,7 @@
   "correctWillFinish": "Le salon aura fini le titre",
   "correctInsteadOf": "{now}, au lieu de {before}",
   "historyCorrectedBy": "Corrigée par {name}, {day}",
-  "historyBefore": "Avant : {what}",
+  "historyBefore": "Avant : {what}",
   "historySeeCorrections": "Voir les {count} corrections",
   "correctionsTitle": "Corrections",
   "correctionsSessionOf": "Séance du {day}",

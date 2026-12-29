@@ -132,7 +132,7 @@ void main() {
     await _tap(tester, _save);
     expect(find.text('CORRIGER LA SÉANCE'), findsNothing);
     expect(find.text('Corrigée par Phil, Aujourd’hui'), findsOneWidget);
-    expect(find.text('Avant : Lina, Noah et toi'), findsOneWidget);
+    expect(find.text('Avant\u202f: Lina, Noah et toi'), findsOneWidget);
   });
 
   testWidgets('an episode out in the middle: the room won\'t have seen it', (
