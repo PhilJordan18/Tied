@@ -301,7 +301,11 @@ void main() {
       hold.complete();
       await tester.pump(const Duration(seconds: 1));
       expect(server.marked, isEmpty);
-      await _lifecycle(tester, _back);
+      // Still drawn, but behind something else.
+      await _lifecycle(tester, _back.take(2).toList());
+      await tester.pump(const Duration(seconds: 1));
+      expect(server.marked, isEmpty);
+      await _lifecycle(tester, [_back.last]);
       await tester.pumpAndSettle();
       expect(server.marked, [
         {'late'},
@@ -332,6 +336,7 @@ void main() {
     await _open(tester, server);
     await _tap(tester, _bell);
     expect(find.text(_fr.notificationsUnavailable.toUpperCase()), findsNothing);
+    expect(_name(tester), 'Notifications', reason: 'no number on its page');
     // Not again and again.
     expect(server.marked.length, lessThanOrEqualTo(2));
     await _tap(tester, nav('rooms'));

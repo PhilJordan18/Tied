@@ -35,7 +35,6 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 }
 
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
-  late final AppLifecycleListener _lifecycle;
   final _head = FocusNode(debugLabel: 'notifications-head');
 
   /// The page stays alive behind the others: a visit lasts while it is shown.
@@ -45,12 +44,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   /// until the page is left, whatever the server says meanwhile.
   final _met = <String>{};
   final _fresh = <String>{};
-
-  @override
-  void initState() {
-    super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _mark);
-  }
 
   @override
   void didChangeDependencies() {
@@ -72,7 +65,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
   @override
   void dispose() {
-    _lifecycle.dispose();
     _head.dispose();
     super.dispose();
   }
@@ -90,13 +82,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   /// in front.
   void _mark() {
     final lifecycle = WidgetsBinding.instance.lifecycleState;
+    // Back in front, the list is read again, and marked then.
     if (!mounted ||
-        !_shown ||
         lifecycle != null && lifecycle != AppLifecycleState.resumed) {
       return;
     }
     final unread = ref.read(notificationsProvider).unread;
-    // One that has just come is not on screen yet.
+    // One that has just come is not on screen yet, and nothing is met while
+    // another page is in front.
     ref
         .read(notificationsProvider.notifier)
         .markRead(unread.intersection(_met));
