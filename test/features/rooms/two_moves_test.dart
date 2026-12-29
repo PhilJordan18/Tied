@@ -365,6 +365,10 @@ void main() {
     expect(shown(tester), 'abcd');
     expect(_changed, findsNothing);
     server.failures.clear();
+    // My own move is not someone else's.
+    await comeBack(tester);
+    expect(shown(tester), 'cabd');
+    expect(_changed, findsNothing);
     server.place('r1', 'e3', null);
     await comeBack(tester);
     expect(shown(tester), 'dcab');
