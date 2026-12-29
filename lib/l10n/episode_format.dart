@@ -32,10 +32,13 @@ extension EpisodeFormat on AppLocalizations {
   /// inside "6 à 9" or "6–9".
   String episodeNumbersKept(Iterable<int> episodes) => _numbers(
     episodes,
-    (first, last) => episodeSpan(
-      first,
-      last,
-    ).replaceAll(' ', '\u00A0').replaceAll('–', '\u2060–\u2060'),
+    // No break at a space or around the word or sign between the numbers.
+    (first, last) => episodeSpan(first, last)
+        .replaceAll(' ', '\u00A0')
+        .replaceAllMapped(
+          RegExp(r'[^\d\u00A0]+'),
+          (m) => '\u2060${m[0]}\u2060',
+        ),
   );
 
   /// [episodeNumbers] as it is said aloud: "6 to 9", where the en dash of

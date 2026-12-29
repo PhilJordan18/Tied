@@ -159,10 +159,9 @@ class AttendeeRow extends StatelessWidget {
               const TextSpan(text: ' '),
               TextSpan(
                 text: was,
-                style: TextStyle(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   decoration: TextDecoration.lineThrough,
                   color: palette.onSurfaceMuted,
-                  fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
                 ),
               ),
             ],

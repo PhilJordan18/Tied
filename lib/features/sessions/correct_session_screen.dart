@@ -372,8 +372,9 @@ class _CorrectState extends ConsumerState<_Correct> {
     final episodesChanged = !setEquals(now.toSet(), was.toSet());
     final mark = film
         ? labels.sessionFilm
+        // No episode: the block stays empty, the line below says why.
         : now.isEmpty
-        ? '–'
+        ? ''
         : labels.episodeNumbersKept(now);
     final title =
         history.works[base.workId]?.titles.shown(
@@ -802,7 +803,8 @@ class _CorrectState extends ConsumerState<_Correct> {
               liveRegion: true,
               container: true,
               child: DefaultTextStyle.merge(
-                style: TextStyle(color: palette.onSurface),
+                style: Theme.of(context).textTheme.bodyMedium!
+                    .copyWith(color: palette.onSurface),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: TiedSpacing.xs,
@@ -839,9 +841,11 @@ class _Struck extends StatelessWidget {
       TextSpan(
         text: now,
         children: [
+          // The space is not struck through.
+          const TextSpan(text: ' '),
           TextSpan(
-            text: ' $before',
-            style: TextStyle(
+            text: before,
+            style: DefaultTextStyle.of(context).style.copyWith(
               decoration: TextDecoration.lineThrough,
               color: TiedTheme.of(context).palette.onSurfaceMuted,
             ),
@@ -903,9 +907,9 @@ class _Page extends StatelessWidget {
                       view.room.name.toUpperCase(),
                       textAlign: TextAlign.end,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontFamily: TiedFonts.display,
-                        fontWeight: FontWeight.w800,
+                      // The title face, at the size of a row's title.
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontSize: TiedTypeScale.rowTitle,
                       ),
                     ),
                   ),
