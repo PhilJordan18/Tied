@@ -867,12 +867,13 @@ class _HistoryState extends ConsumerState<_History>
                                 _Words(day, style: muted),
                                 if (corrected != null) ...[
                                   const SizedBox(height: TiedSpacing.sm),
-                                  Text(
+                                  _Words(
                                     corrected,
-                                    style: theme.textTheme.bodyMedium,
+                                    style: theme.textTheme.bodyMedium!,
                                   ),
                                 ],
-                                if (before != null) Text(before, style: muted),
+                                if (before != null)
+                                  _Words(before, style: muted),
                               ],
                             ),
                           ),
@@ -959,10 +960,14 @@ class _LinkButton extends StatelessWidget {
         alignment: AlignmentDirectional.centerStart,
         foregroundColor: TiedTheme.of(context).palette.onSurface,
       ),
-      child: Text(
+      // No word cut in two, even at 200 % on a small phone.
+      child: _Words(
         label,
-        semanticsLabel: spoken,
-        style: const TextStyle(decoration: TextDecoration.underline),
+        said: spoken,
+        style: Theme.of(context).textTheme.labelLarge!.copyWith(
+          decoration: TextDecoration.underline,
+          decorationColor: TiedTheme.of(context).palette.onSurface,
+        ),
       ),
     ),
   );

@@ -896,7 +896,9 @@ class _Page extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Center(
+            // At the top, under "Annuler", however short the page.
+            child: Align(
+              alignment: Alignment.topCenter,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 720),
                 // Not a lazy list: every control must exist for Tab to reach it.

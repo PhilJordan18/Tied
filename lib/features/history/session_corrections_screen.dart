@@ -88,7 +88,7 @@ class _Corrections extends ConsumerWidget {
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: BackLink(
-                    label: title,
+                    label: labels.shellBackLink(title),
                     semanticsLabel: title,
                     onTap: onBack,
                   ),
