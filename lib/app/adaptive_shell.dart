@@ -629,7 +629,7 @@ class _Rail extends StatelessWidget {
           // would be cut in two.
           width:
               AdaptiveShell.railWidth *
-              math.max(1, MediaQuery.textScalerOf(context).scale(100) / 125),
+              math.max(1, MediaQuery.textScalerOf(context).scale(100) / 110),
           child: LayoutBuilder(
             builder: (context, constraints) => SingleChildScrollView(
               padding: const EdgeInsets.all(TiedSpacing.md),

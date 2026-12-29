@@ -633,7 +633,7 @@ void main() {
     expect(tester.getTopLeft(_row('3')).dy, lessThan(before));
   });
 
-  for (final scale in [1.0, 1.25, 1.5, 2.0]) {
+  for (final scale in [1.0, 1.1, 1.25, 1.5, 2.0]) {
     testWidgets('beside the count, the rail keeps its word whole x$scale', (
       tester,
     ) async {
