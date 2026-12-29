@@ -269,7 +269,7 @@ SELECT is((SELECT count(*) FROM operation WHERE kind = 'write' AND (call IS NULL
 SELECT is(pg_temp.different(false), 'none', 'in a room in use, each of these calls works for whoever may make it, and writes');
 SELECT pg_temp.archive('04', 'a2') AS archived_04 \gset
 SELECT pg_temp.everything() AS rows \gset
-SELECT is(:'archived_04', 'ok', 'the same room is archived');
+SELECT is(:'archived_04'::text, 'ok', 'the same room is archived');
 SELECT is(pg_temp.different(true), 'none', 'the same calls in the archive: refused, and nothing is written, but for leaving');
 SELECT is(pg_temp.everything(), :'rows', 'and the archive is as it was');
 
