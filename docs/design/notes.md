@@ -232,8 +232,14 @@ Canvas board `HF-Membres` — « L2 · Membres et archives ».
 | 5 | Quitter le salon · vue de Noah | [members-5.png](screens/members-5.png) |
 
 1. **These screens draw assumptions, not decisions.** #67 retention and anonymisation is open; the frames follow the assumptions written in wireframe P8 and must be redrawn if Philippe decides otherwise. Decided since: whoever runs the room chooses who takes it over when they leave (#63), someone alone who leaves closes it (#64), and only those who were members when a room was archived read the archive (#66).
-2. **Archiving is never unilateral** in a shared room: request, then another member's answer inside Tied (#60). While pending, the room works normally. Assumed rule: the first answer decides.
-3. **Accept and Decline have equal weight** (frame 3): neither is the filled primary button, and both consequences are written above them.
+2. **Archiving is never unilateral** in a shared room: request, then another member's answer inside Tied (#60). While pending, the room works normally, and the first answer decides. Frame 3 is replaced by the archive rows of the canvas (Philippe, 2026-12-28 and 2026-12-29):
+   - "Archiver le salon" sits above "Quitter le salon" on the Members page, for whoever runs the room. While a request waits it reads "Demande d'archivage envoyée" and leads to the room, where the card can cancel it.
+   - "C'est définitif." is said before asking, before accepting and before archiving alone, never after. Accepting also says which episodes leave "À rattraper"; if they cannot be read, the question does not open.
+   - The bar that holds the two ribbons is dashed while an agreement is missing, solid once nothing is.
+   - Nothing is announced before the room has been read again. When nobody knows, the card says "à vérifier" and only the same thing can be sent again.
+   - An evening not sent yet is said first, and looked up again when the last button is pressed. It is erased only once the room is archived.
+   - Nobody is told who refused, nor why nobody can answer.
+3. **Accept and Decline have equal weight**: neither is the filled primary button. Declining is sent at once; accepting opens a question that says what it does.
 4. **Archive (frame 4)** is the live room with every action removed, not disabled, under a permanent banner giving the date and who agreed. The title is muted and the list has no handles or buttons (#61). Frame 4 is replaced by the archive rows of the canvas (Philippe, 2026-12-28 and 2026-12-29):
    - Three tabs, "Playlist · Séances · Membres". The address of the members page opens the last one. Nobody runs an archive: every line reads "Membre depuis …".
    - The band carries two ribbons that stop together at a bar. The same band marks the archives at the end of the Rooms tab.
