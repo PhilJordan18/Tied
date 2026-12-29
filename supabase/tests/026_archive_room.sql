@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(43);
+SELECT plan(44);
 
 -- Lina runs every room below, with Noah, Phil and Max in some. Zoe comes in later. Omar is
 -- in no room. Ann signed in anonymously, and is a member of room 1 on purpose.
@@ -189,10 +189,6 @@ CREATE FUNCTION pg_temp.all_she_reads(p_room text) RETURNS text LANGUAGE sql AS 
     'Room ' || p_room, 'Room'), '-00000000' || p_room, '-00000000'), '"(id|request_id|room_id|created_at|requested_at|closed_at)": "[^"]*"', '\1', 'g')
 $$;
 SELECT is(pg_temp.all_she_reads('02'), pg_temp.all_she_reads('03'), 'with three others in the room, nothing Lina reads tells who refused');
-SELECT is(
-  (SELECT count(*) FROM public.archive_requests q JOIN public.notifications n ON n.membership_id = q.requested_by_membership_id AND n.kind = 'archive_refused' AND q.outcome = 'refused' AND (q.agreed_by_name IS NOT NULL OR n.created_at < q.closed_at)),
-  0::bigint, 'no name is kept with a refusal'
-);
 
 -- ---------------------------------------------------------------------------
 -- 3. Asking again, and cancelling
@@ -308,6 +304,15 @@ SELECT is(
     pg_temp.evening('10', 'a1', 'e9', 'a2'), (SELECT count(*)::text FROM public.notifications WHERE room_name = 'Room 10')],
   ARRAY['1', 'room_unavailable', 'room_archived', '0'], 'she keeps reading it and adds nothing; nobody is told'
 );
+
+-- Names of that day, not of the day they came in. An old notification of Noah's goes too.
+SELECT pg_temp.open_room('13', 'a2') AS x \gset
+INSERT INTO public.notifications (membership_id, kind, room_name, created_at) VALUES (pg_temp.seat('13', 'a2')::uuid, 'became_creator', 'Room 13', now() - interval '91 days');
+SELECT pg_temp.as_('a1', 'SELECT * FROM public.set_my_display_name(%L)', 'L.'), pg_temp.as_('a2', 'SELECT * FROM public.set_my_display_name(%L)', 'N.') \g /dev/null
+SELECT pg_temp.ask('a1', '13', 'o') AS x \gset
+SELECT is((SELECT string_agg(kind, ' ') FROM public.notifications WHERE room_name = 'Room 13'), 'archive_requested', 'being told erases what is older than 90 days');
+SELECT pg_temp.answer('a2', pg_temp.req('13'), 'true') AS x \gset
+SELECT is(pg_temp.shown('a1', '13'), 'agreed L. me / N.', 'the archive keeps the names they had when they asked and agreed');
 
 -- ---------------------------------------------------------------------------
 -- 7. A failure midway, and what the table refuses

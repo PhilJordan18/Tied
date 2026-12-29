@@ -95,6 +95,14 @@ AS $$
     AND m.id IS DISTINCT FROM p_except
     AND (p_only IS NULL OR m.id = p_only)
   ORDER BY m.id;
+
+  -- As for any other notification: receiving one erases the person's old ones.
+  SELECT public.erase_old_notifications(m.member_id)
+  FROM public.memberships m
+  WHERE m.room_id = p_room_id
+    AND m.ended_at IS NULL
+    AND m.id IS DISTINCT FROM p_except
+    AND (p_only IS NULL OR m.id = p_only);
 $$;
 
 -- Internal. A request is over: nobody keeps a notification that cannot be answered any more.
@@ -108,7 +116,9 @@ BEGIN
   SET closed_at = p_at,
     outcome = p_outcome,
     answered_by_membership_id = p_answered_by.id,
-    agreed_by_name = CASE WHEN p_outcome = 'agreed' THEN p_answered_by.display_name_snapshot END
+    agreed_by_name = CASE WHEN p_outcome = 'agreed' THEN (
+      SELECT COALESCE(p.display_name, p_answered_by.display_name_snapshot) FROM public.profiles p WHERE p.id = p_answered_by.member_id
+    ) END
   WHERE q.id = p_request_id;
 
   DELETE FROM public.notifications n
@@ -196,7 +206,9 @@ BEGIN
   END IF;
 
   INSERT INTO public.archive_requests (room_id, requested_by_membership_id, requested_by_name, request_key)
-  VALUES (p_room_id, v_me.id, v_me.display_name_snapshot, p_request_key)
+  SELECT p_room_id, v_me.id, COALESCE(p.display_name, v_me.display_name_snapshot), p_request_key
+  FROM public.profiles p
+  WHERE p.id = v_me.member_id
   RETURNING id INTO v_request_id;
 
   PERFORM public.notify_room(p_room_id, 'archive_requested', v_me.id, NULL);
