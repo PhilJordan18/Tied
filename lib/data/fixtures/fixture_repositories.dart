@@ -820,9 +820,13 @@ class FixtureCorrectionsRepository implements CorrectionsRepository {
 
   final FixtureStore _store;
 
-  WatchSession _session(String id) =>
-      _store.sessions.where((s) => s.id == id).firstOrNull ??
-      (throw DataNotFoundError('session', id));
+  WatchSession _session(String id) {
+    if (_store.deletedSessions.containsKey(id)) {
+      throw const CorrectionRefused(CorrectionRefusal.deleted);
+    }
+    return _store.sessions.where((s) => s.id == id).firstOrNull ??
+        (throw DataNotFoundError('session', id));
+  }
 
   Set<int> _episodes(WatchSession session, Set<String> episodeIds) => {
     for (final id in episodeIds)
