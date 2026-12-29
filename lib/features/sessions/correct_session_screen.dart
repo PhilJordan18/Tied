@@ -306,6 +306,12 @@ class _CorrectState extends ConsumerState<_Correct> {
     final PastSession? now;
     try {
       now = await _readSession();
+      // Who covered what moved too: the gaps are read again with it.
+      if (now != null && mounted) {
+        final setup = _setupOf(now);
+        ref.invalidate(setup);
+        await ref.read(setup.future);
+      }
     } on Object {
       if (!mounted) return;
       // Not read: "Réessayer" sends again, and so reads again.

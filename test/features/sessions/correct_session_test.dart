@@ -198,10 +198,37 @@ class _SlowFirstPreview extends _Held {
   }
 }
 
+/// Records who every preview is asked for.
+class _PreviewAsked extends _Held {
+  _PreviewAsked(CorrectionsRepository inner)
+    : super(inner, Completer<void>()..complete());
+
+  final asked = <Set<String>>[];
+
+  @override
+  Future<CorrectionPreview> preview({
+    required String sessionId,
+    required Set<String> episodeIds,
+    required Set<String> attendeeMembershipIds,
+    required int expectedRevision,
+  }) {
+    asked.add(attendeeMembershipIds);
+    return super.preview(
+      sessionId: sessionId,
+      episodeIds: episodeIds,
+      attendeeMembershipIds: attendeeMembershipIds,
+      expectedRevision: expectedRevision,
+    );
+  }
+}
+
 /// The fixtures' history, until [fail] is set: then every reading fails.
 class _Unread implements HistoryRepository {
   late HistoryRepository inner;
   bool fail = false;
+
+  /// The session is no longer in the history.
+  bool hide = false;
 
   @override
   Future<List<PastSession>> sessions(
@@ -209,7 +236,14 @@ class _Unread implements HistoryRepository {
     required String? before,
   }) => fail
       ? Future.error(const DataFailure(FailureKind.offline))
-      : inner.sessions(roomId, before: before);
+      : inner
+            .sessions(roomId, before: before)
+            .then(
+              (all) => [
+                for (final one in all)
+                  if (!hide || one.id != _session) one,
+              ],
+            );
 
   @override
   Future<int?> resume(String cycleId) => inner.resume(cycleId);
@@ -421,7 +455,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(_inPerson(Fx.noah, 'à rattraper'), findsOneWidget);
+    expect(_inPerson(Fx.noah, 'épisodes 1 à 4 à rattraper'), findsOneWidget);
     await _tap(tester, _cell(4));
     expect(_enabled(tester), isTrue);
   });
@@ -702,6 +736,63 @@ void main() {
       find.byKey(const ValueKey('history-corrections-$_session')),
       findsNothing,
     );
+  });
+
+  testWidgets('refused, and the session is no longer in the history: '
+      'said deleted', (tester) async {
+    final history = _Unread();
+    await _open(tester, refusal: CorrectionRefusal.changed, history: history);
+    await _tap(tester, _cell(5));
+    history.hide = true;
+    await _tap(tester, _save);
+    expect(find.text('Cette séance a été supprimée'), findsOneWidget);
+    expect(_enabled(tester), isFalse);
+  });
+
+  testWidgets('a preview that answers after the page took their values is '
+      'not shown', (tester) async {
+    final first = Completer<void>();
+    final container = await _open(
+      tester,
+      wrap: (fixtures) => _SlowFirstPreview(fixtures, first),
+    );
+    await _tap(tester, _cell(5));
+    container
+        .read(fixtureStoreProvider)
+        .correctSession(
+          sessionId: _session,
+          episodes: {1, 2, 3, 4},
+          admissions: {_admission(Fx.lina), _admission(Fx.phil)},
+          expectedRevision: 1,
+          key: 'lina',
+          by: Fx.lina,
+        );
+    await _tap(tester, _save);
+    String page() => tester
+        .widgetList<RichText>(find.byType(RichText))
+        .map((text) => text.text.toPlainText())
+        .join('|');
+    final theirs = page();
+    expect(theirs, contains('Lina a corrigé cette séance entre-temps'));
+    first.complete();
+    await tester.pumpAndSettle();
+    expect(page(), theirs);
+  });
+
+  testWidgets('someone left: the preview is asked without them', (
+    tester,
+  ) async {
+    late _PreviewAsked repository;
+    final container = await _open(
+      tester,
+      wrap: (fixtures) => repository = _PreviewAsked(fixtures),
+    );
+    await _tap(tester, _cell(5));
+    container.read(fixtureStoreProvider).leaveRoom(_room, _admission(Fx.noah));
+    await _tap(tester, _save);
+    await _tap(tester, _cell(4));
+    expect(repository.asked.last, isNot(contains(_admission(Fx.noah))));
+    expect(repository.asked.last, contains(_admission(Fx.lina)));
   });
 
   testWidgets('two corrections: the link, then all of them and the origin', (
