@@ -31,7 +31,7 @@ class SupabaseRoomsRepository implements RoomsRepository {
   Future<Room> room(String roomId) => withRetry(() async {
     final rows = await _client
         .from('rooms')
-        .select('id,name')
+        .select('id,name,archived_at')
         .eq('id', checkedUuid(roomId))
         .retry(enabled: false);
     if (rows.isEmpty) throw const DataFailure(FailureKind.notFound);
@@ -164,7 +164,12 @@ class SupabaseRoomsRepository implements RoomsRepository {
     {'id': final String id, 'name': final String name} => Room(
       id: id,
       name: name,
-      archived: row['archived_at'] != null,
+      // `create_room` does not give it: a new room is in use.
+      archivedAt: switch (row['archived_at']) {
+        null => null,
+        final String at => DateTime.parse(at),
+        final other => throw FormatException('archived_at', other),
+      },
     ),
     _ => null,
   };

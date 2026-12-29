@@ -7,6 +7,7 @@ import '../config/public_address.dart';
 import '../config/session_start.dart';
 import '../session/auth_session_gate.dart';
 import '../session/session_gate.dart';
+import 'archive_repository.dart';
 import 'auth_client.dart';
 import 'catalog_repository.dart';
 import 'corrections_repository.dart';
@@ -27,6 +28,7 @@ import 'resumes_repository.dart';
 import 'rooms_repository.dart';
 import 'sessions_repository.dart';
 import 'solo_repository.dart';
+import 'supabase/supabase_archive_repository.dart';
 import 'supabase/supabase_auth_client.dart';
 import 'supabase/supabase_corrections_repository.dart';
 import 'supabase/supabase_history_repository.dart';
@@ -231,6 +233,17 @@ final correctionsRepositoryProvider = Provider<CorrectionsRepository>(
     DataSource.supabase => SupabaseCorrectionsRepository(
       Supabase.instance.client,
     ),
+  },
+);
+
+/// Archiving a room (#60).
+final archiveRepositoryProvider = Provider<ArchiveRepository>(
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureArchiveRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
+    DataSource.supabase => SupabaseArchiveRepository(Supabase.instance.client),
   },
 );
 

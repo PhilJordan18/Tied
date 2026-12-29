@@ -26,13 +26,16 @@ class Member {
 
 /// A group of members who watch together.
 class Room {
-  const Room({required this.id, required this.name, this.archived = false});
+  const Room({required this.id, required this.name, this.archivedAt});
 
   final String id;
   final String name;
 
-  /// Only [RoomsRepository.rooms] says so.
-  final bool archived;
+  /// Since when the room is only read (#61), or null while it is in use. It
+  /// decides alone: a request to archive that was accepted does not.
+  final DateTime? archivedAt;
+
+  bool get archived => archivedAt != null;
 }
 
 /// Why a room was not created, when the page has something of its own to do.
@@ -93,7 +96,8 @@ abstract interface class RoomsRepository {
   /// by itself: after a failure, read [members] to know.
   Future<void> remove(String roomId, String membershipId);
 
-  /// Ends the signed-in person's own admission. Sent again with the same
+  /// Ends the signed-in person's own admission; in an archive, for whoever ran
+  /// it too, and for good. Sent again with the same
   /// [membershipId], it has the effect of once, even when the answer was lost.
   /// Throws [LeaveRefused].
   Future<void> leave(String roomId, String membershipId);

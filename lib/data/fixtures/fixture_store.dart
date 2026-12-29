@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show mergeSort, setEquals;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import '../archive_repository.dart';
 import '../catalog_repository.dart';
 import '../corrections_repository.dart';
 import '../data_errors.dart';
@@ -52,8 +53,24 @@ class FixtureStore {
   final List<({String roomId, Invitation invitation})> _invitations = [];
   final List<({String id, String roomId, String memberId})> _joinRequests = [];
 
+  /// The requests to archive a room (#60), oldest first.
+  final List<
+    ({
+      String id,
+      String roomId,
+      String by,
+      String key,
+      ArchiveState state,
+      String? answeredBy,
+    })
+  >
+  _archiveRequests = [];
+
   /// How many times someone left a room, by room and person.
   final Map<String, int> _departures = {};
+
+  /// The archives that nobody runs any more (#61).
+  final Set<String> _leftByCreator = {};
   final List<FixtureProposal> playlist = [...Fx.playlist];
   int _proposals = Fx.playlist.length;
 
@@ -139,7 +156,7 @@ class FixtureStore {
           id: id,
           membershipId: _membershipId(roomId, id),
           displayName: nameOf(id),
-          role: id == room.memberIds.first
+          role: id == room.memberIds.first && !_leftByCreator.contains(roomId)
               ? MemberRole.creator
               : MemberRole.member,
           since: room.since,
@@ -173,6 +190,121 @@ class FixtureStore {
       since: entry.since,
     );
     _departures.update('$roomId $gone', (n) => n + 1, ifAbsent: () => 1);
+    final waiting = _archiveRequests
+        .where((r) => r.roomId == roomId && r.state == ArchiveState.waiting)
+        .firstOrNull;
+    if (waiting != null &&
+        (waiting.by == gone || _entry(roomId).memberIds.length < 2)) {
+      _endArchiveRequest(waiting.id, ArchiveState.cancelled);
+    }
+  }
+
+  /// As the sample viewer reads it.
+  ArchiveRequest? archiveRequest(String roomId) {
+    room(roomId);
+    final last = _archiveRequests.where((r) => r.roomId == roomId).lastOrNull;
+    if (last == null) return null;
+    final agreed = last.state == ArchiveState.agreed ? last.answeredBy : null;
+    return (
+      id: last.id,
+      state: last.state,
+      askedBy: nameOf(last.by),
+      mine: last.by == Fx.phil,
+      agreedBy: agreed == null ? null : nameOf(agreed),
+      agreedByMe: agreed == Fx.phil,
+    );
+  }
+
+  /// By whoever [membershipId] is: a test can ask as someone else.
+  void askToArchive(String roomId, String membershipId, String key) {
+    final by = _admitted(roomId, membershipId);
+    if (by == null || by != memberIds(roomId).first) {
+      throw DataNotFoundError('room', roomId);
+    }
+    if (_archiveRequests.any((r) => r.by == by && r.key == key)) return;
+    if (room(roomId).archived) {
+      throw const ArchiveRefused(ArchiveRefusal.archived);
+    }
+    if (archiveRequest(roomId)?.state == ArchiveState.waiting) {
+      throw const ArchiveRefused(ArchiveRefusal.alreadyAsked);
+    }
+    if (memberIds(roomId).length < 2) {
+      throw const ArchiveRefused(ArchiveRefusal.nobodyToAnswer);
+    }
+    _archiveRequests.add((
+      id: 'fx-archive-${_archiveRequests.length + 1}',
+      roomId: roomId,
+      by: by,
+      key: key,
+      state: ArchiveState.waiting,
+      answeredBy: null,
+    ));
+  }
+
+  void answerArchive(
+    String requestId, {
+    required bool accept,
+    String by = Fx.phil,
+  }) {
+    final request = _archiveRequests.firstWhere(
+      (r) => r.id == requestId && r.by != by,
+      orElse: () => throw DataNotFoundError('archive request', requestId),
+    );
+    final outcome = accept ? ArchiveState.agreed : ArchiveState.refused;
+    if (request.state != ArchiveState.waiting) {
+      if (request.state == outcome && request.answeredBy == by) return;
+      throw const ArchiveRefused(ArchiveRefusal.requestOver);
+    }
+    if (accept) _archive(request.roomId);
+    _endArchiveRequest(requestId, outcome, by);
+  }
+
+  void cancelArchive(String requestId) {
+    final request = _archiveRequests.firstWhere(
+      (r) => r.id == requestId && r.by == Fx.phil,
+      orElse: () => throw DataNotFoundError('archive request', requestId),
+    );
+    if (request.state == ArchiveState.waiting) {
+      _endArchiveRequest(requestId, ArchiveState.cancelled);
+    } else if (request.state != ArchiveState.cancelled) {
+      throw const ArchiveRefused(ArchiveRefusal.requestOver);
+    }
+  }
+
+  void archiveAlone(String roomId, String membershipId) {
+    final ids = memberIds(roomId);
+    if (_admitted(roomId, membershipId) != ids.first) {
+      throw DataNotFoundError('room', roomId);
+    }
+    if (room(roomId).archived) return;
+    if (ids.length > 1) {
+      throw const ArchiveRefused(ArchiveRefusal.membersRemain);
+    }
+    _archive(roomId);
+  }
+
+  void _archive(String roomId) {
+    final entry = _entry(roomId);
+    rooms[rooms.indexOf(entry)] = (
+      room: Room(id: roomId, name: entry.room.name, archivedAt: _clock()),
+      memberIds: entry.memberIds,
+      since: entry.since,
+    );
+    _endLink(roomId);
+  }
+
+  void _endArchiveRequest(String id, ArchiveState state, [String? by]) {
+    final i = _archiveRequests.indexWhere((r) => r.id == id);
+    final (id: _, :roomId, by: asker, :key, state: _, answeredBy: _) =
+        _archiveRequests[i];
+    _archiveRequests[i] = (
+      id: id,
+      roomId: roomId,
+      by: asker,
+      key: key,
+      state: state,
+      answeredBy: by,
+    );
   }
 
   void removeMember(String roomId, String membershipId) {
@@ -191,7 +323,10 @@ class FixtureStore {
     final gone = _admitted(roomId, membershipId);
     if (gone == null) return;
     if (gone == ids.first) {
-      throw const LeaveRefused(LeaveRefusal.creatorCannotLeave);
+      if (!room(roomId).archived) {
+        throw const LeaveRefused(LeaveRefusal.creatorCannotLeave);
+      }
+      _leftByCreator.add(roomId);
     }
     _depart(roomId, gone, ids);
   }
@@ -202,6 +337,9 @@ class FixtureStore {
     final gone = _admitted(roomId, membershipId);
     if (gone == null) return;
     if (gone != ids.first) throw DataNotFoundError('room', roomId);
+    if (room(roomId).archived) {
+      throw const LeaveRefused(LeaveRefusal.archived);
+    }
     if (ids.length > 1) throw const LeaveRefused(LeaveRefusal.membersRemain);
     _endLink(roomId);
     _depart(roomId, gone, ids);
@@ -212,6 +350,9 @@ class FixtureStore {
     final gone = _admitted(roomId, membershipId);
     if (gone == null) return;
     if (gone != ids.first) throw DataNotFoundError('room', roomId);
+    if (room(roomId).archived) {
+      throw const LeaveRefused(LeaveRefusal.archived);
+    }
     final heir = _admitted(roomId, successorId);
     if (heir == null || heir == gone) {
       throw const LeaveRefused(LeaveRefusal.memberUnavailable);

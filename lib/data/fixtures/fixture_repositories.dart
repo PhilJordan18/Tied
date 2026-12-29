@@ -1,3 +1,4 @@
+import '../archive_repository.dart';
 import '../catalog_repository.dart';
 import '../corrections_repository.dart';
 import '../history_repository.dart';
@@ -363,6 +364,37 @@ class FixtureRoomsRepository implements RoomsRepository {
       _store.answer(
         () => _store.createRoom(name: name, requestKey: requestKey),
       );
+}
+
+class FixtureArchiveRepository implements ArchiveRepository {
+  const FixtureArchiveRepository(this._store);
+
+  final FixtureStore _store;
+
+  @override
+  Future<ArchiveRequest?> latest(String roomId) =>
+      _store.answer(() => _store.archiveRequest(roomId));
+
+  @override
+  Future<void> ask(
+    String roomId,
+    String membershipId, {
+    required String requestKey,
+  }) => _store.answer(
+    () => _store.askToArchive(roomId, membershipId, requestKey),
+  );
+
+  @override
+  Future<void> answer(String requestId, {required bool accept}) =>
+      _store.answer(() => _store.answerArchive(requestId, accept: accept));
+
+  @override
+  Future<void> cancel(String requestId) =>
+      _store.answer(() => _store.cancelArchive(requestId));
+
+  @override
+  Future<void> archiveAlone(String roomId, String membershipId) =>
+      _store.answer(() => _store.archiveAlone(roomId, membershipId));
 }
 
 class FixtureInvitationsRepository implements InvitationsRepository {

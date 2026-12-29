@@ -50,6 +50,8 @@
 # 18. A member leaves (#59): twice at once, against a removal, an evening, a proposal and a
 #    catch-up in both orders, and against a new link and an archive. Nobody who left is
 #    recorded, the removal wins, and neither someone outside nor someone gone waits.
+#    An archive (#61): the last two leave at once, one leaves twice, one leaves while a closing
+#    waits. A departure after the archive is not a closing.
 # 19. The creator hands the room over (#63): twice at once with two names, against the
 #    departure or the removal of the person chosen, a link, an approval, a new viewing, a
 #    session and an archive. One creator per room, no link outlives it, and nobody outside waits.
@@ -67,7 +69,11 @@
 #    correction, a confirmation, the same evening sent again, a departure, the removal of its
 #    author, a handover, an archive, a new viewing and a catch-up; what it would change, after a
 #    confirmation. It is deleted once, everyone's progress follows, and nobody outside waits.
-# 24. A block (#183) set while a member waits to withdraw someone else's title, or to correct
+# 24. An archive asked for (#60): two answers at once, an answer against its cancellation, a
+#    session, a departure, a removal, a handover and an approval, in both orders; two requests;
+#    archiving alone against itself, an approval and closing the room. The first one counts,
+#    the room is archived or goes on, never half of each, and nobody outside waits.
+# 25. A block (#183) set while a member waits to withdraw someone else's title, or to correct
 #    or delete a session: refused, and nothing changes. One set on the person chosen while a handover waits: refused.
 # A refusal counts only with the message it should have, and a concurrent call
 # only if it really waited for the other one.
@@ -124,6 +130,9 @@ DELETE FROM public.playlist_entries WHERE room_id IN (
 DELETE FROM public.notifications WHERE membership_id IN (SELECT id FROM public.memberships WHERE room_id IN (
   SELECT id FROM public.rooms WHERE creator_id = '90000000-0000-4000-8000-000000000001'
 ));
+DELETE FROM public.archive_requests WHERE room_id IN (
+  SELECT id FROM public.rooms WHERE creator_id = '90000000-0000-4000-8000-000000000001'
+);
 DELETE FROM public.memberships WHERE room_id IN (
   SELECT id FROM public.rooms WHERE creator_id = '90000000-0000-4000-8000-000000000001'
 );
@@ -227,7 +236,7 @@ cleanup
 # These operations read the caller from Auth.
 as_creator="SET request.jwt.claims = '{\"sub\":\"90000000-0000-4000-8000-000000000001\"}'; SET request.jwt.claim.sub = '90000000-0000-4000-8000-000000000001';"
 
-echo "[1/24] Seeding synthetic records on $container..."
+echo "[1/25] Seeding synthetic records on $container..."
 psql_exec <<'SQL' >/dev/null
 INSERT INTO auth.users (id, email, raw_user_meta_data)
 VALUES
@@ -265,7 +274,7 @@ VALUES
   ('95000000-0000-4000-8000-000000000002', '94000000-0000-4000-8000-000000000001', '90000000-0000-4000-8000-000000000002', 'member', 'Member');
 SQL
 
-echo "[2/24] Test: concurrent start_next_cycle() calls serialize cleanly..."
+echo "[2/25] Test: concurrent start_next_cycle() calls serialize cleanly..."
 next_cycle="SELECT public.start_next_cycle('94000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', '90000000-0000-4000-8000-000000000001');"
 hold "" "$next_cycle" &
 p1=$!
@@ -281,7 +290,7 @@ if [ "$active_cycles" != "1" ] || [ "$total_cycles" != "2" ]; then
 fi
 echo "PASS: concurrent cycle starts serialized (1 active, 2 total)."
 
-echo "[3/24] Test: confirmation racing cycle closure..."
+echo "[3/25] Test: confirmation racing cycle closure..."
 cycle_id=$(psql_exec -c "SELECT id FROM public.collective_cycles WHERE room_id = '94000000-0000-4000-8000-000000000001' AND closed_at IS NULL;")
 hold "" "$next_cycle" &
 p1=$!
@@ -291,7 +300,7 @@ expect_refused "cycle_closed" \
 wait "$p1"
 echo "PASS: confirm_watch_session blocked behind closure and rejected closed cycle."
 
-echo "[4/24] Test: confirmation racing member removal..."
+echo "[4/25] Test: confirmation racing member removal..."
 cycle_id_2=$(psql_exec -c "SELECT id FROM public.collective_cycles WHERE room_id = '94000000-0000-4000-8000-000000000001' AND closed_at IS NULL;")
 hold "$as_creator" "SELECT * FROM public.remove_member('94000000-0000-4000-8000-000000000001', '95000000-0000-4000-8000-000000000002');" &
 p1=$!
@@ -301,7 +310,7 @@ expect_refused "invalid_attendee_admission" \
 wait "$p1"
 echo "PASS: confirm_watch_session blocked behind member removal and rejected closed admission."
 
-echo "[5/24] Test: the same solo catch-up sent twice at once..."
+echo "[5/25] Test: the same solo catch-up sent twice at once..."
 solo="$as_creator SELECT viewing_id FROM public.record_solo_viewing('91000000-0000-4000-8000-000000000001', ARRAY['92000000-0000-4000-8000-000000000001'::uuid], 'race-solo-$run_id', '$cycle_id_2');"
 hold "" "$solo" &
 p1=$!
@@ -315,7 +324,7 @@ if [ "$found" != "room: solo:$second" ]; then
 fi
 echo "PASS: both calls returned the same viewing, with one room viewing."
 
-echo "[6/24] Test: the same room creation twice, and two links for one room, at once..."
+echo "[6/25] Test: the same room creation twice, and two links for one room, at once..."
 room="SELECT id FROM public.create_room('race-room-$run_id', 'Raced Room');"
 link="SELECT id FROM public.create_invitation('94000000-0000-4000-8000-000000000001');"
 # Two independent races, so they run side by side: they take different locks.
@@ -343,7 +352,7 @@ if [ "$links" != "2 created, 1 live" ]; then
 fi
 echo "PASS: two links created at once, one stays live."
 
-echo "[7/24] Test: a link racing the archive of the room, and the end of the creator's admission..."
+echo "[7/25] Test: a link racing the archive of the room, and the end of the creator's admission..."
 # On two rooms, side by side. Whoever ends an admission locks the room first.
 hold "" "UPDATE public.rooms SET archived_at = clock_timestamp() WHERE id = '94000000-0000-4000-8000-000000000001';" &
 p1=$!
@@ -364,7 +373,7 @@ if [ "$links" != "2" ]; then
 fi
 echo "PASS: both calls waited, were refused, and created nothing."
 
-echo "[8/24] Test: requests to join, seven races on seven rooms, side by side..."
+echo "[8/25] Test: requests to join, seven races on seven rooms, side by side..."
 as_guest="SET request.jwt.claims = '{\"sub\":\"90000000-0000-4000-8000-000000000003\"}'; SET request.jwt.claim.sub = '90000000-0000-4000-8000-000000000003';"
 as_nameless="SET request.jwt.claims = '{\"sub\":\"90000000-0000-4000-8000-000000000004\"}'; SET request.jwt.claim.sub = '90000000-0000-4000-8000-000000000004';"
 for race in accept refuse archive unlink ask unlink_ask accept_unlink; do
@@ -435,7 +444,7 @@ case "$at_once" in
 esac
 echo "PASS: one request, one arrival per approval, and nothing accepted once closed."
 
-echo "[9/24] Test: removals, five races on five rooms, side by side..."
+echo "[9/25] Test: removals, five races on five rooms, side by side..."
 for race in confirmed approve approved relink linked; do
   declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('rm-$race-$run_id', 'rm-$race');")"
   room_id="room_$race"
@@ -474,7 +483,7 @@ if [ "$found" != "$second 1" ]; then
 fi
 echo "PASS: every call waited, and each room ends in one consistent state."
 
-echo "[10/24] Test: one evening confirmed twice at once, six races on six rooms, side by side..."
+echo "[10/25] Test: one evening confirmed twice at once, six races on six rooms, side by side..."
 series=91000000-0000-4000-8000-000000000001
 film=91000000-0000-4000-8000-000000000002
 # evening <race> <key> [work]
@@ -526,7 +535,7 @@ if [ "$(cat "$answers")" != "$session|t" ]; then
 fi
 echo "PASS: one cycle and one session per evening, and the second call is told."
 
-echo "[11/24] Test: a title imported twice at once, and a refresh racing the purge..."
+echo "[11/25] Test: a title imported twice at once, and a refresh racing the purge..."
 import() {
   echo "SELECT public.catalog_import_work(jsonb_build_object('provider', 'tmdb', 'external_kind', 'movie', 'external_id', '$1', 'fetched_at', now(), 'work', '{\"kind\": \"film\", \"title\": \"$1\", \"airing\": false}'::jsonb, 'segments', '[]'::jsonb, 'episodes', '[{\"kind\": \"film\", \"air_date\": \"2018-09-01\"}]'::jsonb)) ->> 'created';"
 }
@@ -546,7 +555,7 @@ if [ "$second $found" != "false race-new-$run_id:1 race-old-$run_id:1" ]; then
 fi
 echo "PASS: one work per title, and the purge left the refreshed one."
 
-echo "[12/24] Test: the playlist, thirteen races on thirteen rooms, side by side..."
+echo "[12/25] Test: the playlist, thirteen races on thirteen rooms, side by side..."
 propose() { local room="room_$1"; echo "SELECT entry_id, already_proposed FROM public.propose_title('${!room}', '$2');"; }
 withdraw() { local room="room_$1" entry="entry_$1"; echo "SELECT public.withdraw_title('${!room}', '${!entry}');"; }
 archive() { local room="room_$1"; echo "UPDATE public.rooms SET archived_at = clock_timestamp() WHERE id = '${!room}';"; }
@@ -633,7 +642,7 @@ case "$late" in
 esac
 echo "PASS: one entry per title, one position per entry, and every call saw what came before it."
 
-echo "[13/24] Test: the title in progress, sixteen races on sixteen rooms, side by side..."
+echo "[13/25] Test: the title in progress, sixteen races on sixteen rooms, side by side..."
 start() { local room="room_$1" entry="$2_$1"; echo "SELECT already_started FROM public.start_title('${!room}', '${!entry}');"; }
 stop() { local room="room_$1" entry="$2_$1"; echo "SELECT public.stop_title('${!room}', '${!entry}', true);"; }
 # Each room has the series, then the film, both waiting; <race>: the first call, then
@@ -726,7 +735,7 @@ if [ "$(cat "$start_again") $(cat "$stop_again")" != "t f" ]; then
 fi
 echo "PASS: one title in progress at most, and every call saw what came before it."
 
-echo "[14/24] Test: titles moved, twelve races on twelve rooms, side by side..."
+echo "[14/25] Test: titles moved, twelve races on twelve rooms, side by side..."
 third=91000000-0000-4000-8000-000000000003
 # move <race> <title> [the title it comes after]
 move() { local room="room_$1" entry="$2_$1" after=NULL a="${3:-}_$1"; if [ -n "${3:-}" ]; then after="'${!a}'"; fi; echo "SELECT public.move_title('${!room}', '${!entry}', $after);"; }
@@ -802,7 +811,7 @@ if [ "$found" != "airing_propose:1now,2,3 archived_move:1,2,3 front_move:2,3,1 m
 fi
 echo "PASS: one order per room, no title lost, and every move saw what came before it."
 
-echo "[15/24] Test: evenings alone, six races side by side..."
+echo "[15/25] Test: evenings alone, six races side by side..."
 series_episode=92000000-0000-4000-8000-000000000001
 # alone <key> [cycle]: the first episode of the series.
 alone() { local cycle=NULL; if [ -n "${2:-}" ]; then cycle="'$2'"; fi; echo "SELECT viewing_id, cardinality(added_episode_ids), already_recorded FROM public.record_solo_viewing('$series', ARRAY['$series_episode'::uuid], '$1-$run_id', $cycle);"; }
@@ -848,7 +857,7 @@ if [ "$found" != "0|f 1|t 1:1 2:1 before,kept,same" ]; then
 fi
 echo "PASS: one viewing per person and title, and no catch-up for a room or a cycle already left."
 
-echo "[16/24] Test: a person's list on two devices, three races side by side..."
+echo "[16/25] Test: a person's list on two devices, three races side by side..."
 status() { echo "SELECT public.set_library_status('$series', '$1');"; }
 unlist="SELECT public.remove_from_library('$series');"
 psql_exec -q -c "$as_creator $(status planned)" -c "$as_member $(status planned)" >/dev/null
@@ -868,7 +877,7 @@ if [ "$found" != "t 1:watching 3:completed" ]; then
 fi
 echo "PASS: the last call wins, and none of them fails."
 
-echo "[17/24] Test: an evening looked for while it is being saved, three races side by side..."
+echo "[17/25] Test: an evening looked for while it is being saved, three races side by side..."
 for race in kept undone out; do
   declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('gc-$race-$run_id', 'gc-$race');")"
   room_id="room_$race"
@@ -899,15 +908,18 @@ case "$outside" in
 esac
 echo "PASS: the answer waits for the save, and says what became of it."
 
-echo "[18/24] Test: a member leaves, twelve races side by side..."
+echo "[18/25] Test: a member leaves, fifteen races side by side..."
 leave() { local room="room_$1" member="member_$1"; echo "SELECT ended_at FROM public.leave_room('${!room}', '${!member}');"; }
 # lv_<race>: what the first call does, then the second.
-for race in twice leave_remove remove_leave save_leave leave_save propose_leave leave_propose alone_leave leave_alone leave_link leave_archive archive_leave; do
+for race in twice leave_remove remove_leave save_leave leave_save propose_leave leave_propose alone_leave leave_alone leave_link leave_archive archive_leave gone_both gone_twice gone_close; do
   declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('lv-$race-$run_id', 'lv-$race');")"
   room_id="room_$race"
   declare "member_$race=$(psql_exec -q -c "INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES ('${!room_id}', '90000000-0000-4000-8000-000000000002', 'Member') RETURNING id;")"
   psql_exec -q -c "$as_creator $(new_link "${!room_id}")" >/dev/null
 done
+# gone_<race>: the room is archived already, and the person who ran it leaves too (#61).
+out() { local room="room_$1"; echo "SELECT ended_at FROM public.$2('${!room}', (SELECT id FROM public.memberships WHERE room_id = '${!room}' AND role = 'creator'));"; }
+for race in gone_both gone_twice gone_close; do psql_exec -q -c "$(archive $race)" >/dev/null; done
 cycle_alone_leave=$(psql_exec -q -c "$as_creator $(again "$room_alone_leave")")
 cycle_leave_alone=$(psql_exec -q -c "$as_creator $(again "$room_leave_alone")")
 pids=()
@@ -923,6 +935,9 @@ hold "$as_member" "$(leave leave_alone)" & pids+=($!)
 hold "$as_member" "$(leave leave_link)" & pids+=($!)
 hold "$as_member" "$(leave leave_archive)" & pids+=($!)
 hold "" "$(archive archive_leave)" & pids+=($!)
+hold "$as_member" "$(leave gone_both)" & pids+=($!)
+hold "$as_creator" "$(out gone_twice leave_room)" & pids+=($!)
+hold "$as_creator" "$(out gone_close leave_room)" & pids+=($!)
 held
 expect_waited "$as_member $(leave twice)" >"$answers" & pids+=($!)
 expect_waited "$as_creator $(remove "$room_leave_remove" "$member_leave_remove")" >"$start_again" & pids+=($!)
@@ -935,14 +950,25 @@ expect_waited "$as_member $(leave alone_leave)" >/dev/null & pids+=($!)
 expect_refused "room_unavailable" "$as_member $(alone left "$cycle_leave_alone")" & pids+=($!)
 expect_waited "$as_creator $(new_link "$room_leave_link")" >/dev/null & pids+=($!)
 expect_waited "$(archive leave_archive)" >/dev/null & pids+=($!)
-expect_refused "room_archived" "$as_member $(leave archive_leave)" & pids+=($!)
+expect_waited "$as_member $(leave archive_leave)" >/dev/null & pids+=($!)
+expect_waited "$as_creator $(out gone_both leave_room)" >/dev/null & pids+=($!)
+gone_answer=$(mktemp)
+expect_waited "$as_creator $(out gone_twice leave_room)" >"$gone_answer" & pids+=($!)
+expect_refused "room_unavailable" "$as_creator $(out gone_close close_room)" & pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done
 # Per room: why the membership ended, live links, evenings attended.
 found=$(psql_exec -c "SELECT string_agg(r.name || ':' || coalesce(m.end_reason, 'in') || ':' || (SELECT count(*) FROM public.invitations i WHERE i.room_id = r.id AND i.revoked_at IS NULL) || ':' || (SELECT count(*) FROM public.watch_session_attendees a WHERE a.membership_id = m.id), ' ' ORDER BY r.name COLLATE \"C\") FROM public.rooms r JOIN public.memberships m ON m.room_id = r.id AND m.role = 'member' WHERE r.create_request_key LIKE 'lv-%-$run_id';")
-if [ "$found" != "lv-alone_leave:left:1:0 lv-archive_leave:in:1:0 lv-leave_alone:left:1:0 lv-leave_archive:left:1:0 lv-leave_link:left:1:0 lv-leave_propose:left:1:0 lv-leave_remove:removed:0:0 lv-leave_save:left:1:0 lv-propose_leave:left:1:0 lv-remove_leave:removed:0:0 lv-save_leave:left:1:1 lv-twice:left:1:0" ]; then
+if [ "$found" != "lv-alone_leave:left:1:0 lv-archive_leave:left:1:0 lv-gone_both:left:1:0 lv-gone_close:in:1:0 lv-gone_twice:in:1:0 lv-leave_alone:left:1:0 lv-leave_archive:left:1:0 lv-leave_link:left:1:0 lv-leave_propose:left:1:0 lv-leave_remove:removed:0:0 lv-leave_save:left:1:0 lv-propose_leave:left:1:0 lv-remove_leave:removed:0:0 lv-save_leave:left:1:1 lv-twice:left:1:0" ]; then
   echo "FAIL: unexpected memberships, links and evenings: $found"
   exit 1
 fi
+# In the archives: how many are left, and whether one instant is taken for a closing.
+found=$(psql_exec -c "SELECT string_agg((SELECT count(*) FROM public.memberships m WHERE m.room_id = r.id AND m.ended_at IS NULL) || ':' || EXISTS (SELECT 1 FROM public.memberships m WHERE m.room_id = r.id AND m.ended_at = r.archived_at), ' ' ORDER BY r.name COLLATE \"C\") FROM public.rooms r WHERE r.id IN ('$room_gone_both', '$room_gone_close', '$room_gone_twice');")
+if [ "$found" != "0:false 1:false 1:false" ] || [ "$(cat "$gone_answer")" != "$(psql_exec -c "SELECT ended_at FROM public.memberships WHERE room_id = '$room_gone_twice' AND ended_at IS NOT NULL;")" ]; then
+  echo "FAIL: unexpected archives after the departures: $found, $(cat "$gone_answer")"
+  exit 1
+fi
+rm -f "$gone_answer"
 found=$(psql_exec -c "SELECT ended_at FROM public.memberships WHERE id IN ('$member_twice', '$member_leave_remove') ORDER BY id = '$member_leave_remove';")
 if [ "$found" != "$(cat "$answers" "$start_again")" ]; then
   echo "FAIL: the second call should return the date of the first, $found, got: $(cat "$answers" "$start_again")"
@@ -964,7 +990,7 @@ if [ "$gone" != "$(cat "$answers")" ]; then
 fi
 echo "PASS: nobody who left is recorded, and the removal wins."
 
-echo "[19/24] Test: the creator hands the room over, fifteen races side by side..."
+echo "[19/25] Test: the creator hands the room over, fifteen races side by side..."
 # hand <race> [successor]: without one, the oldest member.
 hand() { local room="room_$1" me="me_$1" to=NULL; if [ -n "${2:-}" ]; then to="'$2'"; fi; echo "SELECT ended_at FROM public.hand_over_room('${!room}', '${!me}', $to);"; }
 # ho_<race>: what the first call does, then the second.
@@ -1038,7 +1064,7 @@ if [ "$gone" != "$found" ]; then
 fi
 echo "PASS: one creator per room, and no link outlives a handover."
 
-echo "[20/24] Test: someone alone closes their room, twelve races side by side..."
+echo "[20/25] Test: someone alone closes their room, twelve races side by side..."
 close() { local room="room_$1" me="me_$1"; echo "SELECT ended_at FROM public.close_room('${!room}', '${!me}');"; }
 ask() { local token="token_$1"; echo "SELECT state FROM public.request_to_join('${!token}');"; }
 # cl_<race>: what the first call does, then the second. The guest waits in every room but
@@ -1106,7 +1132,7 @@ if [ "$gone" != "$found" ]; then
 fi
 echo "PASS: a room is open with one creator, or closed with nobody in it."
 
-echo "[21/24] Test: who is told, then read and erased, eleven races..."
+echo "[21/25] Test: who is told, then read and erased, eleven races..."
 # no_<race>: what the first call does, then the second.
 for race in remove_twice hand_twice remove_hand hand_remove leave_remove remove_leave; do
   declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('no-$race-$run_id', 'no-$race');")"
@@ -1184,7 +1210,7 @@ if [ "$(psql_exec -c "SELECT count(*) FROM public.notifications WHERE room_name 
 fi
 echo "PASS: one notification for each event that took place, the first reading counts, and erasing holds up nobody."
 
-echo "[22/24] Test: a session corrected, twenty races side by side..."
+echo "[22/25] Test: a session corrected, twenty races side by side..."
 # Episode 1 seen by both, corrected to episode 2.   fix <race> <key>
 fix() {
   local session="session_$1" me="me_$1" member="member_$1"
@@ -1266,7 +1292,7 @@ case "$outside" in
 esac
 echo "PASS: one correction at most, and what each person has seen follows it."
 
-echo "[23/24] Test: a session deleted, twenty races side by side..."
+echo "[23/25] Test: a session deleted, twenty races side by side..."
 # Episode 1 seen by both, then deleted.   drop_it <race>
 drop_it() { local session="session_$1"; echo "SELECT resume_ordinal, already_deleted FROM public.delete_watch_session('${!session}', 1);"; }
 same() { local room="room_$1" me="me_$1" member="member_$1"; echo "SELECT session_id FROM public.confirm_watch_session('${!room}', '$series', NULL, 'one', ARRAY['$series_episode']::uuid[], ARRAY['${!me}', '${!member}']::uuid[], 1);"; }
@@ -1338,7 +1364,102 @@ case "$outside" in
 esac
 echo "PASS: a session is deleted once, for good, and what each person has seen follows it."
 
-echo "[24/24] Test: a block set while a call waits..."
+echo "[24/25] Test: an archive asked for, twenty-three races side by side..."
+request() { local room="room_$1" me="me_$1"; echo "SELECT request_id FROM public.request_archive('${!room}', '${!me}', '$2');"; }
+reply() { local asked="asked_$1"; echo "SELECT state FROM public.answer_archive_request('${!asked}', $2);"; }
+undo() { local asked="asked_$1"; echo "SELECT state FROM public.cancel_archive_request('${!asked}');"; }
+stay_alone() { local room="room_$1" me="me_$1"; echo "SELECT archived_at FROM public.archive_room('${!room}', '${!me}');"; }
+# ar_<race>: what the first call does, then the second. The guest is in the room, waits to be
+# let in, or is not there.
+for race in yes_twice yes_no no_yes yes_yes yes_cancel cancel_yes yes_save save_yes yes_leave leave_yes yes_remove remove_yes yes_hand hand_yes yes_join join_yes ask_twice ask_ask alone_twice alone_join join_alone alone_close close_alone; do
+  declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('ar-$race-$run_id', 'ar-$race');")"
+  room_id="room_$race"
+  declare "me_$race=$(psql_exec -q -c "SELECT id FROM public.memberships WHERE room_id = '${!room_id}';")"
+  case $race in
+    *alone*) ;;
+    *) declare "member_$race=$(psql_exec -q -c "INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES ('${!room_id}', '90000000-0000-4000-8000-000000000002', 'Member') RETURNING id;")" ;;
+  esac
+  case $race in
+    *join*) declare "request_$race=$(psql_exec -q -c "$as_guest SELECT request_id FROM public.request_to_join('$(psql_exec -q -c "$as_creator SELECT token FROM public.create_invitation('${!room_id}');")');")" ;;
+    *alone*|leave_yes) ;;
+    *) declare "guest_$race=$(psql_exec -q -c "INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES ('${!room_id}', '90000000-0000-4000-8000-000000000003', 'Guest') RETURNING id;")" ;;
+  esac
+  case $race in
+    *alone*|ask_*) ;;
+    *) declare "asked_$race=$(psql_exec -q -c "$as_creator $(request $race one)")" ;;
+  esac
+done
+first=$(mktemp)
+pids=()
+for race in yes_twice yes_no yes_yes yes_cancel yes_save yes_leave yes_remove yes_hand yes_join; do
+  hold "$as_member" "$(reply $race true)" & pids+=($!)
+done
+hold "$as_member" "$(reply no_yes false)" & pids+=($!)
+hold "$as_creator" "$(undo cancel_yes)" & pids+=($!)
+hold "$as_creator" "$(save "$room_save_yes" "$me_save_yes")" & pids+=($!)
+hold "$as_member" "$(leave leave_yes)" & pids+=($!)
+hold "$as_creator" "$(remove "$room_remove_yes" "$member_remove_yes")" & pids+=($!)
+hold "$as_creator" "$(hand hand_yes "$guest_hand_yes")" & pids+=($!)
+hold "$as_creator" "$(answer "$request_join_yes" true)" & pids+=($!)
+hold "$as_creator" "$(request ask_twice one)" & pids+=($!)
+hold "$as_creator" "$(request ask_ask one)" & pids+=($!)
+for race in alone_twice alone_join alone_close; do
+  hold "$as_creator" "$(stay_alone $race)" & pids+=($!)
+done
+hold "$as_creator" "$(answer "$request_join_alone" true)" & pids+=($!)
+hold "$as_creator" "$(close close_alone)" & pids+=($!)
+held
+expect_waited "$as_member $(reply yes_twice true)" >"$answers" & pids+=($!)
+expect_refused "archive_request_closed" "$as_guest $(reply yes_no false)" & pids+=($!)
+expect_refused "archive_request_closed" "$as_guest $(reply no_yes true)" & pids+=($!)
+expect_refused "archive_request_closed" "$as_guest $(reply yes_yes true)" & pids+=($!)
+expect_refused "archive_request_closed" "$as_creator $(undo yes_cancel)" & pids+=($!)
+expect_refused "archive_request_closed" "$as_member $(reply cancel_yes true)" & pids+=($!)
+expect_refused "room_archived" "$as_creator $(save "$room_yes_save" "$me_yes_save")" & pids+=($!)
+expect_waited "$as_member $(reply save_yes true)" >/dev/null & pids+=($!)
+expect_waited "$as_guest SELECT * FROM public.leave_room('$room_yes_leave', '$guest_yes_leave');" >/dev/null & pids+=($!)
+expect_refused "room_unavailable" "$as_member $(reply leave_yes true)" & pids+=($!)
+expect_refused "room_archived" "$as_creator $(remove "$room_yes_remove" "$guest_yes_remove")" & pids+=($!)
+expect_refused "room_unavailable" "$as_member $(reply remove_yes true)" & pids+=($!)
+expect_refused "room_archived" "$as_creator $(hand yes_hand)" & pids+=($!)
+expect_refused "archive_request_closed" "$as_member $(reply hand_yes true)" & pids+=($!)
+expect_refused "room_archived" "$as_creator $(answer "$request_yes_join" true)" & pids+=($!)
+expect_waited "$as_member $(reply join_yes true)" >/dev/null & pids+=($!)
+expect_waited "$as_creator $(request ask_twice one)" >"$first" & pids+=($!)
+expect_refused "archive_request_open" "$as_creator $(request ask_ask two)" & pids+=($!)
+expect_waited "$as_creator $(stay_alone alone_twice)" >/dev/null & pids+=($!)
+expect_refused "room_archived" "$as_creator $(answer "$request_alone_join" true)" & pids+=($!)
+expect_refused "members_remain" "$as_creator $(stay_alone join_alone)" & pids+=($!)
+expect_refused "room_archived" "$as_creator $(close alone_close)" & pids+=($!)
+expect_refused "room_unavailable" "$as_creator $(stay_alone close_alone)" & pids+=($!)
+for pid in "${pids[@]}"; do wait "$pid"; done
+if [ "$(cat "$answers")" != agreed ] || [ "$(cat "$first")" != "$(psql_exec -c "SELECT id FROM public.archive_requests WHERE room_id = '$room_ask_twice';")" ]; then
+  echo "FAIL: a call sent twice should get the answer of the first, got: $(cat "$answers" "$first")"
+  exit 1
+fi
+rm -f "$first"
+# Per room: open or archived, people, the requests, who was told what.
+found=$(psql_exec -c "SELECT string_agg(substr(r.name, 4) || ':' || CASE WHEN r.archived_at IS NULL THEN 'open' ELSE 'archived' END || ':' || (SELECT count(*) FROM public.memberships m WHERE m.room_id = r.id AND m.ended_at IS NULL) || ':' || coalesce((SELECT string_agg(coalesce(q.outcome, 'waiting'), '+') FROM public.archive_requests q WHERE q.room_id = r.id), 'none') || ':' || coalesce((SELECT string_agg(k.kind || k.n, '+' ORDER BY k.kind) FROM (SELECT n.kind, count(*) n FROM public.notifications n JOIN public.memberships m ON m.id = n.membership_id WHERE m.room_id = r.id GROUP BY n.kind) k), 'none'), ' ' ORDER BY r.name COLLATE \"C\") FROM public.rooms r WHERE r.create_request_key LIKE 'ar-%-$run_id';")
+if [ "$found" != "alone_close:archived:1:none:none alone_join:archived:1:none:none alone_twice:archived:1:none:none ask_ask:open:3:waiting:archive_requested2 ask_twice:open:3:waiting:archive_requested2 cancel_yes:open:3:cancelled:none close_alone:archived:0:none:none hand_yes:open:2:cancelled:became_creator1 join_alone:open:2:none:none join_yes:archived:3:agreed:room_archived2 leave_yes:open:1:cancelled:none no_yes:open:3:refused:archive_refused1 remove_yes:open:2:waiting:archive_requested2+removed_from_room1 save_yes:archived:3:agreed:room_archived2 yes_cancel:archived:3:agreed:room_archived2 yes_hand:archived:3:agreed:room_archived2 yes_join:archived:2:agreed:room_archived1 yes_leave:archived:2:agreed:room_archived2 yes_no:archived:3:agreed:room_archived2 yes_remove:archived:3:agreed:room_archived2 yes_save:archived:3:agreed:room_archived2 yes_twice:archived:3:agreed:room_archived2 yes_yes:archived:3:agreed:room_archived2" ]; then
+  echo "FAIL: unexpected rooms: $found"
+  exit 1
+fi
+hold "" "SELECT 1 FROM public.rooms WHERE id IN ('$room_ask_ask', '$room_alone_twice') FOR UPDATE;" 0 &
+p1=$!
+held
+asked_outside=$(psql_exec -c "SELECT id FROM public.archive_requests WHERE room_id = '$room_ask_ask';")
+as_nobody="SET request.jwt.claims = '{\"sub\":\"90000000-0000-4000-8000-000000000004\"}'; SET request.jwt.claim.sub = '90000000-0000-4000-8000-000000000004'; SET lock_timeout = '200ms';"
+for call in "$(reply outside true)" "$(undo outside)" "$(request ask_ask three)" "$(stay_alone alone_twice)"; do
+  outside=$(psql_exec -c "$as_nobody $call" 2>&1 || true)
+  case "$outside" in
+    *room_unavailable*) ;;
+    *) echo "FAIL: someone outside should be refused without waiting, got: $outside"; exit 1 ;;
+  esac
+done
+wait "$p1"
+echo "PASS: the first answer counts, and a room is archived whole or goes on."
+
+echo "[25/25] Test: a block set while a call waits..."
 # Last: the member stays blocked until cleanup removes the account.
 room_block=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('bl-$run_id', 'bl');")
 psql_exec -q -c "INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES ('$room_block', '90000000-0000-4000-8000-000000000002', 'Member');" >/dev/null
