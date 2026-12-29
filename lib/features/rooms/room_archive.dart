@@ -109,10 +109,14 @@ class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      BackLink(
-                        label: labels.shellBackLink(labels.shellRooms),
-                        semanticsLabel: labels.shellBackToRooms,
-                        onTap: widget.onRooms,
+                      // Its words start where the name of the room does.
+                      Transform.translate(
+                        offset: const Offset(-TiedSpacing.md, 0),
+                        child: BackLink(
+                          label: labels.shellBackLink(labels.shellRooms),
+                          semanticsLabel: labels.shellBackToRooms,
+                          onTap: widget.onRooms,
+                        ),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -150,7 +154,10 @@ class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
                           labels.archivedReadOnly(
                             archiveDay(context, room.archivedAt!),
                           ),
-                          style: theme.textTheme.titleMedium,
+                          // On one line on a phone.
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontSize: 15,
+                          ),
                         ),
                         if (by != null)
                           Text(
@@ -215,6 +222,7 @@ class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
       },
       child: Wrap(
         spacing: TiedSpacing.sm,
+        runSpacing: TiedSpacing.xs,
         children: [
           for (final one in ArchiveTab.values)
             MergeSemantics(
@@ -226,11 +234,15 @@ class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
                     key: ValueKey('archive-${one.name}'),
                     focusNode: _tabs[one]!..skipTraversal = one != tab,
                     showCheckmark: false,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: TiedSpacing.sm,
+                      vertical: 10,
+                    ),
                     label: Text(switch (one) {
                       ArchiveTab.playlist => labels.archivePlaylist,
                       ArchiveTab.sessions => labels.archiveSessions,
                       ArchiveTab.members => labels.membersTitle,
-                    }),
+                    }, style: const TextStyle(fontSize: 14)),
                     selected: one == tab,
                     onSelected: (_) => setState(() => _tab = one),
                   ),

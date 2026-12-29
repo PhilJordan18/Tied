@@ -723,12 +723,38 @@ class _HistoryState extends ConsumerState<_History>
     final labels = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final palette = TiedTheme.of(context).palette;
+    if (widget.inside) {
+      return Padding(
+        padding: const EdgeInsets.only(top: TiedSpacing.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            WholeWords.title(
+              _name(history, session.workId),
+              style: theme.textTheme.headlineMedium!,
+            ),
+            if (session.cycleNumber > 1)
+              WholeWords(
+                labels.historyViewing(session.cycleNumber),
+                style: theme.textTheme.bodyMedium!.copyWith(
+                  color: palette.onSurfaceMuted,
+                ),
+              ),
+            // The end of the ribbon, before its first knot.
+            Container(
+              width: sizes.band,
+              height: 10,
+              margin: const EdgeInsets.only(top: TiedSpacing.xs, bottom: 6),
+              color: palette.accent,
+            ),
+          ],
+        ),
+      );
+    }
     // Stopped partway: nothing is said.
     final line = [
       if (session.cycleNumber > 1) labels.historyViewing(session.cycleNumber),
-      ...switch (session.cycleId == history.current?.cycleId
-          ? history.current!.state
-          : history.stateOf(session)) {
+      ...switch (history.stateOf(session)) {
         TitleState.finished => [labels.historyFinished],
         TitleState.upToDate => [labels.currentUpToDate],
         TitleState.toWatch || TitleState.unknown => const <String>[],
@@ -803,7 +829,11 @@ class _HistoryState extends ConsumerState<_History>
             if (session.attended) labels.sessionYou,
           ]);
     final day = _day(context, session.confirmedAt);
-    final bottom = last ? 32.0 : 10.0;
+    final bottom = !last
+        ? 10.0
+        : widget.inside
+        ? 0.0
+        : 32.0;
     final spoken = [
       film
           ? labels.sessionFilm
