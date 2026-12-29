@@ -50,6 +50,8 @@
 # 18. A member leaves (#59): twice at once, against a removal, an evening, a proposal and a
 #    catch-up in both orders, and against a new link and an archive. Nobody who left is
 #    recorded, the removal wins, and neither someone outside nor someone gone waits.
+#    An archive (#61): the last two leave at once, one leaves twice, one leaves while a closing
+#    waits. A departure after the archive is not a closing.
 # 19. The creator hands the room over (#63): twice at once with two names, against the
 #    departure or the removal of the person chosen, a link, an approval, a new viewing, a
 #    session and an archive. One creator per room, no link outlives it, and nobody outside waits.
@@ -906,15 +908,18 @@ case "$outside" in
 esac
 echo "PASS: the answer waits for the save, and says what became of it."
 
-echo "[18/25] Test: a member leaves, twelve races side by side..."
+echo "[18/25] Test: a member leaves, fifteen races side by side..."
 leave() { local room="room_$1" member="member_$1"; echo "SELECT ended_at FROM public.leave_room('${!room}', '${!member}');"; }
 # lv_<race>: what the first call does, then the second.
-for race in twice leave_remove remove_leave save_leave leave_save propose_leave leave_propose alone_leave leave_alone leave_link leave_archive archive_leave; do
+for race in twice leave_remove remove_leave save_leave leave_save propose_leave leave_propose alone_leave leave_alone leave_link leave_archive archive_leave gone_both gone_twice gone_close; do
   declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('lv-$race-$run_id', 'lv-$race');")"
   room_id="room_$race"
   declare "member_$race=$(psql_exec -q -c "INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES ('${!room_id}', '90000000-0000-4000-8000-000000000002', 'Member') RETURNING id;")"
   psql_exec -q -c "$as_creator $(new_link "${!room_id}")" >/dev/null
 done
+# gone_<race>: the room is archived already, and the person who ran it leaves too (#61).
+out() { local room="room_$1"; echo "SELECT ended_at FROM public.$2('${!room}', (SELECT id FROM public.memberships WHERE room_id = '${!room}' AND role = 'creator'));"; }
+for race in gone_both gone_twice gone_close; do psql_exec -q -c "$(archive $race)" >/dev/null; done
 cycle_alone_leave=$(psql_exec -q -c "$as_creator $(again "$room_alone_leave")")
 cycle_leave_alone=$(psql_exec -q -c "$as_creator $(again "$room_leave_alone")")
 pids=()
@@ -930,6 +935,9 @@ hold "$as_member" "$(leave leave_alone)" & pids+=($!)
 hold "$as_member" "$(leave leave_link)" & pids+=($!)
 hold "$as_member" "$(leave leave_archive)" & pids+=($!)
 hold "" "$(archive archive_leave)" & pids+=($!)
+hold "$as_member" "$(leave gone_both)" & pids+=($!)
+hold "$as_creator" "$(out gone_twice leave_room)" & pids+=($!)
+hold "$as_creator" "$(out gone_close leave_room)" & pids+=($!)
 held
 expect_waited "$as_member $(leave twice)" >"$answers" & pids+=($!)
 expect_waited "$as_creator $(remove "$room_leave_remove" "$member_leave_remove")" >"$start_again" & pids+=($!)
@@ -942,14 +950,25 @@ expect_waited "$as_member $(leave alone_leave)" >/dev/null & pids+=($!)
 expect_refused "room_unavailable" "$as_member $(alone left "$cycle_leave_alone")" & pids+=($!)
 expect_waited "$as_creator $(new_link "$room_leave_link")" >/dev/null & pids+=($!)
 expect_waited "$(archive leave_archive)" >/dev/null & pids+=($!)
-expect_refused "room_archived" "$as_member $(leave archive_leave)" & pids+=($!)
+expect_waited "$as_member $(leave archive_leave)" >/dev/null & pids+=($!)
+expect_waited "$as_creator $(out gone_both leave_room)" >/dev/null & pids+=($!)
+gone_answer=$(mktemp)
+expect_waited "$as_creator $(out gone_twice leave_room)" >"$gone_answer" & pids+=($!)
+expect_refused "room_unavailable" "$as_creator $(out gone_close close_room)" & pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done
 # Per room: why the membership ended, live links, evenings attended.
 found=$(psql_exec -c "SELECT string_agg(r.name || ':' || coalesce(m.end_reason, 'in') || ':' || (SELECT count(*) FROM public.invitations i WHERE i.room_id = r.id AND i.revoked_at IS NULL) || ':' || (SELECT count(*) FROM public.watch_session_attendees a WHERE a.membership_id = m.id), ' ' ORDER BY r.name COLLATE \"C\") FROM public.rooms r JOIN public.memberships m ON m.room_id = r.id AND m.role = 'member' WHERE r.create_request_key LIKE 'lv-%-$run_id';")
-if [ "$found" != "lv-alone_leave:left:1:0 lv-archive_leave:in:1:0 lv-leave_alone:left:1:0 lv-leave_archive:left:1:0 lv-leave_link:left:1:0 lv-leave_propose:left:1:0 lv-leave_remove:removed:0:0 lv-leave_save:left:1:0 lv-propose_leave:left:1:0 lv-remove_leave:removed:0:0 lv-save_leave:left:1:1 lv-twice:left:1:0" ]; then
+if [ "$found" != "lv-alone_leave:left:1:0 lv-archive_leave:left:1:0 lv-gone_both:left:1:0 lv-gone_close:in:1:0 lv-gone_twice:in:1:0 lv-leave_alone:left:1:0 lv-leave_archive:left:1:0 lv-leave_link:left:1:0 lv-leave_propose:left:1:0 lv-leave_remove:removed:0:0 lv-leave_save:left:1:0 lv-propose_leave:left:1:0 lv-remove_leave:removed:0:0 lv-save_leave:left:1:1 lv-twice:left:1:0" ]; then
   echo "FAIL: unexpected memberships, links and evenings: $found"
   exit 1
 fi
+# In the archives: how many are left, and whether one instant is taken for a closing.
+found=$(psql_exec -c "SELECT string_agg((SELECT count(*) FROM public.memberships m WHERE m.room_id = r.id AND m.ended_at IS NULL) || ':' || EXISTS (SELECT 1 FROM public.memberships m WHERE m.room_id = r.id AND m.ended_at = r.archived_at), ' ' ORDER BY r.name COLLATE \"C\") FROM public.rooms r WHERE r.id IN ('$room_gone_both', '$room_gone_close', '$room_gone_twice');")
+if [ "$found" != "0:false 1:false 1:false" ] || [ "$(cat "$gone_answer")" != "$(psql_exec -c "SELECT ended_at FROM public.memberships WHERE room_id = '$room_gone_twice' AND ended_at IS NOT NULL;")" ]; then
+  echo "FAIL: unexpected archives after the departures: $found, $(cat "$gone_answer")"
+  exit 1
+fi
+rm -f "$gone_answer"
 found=$(psql_exec -c "SELECT ended_at FROM public.memberships WHERE id IN ('$member_twice', '$member_leave_remove') ORDER BY id = '$member_leave_remove';")
 if [ "$found" != "$(cat "$answers" "$start_again")" ]; then
   echo "FAIL: the second call should return the date of the first, $found, got: $(cat "$answers" "$start_again")"
@@ -1398,7 +1417,7 @@ expect_refused "archive_request_closed" "$as_creator $(undo yes_cancel)" & pids+
 expect_refused "archive_request_closed" "$as_member $(reply cancel_yes true)" & pids+=($!)
 expect_refused "room_archived" "$as_creator $(save "$room_yes_save" "$me_yes_save")" & pids+=($!)
 expect_waited "$as_member $(reply save_yes true)" >/dev/null & pids+=($!)
-expect_refused "room_archived" "$as_guest SELECT * FROM public.leave_room('$room_yes_leave', '$guest_yes_leave');" & pids+=($!)
+expect_waited "$as_guest SELECT * FROM public.leave_room('$room_yes_leave', '$guest_yes_leave');" >/dev/null & pids+=($!)
 expect_refused "room_unavailable" "$as_member $(reply leave_yes true)" & pids+=($!)
 expect_refused "room_archived" "$as_creator $(remove "$room_yes_remove" "$guest_yes_remove")" & pids+=($!)
 expect_refused "room_unavailable" "$as_member $(reply remove_yes true)" & pids+=($!)
@@ -1421,7 +1440,7 @@ fi
 rm -f "$first"
 # Per room: open or archived, people, the requests, who was told what.
 found=$(psql_exec -c "SELECT string_agg(substr(r.name, 4) || ':' || CASE WHEN r.archived_at IS NULL THEN 'open' ELSE 'archived' END || ':' || (SELECT count(*) FROM public.memberships m WHERE m.room_id = r.id AND m.ended_at IS NULL) || ':' || coalesce((SELECT string_agg(coalesce(q.outcome, 'waiting'), '+') FROM public.archive_requests q WHERE q.room_id = r.id), 'none') || ':' || coalesce((SELECT string_agg(k.kind || k.n, '+' ORDER BY k.kind) FROM (SELECT n.kind, count(*) n FROM public.notifications n JOIN public.memberships m ON m.id = n.membership_id WHERE m.room_id = r.id GROUP BY n.kind) k), 'none'), ' ' ORDER BY r.name COLLATE \"C\") FROM public.rooms r WHERE r.create_request_key LIKE 'ar-%-$run_id';")
-if [ "$found" != "alone_close:archived:1:none:none alone_join:archived:1:none:none alone_twice:archived:1:none:none ask_ask:open:3:waiting:archive_requested2 ask_twice:open:3:waiting:archive_requested2 cancel_yes:open:3:cancelled:none close_alone:archived:0:none:none hand_yes:open:2:cancelled:became_creator1 join_alone:open:2:none:none join_yes:archived:3:agreed:room_archived2 leave_yes:open:1:cancelled:none no_yes:open:3:refused:archive_refused1 remove_yes:open:2:waiting:archive_requested2+removed_from_room1 save_yes:archived:3:agreed:room_archived2 yes_cancel:archived:3:agreed:room_archived2 yes_hand:archived:3:agreed:room_archived2 yes_join:archived:2:agreed:room_archived1 yes_leave:archived:3:agreed:room_archived2 yes_no:archived:3:agreed:room_archived2 yes_remove:archived:3:agreed:room_archived2 yes_save:archived:3:agreed:room_archived2 yes_twice:archived:3:agreed:room_archived2 yes_yes:archived:3:agreed:room_archived2" ]; then
+if [ "$found" != "alone_close:archived:1:none:none alone_join:archived:1:none:none alone_twice:archived:1:none:none ask_ask:open:3:waiting:archive_requested2 ask_twice:open:3:waiting:archive_requested2 cancel_yes:open:3:cancelled:none close_alone:archived:0:none:none hand_yes:open:2:cancelled:became_creator1 join_alone:open:2:none:none join_yes:archived:3:agreed:room_archived2 leave_yes:open:1:cancelled:none no_yes:open:3:refused:archive_refused1 remove_yes:open:2:waiting:archive_requested2+removed_from_room1 save_yes:archived:3:agreed:room_archived2 yes_cancel:archived:3:agreed:room_archived2 yes_hand:archived:3:agreed:room_archived2 yes_join:archived:2:agreed:room_archived1 yes_leave:archived:2:agreed:room_archived2 yes_no:archived:3:agreed:room_archived2 yes_remove:archived:3:agreed:room_archived2 yes_save:archived:3:agreed:room_archived2 yes_twice:archived:3:agreed:room_archived2 yes_yes:archived:3:agreed:room_archived2" ]; then
   echo "FAIL: unexpected rooms: $found"
   exit 1
 fi
