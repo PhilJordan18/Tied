@@ -147,7 +147,9 @@ class FakeServer
     final at = members.indexWhere((one) => one.membershipId == membershipId);
     if (at < 0) return;
     if (successor == null) {
-      if (members[at].role == MemberRole.creator) {
+      // Anyone leaves an archive (#61).
+      if (members[at].role == MemberRole.creator &&
+          !all[roomId]!.room.archived) {
         throw const LeaveRefused(LeaveRefusal.creatorCannotLeave);
       }
     } else {

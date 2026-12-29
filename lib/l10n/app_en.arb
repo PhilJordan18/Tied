@@ -3231,5 +3231,13 @@
   "sessionLostErased": "Session erased",
   "@sessionLostErased": {
     "description": "Said by a screen reader once the evening is erased from this device."
+  },
+  "leaveArchiveBody": "You won’t be able to read this archive any more. You keep your history.",
+  "@leaveArchiveBody": {
+    "description": "Before leaving an archived room (#61)."
+  },
+  "archiveFinal": "This can’t be undone.",
+  "@archiveFinal": {
+    "description": "Before leaving an archive, in bold."
   }
 }
