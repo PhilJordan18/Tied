@@ -1,0 +1,193 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tied/config/data_source.dart';
+import 'package:tied/data/corrections_repository.dart';
+import 'package:tied/data/fixtures/fixture_data.dart';
+import 'package:tied/data/fixtures/fixture_providers.dart';
+import 'package:tied/data/fixtures/fixture_store.dart' show fixtureEpisodeId;
+import 'package:tied/data/history_repository.dart';
+import 'package:tied/data/repository_providers.dart';
+import 'package:tied/data/sessions_repository.dart';
+
+import '../support/confirm_numbers.dart';
+import 'support.dart';
+
+/// The rules Philippe decided for #51, on the fixtures: Les Corbeaux watched
+/// Haikyu 1–5 together (fx-session-1).
+void main() {
+  late ProviderContainer container;
+  late CorrectionsRepository corrections;
+  late SessionsRepository sessions;
+  late HistoryRepository history;
+
+  const room = Fx.lesCorbeaux;
+  const title = Fx.haikyu;
+  const first = 'fx-session-1';
+  String admission(String member) => 'fx-membership-$room-$member-0';
+  Set<String> ep(Iterable<int> ns) => {
+    for (final n in ns) fixtureEpisodeId(title, n),
+  };
+
+  setUp(() {
+    container = containerOn(DataSource.fixtures);
+    corrections = container.read(correctionsRepositoryProvider);
+    sessions = container.read(sessionsRepositoryProvider);
+    history = container.read(historyRepositoryProvider);
+  });
+
+  Future<Set<int>> gap(String member) async => {
+    for (final c in await sessions.catchUps(member))
+      if (c.roomId == room && c.titleId == title) ...c.episodes,
+  };
+
+  Future<PastSession> past(String id) async => (await history.sessions(
+    room,
+    before: null,
+  )).firstWhere((s) => s.id == id);
+
+  test(
+    'Noah taken out: the announcement is what the correction does',
+    () async {
+      final preview = await corrections.preview(
+        sessionId: first,
+        episodeIds: ep([1, 2, 3, 4, 5]),
+        attendeeMembershipIds: {admission(Fx.lina), admission(Fx.phil)},
+        expectedRevision: 1,
+      );
+      // The preview keeps nothing.
+      expect(await gap(Fx.noah), isEmpty);
+      expect((await past(first)).revision, 1);
+
+      final done = await corrections.correct(
+        sessionId: first,
+        episodeIds: ep([1, 2, 3, 4, 5]),
+        attendeeMembershipIds: {admission(Fx.lina), admission(Fx.phil)},
+        expectedRevision: 1,
+        key: 'c1',
+      );
+      expect((done.revision, done.alreadyRecorded), (2, false));
+      expect(preview.gaps.single.name, 'Noah');
+      expect(preview.gaps.single.entering.toSet(), await gap(Fx.noah));
+      expect(await gap(Fx.noah), {1, 2, 3, 4, 5});
+
+      final session = await past(first);
+      expect((session.corrections, session.correctedBy), (1, 'Phil'));
+      expect(session.others, ['Lina']);
+      expect(session.previousOthers, ['Lina', 'Noah']);
+      expect(session.previousEpisodes, isNull);
+      final [trace] = await corrections.corrections(first);
+      expect(
+        (trace.revision, trace.othersAfter, trace.episodesBefore),
+        (2, ['Lina'], null),
+      );
+    },
+  );
+
+  test('a hole in the middle: the room still resumes after it', () async {
+    await sessions.confirmNumbers(
+      roomId: room,
+      titleId: title,
+      episodes: {6, 7, 8, 9},
+      attendeeIds: {Fx.lina, Fx.noah, Fx.phil},
+      idempotencyKey: 'k-6-9',
+    );
+    await corrections.correct(
+      sessionId: first,
+      episodeIds: ep([1, 2, 3, 4]),
+      attendeeMembershipIds: {
+        admission(Fx.lina),
+        admission(Fx.noah),
+        admission(Fx.phil),
+      },
+      expectedRevision: 1,
+      key: 'c-hole',
+    );
+    expect(await sessions.resumeEpisode(roomId: room, titleId: title), 10);
+    for (final member in [Fx.lina, Fx.noah, Fx.phil]) {
+      expect(await gap(member), isNot(contains(5)));
+    }
+  });
+
+  test('the same key again: the session as it is, nothing more', () async {
+    Future<CorrectedSession> send(Set<int> episodes, int revision) =>
+        corrections.correct(
+          sessionId: first,
+          episodeIds: ep(episodes),
+          attendeeMembershipIds: {admission(Fx.lina), admission(Fx.phil)},
+          expectedRevision: revision,
+          key: 'same',
+        );
+    await send({1, 2, 3, 4, 5}, 1);
+    final again = await send({1, 2, 3, 4, 5}, 1);
+    expect((again.revision, again.alreadyRecorded), (2, true));
+    await expectLater(
+      send({1, 2}, 1),
+      throwsA(
+        isA<CorrectionRefused>().having(
+          (e) => e.refusal,
+          'refusal',
+          CorrectionRefusal.keyConflict,
+        ),
+      ),
+    );
+  });
+
+  test('corrected meanwhile: refused, nothing changes', () async {
+    await expectLater(
+      corrections.correct(
+        sessionId: first,
+        episodeIds: ep([1, 2, 3]),
+        attendeeMembershipIds: {admission(Fx.phil)},
+        expectedRevision: 2,
+        key: 'late',
+      ),
+      throwsA(
+        isA<CorrectionRefused>().having(
+          (e) => e.refusal,
+          'refusal',
+          CorrectionRefusal.changed,
+        ),
+      ),
+    );
+    expect((await past(first)).episodes, [1, 2, 3, 4, 5]);
+  });
+
+  test(
+    'someone who left stays in the session, their viewing untouched',
+    () async {
+      container
+          .read(fixtureStoreProvider)
+          .removeMember(room, admission(Fx.noah));
+      await corrections.correct(
+        sessionId: first,
+        episodeIds: ep([1, 2, 3]),
+        attendeeMembershipIds: {admission(Fx.lina), admission(Fx.phil)},
+        expectedRevision: 1,
+        key: 'c-left',
+      );
+      final session = await past(first);
+      expect(session.former, ['Noah']);
+      expect(session.attendeeIds.toSet(), {admission(Fx.lina), admission(Fx.phil)});
+      final noah = container
+          .read(fixtureStoreProvider)
+          .roomViewing(Fx.noah, room, title);
+      expect(noah?.watched, {1, 2, 3, 4, 5});
+    },
+  );
+
+  test('nothing changed: no revision, no trace', () async {
+    await corrections.correct(
+      sessionId: first,
+      episodeIds: ep([1, 2, 3, 4, 5]),
+      attendeeMembershipIds: {
+        admission(Fx.lina),
+        admission(Fx.noah),
+        admission(Fx.phil),
+      },
+      expectedRevision: 1,
+      key: 'same-values',
+    );
+    expect((await past(first)).revision, 1);
+    expect(await corrections.corrections(first), isEmpty);
+  });
+}

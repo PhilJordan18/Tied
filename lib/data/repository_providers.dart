@@ -9,6 +9,7 @@ import '../session/auth_session_gate.dart';
 import '../session/session_gate.dart';
 import 'auth_client.dart';
 import 'catalog_repository.dart';
+import 'corrections_repository.dart';
 import 'data_errors.dart';
 import 'fixtures/fixture_auth_client.dart';
 import 'fixtures/fixture_data.dart';
@@ -26,6 +27,7 @@ import 'rooms_repository.dart';
 import 'sessions_repository.dart';
 import 'solo_repository.dart';
 import 'supabase/supabase_auth_client.dart';
+import 'supabase/supabase_corrections_repository.dart';
 import 'supabase/supabase_history_repository.dart';
 import 'supabase/supabase_invitations_repository.dart';
 import 'supabase/supabase_join_requests_repository.dart';
@@ -214,6 +216,19 @@ final sessionsRepositoryProvider = Provider<SessionsRepository>(
           ? FixtureSessionsRepository(ref.watch(fixtureStoreProvider))
           : noFixtures(),
     DataSource.supabase => SupabaseSessionsRepository(Supabase.instance.client),
+  },
+);
+
+/// Correcting a confirmed session (#51).
+final correctionsRepositoryProvider = Provider<CorrectionsRepository>(
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureCorrectionsRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
+    DataSource.supabase => SupabaseCorrectionsRepository(
+      Supabase.instance.client,
+    ),
   },
 );
 

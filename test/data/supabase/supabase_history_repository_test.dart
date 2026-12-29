@@ -85,6 +85,39 @@ void main() {
     expect(session.others, ['Lina', 'Lina'], reason: 'two of one name');
   });
 
+  test('sessions: the last correction and what it replaced (#51)', () async {
+    final (repo, _) = _on(
+      (_) => [
+        {
+          ..._row(),
+          'revision': 3,
+          'corrected_by_name': 'Noah',
+          'corrected_at': '2026-12-28T20:00:00+00:00',
+          'attendee_membership_ids': [_lina],
+          'can_correct': true,
+          'former_attendee_names': ['Sam'],
+          'previous_episode_ordinals': [1, 2, 3],
+          'previous_attended': null,
+          'previous_other_attendee_names': null,
+        },
+      ],
+    );
+    final [session] = await repo.sessions(_room, before: null);
+    expect((session.revision, session.corrections), (3, 2));
+    expect((session.correctedBy, session.canCorrect), ('Noah', true));
+    expect(session.attendeeIds, [_lina]);
+    expect(session.former, ['Sam']);
+    expect(session.previousEpisodes, [1, 2, 3]);
+    expect(session.previousAttended, isNull);
+  });
+
+  test('sessions: a server without #51 reads as never corrected', () async {
+    final (repo, _) = _on((_) => [_row()]);
+    final [session] = await repo.sessions(_room, before: null);
+    expect((session.revision, session.canCorrect), (1, false));
+    expect(session.correctedBy, isNull);
+  });
+
   test('sessions: a row that is not what was agreed is a failure', () async {
     for (final row in [
       _row(attended: null),

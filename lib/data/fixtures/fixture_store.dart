@@ -1,9 +1,10 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show mergeSort;
+import 'package:flutter/foundation.dart' show mergeSort, setEquals;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../catalog_repository.dart';
+import '../corrections_repository.dart';
 import '../data_errors.dart';
 import '../invitations_repository.dart';
 import '../join_requests_repository.dart';
@@ -542,6 +543,166 @@ class FixtureStore {
   }
 
   bool hasSessionKey(String key) => _sessionsByKey.containsKey(key);
+
+  final Map<String, int> _revisions = {};
+
+  /// The corrections of each session, latest first (#51).
+  final Map<String, List<SessionCorrection>> corrections = {};
+  final Map<String, ({String session, Set<int> episodes, Set<String> people})>
+  _correctionKeys = {};
+
+  int revisionOf(String sessionId) => _revisions[sessionId] ?? 1;
+
+  /// Replaces the episodes and the people of [sessionId] (#51), and recomputes
+  /// the viewings of everyone concerned. [people] are members still in the
+  /// room; those who left stay by themselves. A replayed [key] returns the
+  /// session as it is now.
+  ({WatchSession session, bool replay}) correctSession({
+    required String sessionId,
+    required Set<int> episodes,
+    required Set<String> people,
+    required int expectedRevision,
+    required String key,
+    required String by,
+  }) {
+    final index = sessions.indexWhere((s) => s.id == sessionId);
+    if (index < 0) throw DataNotFoundError('session', sessionId);
+    final current = sessions[index];
+    final recorded = _correctionKeys[key];
+    if (recorded != null) {
+      final same =
+          recorded.session == sessionId &&
+          setEquals(recorded.episodes, episodes) &&
+          setEquals(recorded.people, people);
+      if (!same) throw const CorrectionRefused(CorrectionRefusal.keyConflict);
+      return (session: current, replay: true);
+    }
+    final room = this.room(current.roomId);
+    if (room.archived) {
+      throw const CorrectionRefused(CorrectionRefusal.archived);
+    }
+    if (revisionOf(sessionId) != expectedRevision) {
+      throw const CorrectionRefused(CorrectionRefusal.changed);
+    }
+    final members = memberIds(current.roomId);
+    if (!people.every(members.contains)) {
+      throw const CorrectionRefused(CorrectionRefusal.attendeeLeft);
+    }
+    _checkEpisodes(current.titleId, episodes);
+    final gone = current.attendeeIds.where((id) => !members.contains(id));
+    final attendees = {...people, ...gone};
+    if (episodes.isEmpty || attendees.isEmpty) {
+      throw const InvalidDataRequestError(
+        'A session keeps an episode and a person.',
+      );
+    }
+    final peopleChanged = !setEquals(attendees, current.attendeeIds);
+    final episodesChanged = !setEquals(episodes, current.episodes);
+    // Nothing changed: no revision, no trace, the key is not kept.
+    if (!peopleChanged && !episodesChanged) {
+      return (session: current, replay: false);
+    }
+    final corrected = WatchSession(
+      id: current.id,
+      roomId: current.roomId,
+      titleId: current.titleId,
+      episodes: Set.unmodifiable(episodes),
+      attendeeIds: Set.unmodifiable(attendees),
+      confirmedAt: current.confirmedAt,
+    );
+    sessions[index] = corrected;
+    final revision = revisionOf(sessionId) + 1;
+    _revisions[sessionId] = revision;
+    List<String> others(Set<String> ids) => [
+      for (final id in ids)
+        if (id != Fx.phil) nameOf(id),
+    ]..sort();
+    (corrections[sessionId] ??= []).insert(
+      0,
+      SessionCorrection(
+        revision: revision,
+        correctedBy: nameOf(by),
+        correctedAt: _clock(),
+        episodesAfter: episodes.toList()..sort(),
+        attendedAfter: attendees.contains(Fx.phil),
+        othersAfter: others(attendees),
+        episodesBefore: episodesChanged
+            ? (current.episodes.toList()..sort())
+            : null,
+        attendedBefore: peopleChanged
+            ? current.attendeeIds.contains(Fx.phil)
+            : null,
+        othersBefore: peopleChanged ? others(current.attendeeIds) : null,
+      ),
+    );
+    _correctionKeys[key] = (
+      session: sessionId,
+      episodes: episodes,
+      people: people,
+    );
+    // Those who left keep their viewing as it was.
+    for (final member in {...current.attendeeIds, ...attendees}) {
+      if (members.contains(member)) {
+        _recomputeRoomViewing(member, current.roomId, current.titleId);
+      }
+    }
+    return (session: corrected, replay: false);
+  }
+
+  /// A room viewing as its sessions and the episodes added alone make it.
+  void _recomputeRoomViewing(String memberId, String roomId, String titleId) {
+    final current = roomViewing(memberId, roomId, titleId);
+    final watched = {
+      ...?current?.watchedSolo,
+      for (final session in sessionsOf(roomId, titleId))
+        if (session.attendeeIds.contains(memberId)) ...session.episodes,
+    };
+    final updated = Viewing(
+      id: current?.id ?? 'fx-viewing-${viewings.length + 1}',
+      memberId: memberId,
+      titleId: titleId,
+      context: RoomContext(roomId),
+      startedOn: current?.startedOn ?? _clock(),
+      watched: Set.unmodifiable(watched),
+      watchedSolo: current?.watchedSolo ?? const {},
+      rating: current?.rating,
+    );
+    if (current == null) {
+      viewings.add(updated);
+    } else {
+      viewings[viewings.indexOf(current)] = updated;
+    }
+  }
+
+  /// Runs [change] and takes everything back: a preview keeps nothing.
+  T dryRun<T>(T Function() change) {
+    final savedSessions = [...sessions];
+    final savedViewings = [...viewings];
+    final savedRevisions = {..._revisions};
+    final savedCorrections = {
+      for (final MapEntry(:key, :value) in corrections.entries) key: [...value],
+    };
+    final savedKeys = {..._correctionKeys};
+    try {
+      return change();
+    } finally {
+      sessions
+        ..clear()
+        ..addAll(savedSessions);
+      viewings
+        ..clear()
+        ..addAll(savedViewings);
+      _revisions
+        ..clear()
+        ..addAll(savedRevisions);
+      corrections
+        ..clear()
+        ..addAll(savedCorrections);
+      _correctionKeys
+        ..clear()
+        ..addAll(savedKeys);
+    }
+  }
 
   /// The id of the session of [roomId] recorded under [key], or null.
   String? sessionIdByKey(String roomId, String key) =>

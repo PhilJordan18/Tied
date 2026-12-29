@@ -11,6 +11,15 @@ class PastSession {
     required this.episodes,
     required this.attended,
     required this.others,
+    this.revision = 1,
+    this.correctedBy,
+    this.correctedAt,
+    this.attendeeIds = const [],
+    this.canCorrect = false,
+    this.former = const [],
+    this.previousEpisodes,
+    this.previousAttended,
+    this.previousOthers,
   });
 
   final String id;
@@ -29,6 +38,30 @@ class PastSession {
 
   /// The others who were there, under their name of that day.
   final List<String> others;
+
+  /// 1 when never corrected (#51); how many corrections is one less.
+  final int revision;
+
+  /// Who made the last correction, under their name of that day, and when.
+  final String? correctedBy;
+  final DateTime? correctedAt;
+
+  /// The admissions of the people of the session still in the room: those a
+  /// correction may send.
+  final List<String> attendeeIds;
+
+  /// For display only: the server checks again.
+  final bool canCorrect;
+
+  /// Names of people who stay in the session because their admission ended.
+  final List<String> former;
+
+  /// What the last correction replaced; null on a side it did not change.
+  final List<int>? previousEpisodes;
+  final bool? previousAttended;
+  final List<String>? previousOthers;
+
+  int get corrections => revision - 1;
 }
 
 /// What the past sessions say of a title.
