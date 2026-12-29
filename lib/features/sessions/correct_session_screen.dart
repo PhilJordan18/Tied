@@ -918,17 +918,19 @@ class _Page extends StatelessWidget {
                     TiedFocusRing(
                       child: TextButton(
                         key: const ValueKey('correct-cancel'),
-                        // 12 px at any text size, so that its words line up.
+                        // 12 px on the left at any text size, so that its
+                        // words line up; little on the right, for the room.
                         style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: TiedSpacing.md,
+                          padding: const EdgeInsetsDirectional.only(
+                            start: TiedSpacing.md,
+                            end: TiedSpacing.xs,
                           ),
                         ),
                         onPressed: cancelling ? onCancel : null,
                         child: Text(labels.sheetCancel),
                       ),
                     ),
-                    const SizedBox(width: TiedSpacing.md),
+                    const SizedBox(width: TiedSpacing.sm),
                     Expanded(
                       child: ExcludeSemantics(
                         child: Text(

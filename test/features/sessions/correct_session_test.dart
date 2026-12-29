@@ -332,6 +332,16 @@ void main() {
     expect(find.text('1\u00A0\u2060À\u2060\u00A05'), findsNWidgets(2));
   });
 
+  testWidgets('320 wide at 200 %: the room\'s name is whole beside "Annuler"', (
+    tester,
+  ) async {
+    await _open(tester, size: const Size(320, 1600), textScale: 2);
+    final name = tester.renderObject<RenderParagraph>(
+      find.text('LES CORBEAUX'),
+    );
+    expect(name.didExceedMaxLines, isFalse, reason: 'no "…"');
+  });
+
   testWidgets('320 wide at 200 %: "aujourd’hui" is never cut in two on the '
       'corrections', (tester) async {
     final container = await _open(
