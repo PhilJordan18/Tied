@@ -625,10 +625,11 @@ class _Rail extends StatelessWidget {
         key: const ValueKey('shell-rail'),
         color: scheme.surfaceContainer,
         child: SizedBox(
-          // Beyond twice the default text size the rail grows with it.
+          // The rail grows with the text before "Notifications" and its count
+          // would be cut in two.
           width:
               AdaptiveShell.railWidth *
-              math.max(1, MediaQuery.textScalerOf(context).scale(100) / 200),
+              math.max(1, MediaQuery.textScalerOf(context).scale(100) / 125),
           child: LayoutBuilder(
             builder: (context, constraints) => SingleChildScrollView(
               padding: const EdgeInsets.all(TiedSpacing.md),
@@ -910,7 +911,9 @@ class _BellButton extends StatelessWidget {
 
     return _NavControl(
       focusNode: focusNode,
-      label: labels.notificationsBell(unread),
+      label: unread == 0
+          ? labels.notificationsTitle
+          : labels.notificationsBell(unread),
       selected: selected,
       radius: radius,
       onTap: onTap,
@@ -918,8 +921,9 @@ class _BellButton extends StatelessWidget {
         key: const ValueKey('nav-notifications'),
         color: rail && selected ? scheme.primary : TiedColors.none,
         borderRadius: BorderRadius.circular(radius),
-        clipBehavior: Clip.antiAlias,
+        // Not cut to the circle: the count sits on its edge.
         child: InkWell(
+          borderRadius: BorderRadius.circular(radius),
           focusNode: focusNode,
           onTap: onTap,
           child: rail

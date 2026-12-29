@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +12,7 @@ import 'package:tied/data/repository_providers.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/features/notifications/notifications_screen.dart';
 import 'package:tied/session/session_gate.dart';
+import 'package:tied/theme/tied_focus_ring.dart';
 
 import '../../app/support.dart';
 import '../../support/fonts.dart';
@@ -96,6 +97,8 @@ FakeNotices _three() => FakeNotices()
 
 final _bell = nav('notifications');
 final _new = find.text(_fr.notificationsNew);
+Finder _said(String id) =>
+    find.descendant(of: _row(id), matching: find.byType(MergeSemantics)).first;
 Finder _row(String id) => find.byKey(ValueKey('notification-$id'));
 
 Future<MemorySessionGate> _open(
@@ -187,7 +190,7 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     await _open(tester, _three(), at: AppPaths.notifications);
-    String said(String id) => tester.getSemantics(_row(id)).label;
+    String said(String id) => tester.getSemantics(_said(id)).label;
     expect(
       said('lead'),
       'Nouveau, Nous deux, Tu gères maintenant ce salon, Aujourd’hui',
@@ -200,13 +203,13 @@ void main() {
       said('old'),
       startsWith('Ciné du dimanche, Tu n’es plus dans ce salon, '),
     );
-    final out = tester.getSemantics(_row('out')).getSemanticsData();
+    final out = tester.getSemantics(_said('out')).getSemanticsData();
     expect(out.flagsCollection.isButton, isFalse);
     expect(out.hasAction(SemanticsAction.tap), isFalse);
     await _tap(tester, _row('out'));
     expect(location(tester), AppPaths.notifications);
 
-    expect(tester.getSemantics(_row('lead')).flagsCollection.isButton, isTrue);
+    expect(tester.getSemantics(_said('lead')).flagsCollection.isButton, isTrue);
     await _tap(tester, _row('lead'));
     expect(location(tester), AppPaths.room(Fx.nousDeux));
     semantics.dispose();
@@ -232,11 +235,11 @@ void main() {
     expect(_name(tester), 'Notifications, 2 new');
     await _tap(tester, _bell);
     expect(
-      tester.getSemantics(_row('lead')).label,
+      tester.getSemantics(_said('lead')).label,
       'New, Nous deux, You now run this room, Today',
     );
     expect(
-      tester.getSemantics(_row('out')).label,
+      tester.getSemantics(_said('out')).label,
       'New, Les Corbeaux, You’re no longer in this room, Yesterday',
     );
     semantics.dispose();
@@ -408,7 +411,7 @@ void main() {
       );
     });
 
-    testWidgets('trying again keeps the focus, then gives it to the list', (
+    testWidgets('trying again keeps the focus, then gives it to the page', (
       tester,
     ) async {
       final server = _three()
@@ -441,12 +444,33 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(_row('lead'), findsOneWidget);
-      expect(focusedLabel(), 'notifications');
+      expect(focusedLabel(), 'notifications-head');
+      expect(
+        find.byWidgetPredicate((w) => w is TiedFocusRingBox && w.visible),
+        findsOneWidget,
+      );
       // Then its first row that leads somewhere.
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(location(tester), AppPaths.room(Fx.nousDeux));
+    });
+
+    testWidgets('each failure is read out, the second one too', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final server = _three()
+        ..listFails = const DataFailure(FailureKind.offline);
+      await _open(tester, server, at: AppPaths.notifications);
+      final said = find.bySemanticsLabel(_fr.notificationsUnavailable);
+      expect(tester.getSemantics(said).flagsCollection.isLiveRegion, isTrue);
+      final hold = server.holdList = Completer();
+      await tester.tap(find.text(_fr.loadErrorRetry));
+      await tester.pump();
+      expect(said, findsNothing);
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(said).flagsCollection.isLiveRegion, isTrue);
+      semantics.dispose();
     });
 
     testWidgets('an expired session asks to sign in, even over a list', (
@@ -588,6 +612,52 @@ void main() {
     expect(focusedLabel(), 'nav-profile');
   });
 
+  testWidgets('a long list without a room to open scrolls with the keyboard', (
+    tester,
+  ) async {
+    final server = FakeNotices();
+    for (var i = 0; i < 15; i++) {
+      server.add('$i');
+    }
+    await _open(tester, server, size: const Size(1280, 800));
+    await _tap(tester, _bell);
+    for (var i = 0; focusedLabel() != 'notifications-head'; i++) {
+      expect(i, lessThan(20));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    final before = tester.getTopLeft(_row('3')).dy;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(_row('3')).dy, lessThan(before));
+  });
+
+  for (final scale in [1.0, 1.25, 1.5, 2.0]) {
+    testWidgets('beside the count, the rail keeps its word whole x$scale', (
+      tester,
+    ) async {
+      final server = FakeNotices();
+      for (var i = 0; i < 12; i++) {
+        server.add('$i');
+      }
+      await _open(
+        tester,
+        server,
+        size: const Size(1800, 1000),
+        textScale: scale,
+      );
+      final word = tester.renderObject<RenderParagraph>(
+        find.descendant(of: _bell, matching: find.text(_fr.notificationsTitle)),
+      );
+      expect(
+        word.getBoxesForSelection(
+          const TextSelection(baseOffset: 0, extentOffset: 13),
+        ),
+        hasLength(1),
+      );
+    });
+  }
+
   for (final (size, scale) in [
     (const Size(320, 640), 2.0),
     (const Size(390, 844), 1.0),
@@ -612,6 +682,7 @@ void main() {
       }
       await _open(tester, server, size: size, textScale: scale);
       expect(find.text('9+'), findsOneWidget);
+      expect(tester.widget<Material>(_bell).clipBehavior, Clip.none);
       expect(tester.takeException(), isNull);
       expect(touchProblems(tester), isEmpty);
       await _tap(tester, _bell);
@@ -619,6 +690,16 @@ void main() {
       expect(touchProblems(tester), isEmpty);
       expect(await readingProblems(tester), isEmpty);
       expect(heading(tester), _fr.notificationsTitle);
+      // On one line, whatever the size of the text.
+      final title = tester.renderObject<RenderParagraph>(
+        find.text(_fr.notificationsTitle.toUpperCase()),
+      );
+      expect(
+        title.getBoxesForSelection(
+          const TextSelection(baseOffset: 0, extentOffset: 13),
+        ),
+        hasLength(1),
+      );
       expect(_en.notificationsTitle, isNotEmpty);
       semantics.dispose();
     });

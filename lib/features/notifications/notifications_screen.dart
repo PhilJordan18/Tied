@@ -36,7 +36,7 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   late final AppLifecycleListener _lifecycle;
-  final _list = FocusNode(debugLabel: 'notifications', skipTraversal: true);
+  final _head = FocusNode(debugLabel: 'notifications-head');
 
   /// The page stays alive behind the others: a visit lasts while it is shown.
   bool _shown = false;
@@ -73,7 +73,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   @override
   void dispose() {
     _lifecycle.dispose();
-    _list.dispose();
+    _head.dispose();
     super.dispose();
   }
 
@@ -111,7 +111,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       // gone since.
       final now = FocusManager.instance.primaryFocus;
       if (mounted && _shown && (now == null || now is FocusScopeNode)) {
-        _list.requestFocus();
+        _head.requestFocus();
       }
     });
   }
@@ -150,35 +150,46 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           children: [
             Padding(
               padding: EdgeInsets.only(left: edge, bottom: TiedSpacing.lg),
-              child: PageHeading(title: labels.notificationsTitle),
+              child: TiedFocusRing(
+                child: Focus(
+                  focusNode: _head,
+                  // A stop only when nothing below is one: without it a long
+                  // list could not be scrolled with the keyboard.
+                  skipTraversal:
+                      rows == null ||
+                      rows.isEmpty ||
+                      rows.any((row) => _roomOf(row) != null),
+                  // One word: smaller rather than cut in two.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: PageHeading(title: labels.notificationsTitle),
+                  ),
+                ),
+              ),
             ),
             if (rows != null && rows.isNotEmpty)
-              Focus(
-                focusNode: _list,
-                child: Column(
-                  children: [
-                    for (final row in rows)
-                      _Row(
-                        key: ValueKey('notification-${row.id}'),
-                        row: row,
-                        fresh: _fresh.contains(row.id),
-                        onRoom: widget.onRoom,
-                      ),
-                  ],
-                ),
+              Column(
+                children: [
+                  for (final row in rows)
+                    _Row(
+                      key: ValueKey('notification-${row.id}'),
+                      row: row,
+                      fresh: _fresh.contains(row.id),
+                      onRoom: widget.onRoom,
+                    ),
+                ],
               )
             else
               Padding(
                 padding: EdgeInsets.only(left: edge),
                 child: rows != null
-                    ? Focus(
-                        focusNode: _list,
-                        child: _Card(title: labels.notificationsNone),
-                      )
+                    ? _Card(title: labels.notificationsNone)
                     : failure == null
                     ? const LoadingSkeleton.rows()
                     : _Card(
                         title: labels.notificationsUnavailable,
+                        busy: state.reading,
                         action: TiedFocusRing(
                           child: FilledButton(
                             key: const ValueKey('notifications-action'),
@@ -204,11 +215,19 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   static const double _widest = 688;
 }
 
+/// The room a row opens: not one the person is no longer in.
+String? _roomOf(RoomNotification row) =>
+    row.kind == NotificationKind.becameCreator ? row.roomId : null;
+
 /// What the page says without a list.
 class _Card extends StatelessWidget {
-  const _Card({required this.title, this.action});
+  const _Card({required this.title, this.busy = false, this.action});
 
   final String title;
+
+  /// The title leaves while it is tried again, so that a second failure is
+  /// read out too.
+  final bool busy;
   final Widget? action;
 
   @override
@@ -216,7 +235,6 @@ class _Card extends StatelessWidget {
     final theme = Theme.of(context);
     return Semantics(
       container: true,
-      liveRegion: true,
       explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.symmetric(
@@ -231,10 +249,17 @@ class _Card extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TiedSpacing.lg,
           children: [
-            Text(
-              title.toUpperCase(),
-              semanticsLabel: title,
-              style: theme.textTheme.titleLarge,
+            ExcludeSemantics(
+              excluding: busy,
+              child: Semantics(
+                container: true,
+                liveRegion: true,
+                child: Text(
+                  title.toUpperCase(),
+                  semanticsLabel: title,
+                  style: theme.textTheme.titleLarge,
+                ),
+              ),
             ),
             ?action,
           ],
@@ -279,7 +304,7 @@ class _Row extends StatelessWidget {
     final tied = TiedTheme.of(context);
     final palette = tied.palette;
     final leads = row.kind == NotificationKind.becameCreator;
-    final room = leads ? row.roomId : null;
+    final room = _roomOf(row);
     final sentence = leads ? labels.notificationsLead : labels.notificationsOut;
     final day = _day(context, row.at);
     final ink = fresh ? palette.onSurface : palette.onSurfaceMuted;
