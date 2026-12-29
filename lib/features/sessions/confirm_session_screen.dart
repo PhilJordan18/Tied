@@ -180,7 +180,10 @@ enum _Notice {
   finishedMeanwhile,
   alreadySaved,
   archived,
-  cycleClosed;
+  cycleClosed,
+
+  /// The session this evening's key saved was deleted since (#256).
+  deleted;
 
   bool get isFinal => index >= finishedMeanwhile.index;
 }
@@ -554,6 +557,7 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
       SessionRefusal.alreadySaved => _Notice.alreadySaved,
       SessionRefusal.archived => _Notice.archived,
       SessionRefusal.cycleClosed => _Notice.cycleClosed,
+      SessionRefusal.deleted => _Notice.deleted,
     };
     switch (notice) {
       case _Notice.alreadyNoted:
@@ -619,6 +623,20 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
     _Notice.cycleClosed => (
       title: labels.sessionCycleClosed,
       body: labels.sessionCycleClosedBody,
+    ),
+    // As the room's card says it (#256): what was watched, and who.
+    _Notice.deleted => (
+      title: labels.sessionDeletedFromRoom,
+      body: [
+        _film
+            ? labels.sessionFilm
+            : labels.sessionEpisodes(
+                _selection.selected.length,
+                _names(labels, _selection.selected),
+              ),
+        if (_present.isNotEmpty)
+          labels.listOfNames([for (final m in _present) m.displayName]),
+      ].join(labels.sessionSeparator),
     ),
   };
 

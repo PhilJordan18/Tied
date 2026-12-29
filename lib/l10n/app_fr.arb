@@ -576,5 +576,6 @@
   "correctionsOriginally": "Au départ",
   "correctionsUnavailable": "Corrections indisponibles",
   "correctDeleted": "Cette séance a été supprimée",
-  "correctNotAllowed": "Tu ne peux plus corriger cette séance"
+  "correctNotAllowed": "Tu ne peux plus corriger cette séance",
+  "sessionDeletedFromRoom": "Cette séance a été supprimée du salon"
 }

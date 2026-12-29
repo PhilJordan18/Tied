@@ -12,6 +12,7 @@ import '../profile_repository.dart';
 import '../resumes_repository.dart';
 import '../rooms_repository.dart';
 import '../data_errors.dart';
+import '../deletions_repository.dart';
 import '../sessions_repository.dart';
 import '../solo_repository.dart';
 import '../title_import_repository.dart';
@@ -932,4 +933,146 @@ class FixtureCorrectionsRepository implements CorrectionsRepository {
         _store.room(session.roomId);
         return [...?_store.corrections[sessionId]];
       });
+}
+
+/// Deleting a session on the sample data (#256), with the server's checks and
+/// announcements.
+class FixtureDeletionsRepository implements DeletionsRepository {
+  const FixtureDeletionsRepository(this._store);
+
+  final FixtureStore _store;
+
+  WatchSession _session(String id) {
+    if (_store.deletedSessions.containsKey(id)) {
+      throw const DeletionRefused(DeletionRefusal.deleted);
+    }
+    return _store.sessions.where((s) => s.id == id).firstOrNull ??
+        (throw DataNotFoundError('session', id));
+  }
+
+  /// What each member of the room has covered, and has to catch up.
+  Map<String, ({Set<int> covered, Set<int> gap})> _progress(
+    WatchSession session,
+  ) => {
+    for (final member in _store.members(session.roomId))
+      member.id: (
+        covered: {
+          ...?_store
+              .roomViewing(member.id, session.roomId, session.titleId)
+              ?.watched,
+        },
+        gap: rules.catchUpEpisodes(
+          sessions: _store.sessionsOf(session.roomId, session.titleId),
+          memberId: member.id,
+          watched:
+              _store
+                  .roomViewing(member.id, session.roomId, session.titleId)
+                  ?.watched ??
+              const {},
+        ),
+      ),
+  };
+
+  @override
+  Future<DeletionPreview> preview({
+    required String sessionId,
+    required int expectedRevision,
+  }) => _store.answer(() {
+    final session = _session(sessionId);
+    final roomId = session.roomId;
+    final titleId = session.titleId;
+    final before = _progress(session);
+    final resumeBefore = _store.resumeOf(roomId, titleId);
+    final stateBefore = _store.stateOf(roomId, titleId);
+    final only = _store.sessionsOf(roomId, titleId).length == 1;
+    return _store.dryRun(() {
+      _store.deleteSession(
+        sessionId: sessionId,
+        expectedRevision: expectedRevision,
+        by: Fx.phil,
+      );
+      final after = _progress(session);
+      List<int> sorted(Set<int> all) => all.toList()..sort();
+      return DeletionPreview(
+        resumeBefore: resumeBefore,
+        resumeAfter: _store.resumeOf(roomId, titleId),
+        stateBefore: stateBefore,
+        stateAfter: _store.stateOf(roomId, titleId),
+        isCurrentTitle: _store.currentOf(roomId)?.workId == titleId,
+        wasOnlySession: only,
+        people: [
+          for (final member in _store.members(roomId))
+            if (DeletionChange(
+                  membershipId: member.membershipId,
+                  name: member.displayName,
+                  removed: sorted(
+                    before[member.id]!.covered.difference(
+                      after[member.id]!.covered,
+                    ),
+                  ),
+                  entering: sorted(
+                    after[member.id]!.gap.difference(before[member.id]!.gap),
+                  ),
+                  leaving: sorted(
+                    before[member.id]!.gap.difference(after[member.id]!.gap),
+                  ),
+                )
+                case final change
+                when change.removed.isNotEmpty ||
+                    change.entering.isNotEmpty ||
+                    change.leaving.isNotEmpty)
+              change,
+        ],
+      );
+    });
+  });
+
+  @override
+  Future<DeletedSessionResult> delete({
+    required String sessionId,
+    required int expectedRevision,
+  }) => _store.answer(() {
+    final already = _store.deleteSession(
+      sessionId: sessionId,
+      expectedRevision: expectedRevision,
+      by: Fx.phil,
+    );
+    final session = _store.deletedSessions[sessionId]!.session;
+    return DeletedSessionResult(
+      sessionId: sessionId,
+      resumeOrdinal: _store.resumeOf(session.roomId, session.titleId),
+      alreadyDeleted: already,
+    );
+  });
+
+  @override
+  Future<List<DeletedSession>> deleted(String roomId) => _store.answer(() {
+    _store.room(roomId);
+    final here = _store.memberIds(roomId);
+    final all = [
+      for (final gone in _store.deletedSessions.values)
+        if (gone.session.roomId == roomId) gone,
+    ]..sort((a, b) => b.at.compareTo(a.at));
+    return [
+      for (final (:session, :by, :at) in all)
+        DeletedSession(
+          id: session.id,
+          workId: session.titleId,
+          cycleNumber: 1,
+          confirmedAt: session.confirmedAt,
+          deletedBy: _store.nameOf(by),
+          deletedAt: at,
+          episodes: session.episodes.toList()..sort(),
+          attended: session.attendeeIds.contains(Fx.phil),
+          others: [
+            for (final id in session.attendeeIds)
+              if (id != Fx.phil) _store.nameOf(id),
+          ]..sort(),
+          former: [
+            for (final id in session.attendeeIds)
+              if (id != Fx.phil && !here.contains(id)) _store.nameOf(id),
+          ]..sort(),
+        ),
+    ];
+  });
 }

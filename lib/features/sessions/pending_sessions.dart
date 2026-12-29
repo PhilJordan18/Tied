@@ -73,9 +73,17 @@ class PendingSessions extends Notifier<Map<String, PendingSession>> {
     final waiting = state[draft.roomId];
     if (waiting == null) return PendingKey.send(newRequestKey());
     if (waiting.sameContent(draft)) return PendingKey.send(waiting.key);
-    final saved = await ref
-        .read(sessionsRepositoryProvider)
-        .confirmation(roomId: draft.roomId, key: waiting.key);
+    final String? saved;
+    try {
+      saved = await ref
+          .read(sessionsRepositoryProvider)
+          .confirmation(roomId: draft.roomId, key: waiting.key);
+    } on SessionRefused catch (refused) {
+      if (refused.refusal != SessionRefusal.deleted) rethrow;
+      // That evening's session is gone (#256): another content is another
+      // evening, sent with its own key.
+      return PendingKey.send(newRequestKey());
+    }
     if (saved != null) {
       await forget(draft.roomId, key: waiting.key);
       return PendingKey.saved(saved);
@@ -185,6 +193,10 @@ class PendingSend extends Notifier<PendingSendState> {
           refusal = refused.refusal;
           await waiting.forget(roomId, key: pending.key);
           _answer(PendingSendState.refused);
+        // Kept until the card is closed (#256, QA condition 7): stopped in
+        // between, the phone still says it next time.
+        case SessionRefusal.deleted:
+          _deleted();
       }
     } on DataFailure catch (failure) {
       _failed(failure);
@@ -205,6 +217,8 @@ class PendingSend extends Notifier<PendingSendState> {
       await waiting.forget(roomId, key: pending.key);
       if (saved != null) return _answer(PendingSendState.saved);
       if (ref.mounted) state = PendingSendState.idle;
+    } on SessionRefused catch (refused) {
+      refused.refusal == SessionRefusal.deleted ? _deleted() : _failed(refused);
     } on DataFailure catch (failure) {
       _failed(failure);
     }
@@ -229,10 +243,33 @@ class PendingSend extends Notifier<PendingSendState> {
       }
       if (ref.mounted) state = PendingSendState.idle;
       return true;
+    } on SessionRefused catch (refused) {
+      refused.refusal == SessionRefusal.deleted ? _deleted() : _failed(refused);
+      return false;
     } on DataFailure catch (failure) {
       _failed(failure);
       return false;
     }
+  }
+
+  /// Its session was deleted since (#256): said, and the evening stays until
+  /// the person closes the card ([dismiss]).
+  void _deleted() {
+    refusal = SessionRefusal.deleted;
+    _answer(PendingSendState.refused);
+  }
+
+  /// Closes the card of an evening whose session was deleted: only then does
+  /// it leave the device.
+  Future<void> dismiss() async {
+    final pending = ref.read(pendingSessionsProvider)[roomId];
+    if (pending != null) {
+      await ref
+          .read(pendingSessionsProvider.notifier)
+          .forget(roomId, key: pending.key);
+    }
+    refusal = null;
+    if (ref.mounted) state = PendingSendState.idle;
   }
 
   /// "Pas de réseau" for the network only; any other failure is said with

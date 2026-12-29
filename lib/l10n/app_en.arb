@@ -3156,5 +3156,9 @@
   "correctNotAllowed": "You can no longer correct this session",
   "@correctNotAllowed": {
     "description": "Correcting a session: the server said the person may no longer correct it, for example after someone took them out of it."
+  },
+  "sessionDeletedFromRoom": "This session was deleted from the room",
+  "@sessionDeletedFromRoom": {
+    "description": "An evening waiting on the phone, or sent again, whose session was deleted from the room since (#256): it is not saved again."
   }
 }

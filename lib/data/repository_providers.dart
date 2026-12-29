@@ -11,6 +11,7 @@ import 'archive_repository.dart';
 import 'auth_client.dart';
 import 'catalog_repository.dart';
 import 'corrections_repository.dart';
+import 'deletions_repository.dart';
 import 'data_errors.dart';
 import 'fixtures/fixture_auth_client.dart';
 import 'fixtures/fixture_data.dart';
@@ -31,6 +32,7 @@ import 'solo_repository.dart';
 import 'supabase/supabase_archive_repository.dart';
 import 'supabase/supabase_auth_client.dart';
 import 'supabase/supabase_corrections_repository.dart';
+import 'supabase/supabase_deletions_repository.dart';
 import 'supabase/supabase_history_repository.dart';
 import 'supabase/supabase_invitations_repository.dart';
 import 'supabase/supabase_join_requests_repository.dart';
@@ -231,6 +233,19 @@ final correctionsRepositoryProvider = Provider<CorrectionsRepository>(
           ? FixtureCorrectionsRepository(ref.watch(fixtureStoreProvider))
           : noFixtures(),
     DataSource.supabase => SupabaseCorrectionsRepository(
+      Supabase.instance.client,
+    ),
+  },
+);
+
+/// Deleting a session (#256).
+final deletionsRepositoryProvider = Provider<DeletionsRepository>(
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureDeletionsRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
+    DataSource.supabase => SupabaseDeletionsRepository(
       Supabase.instance.client,
     ),
   },
