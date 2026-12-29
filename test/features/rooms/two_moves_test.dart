@@ -356,6 +356,21 @@ void main() {
     expect(_changed, findsOneWidget);
   });
 
+  testWidgets('a move that went through, then a failed read', (tester) async {
+    await open(tester);
+    await press(tester, _handle('c'));
+    server.failures['playlist'] = _offline;
+    await press(tester, _button('first'));
+    // The list on the screen is the old one: it tells nothing about others.
+    expect(shown(tester), 'abcd');
+    expect(_changed, findsNothing);
+    server.failures.clear();
+    server.place('r1', 'e3', null);
+    await comeBack(tester);
+    expect(shown(tester), 'dcab');
+    expect(_changed, findsOneWidget);
+  });
+
   testWidgets('my own result is not replaced; it is said at a later read', (
     tester,
   ) async {
@@ -378,7 +393,7 @@ void main() {
     await open(tester);
     await move(tester, 'c', 'first');
     await press(tester, _handle('d'));
-    server.place('r1', 'e0', null);
+    server.place('r1', 'e1', 'e2');
     server.failures['move'] = const PlaylistRefused(PlaylistRefusal.changed);
     await press(tester, _button('up'));
     expect(_changed, findsOneWidget);
