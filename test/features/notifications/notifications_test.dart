@@ -709,6 +709,11 @@ void main() {
         ),
         hasLength(1),
       );
+      final page = tester.getRect(find.byType(NotificationsScreen));
+      expect(
+        tester.getRect(find.text(_fr.notificationsTitle.toUpperCase())).right,
+        lessThanOrEqualTo(page.right),
+      );
       expect(_en.notificationsTitle, isNotEmpty);
       semantics.dispose();
     });
