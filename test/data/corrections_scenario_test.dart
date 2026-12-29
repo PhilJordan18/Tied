@@ -304,7 +304,11 @@ void main() {
       final i = store.rooms.indexWhere((r) => r.room.id == room);
       final entry = store.rooms[i];
       store.rooms[i] = (
-        room: Room(id: room, name: entry.room.name, archived: true),
+        room: Room(
+          id: room,
+          name: entry.room.name,
+          archivedAt: DateTime.utc(2026, 12, 29),
+        ),
         memberIds: entry.memberIds,
         since: entry.since,
       );
