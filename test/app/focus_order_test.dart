@@ -63,6 +63,8 @@ void main() {
       _fr.shellHome,
       _fr.shellRooms,
       _fr.shellDiscover,
+      // That of the sample data.
+      _fr.notificationsBell(2),
       _fr.shellProfileAndSettings,
     ];
 
@@ -217,6 +219,7 @@ void main() {
               profileCurrent: false,
               onDestination: (_) {},
               onProfile: () {},
+              onNotifications: () {},
               child: page,
             ),
           ),

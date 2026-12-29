@@ -38,6 +38,7 @@ void main() {
       AppPaths.watched(Fx.haikyu),
       AppPaths.watched(Fx.haikyuFilm),
       AppPaths.myList,
+      AppPaths.notifications,
       AppPaths.profile,
       AppPaths.rename,
       AppPaths.appearance,

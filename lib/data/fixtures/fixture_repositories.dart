@@ -5,6 +5,7 @@ import '../invitations_repository.dart';
 import '../join_requests_repository.dart';
 import '../library_repository.dart';
 import '../my_list_repository.dart';
+import '../notifications_repository.dart';
 import '../playlist_repository.dart';
 import '../profile_repository.dart';
 import '../resumes_repository.dart';
@@ -287,6 +288,20 @@ class FixtureMyListRepository implements MyListRepository {
   @override
   Future<void> remove(String workId) =>
       _store.answer(() => _store.myList.remove(workId));
+}
+
+class FixtureNotificationsRepository implements NotificationsRepository {
+  const FixtureNotificationsRepository(this._store);
+
+  final FixtureStore _store;
+
+  @override
+  Future<List<RoomNotification>> list() =>
+      _store.answer(() => [..._store.notifications]);
+
+  @override
+  Future<void> markRead(Set<String> ids) =>
+      _store.answer(() => _store.markRead(ids));
 }
 
 class FixtureProfileRepository implements ProfileRepository {

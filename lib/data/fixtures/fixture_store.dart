@@ -10,6 +10,7 @@ import '../invitations_repository.dart';
 import '../join_requests_repository.dart';
 import '../library_repository.dart';
 import '../my_list_repository.dart';
+import '../notifications_repository.dart';
 import '../playlist_repository.dart';
 import '../resumes_repository.dart';
 import '../rooms_repository.dart';
@@ -61,6 +62,35 @@ class FixtureStore {
   final List<WatchSession> sessions = [...Fx.sessions];
   final List<Viewing> viewings = [...Fx.viewings];
   final Map<String, ListStatus> myList = {...Fx.myList};
+
+  /// The sample viewer's notifications (#62), newest first.
+  late final List<RoomNotification> notifications = [
+    (
+      id: 'fx-notification-lead',
+      kind: NotificationKind.becameCreator,
+      roomName: 'Nous deux',
+      roomId: Fx.nousDeux,
+      at: _clock(),
+      read: false,
+    ),
+    (
+      id: 'fx-notification-out',
+      kind: NotificationKind.removedFromRoom,
+      roomName: 'Ciné-club',
+      roomId: null,
+      at: _clock().subtract(const Duration(days: 1)),
+      read: false,
+    ),
+    (
+      id: 'fx-notification-old',
+      kind: NotificationKind.removedFromRoom,
+      roomName: 'Ciné du dimanche',
+      roomId: null,
+      at: _clock().subtract(const Duration(days: 16)),
+      read: true,
+    ),
+  ];
+
   final Map<String, WatchSession> _sessionsByKey = {};
   final Map<String, String> _soloViewingsByKey = {};
   // As on the server, a key holds its episodes and its cycle: either changed is
@@ -83,6 +113,21 @@ class FixtureStore {
       return compute();
     } on Object catch (error, stackTrace) {
       Error.throwWithStackTrace(failureFrom(error), stackTrace);
+    }
+  }
+
+  void markRead(Set<String> ids) {
+    for (final (i, one) in notifications.indexed) {
+      if (ids.contains(one.id)) {
+        notifications[i] = (
+          id: one.id,
+          kind: one.kind,
+          roomName: one.roomName,
+          roomId: one.roomId,
+          at: one.at,
+          read: true,
+        );
+      }
     }
   }
 

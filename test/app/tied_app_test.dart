@@ -110,52 +110,60 @@ void main() {
   });
 
   group('keyboard through a page', () {
-    testWidgets('Tab goes avatar, page controls, then the bar; and back', (
-      tester,
-    ) async {
-      await pumpApp(tester, language: AppLanguage.fr, location: '/me');
-      Future<String?> press(
-        LogicalKeyboardKey key, {
-        bool shift = false,
-      }) async {
-        if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
-        await tester.sendKeyEvent(key);
-        if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
-        await tester.pump();
-        return focusedLabel();
-      }
+    testWidgets(
+      'Tab goes bell, avatar, page controls, then the bar; and back',
+      (tester) async {
+        await pumpApp(tester, language: AppLanguage.fr, location: '/me');
+        Future<String?> press(
+          LogicalKeyboardKey key, {
+          bool shift = false,
+        }) async {
+          if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+          await tester.sendKeyEvent(key);
+          if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+          await tester.pump();
+          return focusedLabel();
+        }
 
-      expect(await press(LogicalKeyboardKey.tab), 'nav-profile');
-      final inPage = await press(LogicalKeyboardKey.tab);
-      expect(inPage, isNot(startsWith('nav-')), reason: 'the name (#15)');
-      final second = await press(LogicalKeyboardKey.tab);
-      expect(second, isNot(startsWith('nav-')), reason: 'the language');
-      final third = await press(LogicalKeyboardKey.tab);
-      expect(third, isNot(startsWith('nav-')), reason: 'the appearance');
-      final fourth = await press(LogicalKeyboardKey.tab);
-      expect(fourth, isNot(startsWith('nav-')), reason: 'the data (#175)');
-      final fifth = await press(LogicalKeyboardKey.tab);
-      expect(fifth, isNot(startsWith('nav-')), reason: 'Se déconnecter (#14)');
-      expect(await press(LogicalKeyboardKey.tab), 'nav-rooms');
-      expect(await press(LogicalKeyboardKey.tab, shift: true), fifth);
-      expect(await press(LogicalKeyboardKey.tab, shift: true), fourth);
-      expect(await press(LogicalKeyboardKey.tab, shift: true), third);
-      expect(await press(LogicalKeyboardKey.tab, shift: true), second);
-      expect(await press(LogicalKeyboardKey.tab, shift: true), inPage);
-      expect(await press(LogicalKeyboardKey.tab, shift: true), 'nav-profile');
-      expect(
-        await press(LogicalKeyboardKey.tab, shift: true),
-        'nav-discover',
-        reason: 'wraps round',
-      );
+        expect(await press(LogicalKeyboardKey.tab), 'nav-notifications');
+        expect(await press(LogicalKeyboardKey.tab), 'nav-profile');
+        final inPage = await press(LogicalKeyboardKey.tab);
+        expect(inPage, isNot(startsWith('nav-')), reason: 'the name (#15)');
+        final second = await press(LogicalKeyboardKey.tab);
+        expect(second, isNot(startsWith('nav-')), reason: 'the language');
+        final third = await press(LogicalKeyboardKey.tab);
+        expect(third, isNot(startsWith('nav-')), reason: 'the appearance');
+        final fourth = await press(LogicalKeyboardKey.tab);
+        expect(fourth, isNot(startsWith('nav-')), reason: 'the data (#175)');
+        final fifth = await press(LogicalKeyboardKey.tab);
+        expect(
+          fifth,
+          isNot(startsWith('nav-')),
+          reason: 'Se déconnecter (#14)',
+        );
+        expect(await press(LogicalKeyboardKey.tab), 'nav-rooms');
+        expect(await press(LogicalKeyboardKey.tab, shift: true), fifth);
+        expect(await press(LogicalKeyboardKey.tab, shift: true), fourth);
+        expect(await press(LogicalKeyboardKey.tab, shift: true), third);
+        expect(await press(LogicalKeyboardKey.tab, shift: true), second);
+        expect(await press(LogicalKeyboardKey.tab, shift: true), inPage);
+        expect(await press(LogicalKeyboardKey.tab, shift: true), 'nav-profile');
+        await press(LogicalKeyboardKey.tab, shift: true);
+        expect(
+          await press(LogicalKeyboardKey.tab, shift: true),
+          'nav-discover',
+          reason: 'wraps round',
+        );
 
-      // The page control works from the keyboard.
-      await press(LogicalKeyboardKey.tab);
-      await press(LogicalKeyboardKey.tab);
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-      expect(location(tester), '/me/name');
-    });
+        // The page control works from the keyboard.
+        await press(LogicalKeyboardKey.tab);
+        await press(LogicalKeyboardKey.tab);
+        await press(LogicalKeyboardKey.tab);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(location(tester), '/me/name');
+      },
+    );
 
     testWidgets(
       'the appearance selector stays one stop, then Tab reaches the bar',
@@ -167,12 +175,12 @@ void main() {
           size: const Size(390, 1600),
         );
         final stops = <String?>[];
-        for (var i = 0; i < 4; i++) {
+        for (var i = 0; i < 5; i++) {
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);
           await tester.pump();
           stops.add(focusedLabel());
         }
-        expect(stops.first, 'nav-profile');
+        expect(stops.take(2), ['nav-notifications', 'nav-profile']);
         expect(
           stops.last,
           'nav-rooms',
@@ -203,12 +211,13 @@ void main() {
       await tester.tap(nav('myList'));
       await tester.pumpAndSettle();
       final stops = <String?>[];
-      for (var i = 0; i < 6; i++) {
+      for (var i = 0; i < 7; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
         stops.add(focusedLabel());
       }
       expect(stops, [
+        'nav-notifications',
         'nav-profile',
         'list-main',
         'nav-home',

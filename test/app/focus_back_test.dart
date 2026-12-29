@@ -277,6 +277,7 @@ void main() {
           address: address,
           onDestination: (_) {},
           onProfile: () {},
+          onNotifications: () {},
           child: Material(child: page),
         ),
       ),
