@@ -28,6 +28,16 @@ extension EpisodeFormat on AppLocalizations {
   String episodeNumbers(Iterable<int> episodes) =>
       _numbers(episodes, episodeSpan);
 
+  /// [episodeNumbers] for a narrow block: a line breaks between runs, never
+  /// inside "6 à 9" or "6–9".
+  String episodeNumbersKept(Iterable<int> episodes) => _numbers(
+    episodes,
+    (first, last) => episodeSpan(
+      first,
+      last,
+    ).replaceAll(' ', '\u00A0').replaceAll('–', '\u2060–\u2060'),
+  );
+
   /// [episodeNumbers] as it is said aloud: "6 to 9", where the en dash of
   /// "6–9" has no reliable spoken form.
   String episodeNumbersSpoken(Iterable<int> episodes) => _numbers(

@@ -154,15 +154,18 @@ class AttendeeRow extends StatelessWidget {
               ? [name, labels.sessionYou].join(labels.sessionSeparator)
               : name,
           children: [
-            if (was case final was?)
+            if (was case final was?) ...[
+              // The space is not struck through.
+              const TextSpan(text: ' '),
               TextSpan(
-                text: ' $was',
+                text: was,
                 style: TextStyle(
                   decoration: TextDecoration.lineThrough,
                   color: palette.onSurfaceMuted,
                   fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
                 ),
               ),
+            ],
           ],
         ),
       ),

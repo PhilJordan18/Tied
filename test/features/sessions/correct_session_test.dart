@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,6 +66,44 @@ class _NoPreview implements CorrectionsRepository {
       inner.corrections(sessionId);
 }
 
+/// Saves only once [hold] completes.
+class _Held extends _NoPreview {
+  _Held(super.inner, this.hold);
+
+  final Completer<void> hold;
+
+  @override
+  Future<CorrectionPreview> preview({
+    required String sessionId,
+    required Set<String> episodeIds,
+    required Set<String> attendeeMembershipIds,
+    required int expectedRevision,
+  }) => inner.preview(
+    sessionId: sessionId,
+    episodeIds: episodeIds,
+    attendeeMembershipIds: attendeeMembershipIds,
+    expectedRevision: expectedRevision,
+  );
+
+  @override
+  Future<CorrectedSession> correct({
+    required String sessionId,
+    required Set<String> episodeIds,
+    required Set<String> attendeeMembershipIds,
+    required int expectedRevision,
+    required String key,
+  }) async {
+    await hold.future;
+    return super.correct(
+      sessionId: sessionId,
+      episodeIds: episodeIds,
+      attendeeMembershipIds: attendeeMembershipIds,
+      expectedRevision: expectedRevision,
+      key: key,
+    );
+  }
+}
+
 Future<ProviderContainer> _open(
   WidgetTester tester, {
   String page = '/correct/$_session',
@@ -71,6 +111,7 @@ Future<ProviderContainer> _open(
   Size size = const Size(390, 1400),
   double textScale = 1,
   bool preview = true,
+  Completer<void>? hold,
 }) async {
   await pumpApp(
     tester,
@@ -82,7 +123,14 @@ Future<ProviderContainer> _open(
     textScale: textScale,
     overrides: [
       playlistShownProvider.overrideWithValue(true),
-      if (!preview)
+      if (hold != null)
+        correctionsRepositoryProvider.overrideWith(
+          (ref) => _Held(
+            FixtureCorrectionsRepository(ref.watch(fixtureStoreProvider)),
+            hold,
+          ),
+        )
+      else if (!preview)
         correctionsRepositoryProvider.overrideWith(
           (ref) => _NoPreview(
             FixtureCorrectionsRepository(ref.watch(fixtureStoreProvider)),
@@ -116,6 +164,24 @@ void main() {
     await _tap(tester, correct);
     expect(find.text('CORRIGER LA SÉANCE'), findsOneWidget);
     expect(_enabled(tester), isFalse, reason: 'nothing changed yet');
+  });
+
+  testWidgets('Android back while it saves stays on the page, then works', (
+    tester,
+  ) async {
+    final hold = Completer<void>();
+    await _open(tester, hold: hold);
+    await _tap(tester, _person(Fx.noah));
+    await tester.tap(_save);
+    await tester.pump();
+    expect(find.text('Enregistrement…'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('CORRIGER LA SÉANCE'), findsOneWidget);
+    expect(find.text('Enregistrement…'), findsOneWidget);
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('CORRIGER LA SÉANCE'), findsNothing, reason: 'saved');
   });
 
   testWidgets('Noah taken out: his gap, then the history says who and what '
@@ -227,7 +293,7 @@ void main() {
     expect(find.text('Corrigée par Noah'), findsNWidgets(2));
     expect(find.text('Au départ'), findsOneWidget);
     // The first correction replaced it, and the origin was it.
-    expect(find.text('1 À 5'), findsNWidgets(2));
+    expect(find.text('1\u00A0À\u00A05'), findsNWidgets(2));
   });
 
   for (final language in AppLanguage.values) {

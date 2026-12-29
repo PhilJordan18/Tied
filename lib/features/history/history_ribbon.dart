@@ -2,15 +2,25 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/width_class.dart';
+import '../../components/tied_knot.dart' show secondRibbon;
 import '../../data/history_repository.dart';
+import '../../theme/tied_theme.dart';
 
 /// For each of the [sessions] of a viewing, one strand per person seen in it,
 /// always in the same place, and whether they were there. The reader is last.
 ///
 /// The server links no name to a person: two people of one name have two
 /// strands, and so has someone who changed names.
-List<List<bool>> strandsOf(List<PastSession> sessions) {
-  Map<String, int> count(PastSession session) {
+List<List<bool>> strandsOf(List<PastSession> sessions) => strandsOfPeople([
+  for (final s in sessions) (others: s.others, attended: s.attended),
+]);
+
+/// [strandsOf] for any list of who was there, the reader apart.
+List<List<bool>> strandsOfPeople(
+  List<({List<String> others, bool attended})> sessions,
+) {
+  Map<String, int> count(({List<String> others, bool attended}) session) {
     final names = <String, int>{};
     for (final name in session.others) {
       names.update(name, (n) => n + 1, ifAbsent: () => 1);
@@ -142,4 +152,70 @@ class HistoryRibbon extends CustomPainter {
 
   @override
   bool shouldRepaint(HistoryRibbon old) => true;
+}
+
+/// The width of the ribbon: wider for large words and on a wide screen.
+double ribbonBand(BuildContext context, double width) {
+  final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+  return WidthClass.of(width, textScale: scale).usesRail
+      ? 150
+      : scale > 1.3
+      ? 118
+      : 92;
+}
+
+/// A [child] on a length of ribbon already tied, its strands running to the
+/// edges of the page, as on the history (#51). Decoration only.
+class RibbonRow extends StatelessWidget {
+  const RibbonRow({
+    super.key,
+    required this.band,
+    required this.people,
+    required this.child,
+    this.starts = false,
+    this.ends = false,
+  });
+
+  final double band;
+  final List<bool> people;
+  final Widget child;
+  final bool starts;
+  final bool ends;
+
+  static const _point = 22.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = TiedTheme.of(context).palette;
+    final screen = MediaQuery.sizeOf(context).width;
+    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final wide = WidthClass.of(screen, textScale: scale).usesRail;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final aside = math.max(0.0, (screen - constraints.maxWidth) / 2);
+        final bottom = ends ? _point : 0.0;
+        return CustomPaint(
+          painter: HistoryRibbon(
+            ground: palette.background,
+            ribbon: palette.accent,
+            strand: secondRibbon(context),
+            width: band,
+            starts: starts,
+            ends: ends,
+            people: people,
+            bottom: bottom,
+            left: wide ? math.min(60, aside) : aside,
+            right: wide ? 0 : aside,
+            time: const AlwaysStoppedAnimation(HistoryRibbon.end),
+          ),
+          child: Padding(
+            padding: EdgeInsets.only(
+              bottom: strandsHeight(people.length) + bottom + 12,
+            ),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
 }

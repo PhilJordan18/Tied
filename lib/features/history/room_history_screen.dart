@@ -227,11 +227,7 @@ class _HistoryState extends ConsumerState<_History>
     final aside = (width - column) / 2;
     return (
       column: column,
-      band: wide
-          ? 150
-          : scale > 1.3
-          ? 118
-          : 92,
+      band: ribbonBand(context, width),
       gap: wide ? 28 : 18,
       left: wide ? math.min(60, aside) : aside,
       right: wide ? 0 : aside,
@@ -956,7 +952,8 @@ class _LinkButton extends StatelessWidget {
       onPressed: onPressed,
       style: TextButton.styleFrom(
         minimumSize: const Size(TiedSizes.button, TiedSizes.button),
-        padding: const EdgeInsets.symmetric(horizontal: TiedSpacing.xs),
+        // The words line up with the column, not 4 px inside it.
+        padding: EdgeInsets.zero,
         alignment: AlignmentDirectional.centerStart,
         foregroundColor: TiedTheme.of(context).palette.onSurface,
       ),

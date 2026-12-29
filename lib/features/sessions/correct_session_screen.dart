@@ -20,6 +20,7 @@ import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 import '../history/history_provider.dart';
+import '../history/history_ribbon.dart';
 import '../rooms/room_link.dart' show shortDay;
 import '../rooms/room_loader.dart';
 import '../rooms/room_playlist.dart' show NoteBox;
@@ -358,6 +359,7 @@ class _CorrectState extends ConsumerState<_Correct> {
     final theme = Theme.of(context);
     final palette = TiedTheme.of(context).palette;
     final film = _film(history, base);
+    final band = ribbonBand(context, MediaQuery.sizeOf(context).width);
     final members = [
       for (final m in widget.view.members)
         // Someone who joined after the session was not there.
@@ -372,7 +374,7 @@ class _CorrectState extends ConsumerState<_Correct> {
         ? labels.sessionFilm
         : now.isEmpty
         ? '–'
-        : labels.episodeNumbers(now);
+        : labels.episodeNumbersKept(now);
     final title =
         history.works[base.workId]?.titles.shown(
           Localizations.localeOf(context).languageCode,
@@ -399,83 +401,94 @@ class _CorrectState extends ConsumerState<_Correct> {
         ),
         const SizedBox(height: TiedSpacing.md),
       ],
-      // The line of the history, redrawn as it will be.
-      MergeSemantics(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              // Large words wrap inside it rather than push the title out.
-              constraints: const BoxConstraints(
-                minWidth: 92,
-                maxWidth: 140,
-                minHeight: 80,
-              ),
-              padding: const EdgeInsets.all(TiedSpacing.sm),
-              color: palette.accent,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    mark.toUpperCase(),
-                    textAlign: TextAlign.center,
-                    textScaler: MediaQuery.textScalerOf(context)
-                        .clamp(maxScaleFactor: 1.3),
-                    semanticsLabel: film
-                        ? labels.sessionFilm
-                        : now.isEmpty
-                        ? labels.correctNoEpisode
-                        : episodesChanged
-                        ? labels.correctInsteadOf(
-                            labels.episodeNumbersSpoken(now),
-                            labels.episodeNumbersSpoken(was),
-                          )
-                        : labels.episodeNumbersSpoken(now),
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      color: palette.onAccent,
-                      height: 1,
-                    ),
-                  ),
-                  if (episodesChanged && !film)
-                    ExcludeSemantics(
-                      child: Text(
-                        labels.episodeNumbers(was).toUpperCase(),
-                        textAlign: TextAlign.center,
-                        textScaler: MediaQuery.textScalerOf(context)
-                            .clamp(maxScaleFactor: 1.3),
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: palette.onAccent,
-                          decoration: TextDecoration.lineThrough,
-                          decorationColor: palette.onAccent,
-                        ),
+      // The line of the history, redrawn as it will be: one strand per
+      // person, as ticked below.
+      RibbonRow(
+        band: band,
+        starts: true,
+        ends: true,
+        people: [
+          for (final m in members) _people.contains(m.membershipId),
+          for (final _ in base.former) true,
+        ],
+        child: MergeSemantics(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: band,
+                constraints: const BoxConstraints(minHeight: 80),
+                padding: const EdgeInsets.fromLTRB(
+                  TiedSpacing.xs,
+                  TiedSpacing.lg + TiedSpacing.xs,
+                  TiedSpacing.xs,
+                  TiedSpacing.sm,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      mark.toUpperCase(),
+                      textAlign: TextAlign.center,
+                      textScaler: MediaQuery.textScalerOf(context)
+                          .clamp(maxScaleFactor: 1.3),
+                      semanticsLabel: film
+                          ? labels.sessionFilm
+                          : now.isEmpty
+                          ? labels.correctNoEpisode
+                          : episodesChanged
+                          ? labels.correctInsteadOf(
+                              labels.episodeNumbersSpoken(now),
+                              labels.episodeNumbersSpoken(was),
+                            )
+                          : labels.episodeNumbersSpoken(now),
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        color: palette.onAccent,
+                        height: 1,
                       ),
                     ),
-                ],
+                    if (episodesChanged && !film)
+                      ExcludeSemantics(
+                        child: Text(
+                          labels.episodeNumbersKept(was).toUpperCase(),
+                          textAlign: TextAlign.center,
+                          textScaler: MediaQuery.textScalerOf(context)
+                              .clamp(maxScaleFactor: 1.3),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: palette.onAccent,
+                            decoration: TextDecoration.lineThrough,
+                            decorationColor: palette.onAccent,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: TiedSpacing.lg),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title.toUpperCase(),
-                    semanticsLabel: title,
-                    style: theme.textTheme.titleLarge,
-                  ),
-                  Text(
-                    shortDay(context, base.confirmedAt),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: palette.onSurfaceMuted,
+              SizedBox(width: band > 92 ? 28 : 18),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: TiedSpacing.md),
+                    Text(
+                      title.toUpperCase(),
+                      semanticsLabel: title,
+                      style: theme.textTheme.titleLarge,
                     ),
-                  ),
-                ],
+                    Text(
+                      shortDay(context, base.confirmedAt),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: palette.onSurfaceMuted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-      const SizedBox(height: TiedSpacing.xl),
+      const SizedBox(height: TiedSpacing.md),
       if (!film) ...[
         _grid(labels, base, setup, _others(history, base)),
         const SizedBox(height: TiedSpacing.lg),
@@ -773,7 +786,7 @@ class _CorrectState extends ConsumerState<_Correct> {
               : null,
           child: _saving
               ? ButtonStatus(labels.sessionSaving)
-              : Text(labels.correctSave),
+              : Text(labels.correctSave, textAlign: TextAlign.center),
         ),
       );
     }
@@ -871,7 +884,9 @@ class _Page extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: TiedSpacing.sm),
+            // "Annuler" keeps its 12 px inside: its words start at 16.
+            padding: const EdgeInsets.symmetric(horizontal: TiedSpacing.xs)
+                .copyWith(right: TiedSpacing.lg),
             child: Row(
               children: [
                 TiedFocusRing(
@@ -881,29 +896,33 @@ class _Page extends StatelessWidget {
                     child: Text(labels.sheetCancel),
                   ),
                 ),
-                const Spacer(),
-                Flexible(
+                const SizedBox(width: TiedSpacing.md),
+                Expanded(
                   child: ExcludeSemantics(
                     child: Text(
                       view.room.name.toUpperCase(),
+                      textAlign: TextAlign.end,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontFamily: TiedFonts.display,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: TiedSpacing.sm),
               ],
             ),
           ),
           Expanded(
             // At the top, under "Annuler", however short the page.
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                // Not a lazy list: every control must exist for Tab to reach it.
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(TiedSpacing.lg),
+            // Not a lazy list: every control must exist for Tab to reach it.
+            // As wide as the page, so that the strands reach its edges.
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(TiedSpacing.lg),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

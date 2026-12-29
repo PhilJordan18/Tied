@@ -14,6 +14,7 @@ import '../../theme/tied_tokens.dart';
 import '../rooms/room_link.dart' show shortDay;
 import '../rooms/room_loader.dart';
 import 'history_provider.dart';
+import 'history_ribbon.dart';
 import 'room_history_screen.dart' show peopleOf;
 
 /// Every correction of a session, newest first (#51).
@@ -76,6 +77,18 @@ class _Corrections extends ConsumerWidget {
     final film = work?.film ?? false;
     final state = ref.watch(sessionCorrectionsProvider(sessionId));
     final list = state.value;
+    final band = ribbonBand(context, MediaQuery.sizeOf(context).width);
+    // One strand per person, in the same place on every row.
+    final strands = list == null || list.isEmpty
+        ? const <List<bool>>[]
+        : strandsOfPeople([
+            for (final c in list)
+              (others: c.othersAfter, attended: c.attendedAfter),
+            (
+              others: list.last.othersBefore ?? list.last.othersAfter,
+              attended: list.last.attendedBefore ?? list.last.attendedAfter,
+            ),
+          ]);
     return SingleChildScrollView(
       child: Center(
         child: ConstrainedBox(
@@ -87,14 +100,23 @@ class _Corrections extends ConsumerWidget {
               children: [
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: BackLink(
-                    label: labels.shellBackLink(title),
-                    semanticsLabel: title,
-                    onTap: onBack,
+                  // Its words start at 16, as the title's: not its padding.
+                  child: Transform.translate(
+                    offset: const Offset(-TiedSpacing.md, 0),
+                    child: BackLink(
+                      label: labels.shellBackLink(title),
+                      semanticsLabel: title,
+                      onTap: onBack,
+                    ),
                   ),
                 ),
                 const SizedBox(height: TiedSpacing.sm),
-                PageHeading(title: labels.correctionsTitle),
+                // One word: smaller rather than cut in two.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: PageHeading(title: labels.correctionsTitle),
+                ),
                 if (session != null)
                   Text(
                     labels.correctionsSessionOf(
@@ -117,9 +139,12 @@ class _Corrections extends ConsumerWidget {
                     child: ButtonStatus(labels.loadingLabel),
                   )
                 else ...[
-                  for (final c in list)
+                  for (final (i, c) in list.indexed)
                     _Row(
                       key: ValueKey('correction-${c.revision}'),
+                      band: band,
+                      first: i == 0,
+                      strands: strands[i],
                       episodes: c.episodesAfter,
                       episodesBefore: c.episodesBefore,
                       film: film,
@@ -137,7 +162,15 @@ class _Corrections extends ConsumerWidget {
                           : null,
                     ),
                   if (list.isNotEmpty && session != null)
-                    _origin(context, labels, list.last, session, film),
+                    _origin(
+                      context,
+                      labels,
+                      list.last,
+                      session,
+                      film,
+                      band,
+                      strands.last,
+                    ),
                 ],
               ],
             ),
@@ -153,8 +186,13 @@ class _Corrections extends ConsumerWidget {
     SessionCorrection oldest,
     PastSession session,
     bool film,
+    double band,
+    List<bool> strands,
   ) => _Row(
     key: const ValueKey('correction-origin'),
+    band: band,
+    first: false,
+    strands: strands,
     episodes: oldest.episodesBefore ?? oldest.episodesAfter,
     film: film,
     head: labels.correctionsOriginally,
@@ -224,6 +262,9 @@ class _Unavailable extends StatelessWidget {
 class _Row extends StatelessWidget {
   const _Row({
     super.key,
+    required this.band,
+    required this.first,
+    required this.strands,
     required this.episodes,
     required this.film,
     required this.head,
@@ -233,6 +274,11 @@ class _Row extends StatelessWidget {
     this.peopleBefore,
   });
 
+  final double band;
+
+  /// Whether it is the top of the ribbon, cut in a V.
+  final bool first;
+  final List<bool> strands;
   final List<int> episodes;
   final List<int>? episodesBefore;
   final bool film;
@@ -263,8 +309,10 @@ class _Row extends StatelessWidget {
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: palette.onSurfaceMuted,
     );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: TiedSpacing.lg),
+    return RibbonRow(
+      band: band,
+      starts: first,
+      people: strands,
       child: Semantics(
         container: true,
         label: [
@@ -278,20 +326,21 @@ class _Row extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              constraints: const BoxConstraints(
-                minWidth: 92,
-                maxWidth: 140,
-                minHeight: 80,
+              width: band,
+              constraints: const BoxConstraints(minHeight: 80),
+              padding: EdgeInsets.fromLTRB(
+                TiedSpacing.xs,
+                first ? TiedSpacing.lg + TiedSpacing.xs : TiedSpacing.md,
+                TiedSpacing.xs,
+                TiedSpacing.sm,
               ),
-              padding: const EdgeInsets.all(TiedSpacing.sm),
-              color: palette.accent,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     (film
                             ? labels.sessionFilm
-                            : labels.episodeNumbers(episodes))
+                            : labels.episodeNumbersKept(episodes))
                         .toUpperCase(),
                     textAlign: TextAlign.center,
                     textScaler: MediaQuery.textScalerOf(context)
@@ -303,7 +352,7 @@ class _Row extends StatelessWidget {
                   ),
                   if (before != null)
                     Text(
-                      labels.episodeNumbers(before).toUpperCase(),
+                      labels.episodeNumbersKept(before).toUpperCase(),
                       textAlign: TextAlign.center,
                       textScaler: MediaQuery.textScalerOf(context)
                           .clamp(maxScaleFactor: 1.3),
@@ -316,11 +365,12 @@ class _Row extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: TiedSpacing.lg),
+            SizedBox(width: band > 92 ? 28 : 18),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const SizedBox(height: TiedSpacing.md),
                   Text(head, style: theme.textTheme.titleMedium),
                   Text(day, style: muted),
                   if (people != null) ...[
@@ -329,13 +379,17 @@ class _Row extends StatelessWidget {
                       TextSpan(
                         text: people,
                         children: [
-                          if (peopleBefore != null && peopleBefore != people)
+                          if (peopleBefore != null &&
+                              peopleBefore != people) ...[
+                            // The space is not struck through.
+                            const TextSpan(text: ' '),
                             TextSpan(
-                              text: ' $peopleBefore',
+                              text: peopleBefore,
                               style: muted?.copyWith(
                                 decoration: TextDecoration.lineThrough,
                               ),
                             ),
+                          ],
                         ],
                       ),
                     ),
