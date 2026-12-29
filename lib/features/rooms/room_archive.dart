@@ -23,13 +23,6 @@ import 'room_departure.dart';
 import 'room_link.dart' show RoomLinkActions;
 import 'room_provider.dart';
 
-/// Who asked for the archive and who agreed (#60).
-final archiveRequestProvider = FutureProvider.autoDispose
-    .family<ArchiveRequest?, String>(
-      (ref, roomId) => ref.watch(archiveRepositoryProvider).latest(roomId),
-      retry: (_, _) => null,
-    );
-
 enum ArchiveTab { playlist, sessions, members }
 
 /// The day a room was archived, on this device: "28 déc. 2026".

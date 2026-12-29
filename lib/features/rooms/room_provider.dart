@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/archive_repository.dart';
 import '../../data/data_errors.dart';
 import '../../data/invitations_repository.dart';
 import '../../data/join_requests_repository.dart';
@@ -55,6 +56,13 @@ final roomProvider = FutureProvider.autoDispose.family<RoomView?, String>(
   retry: (_, _) => null,
 );
 
+/// The latest request to archive a room, whatever became of it (#60).
+final archiveRequestProvider = FutureProvider.autoDispose
+    .family<ArchiveRequest?, String>(
+      (ref, roomId) => ref.watch(archiveRepositoryProvider).latest(roomId),
+      retry: (_, _) => null,
+    );
+
 /// Who asks to join a room, for its creator (#17). After a failed read it keeps
 /// its last answer.
 final joinRequestsProvider = FutureProvider.autoDispose
@@ -109,6 +117,7 @@ final readRoomAgainProvider = Provider<void Function(String roomId)>(
   (ref) => (roomId) {
     if (!ref.mounted) return;
     ref
+      ..invalidate(archiveRequestProvider(roomId))
       ..invalidate(joinRequestsProvider(roomId))
       ..invalidate(newestInvitationProvider(roomId))
       ..invalidate(roomProvider(roomId))

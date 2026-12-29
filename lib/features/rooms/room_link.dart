@@ -88,7 +88,9 @@ mixin RoomLinkActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         checkLink();
         readRequests();
         // The person may not be in it any more.
-        ref.invalidate(roomProvider(roomId));
+        ref
+          ..invalidate(archiveRequestProvider(roomId))
+          ..invalidate(roomProvider(roomId));
       },
     );
   }

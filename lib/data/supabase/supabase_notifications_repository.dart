@@ -13,6 +13,9 @@ class SupabaseNotificationsRepository implements NotificationsRepository {
   static const _kinds = {
     'became_creator': NotificationKind.becameCreator,
     'removed_from_room': NotificationKind.removedFromRoom,
+    'archive_requested': NotificationKind.archiveRequested,
+    'room_archived': NotificationKind.roomArchived,
+    'archive_refused': NotificationKind.archiveRefused,
   };
 
   static bool _unknown(Object? row) => switch (row) {

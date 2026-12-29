@@ -210,7 +210,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
 /// The room a row opens: not one the person is no longer in.
 String? _roomOf(RoomNotification row) =>
-    row.kind == NotificationKind.becameCreator ? row.roomId : null;
+    row.kind == NotificationKind.removedFromRoom ? null : row.roomId;
 
 /// What the page says without a list.
 class _Card extends StatelessWidget {
@@ -296,16 +296,21 @@ class _Row extends StatelessWidget {
     final theme = Theme.of(context);
     final tied = TiedTheme.of(context);
     final palette = tied.palette;
-    final leads = row.kind == NotificationKind.becameCreator;
     final room = _roomOf(row);
-    final sentence = leads ? labels.notificationsLead : labels.notificationsOut;
+    final sentence = switch (row.kind) {
+      NotificationKind.becameCreator => labels.notificationsLead,
+      NotificationKind.removedFromRoom => labels.notificationsOut,
+      NotificationKind.archiveRequested => labels.notificationsArchiveAsked,
+      NotificationKind.roomArchived => labels.notificationsArchived,
+      NotificationKind.archiveRefused => labels.notificationsArchiveRefused,
+    };
     final day = _day(context, row.at);
     final ink = fresh ? palette.onSurface : palette.onSurfaceMuted;
 
     final content = CustomPaint(
       painter: _Strand(
         color: fresh ? palette.accent : palette.onSurfaceMuted,
-        cut: !leads,
+        kind: row.kind,
       ),
       child: Container(
         constraints: const BoxConstraints(minHeight: 76),
@@ -407,17 +412,37 @@ class _Row extends StatelessWidget {
 }
 
 /// The ribbon of the row: it ends in a ring for the one who runs the room now,
-/// and is cut for the one who is out of it. Decoration only.
+/// and is cut for the one who is out of it. About an archive (#60) there are
+/// two, held by a bar, not whole while an answer is missing, or going on.
+/// Decoration only.
 class _Strand extends CustomPainter {
-  const _Strand({required this.color, required this.cut});
+  const _Strand({required this.color, required this.kind});
 
   final Color color;
-  final bool cut;
+  final NotificationKind kind;
 
   @override
   void paint(Canvas canvas, Size size) {
     final y = size.height / 2;
     final fill = Paint()..color = color;
+    if (kind
+        case NotificationKind.archiveRequested ||
+            NotificationKind.roomArchived ||
+            NotificationKind.archiveRefused) {
+      final end = kind == NotificationKind.archiveRefused ? 60.0 : 38.0;
+      canvas
+        ..drawRect(Rect.fromLTRB(0, y - 19, end, y - 3), fill)
+        ..drawRect(Rect.fromLTRB(0, y + 3, end, y + 19), fill);
+      if (kind == NotificationKind.roomArchived) {
+        canvas.drawRect(Rect.fromLTRB(44, y - 21, 60, y + 21), fill);
+      } else if (kind == NotificationKind.archiveRequested) {
+        for (final at in [-21.0, -4.5, 12.0]) {
+          canvas.drawRect(Rect.fromLTRB(44, y + at, 60, y + at + 9), fill);
+        }
+      }
+      return;
+    }
+    final cut = kind == NotificationKind.removedFromRoom;
     canvas.drawRect(Rect.fromLTRB(0, y - 8, cut ? 26 : 28, y + 8), fill);
     if (cut) {
       canvas.drawRect(Rect.fromLTRB(42, y + 6, 60, y + 22), fill);
@@ -434,5 +459,5 @@ class _Strand extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Strand old) => color != old.color || cut != old.cut;
+  bool shouldRepaint(_Strand old) => color != old.color || kind != old.kind;
 }

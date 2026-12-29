@@ -10,6 +10,7 @@ import '../../components/member_avatars.dart';
 import '../../components/tied_knot.dart' show secondRibbon;
 import '../../data/rooms_repository.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/episode_format.dart';
 import '../../l10n/failure_text.dart';
 import '../../theme/tied_choice_group.dart';
 import '../../theme/tied_focus_ring.dart';
@@ -145,6 +146,101 @@ Future<bool> askToLeaveArchive(
   return sure ?? false;
 }
 
+/// What a person agrees to before a room is archived (#60).
+enum ArchiveQuestion {
+  /// Someone else has to accept.
+  ask,
+
+  /// They accept: it is archived at once.
+  accept,
+
+  /// Nobody else is there: it is archived at once.
+  alone,
+}
+
+/// What a person had to catch up on a title of the room.
+typedef ArchiveGap = ({String title, Set<int> episodes});
+
+/// Before a room is archived, which nobody undoes. [gaps] leave "À rattraper".
+Future<bool> askToArchive(
+  BuildContext context,
+  String room,
+  ArchiveQuestion question,
+  List<ArchiveGap> gaps,
+) async {
+  final labels = AppLocalizations.of(context);
+  final sure = await showTiedSheet<bool>(
+    context,
+    Builder(
+      builder: (context) {
+        final theme = Theme.of(context);
+        final body = theme.textTheme.bodyLarge;
+        return _LeaveSheet(
+          title: labels.archiveTitle(room),
+          archived: true,
+          asks: question == ArchiveQuestion.ask,
+          children: [
+            if (question == ArchiveQuestion.ask)
+              Text(labels.archiveNeedsOther, style: body),
+            if (question == ArchiveQuestion.alone)
+              Text(labels.archiveAtOnce, style: body),
+            Text(labels.archiveReadOnly, style: body),
+            if (gaps case [final gap])
+              Text(
+                labels.archiveGap(
+                  gap.episodes.length,
+                  labels.episodeNumbers(gap.episodes),
+                ),
+                semanticsLabel: labels.archiveGap(
+                  gap.episodes.length,
+                  labels.episodeNumbersSpoken(gap.episodes),
+                ),
+                style: body,
+              )
+            else if (gaps.isNotEmpty)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TiedSpacing.xs,
+                children: [
+                  Text(labels.archiveGaps, style: body),
+                  for (final gap in gaps)
+                    Text.rich(
+                      TextSpan(
+                        text: gap.title,
+                        style: theme.textTheme.titleMedium,
+                        children: [
+                          TextSpan(
+                            text:
+                                ' ${labels.archiveGapEpisodes(gap.episodes.length, labels.episodeNumbers(gap.episodes))}',
+                            style: body?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                      semanticsLabel:
+                          '${gap.title}, ${labels.archiveGapEpisodes(gap.episodes.length, labels.episodeNumbersSpoken(gap.episodes))}',
+                    ),
+                ],
+              ),
+            Text(labels.archiveFinal, style: theme.textTheme.titleMedium),
+            _button(context, _Kind.main, labels.archiveNotNow, false),
+            _button(
+              context,
+              _Kind.other,
+              question == ArchiveQuestion.ask
+                  ? labels.archiveAsk
+                  : labels.archiveConfirm,
+              true,
+            ),
+          ],
+        );
+      },
+    ),
+  );
+  return sure ?? false;
+}
+
 /// Who takes the room over: the first of [others] that can is ticked, and
 /// nothing is sent from here. Null: the person stays.
 Future<Member?> askWhoTakesOver(
@@ -186,13 +282,18 @@ enum UnsentChoice {
   refused,
 }
 
-/// Before anything else: [pending] cannot be sent once they have left. Null:
-/// the person stays.
+/// Before anything else: [pending] cannot be sent once they have left, or once
+/// the room is archived when they are [archiving] it (#60). Null: they stop
+/// there.
 Future<UnsentChoice?> askAboutUnsent(
   BuildContext context,
   PendingSession pending,
-  List<Member> members,
-) => showTiedSheet<UnsentChoice>(context, _UnsentSheet(pending, members));
+  List<Member> members, {
+  bool archiving = false,
+}) => showTiedSheet<UnsentChoice>(
+  context,
+  _UnsentSheet(pending, members, archiving),
+);
 
 enum _Kind { main, other, plain }
 
@@ -312,10 +413,11 @@ class _HeirSheetState extends State<_HeirSheet> {
 }
 
 class _UnsentSheet extends ConsumerStatefulWidget {
-  const _UnsentSheet(this.pending, this.members);
+  const _UnsentSheet(this.pending, this.members, this.archiving);
 
   final PendingSession pending;
   final List<Member> members;
+  final bool archiving;
 
   @override
   ConsumerState<_UnsentSheet> createState() => _UnsentSheetState();
@@ -376,7 +478,10 @@ class _UnsentSheetState extends ConsumerState<_UnsentSheet> {
           ),
           style: theme.textTheme.titleMedium,
         ),
-        Text(labels.leaveUnsentBody, style: theme.textTheme.bodyLarge),
+        Text(
+          widget.archiving ? labels.archiveUnsentBody : labels.leaveUnsentBody,
+          style: theme.textTheme.bodyLarge,
+        ),
         if (_failed)
           Semantics(
             liveRegion: true,
@@ -401,11 +506,16 @@ class _UnsentSheetState extends ConsumerState<_UnsentSheet> {
         _button(
           context,
           _Kind.other,
-          labels.leaveUnsentDrop,
+          widget.archiving ? labels.archiveUnsentDrop : labels.leaveUnsentDrop,
           UnsentChoice.drop,
           enabled: !sending,
         ),
-        _button(context, _Kind.plain, labels.leaveStay, null),
+        _button(
+          context,
+          _Kind.plain,
+          widget.archiving ? labels.archiveNotNow : labels.leaveStay,
+          null,
+        ),
       ],
     );
   }
@@ -420,6 +530,7 @@ class _LeaveSheet extends StatelessWidget {
     this.leaves = false,
     this.closes = false,
     this.archived = false,
+    this.asks = false,
     this.dashed = false,
   });
 
@@ -435,8 +546,11 @@ class _LeaveSheet extends StatelessWidget {
   /// Whether the ribbon of the room stops with it.
   final bool closes;
 
-  /// Whether a bar already holds the ribbon of the room.
+  /// Whether a bar holds the ribbon of the room.
   final bool archived;
+
+  /// Whether that bar is not whole: an agreement is missing.
+  final bool asks;
 
   /// Whether it is only traced: something has not arrived yet.
   final bool dashed;
@@ -462,6 +576,7 @@ class _LeaveSheet extends StatelessWidget {
                   leaves: leaves,
                   closes: closes,
                   archived: archived,
+                  asks: asks,
                   dashed: dashed,
                   letter: theme.textTheme.displayLarge!.copyWith(
                     color: palette.onAccent,
@@ -507,6 +622,7 @@ class _LeavePainter extends CustomPainter {
     required this.leaves,
     required this.closes,
     required this.archived,
+    required this.asks,
     required this.dashed,
     required this.letter,
   });
@@ -518,6 +634,7 @@ class _LeavePainter extends CustomPainter {
   final bool leaves;
   final bool closes;
   final bool archived;
+  final bool asks;
   final bool dashed;
   final TextStyle letter;
 
@@ -542,9 +659,15 @@ class _LeavePainter extends CustomPainter {
       paint,
     );
     if (archived) {
-      canvas.drawRect(const Rect.fromLTWH(274, 12, 18, 92), paint);
+      for (var y = 12.0; y < 104; y += 26) {
+        canvas.drawRect(Rect.fromLTWH(274, y, 18, asks ? 14 : 26), paint);
+      }
     }
-    final mine = leaves ? 150.0 : size.width;
+    final mine = leaves
+        ? 150.0
+        : archived
+        ? 262.0
+        : size.width;
     paint.color = strand;
     if (dashed) {
       for (var x = 0.0; x < mine; x += 38) {
@@ -576,6 +699,7 @@ class _LeavePainter extends CustomPainter {
       old.leaves != leaves ||
       old.closes != closes ||
       old.archived != archived ||
+      old.asks != asks ||
       old.dashed != dashed ||
       old.letter != letter;
 }
