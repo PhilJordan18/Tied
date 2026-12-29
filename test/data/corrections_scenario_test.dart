@@ -76,10 +76,9 @@ void main() {
       expect(session.previousOthers, ['Lina', 'Noah']);
       expect(session.previousEpisodes, isNull);
       final [trace] = await corrections.corrections(first);
-      expect(
-        (trace.revision, trace.othersAfter, trace.episodesBefore),
-        (2, ['Lina'], null),
-      );
+      expect(trace.revision, 2);
+      expect(trace.othersAfter, ['Lina']);
+      expect(trace.episodesBefore, isNull);
     },
   );
 
@@ -167,7 +166,10 @@ void main() {
       );
       final session = await past(first);
       expect(session.former, ['Noah']);
-      expect(session.attendeeIds.toSet(), {admission(Fx.lina), admission(Fx.phil)});
+      expect(session.attendeeIds.toSet(), {
+        admission(Fx.lina),
+        admission(Fx.phil),
+      });
       final noah = container
           .read(fixtureStoreProvider)
           .roomViewing(Fx.noah, room, title);

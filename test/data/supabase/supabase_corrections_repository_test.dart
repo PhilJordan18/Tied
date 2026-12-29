@@ -209,7 +209,8 @@ void main() {
       ('Noah', null, true),
     );
     expect(last.othersBefore, ['Lina']);
-    expect((first.episodesBefore, first.peopleChanged), ([6, 7, 8, 9], false));
+    expect(first.episodesBefore, [6, 7, 8, 9]);
+    expect(first.peopleChanged, isFalse);
   });
 
   test('corrections: a row that is not what was agreed is a failure', () async {
