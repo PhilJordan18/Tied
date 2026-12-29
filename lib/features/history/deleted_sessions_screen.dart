@@ -228,7 +228,7 @@ class _Row extends StatelessWidget {
     final day = DateUtils.isSameDay(at, DateTime.now())
         ? labels.historyToday.toLowerCase()
         : shortDay(context, session.deletedAt);
-    final by = labels.deletedBy(day, session.deletedBy);
+    final by = labels.deletedBy(session.deletedBy, day);
     final people = peopleOf(labels, session.others, session.attended);
     final former = session.former.isEmpty
         ? null
