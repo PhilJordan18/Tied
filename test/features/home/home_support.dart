@@ -115,6 +115,8 @@ Resume inRoom(
   List<int> missed = const [],
   ({String entryId, String workId})? next,
   int people = 3,
+  int? newEpisodes,
+  DateTime? quietSince,
 }) => Resume(
   room: (id: 'room-$name', name: name, memberCount: people),
   workId: work,
@@ -122,7 +124,20 @@ Resume inRoom(
   resume: work == null || state != TitleState.toWatch ? null : resume,
   missed: missed,
   next: next,
+  newEpisodes: newEpisodes,
+  quietSince: quietSince,
 );
 
-Resume alone(String work, {int? resume = 1}) =>
-    Resume(room: null, workId: work, state: TitleState.toWatch, resume: resume);
+Resume alone(
+  String work, {
+  int? resume = 1,
+  int? newEpisodes,
+  DateTime? quietSince,
+}) => Resume(
+  room: null,
+  workId: work,
+  state: TitleState.toWatch,
+  resume: resume,
+  newEpisodes: newEpisodes,
+  quietSince: quietSince,
+);
