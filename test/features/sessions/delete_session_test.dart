@@ -602,4 +602,25 @@ void main() {
     expect(said, contains('Épisodes 8 à 9 à rattraper 6 à 9'));
     expect(said, isNot(contains('Rien à rattraper')));
   });
+
+  testWidgets('a catch-up that empties says "Rien à rattraper", with what it '
+      'replaces struck through', (tester) async {
+    final (container, store, _) = await _open(tester, page: '');
+    // Noah misses only 6 and 7.
+    final only = store
+        .confirmSession(
+          roomId: _room,
+          titleId: Fx.haikyu,
+          episodes: {6, 7},
+          attendeeIds: {Fx.lina, Fx.phil},
+          idempotencyKey: 'six',
+        )
+        .session
+        .id;
+    container.invalidate(roomHistoryProvider(_room));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(ValueKey('history-correct-$only')));
+    await _tap(tester, _delete);
+    expect(_words(tester), contains('Rien à rattraper 6 à 7'));
+  });
 }
