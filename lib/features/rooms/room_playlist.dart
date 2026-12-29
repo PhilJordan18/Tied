@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -108,8 +109,35 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   /// Where the focus goes once a list that could not be read is.
   FocusNode? _then;
 
+  /// The order the person's last move led to, or null (#41).
+  List<String>? _left;
+
+  late final AppLifecycleListener _lifecycle;
+  bool? _visible;
+
+  /// The person came back while something was going on: read once it ends.
+  bool _late = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _comeBack);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The page stays alive behind the others: read again on the way back.
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (visible && _visible == false) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _comeBack());
+    }
+    _visible = visible;
+  }
+
   @override
   void dispose() {
+    _lifecycle.dispose();
     _heading.dispose();
     _current.dispose();
     _noteFocus.dispose();
@@ -184,7 +212,10 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
       ),
     );
     _busy = false;
-    return mounted ? chosen : null;
+    if (!mounted) return null;
+    // Otherwise the change that follows reads the list.
+    if (chosen == null) _idle();
+    return chosen;
   }
 
   /// What can be done with a title that waits. The one that is offered has its
@@ -231,25 +262,22 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   /// The order shows at once; it is the server's again after the answer.
   Future<void> _move(String id, String? afterId) async {
     if (!_canMove()) return;
+    List<String>? asked;
     await _change(
       start: () {
         final entries = _entries ?? const <PlaylistEntry>[];
         final ids = [for (final entry in entries) entry.id];
         if (!ids.remove(id)) return;
         final at = afterId == null ? 0 : ids.indexOf(afterId) + 1;
-        _wanted = ids..insert(at, id);
+        asked = _wanted = ids..insert(at, id);
         _note = null;
       },
       send: (playlists) => playlists.move(widget.roomId, id, afterId: afterId),
       then: _handle(id),
       after: (error) {
         if (error case PlaylistRefused(refusal: PlaylistRefusal.changed)) {
-          return (
-            text: _labels.orderListChanged,
-            action: null,
-            onAction: null,
-            failed: false,
-          );
+          _left = null;
+          return _listChanged;
         }
         if (error is PlaylistRefused) return _refused;
         final entries = _entries ?? const <PlaylistEntry>[];
@@ -258,6 +286,11 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
         final placed =
             at >= 0 && (at == 0 ? null : entries[at - 1].id) == afterId;
         if (error == null || placed) {
+          _left = asked ?? _left;
+          if (_overtaken()) {
+            _left = [for (final entry in entries) entry.id];
+            return _listChanged;
+          }
           // Not from an old list: the page then says that it is one.
           if (at >= 0 && !ref.read(playlistProvider(widget.roomId)).hasError) {
             _say(
@@ -428,6 +461,48 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     );
   }
 
+  /// Whether someone has put the titles in another order since the person's own
+  /// move. A title added, started or taken out is not another order. Told once:
+  /// the order is then forgotten. After a failed read, nobody knows.
+  bool _overtaken() {
+    final list = ref.read(playlistProvider(widget.roomId));
+    final left = _left;
+    if (left == null || list.isLoading || list.hasError) return false;
+    final now = [for (final entry in list.requireValue.entries) entry.id];
+    final before = left.where(now.contains).toList();
+    final same = listEquals(before, now.where(left.contains).toList());
+    // Without those that have left: one that comes back has a new place.
+    _left = same ? before : null;
+    return !same;
+  }
+
+  /// After a read that no change of the person's asked for: the focus stays.
+  void _compare() {
+    // What it offers to do is not taken away; the next read tells.
+    if (_busy || _note?.action != null || !_overtaken()) return;
+    setState(() {
+      _note = _listChanged;
+      _noteOnTop = false;
+    });
+    _say(_labels.orderListChanged);
+  }
+
+  void _comeBack() {
+    if (!mounted || _visible == false) return;
+    _late = _busy;
+    if (!_busy) ref.invalidate(playlistProvider(widget.roomId));
+  }
+
+  /// Once nothing is going on any more.
+  void _idle() => _late ? _comeBack() : _compare();
+
+  _Note get _listChanged => (
+    text: _labels.orderListChanged,
+    action: null,
+    onAction: null,
+    failed: false,
+  );
+
   void _say(String text) => SemanticsService.sendAnnouncement(
     View.of(context),
     text,
@@ -492,11 +567,12 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
       _working = null;
       _wanted = null;
       _puttingBack = false;
-      _note = after(failure);
+      _note = after(failure) ?? (_overtaken() ? _listChanged : null);
       _noteOnTop = onTop;
       _then = then;
     });
     _focus(then);
+    if (_late) _comeBack();
   }
 
   Future<void> _settled() async {
@@ -517,6 +593,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     _busy = false;
     setState(() => _reading = false);
     _focus(_then);
+    _idle();
   }
 
   /// The button that was pressed is gone, or could not keep the focus.
@@ -563,6 +640,15 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
           when !now.isLoading) {
         ref.invalidate(roomProvider(widget.roomId));
       }
+      if (now.isLoading || now.hasError || _busy) return;
+      // The title that has the focus may have left with this read.
+      final ids = {for (final entry in now.requireValue.entries) entry.id};
+      if (_handles.entries.any(
+        (e) => e.value.hasFocus && (ids.length < 2 || !ids.contains(e.key)),
+      )) {
+        _focus();
+      }
+      _compare();
     });
     final state = ref.watch(list);
     final entries = state.value?.entries;
