@@ -638,6 +638,8 @@ String pageName(AppLocalizations labels, String path) =>
       AppLinkKind.searchResult ||
       AppLinkKind.title => labels.shellDiscover,
       AppLinkKind.catchUp => labels.catchUpAction,
+      AppLinkKind.correct => labels.correctTitle,
+      AppLinkKind.corrections => labels.correctionsTitle,
       AppLinkKind.watched => labels.soloWatched,
       AppLinkKind.myList => labels.shellMyList,
       AppLinkKind.profile => labels.shellProfile,

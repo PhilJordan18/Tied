@@ -777,51 +777,55 @@ class _Page extends StatelessWidget {
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: TiedSpacing.sm),
-          child: Row(
-            children: [
-              TiedFocusRing(
-                child: TextButton(
-                  key: const ValueKey('correct-cancel'),
-                  onPressed: cancelling ? onCancel : null,
-                  child: Text(labels.sheetCancel),
-                ),
-              ),
-              const Spacer(),
-              Flexible(
-                child: ExcludeSemantics(
-                  child: Text(
-                    view.room.name.toUpperCase(),
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
+    // While it saves, Android's back stays on the page, as "Annuler" does.
+    return PopScope(
+      canPop: cancelling,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: TiedSpacing.sm),
+            child: Row(
+              children: [
+                TiedFocusRing(
+                  child: TextButton(
+                    key: const ValueKey('correct-cancel'),
+                    onPressed: cancelling ? onCancel : null,
+                    child: Text(labels.sheetCancel),
                   ),
                 ),
-              ),
-              const SizedBox(width: TiedSpacing.sm),
-            ],
+                const Spacer(),
+                Flexible(
+                  child: ExcludeSemantics(
+                    child: Text(
+                      view.room.name.toUpperCase(),
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: TiedSpacing.sm),
+              ],
+            ),
           ),
-        ),
-        Expanded(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              // Not a lazy list: every control must exist for Tab to reach it.
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(TiedSpacing.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: body,
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                // Not a lazy list: every control must exist for Tab to reach it.
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(TiedSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: body,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        ?bottom,
-      ],
+          ?bottom,
+        ],
+      ),
     );
   }
 }
