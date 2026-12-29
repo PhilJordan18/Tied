@@ -2970,5 +2970,156 @@
   "shellBackToNotifications": "Back to Notifications",
   "@shellBackToNotifications": {
     "description": "Spoken label of the back link of a room opened from the notifications."
+  },
+  "correctTitle": "Correct the session",
+  "@correctTitle": {
+    "description": "Title of the page that corrects a confirmed session (#51)."
+  },
+  "correctAction": "Correct",
+  "@correctAction": {
+    "description": "Button on a line of the past sessions."
+  },
+  "correctActionSpoken": "Correct the session, {session}",
+  "@correctActionSpoken": {
+    "description": "What a screen reader says for the button: session is its episodes and day.",
+    "placeholders": {
+      "session": {
+        "type": "String"
+      }
+    }
+  },
+  "correctSave": "Save the correction",
+  "@correctSave": {
+    "description": "The button that saves a correction."
+  },
+  "correctHole": "{count, plural, =1{The room won’t have seen episode {episodes}} other{The room won’t have seen episodes {episodes}}}",
+  "@correctHole": {
+    "description": "Episodes taken out below the room's furthest one: nobody will have seen them together.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "episodes": {
+        "type": "String"
+      }
+    }
+  },
+  "correctNothingLeft": "Nothing to catch up",
+  "@correctNothingLeft": {
+    "description": "Under a person whose gap in this session becomes empty."
+  },
+  "correctEffectsUnavailable": "Effects unavailable",
+  "@correctEffectsUnavailable": {
+    "description": "The effects could not be computed; saving still works."
+  },
+  "correctChangedMeanwhile": "{name} corrected this session meanwhile",
+  "@correctChangedMeanwhile": {
+    "description": "Someone else saved a correction first; the page now shows theirs.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "correctFormer": "Has left the room since",
+  "@correctFormer": {
+    "description": "Under someone who attended and has left the room; they stay in the session."
+  },
+  "correctNoEpisode": "Choose at least one episode.",
+  "@correctNoEpisode": {
+    "description": "A session keeps at least one episode."
+  },
+  "correctThere": "There",
+  "@correctThere": {
+    "description": "Struck through after a name: how it was before."
+  },
+  "correctNotThere": "Not there",
+  "@correctNotThere": {
+    "description": "Struck through after a name, or under it: absent."
+  },
+  "correctResumes": "The room will resume at episode {episode}",
+  "@correctResumes": {
+    "description": "Where the room will resume after the correction.",
+    "placeholders": {
+      "episode": {
+        "type": "int"
+      }
+    }
+  },
+  "correctWillFinish": "The room will have finished the title",
+  "@correctWillFinish": {
+    "description": "After the correction, no episode is left."
+  },
+  "correctInsteadOf": "{now}, instead of {before}",
+  "@correctInsteadOf": {
+    "description": "What a screen reader says for a new value next to the old one struck through.",
+    "placeholders": {
+      "now": {
+        "type": "String"
+      },
+      "before": {
+        "type": "String"
+      }
+    }
+  },
+  "historyCorrectedBy": "Corrected by {name}, {day}",
+  "@historyCorrectedBy": {
+    "description": "Under a corrected session: always the name, even for the reader.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "historyBefore": "Before: {what}",
+  "@historyBefore": {
+    "description": "What the last correction replaced: episodes, people, or both.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "historySeeCorrections": "See all {count} corrections",
+  "@historySeeCorrections": {
+    "description": "Link from a session corrected at least twice.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "correctionsTitle": "Corrections",
+  "@correctionsTitle": {
+    "description": "Title of the page of a session's corrections."
+  },
+  "correctionsSessionOf": "Session of {day}",
+  "@correctionsSessionOf": {
+    "description": "Under the title: which session.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "correctionsBy": "Corrected by {name}",
+  "@correctionsBy": {
+    "description": "One correction, newest first.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "correctionsOriginally": "Originally",
+  "@correctionsOriginally": {
+    "description": "The session as it was first confirmed, at the bottom."
+  },
+  "correctionsUnavailable": "Corrections unavailable",
+  "@correctionsUnavailable": {
+    "description": "The corrections could not be read."
   }
 }

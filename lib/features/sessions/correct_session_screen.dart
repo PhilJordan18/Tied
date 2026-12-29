@@ -1,0 +1,827 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/screens/placeholder_screen.dart' show PageHeading;
+import '../../components/big_form.dart' show ButtonStatus, bigButtonStyle;
+import '../../data/corrections_repository.dart';
+import '../../data/data_errors.dart';
+import '../../data/history_repository.dart';
+import '../../data/repository_providers.dart';
+import '../../data/request_key.dart';
+import '../../data/rooms_repository.dart';
+import '../../data/sessions_repository.dart';
+import '../../data/work_repository.dart';
+import '../../l10n/app_localizations.dart';
+import '../../l10n/episode_format.dart';
+import '../../theme/tied_focus_ring.dart';
+import '../../theme/tied_theme.dart';
+import '../../theme/tied_tokens.dart';
+import '../history/history_provider.dart';
+import '../rooms/room_link.dart' show shortDay;
+import '../rooms/room_loader.dart';
+import '../rooms/room_playlist.dart' show NoteBox;
+import '../rooms/room_provider.dart';
+import '../solo/catch_up_provider.dart';
+import 'session_cells.dart';
+import 'session_provider.dart';
+
+/// The episodes of a work and who covered what in one of its viewings.
+typedef _Setup = ({List<WorkEpisode> episodes, CycleProgress progress});
+
+final _setupProvider = FutureProvider.autoDispose
+    .family<_Setup, ({String workId, String cycleId})>((ref, ids) async {
+      final episodes = ref.watch(workRepositoryProvider).episodes(ids.workId);
+      final progress = ref
+          .watch(sessionsRepositoryProvider)
+          .cycleProgress(ids.cycleId);
+      return (episodes: await episodes, progress: await progress);
+    }, retry: (_, _) => null);
+
+/// Corrects a confirmed session (#51): its episodes and who was there, on one
+/// page, with the effects shown before saving.
+class CorrectSessionScreen extends StatelessWidget {
+  const CorrectSessionScreen({
+    super.key,
+    required this.roomId,
+    required this.sessionId,
+    required this.onRooms,
+    required this.onDone,
+  });
+
+  final String roomId;
+  final String sessionId;
+  final VoidCallback onRooms;
+
+  /// Back to the past sessions: after saving, or to cancel.
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) => RoomLoader(
+    roomId: roomId,
+    onRooms: onRooms,
+    builder: (view) =>
+        _Correct(view: view, sessionId: sessionId, onDone: onDone),
+  );
+}
+
+class _Correct extends ConsumerStatefulWidget {
+  const _Correct({
+    required this.view,
+    required this.sessionId,
+    required this.onDone,
+  });
+
+  final RoomView view;
+  final String sessionId;
+  final VoidCallback onDone;
+
+  @override
+  ConsumerState<_Correct> createState() => _CorrectState();
+}
+
+/// What stops saving for good, after the server said so.
+enum _Stop { archived, cycleClosed }
+
+class _CorrectState extends ConsumerState<_Correct> {
+  /// The session as the server last gave it.
+  PastSession? _base;
+  Set<int> _episodes = {};
+  Set<String> _people = {};
+
+  CorrectionPreview? _preview;
+  bool _previewFailed = false;
+  int _asked = 0;
+
+  bool _saving = false;
+  Object? _failure;
+  String? _key;
+
+  /// Someone corrected it meanwhile: their name.
+  String? _changedBy;
+  bool _attendeeRefused = false;
+  _Stop? _stop;
+
+  String get _roomId => widget.view.room.id;
+
+  bool get _changed {
+    final base = _base;
+    return base != null &&
+        (!setEquals(_episodes, base.episodes.toSet()) ||
+            !setEquals(_people, base.attendeeIds.toSet()));
+  }
+
+  bool get _locked => _saving || _failure != null || _stop != null;
+
+  void _take(PastSession session) {
+    _base = session;
+    _episodes = session.episodes.toSet();
+    _people = session.attendeeIds.toSet();
+    _preview = null;
+    _previewFailed = false;
+    _key = null;
+  }
+
+  void _change(VoidCallback change) {
+    setState(() {
+      change();
+      _changedBy = null;
+      _attendeeRefused = false;
+      _key = null;
+    });
+    _ask();
+  }
+
+  Set<String> _ids(Set<int> ordinals, List<WorkEpisode> episodes) => {
+    for (final e in episodes)
+      if (ordinals.contains(e.ordinal)) e.id,
+  };
+
+  Future<void> _ask() async {
+    final base = _base;
+    final setup = ref.read(_setupOf(base)).value;
+    if (base == null || setup == null) return;
+    final asked = ++_asked;
+    if (!_changed || _episodes.isEmpty) {
+      setState(() {
+        _preview = null;
+        _previewFailed = false;
+      });
+      return;
+    }
+    try {
+      final preview = await ref
+          .read(correctionsRepositoryProvider)
+          .preview(
+            sessionId: base.id,
+            episodeIds: _ids(_episodes, setup.episodes),
+            attendeeMembershipIds: _people,
+            expectedRevision: base.revision,
+          );
+      if (!mounted || asked != _asked) return;
+      setState(() {
+        _preview = preview;
+        _previewFailed = false;
+      });
+    } on Object {
+      if (!mounted || asked != _asked) return;
+      // The button stays: saving does not need the effects.
+      setState(() {
+        _preview = null;
+        _previewFailed = true;
+      });
+    }
+  }
+
+  FutureProvider<_Setup> _setupOf(PastSession? base) => _setupProvider((
+    workId: base?.workId ?? '',
+    cycleId: base?.cycleId ?? '',
+  ));
+
+  Future<void> _save(_Setup setup) async {
+    final base = _base!;
+    final labels = AppLocalizations.of(context);
+    if (_episodes.isEmpty) return;
+    setState(() {
+      _saving = true;
+      _failure = null;
+    });
+    final key = _key ??= newRequestKey();
+    try {
+      await ref
+          .read(correctionsRepositoryProvider)
+          .correct(
+            sessionId: base.id,
+            episodeIds: _ids(_episodes, setup.episodes),
+            attendeeMembershipIds: _people,
+            expectedRevision: base.revision,
+            key: key,
+          );
+      _readAgain();
+      if (mounted) widget.onDone();
+    } on CorrectionRefused catch (refused) {
+      if (!mounted) return;
+      switch (refused.refusal) {
+        case CorrectionRefusal.changed || CorrectionRefusal.keyConflict:
+          await _takeTheirs(labels);
+        case CorrectionRefusal.archived:
+          setState(() => _stop = _Stop.archived);
+        case CorrectionRefusal.cycleClosed:
+          setState(() => _stop = _Stop.cycleClosed);
+        case CorrectionRefusal.attendeeNotAllowed:
+          ref.invalidate(roomProvider(_roomId));
+          setState(() => _attendeeRefused = true);
+      }
+      if (mounted) setState(() => _saving = false);
+    } on Object catch (failure) {
+      if (!mounted) return;
+      if (failure is DataFailure && failure.kind == FailureKind.notFound) {
+        // Closed to them: the room's page says it.
+        ref.invalidate(roomProvider(_roomId));
+        return;
+      }
+      setState(() {
+        _saving = false;
+        _failure = failure;
+      });
+    }
+  }
+
+  /// Someone saved first: the page takes their values.
+  Future<void> _takeTheirs(AppLocalizations labels) async {
+    ref.invalidate(roomHistoryProvider(_roomId));
+    try {
+      final history = await ref.read(roomHistoryProvider(_roomId).future);
+      final now = history.sessions
+          .where((s) => s.id == widget.sessionId)
+          .firstOrNull;
+      if (!mounted || now == null) return;
+      setState(() {
+        _take(now);
+        _changedBy = now.correctedBy ?? '';
+      });
+    } on Object {
+      // The page says it from the history's state.
+    }
+  }
+
+  void _readAgain() {
+    ref
+      ..invalidate(roomHistoryProvider(_roomId))
+      ..invalidate(titleInProgressProvider(_roomId))
+      ..invalidate(catchUpsProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = AppLocalizations.of(context);
+    final history = ref.watch(roomHistoryProvider(_roomId));
+    final session = history.value?.sessions
+        .where((s) => s.id == widget.sessionId)
+        .firstOrNull;
+    if (_base == null && session != null) _take(session);
+    final setup = ref.watch(_setupOf(_base));
+    final base = _base;
+    if (base == null || setup.value == null) {
+      final failed =
+          history.hasError ||
+          setup.hasError ||
+          (history.hasValue && session == null);
+      return _Page(
+        view: widget.view,
+        onCancel: widget.onDone,
+        body: [
+          const SizedBox(height: TiedSpacing.xl),
+          failed
+              ? Text(
+                  labels.historyLoadError,
+                  style: Theme.of(context).textTheme.titleMedium,
+                )
+              : Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: ButtonStatus(labels.loadingLabel),
+                ),
+        ],
+      );
+    }
+    return _Page(
+      view: widget.view,
+      onCancel: widget.onDone,
+      cancelling: !_saving,
+      body: _body(context, labels, history.requireValue, base, setup.value!),
+      bottom: _bottom(
+        context,
+        labels,
+        history.requireValue,
+        base,
+        setup.value!,
+      ),
+    );
+  }
+
+  bool _film(RoomHistory history, PastSession base) =>
+      history.works[base.workId]?.film ?? false;
+
+  /// The episodes the room saw in the other sessions of this viewing.
+  Set<int> _others(RoomHistory history, PastSession base) => {
+    for (final s in history.viewings[base.cycleId] ?? const <PastSession>[])
+      if (s.id != base.id) ...s.episodes,
+  };
+
+  List<Widget> _body(
+    BuildContext context,
+    AppLocalizations labels,
+    RoomHistory history,
+    PastSession base,
+    _Setup setup,
+  ) {
+    final theme = Theme.of(context);
+    final palette = TiedTheme.of(context).palette;
+    final film = _film(history, base);
+    final members = [
+      for (final m in widget.view.members)
+        // Someone who joined after the session was not there.
+        if (base.attendeeIds.contains(m.membershipId) ||
+            !m.since.isAfter(base.confirmedAt))
+          m,
+    ];
+    final now = (_episodes.toList()..sort());
+    final was = base.episodes;
+    final episodesChanged = !setEquals(now.toSet(), was.toSet());
+    final mark = film
+        ? labels.sessionFilm
+        : now.isEmpty
+        ? '–'
+        : labels.episodeNumbers(now);
+    final title =
+        history.works[base.workId]?.titles.shown(
+          Localizations.localeOf(context).languageCode,
+        ) ??
+        labels.titleUnknown;
+    return [
+      PageHeading(title: labels.correctTitle),
+      const SizedBox(height: TiedSpacing.md),
+      if (_changedBy case final name?) ...[
+        NoteBox(
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              labels.correctChangedMeanwhile(name),
+              style: theme.textTheme.titleSmall,
+            ),
+          ),
+        ),
+        const SizedBox(height: TiedSpacing.md),
+      ],
+      // The line of the history, redrawn as it will be.
+      MergeSemantics(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              constraints: const BoxConstraints(minWidth: 92, minHeight: 80),
+              padding: const EdgeInsets.all(TiedSpacing.sm),
+              color: palette.accent,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    mark.toUpperCase(),
+                    textAlign: TextAlign.center,
+                    textScaler: MediaQuery.textScalerOf(context)
+                        .clamp(maxScaleFactor: 1.3),
+                    semanticsLabel: film
+                        ? labels.sessionFilm
+                        : now.isEmpty
+                        ? labels.correctNoEpisode
+                        : episodesChanged
+                        ? labels.correctInsteadOf(
+                            labels.episodeNumbersSpoken(now),
+                            labels.episodeNumbersSpoken(was),
+                          )
+                        : labels.episodeNumbersSpoken(now),
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      color: palette.onAccent,
+                      height: 1,
+                    ),
+                  ),
+                  if (episodesChanged && !film)
+                    ExcludeSemantics(
+                      child: Text(
+                        labels.episodeNumbers(was).toUpperCase(),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: palette.onAccent,
+                          decoration: TextDecoration.lineThrough,
+                          decorationColor: palette.onAccent,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: TiedSpacing.lg),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title.toUpperCase(),
+                    semanticsLabel: title,
+                    style: theme.textTheme.titleLarge,
+                  ),
+                  Text(
+                    shortDay(context, base.confirmedAt),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: palette.onSurfaceMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: TiedSpacing.xl),
+      if (!film) ...[
+        _grid(labels, base, setup, _others(history, base)),
+        const SizedBox(height: TiedSpacing.lg),
+      ],
+      Semantics(
+        header: true,
+        child: Text(
+          labels.sessionWho.toUpperCase(),
+          semanticsLabel: labels.sessionWho,
+          style: theme.textTheme.titleLarge,
+        ),
+      ),
+      const SizedBox(height: TiedSpacing.md),
+      if (_attendeeRefused) ...[
+        NoteBox(
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              '${labels.sessionAttendeeLeft}. ${labels.sessionAttendeeLeftBody}',
+              style: theme.textTheme.titleSmall,
+            ),
+          ),
+        ),
+        const SizedBox(height: TiedSpacing.md),
+      ],
+      for (final member in members) ...[
+        _attendee(labels, member, base, setup, film: film),
+        const SizedBox(height: TiedSpacing.sm),
+      ],
+      for (final name in base.former) ...[
+        AttendeeRow(
+          name: name,
+          you: false,
+          checked: true,
+          subtitle: Text(labels.correctFormer),
+          onChanged: null,
+        ),
+        const SizedBox(height: TiedSpacing.sm),
+      ],
+    ];
+  }
+
+  Widget _grid(
+    AppLocalizations labels,
+    PastSession base,
+    _Setup setup,
+    Set<int> others,
+  ) {
+    final all = {...base.episodes, ..._episodes};
+    final low = all.isEmpty ? 1 : all.reduce(math.min);
+    final high = all.isEmpty ? 1 : all.reduce(math.max);
+    final from = (low - 1) ~/ 10 * 10 + 1;
+    final to = math.max((high - 1) ~/ 10 * 10 + 10, high + 3);
+    final palette = TiedTheme.of(context).palette;
+    return FocusTraversalGroup(
+      policy: ReadingOrderTraversalPolicy(),
+      child: Wrap(
+        spacing: TiedSpacing.sm,
+        runSpacing: TiedSpacing.sm,
+        children: [
+          for (final e in setup.episodes)
+            if (e.ordinal >= from && e.ordinal <= to)
+              EpisodeCell(
+                key: ValueKey('correct-episode-${e.ordinal}'),
+                number: e.number ?? e.ordinal,
+                state: _episodes.contains(e.ordinal)
+                    ? CellState.selected
+                    : others.contains(e.ordinal)
+                    ? CellState.roomSeen
+                    : CellState.notSeen,
+                palette: palette,
+                onTap: _locked
+                    ? null
+                    : () => _change(
+                        () => _episodes.contains(e.ordinal)
+                            ? _episodes.remove(e.ordinal)
+                            : _episodes.add(e.ordinal),
+                      ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  /// Episodes of this session [member] had to catch up before the correction.
+  Set<int> _gapBefore(Member member, PastSession base, _Setup setup) {
+    if (base.attendeeIds.contains(member.membershipId)) return const {};
+    final covered =
+        setup.progress.coveredBy[member.membershipId] ?? const <String>{};
+    return {
+      for (final e in setup.episodes)
+        if (base.episodes.contains(e.ordinal) && !covered.contains(e.id))
+          e.ordinal,
+    };
+  }
+
+  Widget _attendee(
+    AppLocalizations labels,
+    Member member,
+    PastSession base,
+    _Setup setup, {
+    required bool film,
+  }) {
+    final wasThere = base.attendeeIds.contains(member.membershipId);
+    final isThere = _people.contains(member.membershipId);
+    final before = _gapBefore(member, base, setup);
+    final change = _preview?.gaps
+        .where((g) => g.membershipId == member.membershipId)
+        .firstOrNull;
+    final known = _preview != null || !_changed;
+    final after = !known
+        ? null
+        : change == null
+        ? (isThere ? const <int>{} : before)
+        : ({...before, ...change.entering}..removeAll(change.leaving));
+    Widget? subtitle;
+    if (film) {
+      subtitle = null;
+    } else if (!isThere) {
+      if (after == null) {
+        subtitle = wasThere ? Text(labels.correctNotThere) : null;
+      } else {
+        final words = after.isEmpty
+            ? labels.sessionAbsentNothing
+            : labels.sessionAbsentCatchUp(
+                after.length,
+                labels.episodeNumbers(after),
+              );
+        subtitle = _Struck(
+          now: words,
+          before: !wasThere && !setEquals(before, after) && before.isNotEmpty
+              ? labels.episodeNumbers(before)
+              : null,
+        );
+      }
+    } else if (!wasThere && after != null && before.isNotEmpty) {
+      subtitle = _Struck(
+        now: labels.correctNothingLeft,
+        before: labels.episodeNumbers(before),
+      );
+    }
+    return AttendeeRow(
+      key: ValueKey('correct-person-${member.membershipId}'),
+      name: member.displayName,
+      you: member.id == widget.view.viewer,
+      checked: isThere,
+      was: wasThere == isThere
+          ? null
+          : wasThere
+          ? labels.correctThere
+          : labels.correctNotThere,
+      subtitle: subtitle,
+      onChanged: _locked
+          ? null
+          : (on) => _change(
+              () => on
+                  ? _people.add(member.membershipId)
+                  : _people.remove(member.membershipId),
+            ),
+    );
+  }
+
+  Widget _bottom(
+    BuildContext context,
+    AppLocalizations labels,
+    RoomHistory history,
+    PastSession base,
+    _Setup setup,
+  ) {
+    final theme = Theme.of(context);
+    final palette = TiedTheme.of(context).palette;
+    final current = history.current;
+    final resumeBefore = current?.cycleId == base.cycleId
+        ? current?.resume
+        : history.resumes[base.cycleId];
+    final others = _others(history, base);
+    final seen = {...others, ..._episodes};
+    final furthest = seen.isEmpty ? 0 : seen.reduce(math.max);
+    final hole = [
+      for (final n in base.episodes)
+        if (!_episodes.contains(n) && !others.contains(n) && n < furthest) n,
+    ];
+    final nobody = _people.isEmpty && base.former.isEmpty;
+    final lines = <Widget>[
+      if (_stop case final stop?)
+        Text(
+          stop == _Stop.archived
+              ? labels.sessionArchived
+              : labels.sessionCycleClosed,
+          style: theme.textTheme.titleMedium,
+        )
+      else if (_episodes.isEmpty)
+        Text(labels.correctNoEpisode, style: theme.textTheme.titleSmall)
+      else if (nobody)
+        Text(labels.sessionNobody, style: theme.textTheme.titleSmall)
+      else ...[
+        if (hole.isNotEmpty)
+          Text(
+            labels.correctHole(hole.length, labels.episodeNumbers(hole)),
+            semanticsLabel: labels.correctHole(
+              hole.length,
+              labels.episodeNumbersSpoken(hole),
+            ),
+            style: theme.textTheme.titleSmall,
+          ),
+        if (_previewFailed)
+          Text(labels.correctEffectsUnavailable)
+        else if (_preview case final preview?)
+          _Struck(
+            now: preview.resumeOrdinal == null
+                ? labels.correctWillFinish
+                : labels.correctResumes(preview.resumeOrdinal!),
+            before:
+                preview.resumeOrdinal == resumeBefore || resumeBefore == null
+                ? null
+                : '$resumeBefore',
+          )
+        else if (!_changed)
+          Text(
+            resumeBefore == null
+                ? labels.correctWillFinish
+                : labels.correctResumes(resumeBefore),
+          ),
+      ],
+    ];
+    final Widget actions;
+    if (_failure != null) {
+      actions = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TiedSpacing.sm,
+        children: [
+          Semantics(
+            header: true,
+            liveRegion: true,
+            child: Text(
+              labels.sessionNotSaved.toUpperCase(),
+              semanticsLabel: labels.sessionNotSaved,
+              style: theme.textTheme.titleLarge,
+            ),
+          ),
+          TiedFocusRing(
+            child: FilledButton(
+              key: const ValueKey('correct-retry'),
+              style: bigButtonStyle(Theme.of(context)),
+              onPressed: () => _save(setup),
+              child: Text(labels.sessionRetry),
+            ),
+          ),
+          TiedFocusRing(
+            child: OutlinedButton(
+              key: const ValueKey('correct-change'),
+              style: bigButtonStyle(Theme.of(context)),
+              onPressed: () => setState(() {
+                _failure = null;
+                _key = null;
+              }),
+              child: Text(labels.sessionChange),
+            ),
+          ),
+        ],
+      );
+    } else {
+      final ready = _changed && !_locked && _episodes.isNotEmpty && !nobody;
+      actions = TiedFocusRing(
+        child: FilledButton(
+          key: const ValueKey('correct-save'),
+          style: bigButtonStyle(Theme.of(context)),
+          onPressed: ready ? () => _save(setup) : null,
+          child: _saving
+              ? ButtonStatus(labels.sessionSaving)
+              : Text(labels.correctSave),
+        ),
+      );
+    }
+    return ColoredBox(
+      color: theme.colorScheme.surfaceContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(TiedSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TiedSpacing.sm,
+          children: [
+            Semantics(
+              liveRegion: true,
+              container: true,
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: palette.onSurface),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: TiedSpacing.xs,
+                  children: lines,
+                ),
+              ),
+            ),
+            actions,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A new value with the old one struck through after it; a screen reader says
+/// "…, au lieu de …".
+class _Struck extends StatelessWidget {
+  const _Struck({required this.now, this.before});
+
+  final String now;
+  final String? before;
+
+  @override
+  Widget build(BuildContext context) {
+    final before = this.before;
+    if (before == null) return Text(now);
+    final labels = AppLocalizations.of(context);
+    return Text.rich(
+      TextSpan(
+        text: now,
+        children: [
+          TextSpan(
+            text: ' $before',
+            style: TextStyle(
+              decoration: TextDecoration.lineThrough,
+              color: TiedTheme.of(context).palette.onSurfaceMuted,
+            ),
+          ),
+        ],
+      ),
+      semanticsLabel: labels.correctInsteadOf(now, before),
+    );
+  }
+}
+
+/// The frame of the page: "Annuler" and the room, the body, the bar below.
+class _Page extends StatelessWidget {
+  const _Page({
+    required this.view,
+    required this.onCancel,
+    required this.body,
+    this.bottom,
+    this.cancelling = true,
+  });
+
+  final RoomView view;
+  final VoidCallback onCancel;
+  final List<Widget> body;
+  final Widget? bottom;
+  final bool cancelling;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: TiedSpacing.sm),
+          child: Row(
+            children: [
+              TiedFocusRing(
+                child: TextButton(
+                  key: const ValueKey('correct-cancel'),
+                  onPressed: cancelling ? onCancel : null,
+                  child: Text(labels.sheetCancel),
+                ),
+              ),
+              const Spacer(),
+              Flexible(
+                child: ExcludeSemantics(
+                  child: Text(
+                    view.room.name.toUpperCase(),
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+              ),
+              const SizedBox(width: TiedSpacing.sm),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              // Not a lazy list: every control must exist for Tab to reach it.
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(TiedSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: body,
+                ),
+              ),
+            ),
+          ),
+        ),
+        ?bottom,
+      ],
+    );
+  }
+}

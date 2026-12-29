@@ -9,8 +9,6 @@ import '../../app/screens/placeholder_screen.dart'
     show BackLink, PageAction, PageHeading, PlaceholderScreen;
 import '../../app/system_back.dart';
 import '../../components/big_form.dart' show ButtonStatus, bigButtonStyle;
-import '../../components/dashed_border.dart';
-import '../../components/member_avatars.dart';
 import '../../components/state_views.dart';
 import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
@@ -31,6 +29,7 @@ import 'pending_session_store.dart';
 import 'pending_sessions.dart';
 import 'session_provider.dart';
 import 'session_selection.dart';
+import 'session_cells.dart';
 
 /// Confirms what the room watched and who was there (#47), in two steps:
 /// how far, then who. A film has only the second one.
@@ -1024,16 +1023,16 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
               runSpacing: TiedSpacing.sm,
               children: [
                 for (final e in shown)
-                  _Cell(
+                  EpisodeCell(
                     key: ValueKey(e.ordinal),
                     number: e.number ?? e.ordinal,
                     state: selected.contains(e.ordinal)
-                        ? _CellState.selected
+                        ? CellState.selected
                         : _setup.progress.roomSeen.contains(e.id)
                         ? (mine.contains(e.id) || me == null
-                              ? _CellState.roomSeen
-                              : _CellState.notMine)
-                        : _CellState.notSeen,
+                              ? CellState.roomSeen
+                              : CellState.notMine)
+                        : CellState.notSeen,
                     palette: palette,
                     onTap: _locked
                         ? null
@@ -1162,11 +1161,13 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
         ),
         const SizedBox(height: TiedSpacing.md),
         for (final member in widget.view.members) ...[
-          _AttendeeRow(
+          AttendeeRow(
             name: member.displayName,
             you: member.id == widget.view.viewer,
             checked: _attendees.contains(member.membershipId),
-            consequence: _consequence(labels, member, selected),
+            subtitle: _attendees.contains(member.membershipId)
+                ? null
+                : Text(_consequence(labels, member, selected)),
             onChanged: _locked
                 ? null
                 : (on) => setState(
@@ -1361,101 +1362,6 @@ extension on AppLocalizations {
   };
 }
 
-enum _CellState { selected, roomSeen, notMine, notSeen }
-
-/// One episode of the grid: a 48 px toggle. Its four states differ by fill,
-/// outline and mark, never by colour alone (notes §3).
-class _Cell extends StatelessWidget {
-  const _Cell({
-    super.key,
-    required this.number,
-    required this.state,
-    required this.palette,
-    required this.onTap,
-  });
-
-  final int number;
-  final _CellState state;
-  final TiedPalette palette;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final labels = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final (fill, ink) = switch (state) {
-      _CellState.selected => (palette.accent, palette.onAccent),
-      _CellState.roomSeen => (palette.avatarFill, palette.onAvatar),
-      _ => (palette.background, palette.onSurface),
-    };
-    // Grows with the text, and shrinks to fit the 48 px square, clear of its
-    // outline.
-    final text = Padding(
-      padding: const EdgeInsets.all(TiedSpacing.xs),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '$number',
-              style: theme.textTheme.titleMedium?.copyWith(color: ink),
-            ),
-            // The room saw it; dashes add "not you".
-            if (state == _CellState.roomSeen || state == _CellState.notMine)
-              Icon(Icons.check, size: 14, color: ink),
-          ],
-        ),
-      ),
-    );
-    final shape = switch (state) {
-      _CellState.notMine => DashedBorder(
-        color: palette.onSurfaceMuted,
-        radius: TiedRadii.control,
-        child: Center(child: text),
-      ),
-      _CellState.notSeen => DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: palette.onSurfaceMuted,
-            width: TiedSizes.stateOutline,
-          ),
-          borderRadius: BorderRadius.circular(TiedRadii.control),
-        ),
-        child: Center(child: text),
-      ),
-      _ => Center(child: text),
-    };
-    return Semantics(
-      button: true,
-      enabled: onTap != null,
-      selected: state == _CellState.selected,
-      label: labels.sessionCell(number, switch (state) {
-        _CellState.selected => labels.sessionCellSelected,
-        _CellState.roomSeen => labels.sessionCellRoomSeen,
-        _CellState.notMine => labels.sessionCellNotMine,
-        _CellState.notSeen => labels.sessionCellNotSeen,
-      }),
-      excludeSemantics: true,
-      onTap: onTap,
-      child: TiedFocusRing(
-        child: SizedBox.square(
-          dimension: TiedSizes.episodeCell,
-          child: Material(
-            color: fill,
-            borderRadius: BorderRadius.circular(TiedRadii.control),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(TiedRadii.control),
-              onTap: onTap,
-              child: shape,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// One end of the range, moved one episode at a time, its value read out at
 /// each change.
 class _Stepper extends StatefulWidget {
@@ -1564,58 +1470,6 @@ class _StepperState extends State<_Stepper> {
               ],
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A member of the room, checked when they were there. The whole row toggles;
-/// unchecked, it says what that means for them.
-class _AttendeeRow extends StatelessWidget {
-  const _AttendeeRow({
-    required this.name,
-    required this.you,
-    required this.checked,
-    required this.consequence,
-    required this.onChanged,
-  });
-
-  final String name;
-  final bool you;
-  final bool checked;
-  final String consequence;
-  final ValueChanged<bool>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final labels = AppLocalizations.of(context);
-    final palette = TiedTheme.of(context).palette;
-    final fill = Theme.of(context).colorScheme.surfaceContainer;
-    final tile = CheckboxListTile(
-      value: checked,
-      controlAffinity: ListTileControlAffinity.leading,
-      onChanged: onChanged == null ? null : (on) => onChanged!(on ?? false),
-      secondary: ExcludeSemantics(
-        child: MemberAvatar(initial: initialOf(name)),
-      ),
-      title: Text(
-        you ? [name, labels.sessionYou].join(labels.sessionSeparator) : name,
-      ),
-      subtitle: checked ? null : Text(consequence),
-    );
-    return TiedFocusRing(
-      radius: TiedRadii.card,
-      // The same widgets both ways, or the line loses the keyboard when its box
-      // changes; a ticked line has no dashes, which mean "absent".
-      child: DashedBorder(
-        color: checked ? null : palette.onSurfaceMuted,
-        radius: TiedRadii.card,
-        child: Material(
-          color: checked ? fill : palette.background,
-          borderRadius: BorderRadius.circular(TiedRadii.card),
-          clipBehavior: Clip.antiAlias,
-          child: tile,
         ),
       ),
     );
