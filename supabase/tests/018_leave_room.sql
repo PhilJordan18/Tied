@@ -341,7 +341,8 @@ SELECT is(pg_temp.links(:'ra'), 'ended ended ended ended', 'removing someone sti
 INSERT INTO public.memberships (id, room_id, member_id, display_name_snapshot, started_at)
 VALUES ('50000000-0000-4000-8000-000000000064', :'ra', '00000000-0000-4000-8000-000000000064', 'Zoe', '2026-01-01');
 UPDATE public.rooms SET archived_at = now() WHERE id = :'ra';
-SELECT is(pg_temp.leave('64', :'ra', '50000000-0000-4000-8000-000000000064'), (SELECT jsonb_agg(jsonb_build_object('membership_id', id, 'ended_at', ended_at)) FROM public.memberships WHERE id = '50000000-0000-4000-8000-000000000064'), 'a member leaves an archived room (#61)');
+SELECT pg_temp.leave('64', :'ra', '50000000-0000-4000-8000-000000000064') AS zoe_out \gset
+SELECT is(:'zoe_out'::jsonb, (SELECT jsonb_agg(jsonb_build_object('membership_id', id, 'ended_at', ended_at)) FROM public.memberships WHERE id = '50000000-0000-4000-8000-000000000064'), 'a member leaves an archived room (#61)');
 SELECT is((SELECT end_reason FROM public.memberships WHERE id = '50000000-0000-4000-8000-000000000064'), 'left', 'and the reason is the same as elsewhere');
 SELECT is(pg_temp.leave('63', :'ra', :'phil2'), :'left2'::jsonb, 'someone who had left before gets the same row, not a refusal');
 SELECT is(pg_temp.leave('61', :'ra', :'lina') -> 0 ->> 'membership_id', :'lina', 'the creator leaves it too (#61)');

@@ -56,12 +56,13 @@ $$;
 CREATE FUNCTION pg_temp.row_of(p_room text, p_who text) RETURNS jsonb LANGUAGE sql AS $$
   SELECT jsonb_agg(jsonb_build_object('membership_id', id, 'ended_at', ended_at)) FROM public.memberships WHERE id = pg_temp.seat(p_room, p_who)::uuid AND ended_at IS NOT NULL
 $$;
--- What the page of an archive shows, but for its members.
+-- What the page of an archive shows, but for its members. In the sessions, who can still be
+-- chosen in a correction changes with every departure, and serves nothing in an archive.
 CREATE FUNCTION pg_temp.page(p_who text, p_room text) RETURNS jsonb LANGUAGE sql AS $$
   SELECT jsonb_object_agg(q, pg_temp.as_(p_who, q, pg_temp.room(p_room))) FROM unnest(ARRAY[
-    'SELECT id, name, archived_at FROM public.rooms WHERE id = %L', 'SELECT * FROM public.list_room_sessions(%L, NULL)', 'SELECT * FROM public.list_deleted_sessions(%L)',
+    'SELECT id, name, archived_at FROM public.rooms WHERE id = %L', 'SELECT to_jsonb(s) - ''attendee_membership_ids'' - ''former_attendee_names'' AS s FROM public.list_room_sessions(%L, NULL) s', 'SELECT * FROM public.list_deleted_sessions(%L)',
     'SELECT * FROM public.list_playlist(%L)', 'SELECT * FROM public.get_current_title(%L)', 'SELECT * FROM public.get_archive_request(%L)',
-    'SELECT id, display_name_snapshot FROM public.watch_session_attendees WHERE room_id = %L']) q
+    'SELECT session_id, display_name_snapshot FROM public.watch_session_attendees WHERE room_id = %L']) q
 $$;
 CREATE FUNCTION pg_temp.members(p_who text, p_room text) RETURNS text LANGUAGE sql AS $$
   SELECT COALESCE(r ->> 'message', (SELECT string_agg(m ->> 'display_name', ' ' ORDER BY m ->> 'display_name') FROM jsonb_array_elements(CASE WHEN jsonb_typeof(r) = 'array' THEN r ELSE '[]' END) m))
@@ -210,7 +211,7 @@ INSERT INTO operation (signature, kind) SELECT unnest(ARRAY['current_actor_id()'
 
 -- The functions really open, with their arguments, that the list does not have; and the reverse.
 CREATE FUNCTION pg_temp.unlisted() RETURNS text LANGUAGE sql AS $$
-  SELECT COALESCE(string_agg(COALESCE(f.signature, 'gone: ' || o.signature), ', ' ORDER BY 1), 'none')
+  SELECT COALESCE(string_agg(COALESCE(f.signature, 'gone: ' || o.signature), ', ' ORDER BY COALESCE(f.signature, o.signature)), 'none')
   FROM (SELECT p.proname || '(' || oidvectortypes(p.proargtypes) || ')' AS signature FROM pg_proc p
     WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('authenticated', p.oid, 'EXECUTE')) f
   FULL JOIN operation o ON o.signature = f.signature
@@ -276,14 +277,14 @@ SELECT is(pg_temp.everything(), :'rows', 'and the archive is as it was');
 SELECT is(
   (SELECT string_agg(c.relname, ', ') FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p', 'v')
     AND (has_table_privilege('authenticated', c.oid, 'DELETE, TRUNCATE') OR has_any_column_privilege('authenticated', c.oid, 'INSERT, UPDATE'))),
-  NULL, 'no table can be written directly'
+  NULL::text, 'no table can be written directly'
 );
 SELECT is(
   (SELECT string_agg(DISTINCT c.relname || ' ' || who, ', ') FROM pg_class c, unnest(ARRAY['a1', 'a2']) who,
     LATERAL (SELECT attname FROM pg_attribute WHERE attrelid = c.oid AND attnum > 0 AND NOT attisdropped ORDER BY attnum LIMIT 1) a,
     unnest(ARRAY[format('INSERT INTO public.%I DEFAULT VALUES', c.relname), format('UPDATE public.%1$I SET %2$I = %2$I', c.relname, a.attname), format('DELETE FROM public.%I', c.relname)]) q
     WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') AND pg_temp.as_(who, replace(q, '%', '%%')) ->> 'code' IS DISTINCT FROM '42501'),
-  NULL, 'adding, changing and erasing are refused on each of them'
+  NULL::text, 'adding, changing and erasing are refused on each of them'
 );
 
 SELECT * FROM finish();
