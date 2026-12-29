@@ -200,7 +200,8 @@ void main() {
   setUpAll(loadTiedFonts);
 
   testWidgets('says when it was archived, and by whom', (tester) async {
-    await _open(tester, _server());
+    // A little narrower than a phone: letters are wider on some devices.
+    await _open(tester, _server(), size: const Size(384, 1200));
     expect(
       find.text(fr.archivedReadOnly('28 déc. 2026')),
       findsOneWidget,

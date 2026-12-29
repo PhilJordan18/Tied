@@ -58,7 +58,7 @@ class ArchiveBand extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(
               78 - bleed,
               TiedSpacing.md,
-              TiedSpacing.lg,
+              TiedSpacing.sm,
               TiedSpacing.md,
             ),
             child: child,

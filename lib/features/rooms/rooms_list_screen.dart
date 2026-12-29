@@ -421,7 +421,10 @@ class _ArchiveCard extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right),
+                const Padding(
+                  padding: EdgeInsets.only(right: TiedSpacing.sm),
+                  child: Icon(Icons.chevron_right),
+                ),
               ],
             ),
           ),
