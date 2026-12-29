@@ -540,7 +540,7 @@
   "listAdd": "Ajouter à ma liste",
   "listNotAdded": "Pas encore dans ta liste",
   "notificationsTitle": "Notifications",
-  "notificationsBell": "{count, plural, one{Notifications, {count} nouvelle} other{Notifications, {count} nouvelles}}",
+  "notificationsBell": "Notifications, {count, plural, one{{count} nouvelle} other{{count} nouvelles}}",
   "notificationsNew": "Nouveau",
   "notificationsNone": "Rien pour l’instant",
   "notificationsUnavailable": "Notifications indisponibles",
