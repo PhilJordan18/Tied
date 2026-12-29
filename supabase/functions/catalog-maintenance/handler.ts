@@ -127,6 +127,12 @@ export function createMaintenance(deps: Deps) {
         }
         const why = reason(e);
         stopped.push({ work_id: workId, reason: why });
+        // An airing title read before its 5 months is tried again tomorrow: a
+        // passing failure opens no issue, the answer's `stopped` still says it.
+        if (
+          e instanceof Failure && e.code.startsWith("upstream_") &&
+          Date.parse(String(row.refresh_due_at)) > now.getTime()
+        ) continue;
         // The refusal rolled the import back; the issue is its own call.
         try {
           await rpc("catalog_record_issue", {
