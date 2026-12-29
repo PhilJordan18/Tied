@@ -151,7 +151,11 @@ void main() {
   testWidgets('an archived room is not offered', (tester) async {
     final server = _twoRooms();
     server.all['r2'] = (
-      room: const Room(id: 'r2', name: 'Nous deux', archived: true),
+      room: Room(
+        id: 'r2',
+        name: 'Nous deux',
+        archivedAt: DateTime(2026, 12, 24),
+      ),
       members: server.all['r2']!.members,
     );
     await _open(tester, server, FakePlaylists());

@@ -162,4 +162,48 @@ void main() {
     await rooms.leave(Fx.lesCorbeaux, await admission(Fx.lesCorbeaux, Fx.noah));
     expect((await archive.latest(Fx.lesCorbeaux))!.state, ArchiveState.waiting);
   });
+
+  test('anyone leaves an archive, whoever ran it first: nobody takes over, the '
+      'others still read it (#61)', () async {
+    final store = container.read(fixtureStoreProvider);
+    final lina = await admission(Fx.lesCorbeaux, Fx.lina);
+    final noah = await admission(Fx.lesCorbeaux, Fx.noah);
+    store.askToArchive(Fx.lesCorbeaux, lina, 'k');
+    await archive.answer(
+      (await archive.latest(Fx.lesCorbeaux))!.id,
+      accept: true,
+    );
+    final since = (await rooms.room(Fx.lesCorbeaux)).archivedAt;
+    expect(since, isNotNull);
+    final archivedOnly = throwsA(
+      isA<LeaveRefused>().having(
+        (e) => e.refusal,
+        'refusal',
+        LeaveRefusal.archived,
+      ),
+    );
+    await expectLater(rooms.handOver(Fx.lesCorbeaux, lina, noah), archivedOnly);
+    await expectLater(rooms.close(Fx.lesCorbeaux, lina), archivedOnly);
+
+    await rooms.leave(Fx.lesCorbeaux, lina);
+    await rooms.leave(Fx.lesCorbeaux, lina);
+    expect(
+      [
+        for (final one in await rooms.members(Fx.lesCorbeaux))
+          (one.id, one.role),
+      ],
+      unorderedEquals([
+        (Fx.noah, MemberRole.member),
+        (Fx.phil, MemberRole.member),
+      ]),
+    );
+    expect((await rooms.room(Fx.lesCorbeaux)).archivedAt, since);
+    expect((await archive.latest(Fx.lesCorbeaux))!.state, ArchiveState.agreed);
+
+    await rooms.leave(Fx.lesCorbeaux, await admission(Fx.lesCorbeaux, Fx.phil));
+    expect(
+      (await rooms.rooms(Fx.phil)).map((room) => room.id),
+      isNot(contains(Fx.lesCorbeaux)),
+    );
+  });
 }
