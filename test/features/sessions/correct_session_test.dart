@@ -483,6 +483,8 @@ void main() {
     await _tap(tester, _save);
     await _tap(tester, find.byKey(const ValueKey('correct-cancel')));
     await _tap(tester, find.byKey(const ValueKey('history-correct-$_session')));
+    // The history was read again: Noah is among those who left since.
+    expect(find.text('A quitté le salon depuis'), findsOneWidget);
     await _tap(tester, _cell(5));
     await _tap(tester, _save);
     expect(find.text('CORRIGER LA SÉANCE'), findsNothing);
