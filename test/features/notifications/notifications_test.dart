@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/app_routes.dart';
 import 'package:tied/data/data_errors.dart';
+import 'package:tied/data/fixtures/fixture_auth_client.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/notifications_repository.dart';
 import 'package:tied/data/repository_providers.dart';
@@ -483,12 +484,22 @@ void main() {
       tester,
     ) async {
       final server = _three();
-      final session = await _open(tester, server);
+      // The real way out: the page signs out, and the app follows.
+      final auth = FixtureAuthClient(signedInAs: Fx.phil);
+      await pumpApp(
+        tester,
+        language: AppLanguage.fr,
+        location: AppPaths.rooms,
+        auth: auth,
+        overrides: [notificationsRepositoryProvider.overrideWithValue(server)],
+      );
       server.listFails = const DataFailure(FailureKind.authExpired);
       await _tap(tester, _bell);
-      expect(session.currentMemberId, Fx.phil);
+      expect(auth.currentMemberId, Fx.phil);
       expect(find.text(_fr.loadErrorRetry), findsNothing);
-      expect(find.text(_fr.errorSignInAgain), findsOneWidget);
+      await _tap(tester, find.text(_fr.errorSignInAgain));
+      expect(auth.currentMemberId, isNull);
+      expect(location(tester), startsWith(AppPaths.signIn));
     });
   });
 
@@ -591,6 +602,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(toRooms, findsOneWidget);
       expect(toNotifications, findsNothing);
+    });
+
+    testWidgets('is not the one of the next person', (tester) async {
+      final session = await _open(tester, _three(), at: AppPaths.notifications);
+      await _tap(tester, _row('lead'));
+      expect(toNotifications, findsOneWidget);
+      session.signIn(Fx.lina);
+      await tester.pumpAndSettle();
+      expect(location(tester), AppPaths.room(Fx.nousDeux));
+      expect(toNotifications, findsNothing);
+      expect(toRooms, findsOneWidget);
     });
 
     testWidgets('is the one of Android too', (tester) async {

@@ -11,11 +11,13 @@ import 'package:tied/data/supabase/supabase_notifications_repository.dart';
 
 import 'support.dart';
 
+late SupabaseClient _client;
+
 (SupabaseNotificationsRepository, List<http.Request>) _on(
   FutureOr<http.Response> Function() answer,
 ) {
   final sent = <http.Request>[];
-  final client = SupabaseClient(
+  final client = _client = SupabaseClient(
     origin,
     'sb_publishable_test',
     authOptions: const AuthClientOptions(autoRefreshToken: false),
@@ -136,5 +138,16 @@ void main() {
     down = true;
     await notices.markRead({'a'});
     expect(sent, hasLength(4));
+  });
+
+  test('a marking is not sent again for the next person', () async {
+    final (notices, sent) = _on(() async {
+      await _client.auth.setInitialSession(jsonEncode(sessionJson('b')));
+      return http.Response('{}', 503);
+    });
+    await _client.auth.setInitialSession(jsonEncode(sessionJson('a')));
+    await expectLater(notices.markRead({'a'}), _fails(FailureKind.server));
+    expect(_client.auth.currentUser?.id, 'b');
+    expect(sent, hasLength(1));
   });
 }
