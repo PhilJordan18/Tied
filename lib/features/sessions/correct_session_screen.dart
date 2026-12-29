@@ -84,7 +84,7 @@ class _Correct extends ConsumerStatefulWidget {
 }
 
 /// What stops saving for good, after the server said so.
-enum _Stop { archived, cycleClosed, deleted }
+enum _Stop { archived, cycleClosed, deleted, notAllowed }
 
 class _CorrectState extends ConsumerState<_Correct> {
   /// The session as the server last gave it.
@@ -151,7 +151,16 @@ class _CorrectState extends ConsumerState<_Correct> {
     _preview = null;
     _previewFailed = false;
     _key = null;
+    // A preview still on its way was for the old values.
+    _asked++;
   }
+
+  /// Who is ticked and still in the room: someone who left meanwhile is not
+  /// sent, or every save would be refused.
+  Set<String> get _sent => {
+    for (final m in widget.view.members)
+      if (_people.contains(m.membershipId)) m.membershipId,
+  };
 
   void _change(VoidCallback change) {
     setState(() {
@@ -187,7 +196,7 @@ class _CorrectState extends ConsumerState<_Correct> {
           .preview(
             sessionId: base.id,
             episodeIds: _ids(_episodes, setup.episodes),
-            attendeeMembershipIds: _people,
+            attendeeMembershipIds: _sent,
             expectedRevision: base.revision,
           );
       if (!mounted || asked != _asked) return;
@@ -210,7 +219,6 @@ class _CorrectState extends ConsumerState<_Correct> {
 
   Future<void> _save(_Setup setup) async {
     final base = _base!;
-    final labels = AppLocalizations.of(context);
     if (_episodes.isEmpty) return;
     final again = _failure != null;
     setState(() {
@@ -226,7 +234,7 @@ class _CorrectState extends ConsumerState<_Correct> {
           .correct(
             sessionId: base.id,
             episodeIds: _ids(_episodes, setup.episodes),
-            attendeeMembershipIds: _people,
+            attendeeMembershipIds: _sent,
             expectedRevision: base.revision,
             key: key,
           );
@@ -236,8 +244,7 @@ class _CorrectState extends ConsumerState<_Correct> {
       if (!mounted) return;
       switch (refused.refusal) {
         case CorrectionRefusal.changed || CorrectionRefusal.keyConflict:
-          await _takeTheirs(labels);
-          _focus(_changedBy == null ? _saveNode : _changedNode);
+          await _settle(refused);
         case CorrectionRefusal.archived:
           setState(() => _stop = _Stop.archived);
           _focus(_stopNode);
@@ -250,7 +257,10 @@ class _CorrectState extends ConsumerState<_Correct> {
           setState(() => _stop = _Stop.deleted);
           _focus(_stopNode);
         case CorrectionRefusal.attendeeNotAllowed:
-          ref.invalidate(roomProvider(_roomId));
+          // Who left goes, here and on the history's next reading.
+          ref
+            ..invalidate(roomProvider(_roomId))
+            ..invalidate(roomHistoryProvider(_roomId));
           setState(() => _attendeeRefused = true);
           _focus(_refusedNode);
       }
@@ -258,8 +268,11 @@ class _CorrectState extends ConsumerState<_Correct> {
     } on Object catch (failure) {
       if (!mounted) return;
       if (failure is DataFailure && failure.kind == FailureKind.notFound) {
-        // Closed to them: the room's page says it.
+        // Closed to them, the room's page says it. Otherwise they lost the
+        // right to correct it: the session as it is now says so.
         ref.invalidate(roomProvider(_roomId));
+        await _settle(failure);
+        if (mounted) setState(() => _saving = false);
         return;
       }
       setState(() {
@@ -270,22 +283,54 @@ class _CorrectState extends ConsumerState<_Correct> {
     }
   }
 
-  /// Someone saved first: the page takes their values.
-  Future<void> _takeTheirs(AppLocalizations labels) async {
-    ref.invalidate(roomHistoryProvider(_roomId));
-    try {
-      final history = await ref.read(roomHistoryProvider(_roomId).future);
-      final now = history.sessions
+  /// The session as the server has it now, read again, past the first page
+  /// when needed. Null when it is no longer in the history.
+  Future<PastSession?> _readSession() async {
+    final history = roomHistoryProvider(_roomId);
+    ref.invalidate(history);
+    var known = await ref.read(history.future);
+    while (true) {
+      final now = known.sessions
           .where((s) => s.id == widget.sessionId)
           .firstOrNull;
-      if (!mounted || now == null) return;
-      setState(() {
-        _take(now);
-        _changedBy = now.correctedBy;
-      });
-    } on Object {
-      // The page says it from the history's state.
+      if (now != null || !known.more || !mounted) return now;
+      await ref.read(history.notifier).older();
+      if (!mounted) return null;
+      known = await ref.read(history.future);
     }
+  }
+
+  /// After a refusal that says the session moved: the page takes it as it is
+  /// now, and says who changed it or that it can no longer be corrected.
+  Future<void> _settle(Object cause) async {
+    final PastSession? now;
+    try {
+      now = await _readSession();
+    } on Object {
+      if (!mounted) return;
+      // Not read: "Réessayer" sends again, and so reads again.
+      setState(() => _failure = cause);
+      _focus(_retryNode);
+      return;
+    }
+    if (!mounted) return;
+    final before = _base!.revision;
+    setState(() {
+      if (now == null) {
+        _stop = _Stop.deleted;
+        return;
+      }
+      _take(now);
+      _changedBy = now.revision == before ? null : now.correctedBy;
+      if (!now.canCorrect) _stop = _Stop.notAllowed;
+    });
+    _focus(
+      _stop != null
+          ? _stopNode
+          : _changedBy != null
+          ? _changedNode
+          : _saveNode,
+    );
   }
 
   void _readAgain() {
@@ -703,6 +748,7 @@ class _CorrectState extends ConsumerState<_Correct> {
               _Stop.archived => labels.sessionArchived,
               _Stop.cycleClosed => labels.sessionCycleClosed,
               _Stop.deleted => labels.correctDeleted,
+              _Stop.notAllowed => labels.correctNotAllowed,
             }, style: theme.textTheme.titleMedium),
           ),
         )

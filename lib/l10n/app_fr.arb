@@ -575,5 +575,6 @@
   "correctionsBy": "Corrigée par {name}",
   "correctionsOriginally": "Au départ",
   "correctionsUnavailable": "Corrections indisponibles",
-  "correctDeleted": "Cette séance a été supprimée"
+  "correctDeleted": "Cette séance a été supprimée",
+  "correctNotAllowed": "Tu ne peux plus corriger cette séance"
 }

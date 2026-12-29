@@ -3152,5 +3152,9 @@
   "correctDeleted": "This session was deleted",
   "@correctDeleted": {
     "description": "On the correction page, when someone deleted the session meanwhile (#256)."
+  },
+  "correctNotAllowed": "You can no longer correct this session",
+  "@correctNotAllowed": {
+    "description": "Correcting a session: the server said the person may no longer correct it, for example after someone took them out of it."
   }
 }
