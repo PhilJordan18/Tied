@@ -106,6 +106,34 @@ class _CorrectState extends ConsumerState<_Correct> {
 
   String get _roomId => widget.view.room.id;
 
+  // Where the focus goes after a save that did not go through.
+  final _saveNode = FocusNode();
+  final _retryNode = FocusNode();
+  final _changedNode = FocusNode();
+  final _refusedNode = FocusNode();
+  final _stopNode = FocusNode();
+
+  @override
+  void dispose() {
+    for (final node in [
+      _saveNode,
+      _retryNode,
+      _changedNode,
+      _refusedNode,
+      _stopNode,
+    ]) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  void _focus(FocusNode node) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !(node.context?.mounted ?? false)) return;
+        node.requestFocus();
+        Scrollable.ensureVisible(node.context!, alignment: 0.3).ignore();
+      });
+
   bool get _changed {
     final base = _base;
     return base != null &&
@@ -183,10 +211,13 @@ class _CorrectState extends ConsumerState<_Correct> {
     final base = _base!;
     final labels = AppLocalizations.of(context);
     if (_episodes.isEmpty) return;
+    final again = _failure != null;
     setState(() {
       _saving = true;
       _failure = null;
     });
+    // "Réessayer" is gone: the button that says it saves takes the focus.
+    if (again) _focus(_saveNode);
     final key = _key ??= newRequestKey();
     try {
       await ref
@@ -205,13 +236,17 @@ class _CorrectState extends ConsumerState<_Correct> {
       switch (refused.refusal) {
         case CorrectionRefusal.changed || CorrectionRefusal.keyConflict:
           await _takeTheirs(labels);
+          _focus(_changedBy == null ? _saveNode : _changedNode);
         case CorrectionRefusal.archived:
           setState(() => _stop = _Stop.archived);
+          _focus(_stopNode);
         case CorrectionRefusal.cycleClosed:
           setState(() => _stop = _Stop.cycleClosed);
+          _focus(_stopNode);
         case CorrectionRefusal.attendeeNotAllowed:
           ref.invalidate(roomProvider(_roomId));
           setState(() => _attendeeRefused = true);
+          _focus(_refusedNode);
       }
       if (mounted) setState(() => _saving = false);
     } on Object catch (failure) {
@@ -225,6 +260,7 @@ class _CorrectState extends ConsumerState<_Correct> {
         _saving = false;
         _failure = failure;
       });
+      _focus(_retryNode);
     }
   }
 
@@ -239,7 +275,7 @@ class _CorrectState extends ConsumerState<_Correct> {
       if (!mounted || now == null) return;
       setState(() {
         _take(now);
-        _changedBy = now.correctedBy ?? '';
+        _changedBy = now.correctedBy;
       });
     } on Object {
       // The page says it from the history's state.
@@ -346,12 +382,18 @@ class _CorrectState extends ConsumerState<_Correct> {
       PageHeading(title: labels.correctTitle),
       const SizedBox(height: TiedSpacing.md),
       if (_changedBy case final name?) ...[
-        NoteBox(
-          child: Semantics(
-            liveRegion: true,
-            child: Text(
-              labels.correctChangedMeanwhile(name),
-              style: theme.textTheme.titleSmall,
+        TiedFocusRing(
+          child: Focus(
+            focusNode: _changedNode,
+            skipTraversal: true,
+            child: NoteBox(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  labels.correctChangedMeanwhile(name),
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
             ),
           ),
         ),
@@ -363,7 +405,12 @@ class _CorrectState extends ConsumerState<_Correct> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              constraints: const BoxConstraints(minWidth: 92, minHeight: 80),
+              // Large words wrap inside it rather than push the title out.
+              constraints: const BoxConstraints(
+                minWidth: 92,
+                maxWidth: 140,
+                minHeight: 80,
+              ),
               padding: const EdgeInsets.all(TiedSpacing.sm),
               color: palette.accent,
               child: Column(
@@ -393,6 +440,9 @@ class _CorrectState extends ConsumerState<_Correct> {
                     ExcludeSemantics(
                       child: Text(
                         labels.episodeNumbers(was).toUpperCase(),
+                        textAlign: TextAlign.center,
+                        textScaler: MediaQuery.textScalerOf(context)
+                            .clamp(maxScaleFactor: 1.3),
                         style: theme.textTheme.titleSmall?.copyWith(
                           color: palette.onAccent,
                           decoration: TextDecoration.lineThrough,
@@ -440,12 +490,22 @@ class _CorrectState extends ConsumerState<_Correct> {
       ),
       const SizedBox(height: TiedSpacing.md),
       if (_attendeeRefused) ...[
-        NoteBox(
-          child: Semantics(
-            liveRegion: true,
-            child: Text(
-              '${labels.sessionAttendeeLeft}. ${labels.sessionAttendeeLeftBody}',
-              style: theme.textTheme.titleSmall,
+        Focus(
+          focusNode: _refusedNode,
+          skipTraversal: true,
+          child: NoteBox(
+            child: Semantics(
+              liveRegion: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    labels.sessionAttendeeLeft,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  Text(labels.sessionAttendeeLeftBody),
+                ],
+              ),
             ),
           ),
         ),
@@ -490,7 +550,8 @@ class _CorrectState extends ConsumerState<_Correct> {
             if (e.ordinal >= from && e.ordinal <= to)
               EpisodeCell(
                 key: ValueKey('correct-episode-${e.ordinal}'),
-                number: e.number ?? e.ordinal,
+                // The overall number, as the line above says it.
+                number: e.ordinal,
                 state: _episodes.contains(e.ordinal)
                     ? CellState.selected
                     : others.contains(e.ordinal)
@@ -548,23 +609,23 @@ class _CorrectState extends ConsumerState<_Correct> {
       if (after == null) {
         subtitle = wasThere ? Text(labels.correctNotThere) : null;
       } else {
-        final words = after.isEmpty
+        String words(String Function(Iterable<int>) format) => after.isEmpty
             ? labels.sessionAbsentNothing
-            : labels.sessionAbsentCatchUp(
-                after.length,
-                labels.episodeNumbers(after),
-              );
+            : labels.sessionAbsentCatchUp(after.length, format(after));
+        final struck =
+            !wasThere && !setEquals(before, after) && before.isNotEmpty;
         subtitle = _Struck(
-          now: words,
-          before: !wasThere && !setEquals(before, after) && before.isNotEmpty
-              ? labels.episodeNumbers(before)
-              : null,
+          now: words(labels.episodeNumbers),
+          said: words(labels.episodeNumbersSpoken),
+          before: struck ? labels.episodeNumbers(before) : null,
+          saidBefore: struck ? labels.episodeNumbersSpoken(before) : null,
         );
       }
     } else if (!wasThere && after != null && before.isNotEmpty) {
       subtitle = _Struck(
         now: labels.correctNothingLeft,
         before: labels.episodeNumbers(before),
+        saidBefore: labels.episodeNumbersSpoken(before),
       );
     }
     return AttendeeRow(
@@ -611,11 +672,17 @@ class _CorrectState extends ConsumerState<_Correct> {
     final nobody = _people.isEmpty && base.former.isEmpty;
     final lines = <Widget>[
       if (_stop case final stop?)
-        Text(
-          stop == _Stop.archived
-              ? labels.sessionArchived
-              : labels.sessionCycleClosed,
-          style: theme.textTheme.titleMedium,
+        TiedFocusRing(
+          child: Focus(
+            focusNode: _stopNode,
+            skipTraversal: true,
+            child: Text(
+              stop == _Stop.archived
+                  ? labels.sessionArchived
+                  : labels.sessionCycleClosed,
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
         )
       else if (_episodes.isEmpty)
         Text(labels.correctNoEpisode, style: theme.textTheme.titleSmall)
@@ -669,6 +736,7 @@ class _CorrectState extends ConsumerState<_Correct> {
           TiedFocusRing(
             child: FilledButton(
               key: const ValueKey('correct-retry'),
+              focusNode: _retryNode,
               style: bigButtonStyle(Theme.of(context)),
               onPressed: () => _save(setup),
               child: Text(labels.sessionRetry),
@@ -678,10 +746,13 @@ class _CorrectState extends ConsumerState<_Correct> {
             child: OutlinedButton(
               key: const ValueKey('correct-change'),
               style: bigButtonStyle(Theme.of(context)),
-              onPressed: () => setState(() {
-                _failure = null;
-                _key = null;
-              }),
+              onPressed: () {
+                setState(() {
+                  _failure = null;
+                  _key = null;
+                });
+                _focus(_saveNode);
+              },
               child: Text(labels.sessionChange),
             ),
           ),
@@ -692,8 +763,14 @@ class _CorrectState extends ConsumerState<_Correct> {
       actions = TiedFocusRing(
         child: FilledButton(
           key: const ValueKey('correct-save'),
+          focusNode: _saveNode,
           style: bigButtonStyle(Theme.of(context)),
-          onPressed: ready ? () => _save(setup) : null,
+          // Still pressable while it saves, so that it keeps the focus.
+          onPressed: ready
+              ? () => _save(setup)
+              : _saving
+              ? () {}
+              : null,
           child: _saving
               ? ButtonStatus(labels.sessionSaving)
               : Text(labels.correctSave),
@@ -731,15 +808,19 @@ class _CorrectState extends ConsumerState<_Correct> {
 /// A new value with the old one struck through after it; a screen reader says
 /// "…, au lieu de …".
 class _Struck extends StatelessWidget {
-  const _Struck({required this.now, this.before});
+  const _Struck({required this.now, this.before, this.said, this.saidBefore});
 
   final String now;
   final String? before;
 
+  /// What a screen reader says for [now] and [before], when not the same.
+  final String? said;
+  final String? saidBefore;
+
   @override
   Widget build(BuildContext context) {
     final before = this.before;
-    if (before == null) return Text(now);
+    if (before == null) return Text(now, semanticsLabel: said);
     final labels = AppLocalizations.of(context);
     return Text.rich(
       TextSpan(
@@ -754,7 +835,10 @@ class _Struck extends StatelessWidget {
           ),
         ],
       ),
-      semanticsLabel: labels.correctInsteadOf(now, before),
+      semanticsLabel: labels.correctInsteadOf(
+        said ?? now,
+        saidBefore ?? before,
+      ),
     );
   }
 }
@@ -779,6 +863,7 @@ class _Page extends StatelessWidget {
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final large = MediaQuery.textScalerOf(context).scale(16) > 16 * 1.3;
     // While it saves, Android's back stays on the page, as "Annuler" does.
     return PopScope(
       canPop: cancelling,
@@ -819,13 +904,21 @@ class _Page extends StatelessWidget {
                   padding: const EdgeInsets.all(TiedSpacing.lg),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: body,
+                    children: [
+                      ...body,
+                      // Large words: the bar scrolls with the page, or it
+                      // would leave no room for it.
+                      if (large && bottom != null) ...[
+                        const SizedBox(height: TiedSpacing.lg),
+                        bottom!,
+                      ],
+                    ],
                   ),
                 ),
               ),
             ),
           ),
-          ?bottom,
+          if (!large) ?bottom,
         ],
       ),
     );

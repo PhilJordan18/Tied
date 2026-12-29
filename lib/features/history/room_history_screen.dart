@@ -746,11 +746,15 @@ class _HistoryState extends ConsumerState<_History>
       day,
     ].join(labels.listSeparator);
     // The last correction and what it replaced (#51).
+    final correctedOn = session.correctedAt ?? session.confirmedAt;
     final corrected = session.correctedBy == null
         ? null
         : labels.historyCorrectedBy(
             session.correctedBy!,
-            _day(context, session.correctedAt ?? session.confirmedAt),
+            // Inside a sentence: "aujourd'hui", not "Aujourd'hui".
+            DateUtils.isSameDay(correctedOn.toLocal(), DateTime.now())
+                ? labels.historyToday.toLowerCase()
+                : _day(context, correctedOn),
           );
     final before = corrected == null
         ? null
@@ -763,6 +767,29 @@ class _HistoryState extends ConsumerState<_History>
     );
     final onCorrect = widget.onCorrect;
     final onCorrections = widget.onCorrections;
+    final correct = onCorrect != null && session.canCorrect
+        ? _LinkButton(
+            key: ValueKey('history-correct-${session.id}'),
+            label: labels.correctAction,
+            // "Corriger la séance, épisodes 6 à 9, 18 déc." (#51).
+            spoken: labels.correctActionSpoken(
+              [
+                film
+                    ? labels.sessionFilm.toLowerCase()
+                    : labels
+                          .sessionEpisodes(
+                            session.episodes.length,
+                            labels.episodeNumbersSpoken(session.episodes),
+                          )
+                          .toLowerCase(),
+                day,
+              ].join(labels.listSeparator),
+            ),
+            onPressed: () => onCorrect(session.id),
+          )
+        : null;
+    // Large words: the button goes under the words, or they get no room.
+    final under = MediaQuery.textScalerOf(context).scale(16) > 16 * 1.3;
     return CustomPaint(
       painter: HistoryRibbon(
         ground: palette.background,
@@ -852,6 +879,7 @@ class _HistoryState extends ConsumerState<_History>
                         ),
                       ),
                     ),
+                    if (under && correct != null) correct,
                     if (onCorrections != null && session.corrections >= 2)
                       Padding(
                         padding: const EdgeInsets.only(top: TiedSpacing.xs),
@@ -867,15 +895,10 @@ class _HistoryState extends ConsumerState<_History>
                 ),
               ),
             ),
-            if (onCorrect != null && session.canCorrect)
+            if (!under && correct != null)
               Padding(
                 padding: const EdgeInsets.only(top: TiedSpacing.sm),
-                child: _LinkButton(
-                  key: ValueKey('history-correct-${session.id}'),
-                  label: labels.correctAction,
-                  spoken: labels.correctActionSpoken(spoken),
-                  onPressed: () => onCorrect(session.id),
-                ),
+                child: correct,
               ),
           ],
         ),

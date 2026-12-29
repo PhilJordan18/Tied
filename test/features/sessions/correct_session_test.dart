@@ -110,7 +110,7 @@ void main() {
     await _open(tester, page: '');
     final correct = find.byKey(const ValueKey('history-correct-$_session'));
     expect(
-      find.bySemanticsLabel(RegExp('^Corriger la séance, Épisodes 1 à 5')),
+      find.bySemanticsLabel(RegExp('^Corriger la séance, épisodes 1 à 5, ')),
       findsOneWidget,
     );
     await _tap(tester, correct);
@@ -131,7 +131,7 @@ void main() {
     await _tap(tester, _person(Fx.noah));
     await _tap(tester, _save);
     expect(find.text('CORRIGER LA SÉANCE'), findsNothing);
-    expect(find.text('Corrigée par Phil, Aujourd’hui'), findsOneWidget);
+    expect(find.text('Corrigée par Phil, aujourd’hui'), findsOneWidget);
     expect(find.text('Avant\u202f: Lina, Noah et toi'), findsOneWidget);
   });
 
@@ -184,6 +184,15 @@ void main() {
       findsOneWidget,
     );
     expect(_enabled(tester), isFalse);
+    // The focus is on the note, not lost with the button.
+    final focused = FocusManager.instance.primaryFocus?.context;
+    expect(
+      find.descendant(
+        of: find.byElementPredicate((e) => e == focused),
+        matching: find.text('Lina a corrigé cette séance entre-temps'),
+      ),
+      findsOneWidget,
+    );
     expect(_inPerson(Fx.noah, 'à rattraper'), findsOneWidget);
     await _tap(tester, _cell(4));
     expect(_enabled(tester), isTrue);
@@ -220,4 +229,29 @@ void main() {
     // The first correction replaced it, and the origin was it.
     expect(find.text('1 À 5'), findsNWidgets(2));
   });
+
+  for (final language in AppLanguage.values) {
+    testWidgets('${language.name} at 320 wide and 200 %: the history and the '
+        'page fit, and the old state is said', (tester) async {
+      await _open(
+        tester,
+        page: '',
+        language: language,
+        size: const Size(320, 900),
+        textScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+      final correct = find.byKey(const ValueKey('history-correct-$_session'));
+      await _tap(tester, correct);
+      await _tap(tester, _person(Fx.noah));
+      await _tap(tester, _cell(3));
+      expect(tester.takeException(), isNull);
+      if (language == AppLanguage.fr) {
+        expect(
+          find.bySemanticsLabel(RegExp('^Noah, Avant\u202f: là')),
+          findsOneWidget,
+        );
+      }
+    });
+  }
 }

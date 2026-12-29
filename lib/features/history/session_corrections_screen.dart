@@ -105,8 +105,9 @@ class _Corrections extends ConsumerWidget {
                     ),
                   ),
                 const SizedBox(height: TiedSpacing.lg),
-                if (state.hasError && !state.isLoading)
+                if (state.hasError)
                   _Unavailable(
+                    working: state.isLoading,
                     onRetry: () =>
                         ref.invalidate(sessionCorrectionsProvider(sessionId)),
                   )
@@ -172,9 +173,12 @@ class _Corrections extends ConsumerWidget {
 }
 
 class _Unavailable extends StatelessWidget {
-  const _Unavailable({required this.onRetry});
+  const _Unavailable({required this.onRetry, required this.working});
 
   final VoidCallback onRetry;
+
+  /// Reading again: the button stays, so that it keeps the focus.
+  final bool working;
 
   @override
   Widget build(BuildContext context) {
@@ -203,8 +207,10 @@ class _Unavailable extends StatelessWidget {
             child: FilledButton(
               key: const ValueKey('corrections-retry'),
               style: bigButtonStyle(theme),
-              onPressed: onRetry,
-              child: Text(labels.loadErrorRetry),
+              onPressed: working ? () {} : onRetry,
+              child: working
+                  ? ButtonStatus(labels.loadingLabel)
+                  : Text(labels.loadErrorRetry),
             ),
           ),
         ],
@@ -272,7 +278,11 @@ class _Row extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              constraints: const BoxConstraints(minWidth: 92, minHeight: 80),
+              constraints: const BoxConstraints(
+                minWidth: 92,
+                maxWidth: 140,
+                minHeight: 80,
+              ),
               padding: const EdgeInsets.all(TiedSpacing.sm),
               color: palette.accent,
               child: Column(
@@ -294,6 +304,9 @@ class _Row extends StatelessWidget {
                   if (before != null)
                     Text(
                       labels.episodeNumbers(before).toUpperCase(),
+                      textAlign: TextAlign.center,
+                      textScaler: MediaQuery.textScalerOf(context)
+                          .clamp(maxScaleFactor: 1.3),
                       style: theme.textTheme.titleSmall?.copyWith(
                         color: palette.onAccent,
                         decoration: TextDecoration.lineThrough,

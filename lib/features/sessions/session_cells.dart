@@ -140,6 +140,15 @@ class AttendeeRow extends StatelessWidget {
         child: MemberAvatar(initial: initialOf(name)),
       ),
       title: Text.rich(
+        // The old state is said, not only struck through.
+        semanticsLabel: was == null
+            ? null
+            : [
+                you
+                    ? [name, labels.sessionYou].join(labels.sessionSeparator)
+                    : name,
+                labels.historyBefore(was!.toLowerCase()),
+              ].join(labels.listSeparator),
         TextSpan(
           text: you
               ? [name, labels.sessionYou].join(labels.sessionSeparator)
