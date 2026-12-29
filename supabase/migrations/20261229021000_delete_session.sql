@@ -155,6 +155,11 @@ BEGIN
     AND m.member_id = public.current_actor_id()
     AND m.ended_at IS NULL;
 
+  -- Blocked since the check: nothing changes without its trace.
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'room_unavailable' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
   RETURN v_revision;
 END;
 $$;
@@ -408,7 +413,7 @@ BEGIN
     FROM pg_catalog.jsonb_each(v_before) b
     JOIN pg_catalog.jsonb_each(v_after) a ON a.key = b.key
     JOIN public.memberships m ON m.id = b.key::uuid
-    WHERE a.value <> b.value
+    WHERE a.value - 'display_name' <> b.value - 'display_name'
   ) x ON true
   ORDER BY x.started_at, x.id;
 END;

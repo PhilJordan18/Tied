@@ -1343,7 +1343,7 @@ echo "[24/24] Test: a block set while a call waits..."
 room_block=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('bl-$run_id', 'bl');")
 psql_exec -q -c "INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES ('$room_block', '90000000-0000-4000-8000-000000000002', 'Member');" >/dev/null
 entry_block=$(psql_exec -q -c "$as_creator SELECT entry_id FROM public.propose_title('$room_block', '$series');")
-hold "" "SELECT 1 FROM public.rooms WHERE id IN ('$room_block', '$room_blocked', '$room_barred') FOR UPDATE; UPDATE auth.users SET banned_until = 'infinity' WHERE id = '90000000-0000-4000-8000-000000000002';" 2 &
+hold "" "SELECT 1 FROM public.rooms WHERE id IN ('$room_block', '$room_blocked', '$room_barred') FOR UPDATE; UPDATE auth.users SET banned_until = 'infinity' WHERE id = '90000000-0000-4000-8000-000000000002';" 3 &
 p1=$!
 held
 expect_refused "room_unavailable" "$as_member $(fix blocked one)" & p2=$!

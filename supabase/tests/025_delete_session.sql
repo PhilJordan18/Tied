@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(65);
+SELECT plan(67);
 
 -- Room A: Lina created it, with Noah, Phil and Max. Zoe is in no room. Omar created
 -- room B. Ann signed in anonymously, and is a member of room A on purpose.
@@ -443,6 +443,15 @@ SELECT is(pg_temp.everything(), :'rows', 'leaves the session as it was');
 UPDATE auth.users SET banned_until = 'infinity' WHERE id = '00000000-0000-4000-8000-000000000082';
 SELECT is(ARRAY[pg_temp.del('82', :'s12', '1'), pg_temp.told('82', :'s12', '1'), pg_temp.deleted('82')], array_fill('not_authenticated'::text, ARRAY[3]), 'someone blocked does and reads nothing');
 UPDATE auth.users SET banned_until = NULL WHERE id = '00000000-0000-4000-8000-000000000082';
+CREATE FUNCTION pg_temp.block() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $$ BEGIN
+  UPDATE auth.users SET banned_until = 'infinity' WHERE id = '00000000-0000-4000-8000-000000000082'; RETURN NEW; END $$;
+CREATE TRIGGER block_here BEFORE UPDATE ON public.watch_sessions FOR EACH ROW EXECUTE FUNCTION pg_temp.block();
+SELECT is(
+  ARRAY[pg_temp.del('82', :'s12', '1'), pg_temp.as_('82', 'SELECT * FROM public.correct_watch_session(%L, %L, %L, 1, %L)', :'s12', pg_temp.eps('81', '7'), pg_temp.people('82'), 'late') ->> 'message'],
+  array_fill('room_unavailable'::text, ARRAY[2]), 'blocked after the check: no deletion and no correction without its trace'
+);
+DROP TRIGGER block_here ON public.watch_sessions;
+SELECT is(pg_temp.everything(), :'rows', 'and the session is as it was');
 SELECT pg_temp.as_('83', 'SELECT public.start_next_cycle(%L, %L)', '40000000-0000-4000-8000-000000000081', '10000000-0000-4000-8000-000000000081') AS x \gset
 SELECT is(
   ARRAY[pg_temp.del('82', :'s12', '1'), pg_temp.told('82', :'s12', '1'), pg_temp.del('82', :'s12', '9'), pg_temp.del('82', :'s9', '1')],
