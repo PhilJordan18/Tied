@@ -125,6 +125,7 @@ void main() {
   for (final (state, code, refusal) in [
     ('23514', 'session_changed', CorrectionRefusal.changed),
     ('23514', 'room_archived', CorrectionRefusal.archived),
+    ('23514', 'session_deleted', CorrectionRefusal.deleted),
     ('23514', 'cycle_closed', CorrectionRefusal.cycleClosed),
     (
       '23514',

@@ -574,5 +574,6 @@
   "correctionsSessionOf": "Séance du {day}",
   "correctionsBy": "Corrigée par {name}",
   "correctionsOriginally": "Au départ",
-  "correctionsUnavailable": "Corrections indisponibles"
+  "correctionsUnavailable": "Corrections indisponibles",
+  "correctDeleted": "Cette séance a été supprimée"
 }

@@ -3148,5 +3148,9 @@
   "correctionsUnavailable": "Corrections unavailable",
   "@correctionsUnavailable": {
     "description": "The corrections could not be read."
+  },
+  "correctDeleted": "This session was deleted",
+  "@correctDeleted": {
+    "description": "On the correction page, when someone deleted the session meanwhile (#256)."
   }
 }

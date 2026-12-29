@@ -104,6 +104,23 @@ class _Held extends _NoPreview {
   }
 }
 
+/// Refuses every save with [refusal].
+class _Refusing extends _Held {
+  _Refusing(CorrectionsRepository inner, this.refusal)
+    : super(inner, Completer<void>()..complete());
+
+  final CorrectionRefusal refusal;
+
+  @override
+  Future<CorrectedSession> correct({
+    required String sessionId,
+    required Set<String> episodeIds,
+    required Set<String> attendeeMembershipIds,
+    required int expectedRevision,
+    required String key,
+  }) async => throw CorrectionRefused(refusal);
+}
+
 Future<ProviderContainer> _open(
   WidgetTester tester, {
   String page = '/correct/$_session',
@@ -112,6 +129,7 @@ Future<ProviderContainer> _open(
   double textScale = 1,
   bool preview = true,
   Completer<void>? hold,
+  CorrectionRefusal? refusal,
 }) async {
   await pumpApp(
     tester,
@@ -123,7 +141,14 @@ Future<ProviderContainer> _open(
     textScale: textScale,
     overrides: [
       playlistShownProvider.overrideWithValue(true),
-      if (hold != null)
+      if (refusal != null)
+        correctionsRepositoryProvider.overrideWith(
+          (ref) => _Refusing(
+            FixtureCorrectionsRepository(ref.watch(fixtureStoreProvider)),
+            refusal,
+          ),
+        )
+      else if (hold != null)
         correctionsRepositoryProvider.overrideWith(
           (ref) => _Held(
             FixtureCorrectionsRepository(ref.watch(fixtureStoreProvider)),
@@ -164,6 +189,16 @@ void main() {
     await _tap(tester, correct);
     expect(find.text('CORRIGER LA SÉANCE'), findsOneWidget);
     expect(_enabled(tester), isFalse, reason: 'nothing changed yet');
+  });
+
+  testWidgets('deleted meanwhile (#256): the page says so and stops', (
+    tester,
+  ) async {
+    await _open(tester, refusal: CorrectionRefusal.deleted);
+    await _tap(tester, _person(Fx.noah));
+    await _tap(tester, _save);
+    expect(find.text('Cette séance a été supprimée'), findsOneWidget);
+    expect(_enabled(tester), isFalse);
   });
 
   testWidgets('Android back while it saves stays on the page, then works', (
@@ -293,7 +328,7 @@ void main() {
     expect(find.text('Corrigée par Noah'), findsNWidgets(2));
     expect(find.text('Au départ'), findsOneWidget);
     // The first correction replaced it, and the origin was it.
-    expect(find.text('1\u00A0À\u00A05'), findsNWidgets(2));
+    expect(find.text('1\u00A0\u2060À\u2060\u00A05'), findsNWidgets(2));
   });
 
   for (final language in AppLanguage.values) {

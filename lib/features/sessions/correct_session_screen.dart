@@ -84,7 +84,7 @@ class _Correct extends ConsumerStatefulWidget {
 }
 
 /// What stops saving for good, after the server said so.
-enum _Stop { archived, cycleClosed }
+enum _Stop { archived, cycleClosed, deleted }
 
 class _CorrectState extends ConsumerState<_Correct> {
   /// The session as the server last gave it.
@@ -243,6 +243,11 @@ class _CorrectState extends ConsumerState<_Correct> {
           _focus(_stopNode);
         case CorrectionRefusal.cycleClosed:
           setState(() => _stop = _Stop.cycleClosed);
+          _focus(_stopNode);
+        case CorrectionRefusal.deleted:
+          // The history no longer shows it.
+          ref.invalidate(roomHistoryProvider(_roomId));
+          setState(() => _stop = _Stop.deleted);
           _focus(_stopNode);
         case CorrectionRefusal.attendeeNotAllowed:
           ref.invalidate(roomProvider(_roomId));
@@ -690,12 +695,11 @@ class _CorrectState extends ConsumerState<_Correct> {
           child: Focus(
             focusNode: _stopNode,
             skipTraversal: true,
-            child: Text(
-              stop == _Stop.archived
-                  ? labels.sessionArchived
-                  : labels.sessionCycleClosed,
-              style: theme.textTheme.titleMedium,
-            ),
+            child: Text(switch (stop) {
+              _Stop.archived => labels.sessionArchived,
+              _Stop.cycleClosed => labels.sessionCycleClosed,
+              _Stop.deleted => labels.correctDeleted,
+            }, style: theme.textTheme.titleMedium),
           ),
         )
       else if (_episodes.isEmpty)
