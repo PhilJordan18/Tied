@@ -208,7 +208,11 @@ class _DeleteSheetState extends ConsumerState<_DeleteSheet> {
     }
     return PopScope(
       // While it deletes, Android's back does not close it (condition 8).
-      canPop: !_deleting,
+      // Once not confirmed it may have gone through: any way out reads again.
+      canPop: !_deleting && !_deleteFailed,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _deleteFailed) _close(DeletionOutcome.unknown);
+      },
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -374,50 +378,54 @@ class _DeleteSheetState extends ConsumerState<_DeleteSheet> {
     ];
   }
 
-  /// The line of one person, and a key that groups the same lines.
+  /// The lines of one person, and a key that groups the same lines. An
+  /// episode can leave their viewing and enter their catch-up at once: both
+  /// are said.
   (String, Widget) _lineOf(AppLocalizations labels, DeletionChange change) {
-    if (change.removed.isNotEmpty) {
-      final words = labels.deleteNoLongerSeen(
-        change.removed.length,
-        labels.episodeNumbers(change.removed),
-      );
-      return (
-        words,
-        Text(
-          words,
-          semanticsLabel: labels.deleteNoLongerSeen(
+    final lines = <(String, Widget)>[
+      if (change.removed.isNotEmpty)
+        _said(
+          labels.deleteNoLongerSeen(
+            change.removed.length,
+            labels.episodeNumbers(change.removed),
+          ),
+          labels.deleteNoLongerSeen(
             change.removed.length,
             labels.episodeNumbersSpoken(change.removed),
           ),
         ),
-      );
-    }
-    if (change.entering.isNotEmpty) {
-      final words = labels.deleteToCatchUp(
-        change.entering.length,
-        labels.episodeNumbers(change.entering),
-      );
-      return (
-        words,
-        Text(
-          words,
-          semanticsLabel: labels.deleteToCatchUp(
+      if (change.entering.isNotEmpty)
+        _said(
+          labels.deleteToCatchUp(
+            change.entering.length,
+            labels.episodeNumbers(change.entering),
+          ),
+          labels.deleteToCatchUp(
             change.entering.length,
             labels.episodeNumbersSpoken(change.entering),
           ),
         ),
-      );
-    }
-    final leaving = labels.episodeNumbers(change.leaving);
+      if (change.leaving.isNotEmpty)
+        (
+          '${labels.correctNothingLeft} ${labels.episodeNumbers(change.leaving)}',
+          StruckLine(
+            now: labels.correctNothingLeft,
+            before: labels.episodeNumbers(change.leaving),
+            saidBefore: labels.episodeNumbersSpoken(change.leaving),
+          ),
+        ),
+    ];
     return (
-      '${labels.correctNothingLeft} $leaving',
-      StruckLine(
-        now: labels.correctNothingLeft,
-        before: leaving,
-        saidBefore: labels.episodeNumbersSpoken(change.leaving),
+      lines.map((l) => l.$1).join('|'),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [for (final l in lines) l.$2],
       ),
     );
   }
+
+  (String, Widget) _said(String words, String spoken) =>
+      (words, Text(words, semanticsLabel: spoken));
 }
 
 /// The session's block on the ribbon, its title and day, on the white band.

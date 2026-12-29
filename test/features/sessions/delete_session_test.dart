@@ -362,4 +362,46 @@ void main() {
     expect(_confirm.hitTestable(), findsOneWidget);
     expect(_keep.hitTestable(), findsOneWidget);
   });
+
+  for (final (how, close) in [
+    ('Android back', (WidgetTester t) => t.binding.handlePopRoute()),
+    ('a tap outside', (WidgetTester t) async => t.tapAt(const Offset(195, 8))),
+  ]) {
+    testWidgets('not confirmed, then $how: read again as "Fermer" would '
+        '(condition 4)', (tester) async {
+      final (_, store, deletions) = await _open(
+        tester,
+        size: const Size(390, 900),
+      );
+      deletions
+        ..deleteFails = const DataFailure(FailureKind.offline)
+        ..deleteFailsAfter = true;
+      await _tap(tester, _delete);
+      await _tap(tester, _confirm);
+      expect(find.text('Suppression non confirmée'), findsOneWidget);
+      await close(tester);
+      await tester.pumpAndSettle();
+      expect(store.deletedSessions.keys, [_session]);
+      expect(find.text(_title), findsNothing);
+      expect(find.text('CORRIGER LA SÉANCE'), findsNothing);
+    });
+  }
+
+  testWidgets('an episode that leaves a viewing and enters a catch-up: both '
+      'are said, from the fixtures\' own preview', (tester) async {
+    final (_, store, _) = await _open(tester);
+    // Without Lina, the room saw 5 and 6 after: deleting 1 to 5 leaves her
+    // 5 to catch up.
+    store.confirmSession(
+      roomId: _room,
+      titleId: Fx.haikyu,
+      episodes: {5, 6},
+      attendeeIds: {Fx.noah, Fx.phil},
+      idempotencyKey: 'other',
+    );
+    await _tap(tester, _delete);
+    final said = _words(tester);
+    expect(said, contains('Plus vus\u202f: épisodes 1 à 5'));
+    expect(said, contains('Épisode 5 à rattraper'));
+  });
 }
