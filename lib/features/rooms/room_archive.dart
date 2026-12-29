@@ -44,6 +44,7 @@ class ArchivedRoom extends ConsumerStatefulWidget {
     required this.onRooms,
     this.onCorrections,
     this.tab = ArchiveTab.playlist,
+    this.leave,
   });
 
   final RoomView view;
@@ -54,6 +55,10 @@ class ArchivedRoom extends ConsumerStatefulWidget {
 
   /// The one the address of the page opens.
   final ArchiveTab tab;
+
+  /// The way out held by the page this one replaced: a question opened there
+  /// must find its button and its error here.
+  final Widget? leave;
 
   @override
   ConsumerState<ArchivedRoom> createState() => _ArchivedRoomState();
@@ -199,7 +204,11 @@ class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
                           // Nobody runs an archive.
                           role: false,
                         ),
-                      _LeaveArchive(view: widget.view, onRooms: widget.onRooms),
+                      widget.leave ??
+                          _LeaveArchive(
+                            view: widget.view,
+                            onRooms: widget.onRooms,
+                          ),
                     ],
                   ),
                 },

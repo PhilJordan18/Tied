@@ -720,6 +720,28 @@ void main() {
       await _press(tester, _leave);
       expect(find.text(fr.leaveArchiveBody), findsOneWidget);
       expect(find.text(fr.takeOverTitle), findsNothing);
+      await _press(tester, find.byKey(const ValueKey('leave-main')));
+      expect(find.text(fr.archiveTag), findsOneWidget);
+      expect(_focusOn(tester, fr.leaveRoom), isTrue);
+    });
+
+    testWidgets('archived while the members page is open: a departure that '
+        'fails is said, and can be tried again', (tester) async {
+      final server = FakeServer()
+        ..addRoom('r1', 'Les Corbeaux', role: MemberRole.member, others: 2);
+      await _open(tester, server, location: '/rooms/r1/members');
+      server.archive('r1', _day);
+      server.failures['leave'] = _offline;
+      await _press(tester, _leave);
+      await _press(tester, _sure);
+      expect(find.text(fr.archiveTag), findsOneWidget);
+      expect(find.text(fr.leaveFailedTitle), findsOneWidget);
+      server.failures.clear();
+      await _press(
+        tester,
+        find.widgetWithText(FilledButton, fr.loadErrorRetry),
+      );
+      expect(find.text(fr.leftTitle('Les Corbeaux')), findsOneWidget);
     });
   });
 

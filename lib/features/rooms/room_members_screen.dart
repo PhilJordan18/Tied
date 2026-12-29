@@ -74,6 +74,7 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
                 tab: ArchiveTab.members,
                 onRooms: widget.onRooms,
                 onCorrections: widget.onCorrections,
+                leave: buildLeave(view),
               )
             : _build(context, view),
       ),
