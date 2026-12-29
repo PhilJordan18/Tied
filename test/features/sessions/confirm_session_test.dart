@@ -506,6 +506,11 @@ void accessibilityTests() {
           fr.sessionCycleClosed,
           _button(fr.sessionBackToRoom),
         ),
+        // Its session was deleted since (#256): nothing is saved again.
+        SessionRefusal.deleted => (
+          fr.sessionDeletedFromRoom,
+          _button(fr.sessionBackToRoom),
+        ),
       };
       expect(_text(notice).hitTestable(), findsOneWidget);
       _expectSeen(tester, next);
