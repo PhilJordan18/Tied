@@ -3227,5 +3227,9 @@
   "sessionLostWhy": "The room was archived before it was sent.",
   "@sessionLostWhy": {
     "description": "Why it was not saved."
+  },
+  "sessionLostErased": "Session erased",
+  "@sessionLostErased": {
+    "description": "Said by a screen reader once the evening is erased from this device."
   }
 }

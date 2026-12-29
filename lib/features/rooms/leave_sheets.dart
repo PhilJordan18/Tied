@@ -308,6 +308,12 @@ class _UnsentSheetState extends ConsumerState<_UnsentSheet> {
       children: [
         Text(
           pendingLine(labels, pending, widget.members),
+          semanticsLabel: pendingLine(
+            labels,
+            pending,
+            widget.members,
+            spoken: true,
+          ),
           style: theme.textTheme.titleMedium,
         ),
         Text(labels.leaveUnsentBody, style: theme.textTheme.bodyLarge),

@@ -20,6 +20,8 @@ import 'package:tied/session/session_gate.dart';
 import '../../app/support.dart';
 import '../../support/fonts.dart';
 import '../../support/l10n.dart';
+import '../../support/readable.dart';
+import '../../support/touch.dart';
 import '../history/history_support.dart';
 import 'playlist_support.dart';
 import 'support.dart';
@@ -188,6 +190,9 @@ Set<String> _controls(WidgetTester tester) => {
             .evaluate())
       (text.widget as Text).data!,
 };
+
+bool _focusOn(WidgetTester tester, String label) =>
+    Focus.of(tester.element(find.text(label))).hasFocus;
 
 void main() {
   setUpAll(loadTiedFonts);
@@ -383,10 +388,7 @@ void main() {
       await _press(tester, _erase);
       expect(_heading(fr.sessionLost), findsNothing);
       expect(store.read('me'), isEmpty);
-      expect(
-        Focus.of(tester.element(find.text(fr.archivePlaylist))).hasFocus,
-        isTrue,
-      );
+      expect(_focusOn(tester, fr.archivePlaylist), isTrue);
     });
 
     testWidgets('it had arrived: forgotten, nothing called lost', (
@@ -418,6 +420,7 @@ void main() {
           sessions.found = null;
           await _press(tester, _again);
           expect(_heading(fr.sessionLost), findsOneWidget);
+          expect(_focusOn(tester, fr.pendingErase), isTrue);
         }
       });
     }
@@ -504,13 +507,22 @@ void main() {
     final semantics = tester.ensureSemantics();
     await _open(tester, _server());
     for (var i = 0; i < 40; i++) {
-      if (Focus.of(tester.element(find.text(fr.membersTitle))).hasFocus) break;
+      if (_focusOn(tester, fr.archivePlaylist)) break;
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
     }
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
     expect(find.textContaining('Membre depuis'), findsNWidgets(3));
+    expect(_focusOn(tester, fr.membersTitle), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(find.text(fr.historyNone), findsOneWidget);
+    expect(_focusOn(tester, fr.archiveSessions), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(_focusOn(tester, fr.membersTitle), isTrue);
     expect(
       tester.getSemantics(_tab('members')),
       isSemantics(isSelected: true, isButton: true),
@@ -525,7 +537,13 @@ void main() {
     ]) {
       testWidgets('fits $size at $scale in $language', (tester) async {
         final server = _server();
-        for (final location in ['/rooms/r1', '/rooms/r1/members', '/rooms']) {
+        final semantics = tester.ensureSemantics();
+        for (final location in [
+          '/rooms/r1',
+          '/rooms/r1/history',
+          '/rooms/r1/members',
+          '/rooms',
+        ]) {
           await _open(
             tester,
             server,
@@ -535,10 +553,17 @@ void main() {
             textScale: scale,
             pending: await _evening(server),
             playlists: FakePlaylists()..play('r1', 'a', resume: 10),
+            history: FakeHistory([
+              past('s1', episodes: const [6, 7, 8, 9]),
+            ]),
           );
           expect(tester.takeException(), isNull);
+          expect(touchProblems(tester), isEmpty, reason: location);
+          expect(await readingProblems(tester), isEmpty, reason: location);
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
           await tester.pumpWidget(const SizedBox());
         }
+        semantics.dispose();
       });
     }
   }

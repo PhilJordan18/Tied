@@ -588,5 +588,6 @@
   "archiveStopped": "Arrêté à l’épisode {episode}",
   "archiveNever": "Jamais commencé",
   "sessionLost": "Séance pas enregistrée",
-  "sessionLostWhy": "Le salon a été archivé avant l’envoi."
+  "sessionLostWhy": "Le salon a été archivé avant l’envoi.",
+  "sessionLostErased": "Séance effacée"
 }

@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/screens/placeholder_screen.dart' show BackLink;
 import '../../components/state_views.dart';
 import '../../components/title_row.dart';
+import '../../components/whole_words.dart';
 import '../../data/archive_repository.dart';
 import '../../data/playlist_repository.dart';
 import '../../data/repository_providers.dart';
@@ -55,13 +57,15 @@ class ArchivedRoom extends ConsumerStatefulWidget {
 
 class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
   late ArchiveTab _tab = widget.tab;
-  final _tabs = FocusNode(debugLabel: 'archive-tab');
+  final _tabs = {for (final one in ArchiveTab.values) one: FocusNode()};
 
   String get _roomId => widget.view.room.id;
 
   @override
   void dispose() {
-    _tabs.dispose();
+    for (final node in _tabs.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
@@ -130,15 +134,9 @@ class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
                   ),
                 ),
                 const SizedBox(height: TiedSpacing.sm),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    room.name.toUpperCase(),
-                    semanticsLabel: room.name,
-                    style: theme.textTheme.headlineLarge?.copyWith(
-                      color: muted,
-                    ),
-                  ),
+                WholeWords.title(
+                  room.name,
+                  style: theme.textTheme.headlineLarge!.copyWith(color: muted),
                 ),
                 const SizedBox(height: TiedSpacing.lg),
                 ArchiveBand(
@@ -168,34 +166,10 @@ class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
                 ArchivedSessionCard(
                   roomId: _roomId,
                   members: widget.view.members,
-                  onErased: _tabs.requestFocus,
+                  onGone: () => _tabs[tab]!.requestFocus(),
                 ),
                 const SizedBox(height: TiedSpacing.md),
-                if (playlist)
-                  Wrap(
-                    spacing: TiedSpacing.sm,
-                    children: [
-                      for (final one in ArchiveTab.values)
-                        Semantics(
-                          inMutuallyExclusiveGroup: true,
-                          child: TiedFocusRing(
-                            radius: TiedSizes.button / 2,
-                            child: ChoiceChip(
-                              key: ValueKey('archive-${one.name}'),
-                              focusNode: one == tab ? _tabs : null,
-                              showCheckmark: false,
-                              label: Text(switch (one) {
-                                ArchiveTab.playlist => labels.archivePlaylist,
-                                ArchiveTab.sessions => labels.archiveSessions,
-                                ArchiveTab.members => labels.membersTitle,
-                              }),
-                              selected: one == tab,
-                              onSelected: (_) => setState(() => _tab = one),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+                if (playlist) _tabRow(labels, tab),
                 const SizedBox(height: TiedSpacing.md),
                 switch (tab) {
                   ArchiveTab.playlist => _playlist(labels),
@@ -221,6 +195,49 @@ class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  /// One stop for the keyboard; the arrows go from one to the next.
+  Widget _tabRow(AppLocalizations labels, ArchiveTab tab) {
+    void move(int step) {
+      const all = ArchiveTab.values;
+      final next = all[(tab.index + step) % all.length];
+      setState(() => _tab = next);
+      _tabs[next]!.requestFocus();
+    }
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => move(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => move(1),
+      },
+      child: Wrap(
+        spacing: TiedSpacing.sm,
+        children: [
+          for (final one in ArchiveTab.values)
+            MergeSemantics(
+              child: Semantics(
+                inMutuallyExclusiveGroup: true,
+                child: TiedFocusRing(
+                  radius: TiedSizes.button / 2,
+                  child: ChoiceChip(
+                    key: ValueKey('archive-${one.name}'),
+                    focusNode: _tabs[one]!..skipTraversal = one != tab,
+                    showCheckmark: false,
+                    label: Text(switch (one) {
+                      ArchiveTab.playlist => labels.archivePlaylist,
+                      ArchiveTab.sessions => labels.archiveSessions,
+                      ArchiveTab.members => labels.membersTitle,
+                    }),
+                    selected: one == tab,
+                    onSelected: (_) => setState(() => _tab = one),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

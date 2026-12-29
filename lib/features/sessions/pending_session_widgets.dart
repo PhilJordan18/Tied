@@ -34,27 +34,37 @@ bool pendingSessionShown(WidgetRef ref, String roomId) =>
     };
 
 /// "Épisodes 6 à 9", or "Film".
-String pendingWatched(AppLocalizations labels, PendingSession pending) =>
-    pending.film
+String pendingWatched(
+  AppLocalizations labels,
+  PendingSession pending, {
+  bool spoken = false,
+}) => pending.film
     ? labels.sessionFilm
     : labels.sessionEpisodes(
         pending.episodeNumbers.length,
-        labels.episodeNumbers(pending.episodeNumbers),
+        spoken
+            ? labels.episodeNumbersSpoken(pending.episodeNumbers)
+            : labels.episodeNumbers(pending.episodeNumbers),
       );
 
 /// "Épisodes 6 à 9 · Lina et Noah". Only those of [members] have a name.
+/// [spoken] is for a screen reader.
 String pendingLine(
   AppLocalizations labels,
   PendingSession pending,
-  List<Member> members,
-) => [
-  pendingWatched(labels, pending),
-  labels.listOf([
-    for (final member in members)
-      if (pending.attendeeMembershipIds.contains(member.membershipId))
-        member.displayName,
-  ]),
-].where((part) => part.isNotEmpty).join(labels.sessionSeparator);
+  List<Member> members, {
+  bool spoken = false,
+}) =>
+    [
+          pendingWatched(labels, pending, spoken: spoken),
+          labels.listOf([
+            for (final member in members)
+              if (pending.attendeeMembershipIds.contains(member.membershipId))
+                member.displayName,
+          ]),
+        ]
+        .where((part) => part.isNotEmpty)
+        .join(spoken ? labels.listSeparator : labels.sessionSeparator);
 
 /// On the page of a room that is no longer open (#50, UI & Design): the
 /// evening that waited for it, with no action. The server is asked for its
@@ -236,6 +246,13 @@ class PendingSessionCard extends ConsumerWidget {
                         pending,
                         ref.watch(roomProvider(roomId)).value?.members ??
                             const [],
+                      ),
+                      semanticsLabel: pendingLine(
+                        labels,
+                        pending,
+                        ref.watch(roomProvider(roomId)).value?.members ??
+                            const [],
+                        spoken: true,
                       ),
                       style: theme.textTheme.bodyMedium,
                     ),

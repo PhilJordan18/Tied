@@ -9,6 +9,7 @@ import '../../app/width_class.dart';
 import '../../components/big_form.dart' show ButtonStatus;
 import '../../components/state_views.dart';
 import '../../components/tied_knot.dart' show secondRibbon;
+import '../../components/whole_words.dart';
 import '../../data/data_errors.dart';
 import '../../data/history_repository.dart';
 import '../../data/playlist_repository.dart';
@@ -203,9 +204,14 @@ class _HistoryState extends ConsumerState<_History>
     if (ref.read(roomHistoryProvider(_roomId)).isLoading) return;
     await _again();
     if (!mounted) return;
-    ref.read(roomHistoryProvider(_roomId)).hasError
-        ? _sayFailed()
-        : _focus(_heading);
+    final now = ref.read(roomHistoryProvider(_roomId));
+    if (now.hasError) return _sayFailed();
+    // Inside another page, the first session stands for the title.
+    final first = widget.inside
+        ? now.value?.viewings.values.firstOrNull?.firstOrNull
+        : null;
+    if (first != null) setState(() => _focused = first.id);
+    _focus(first == null ? _heading : _session);
   }
 
   Future<void> _older() async {
@@ -287,20 +293,16 @@ class _HistoryState extends ConsumerState<_History>
     if (history != null) _tieIn();
     if (widget.inside) {
       return LayoutBuilder(
-        builder: (context, constraints) => Focus(
-          focusNode: _heading,
-          skipTraversal: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: _body(context, state, history, (
-              column: constraints.maxWidth,
-              band: ribbonBand(context, constraints.maxWidth),
-              gap: 18,
-              left: 0,
-              right: 0,
-              wide: false,
-            )),
-          ),
+        builder: (context, constraints) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _body(context, state, history, (
+            column: constraints.maxWidth,
+            band: ribbonBand(context, constraints.maxWidth),
+            gap: 18,
+            left: 0,
+            right: 0,
+            wide: false,
+          )),
         ),
       );
     }
@@ -366,9 +368,15 @@ class _HistoryState extends ConsumerState<_History>
     if (history.sessions.isEmpty && widget.inside) {
       return [
         ?failed,
-        _Words(
-          labels.historyNone,
-          style: Theme.of(context).textTheme.titleMedium!,
+        TiedFocusRing(
+          child: Focus(
+            focusNode: _heading,
+            skipTraversal: true,
+            child: WholeWords(
+              labels.historyNone,
+              style: Theme.of(context).textTheme.titleMedium!,
+            ),
+          ),
         ),
       ];
     }
@@ -384,7 +392,7 @@ class _HistoryState extends ConsumerState<_History>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TiedSpacing.lg,
           children: [
-            _Words(
+            WholeWords(
               labels.historyNone,
               style: Theme.of(context).textTheme.titleMedium!,
             ),
@@ -571,7 +579,7 @@ class _HistoryState extends ConsumerState<_History>
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: TiedSpacing.sm,
             children: [
-              _Words.title(
+              WholeWords.title(
                 current == null
                     ? labels.historyTitle
                     : _name(history!, current.workId),
@@ -582,21 +590,21 @@ class _HistoryState extends ConsumerState<_History>
                         .copyWith(color: palette.onAccent, height: 1),
               ),
               if (viewing > 1)
-                _Words(
+                WholeWords(
                   labels.historyViewing(viewing),
                   style: theme.textTheme.bodyMedium!.copyWith(
                     color: palette.onAccent,
                   ),
                 ),
               if (status != null)
-                _Words(
+                WholeWords(
                   status,
                   style: theme.textTheme.titleMedium!.copyWith(
                     color: palette.onAccent,
                   ),
                 ),
               if (missed.isNotEmpty)
-                _Words(
+                WholeWords(
                   labels.forYouCatchUp(
                     film ? labels.sessionFilm : labels.episodeNumbers(missed),
                   ),
@@ -747,12 +755,12 @@ class _HistoryState extends ConsumerState<_History>
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: TiedSpacing.xs,
             children: [
-              _Words.title(
+              WholeWords.title(
                 _name(history, session.workId),
                 style: theme.textTheme.headlineMedium!.copyWith(height: 1),
               ),
               if (line.isNotEmpty)
-                _Words(
+                WholeWords(
                   line,
                   style: theme.textTheme.bodyMedium!.copyWith(
                     color: palette.onSurfaceMuted,
@@ -921,20 +929,20 @@ class _HistoryState extends ConsumerState<_History>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                _Words(
+                                WholeWords(
                                   who,
                                   style: theme.textTheme.titleMedium!,
                                 ),
-                                _Words(day, style: muted),
+                                WholeWords(day, style: muted),
                                 if (corrected != null) ...[
                                   const SizedBox(height: TiedSpacing.sm),
-                                  _Words(
+                                  WholeWords(
                                     corrected,
                                     style: theme.textTheme.bodyMedium!,
                                   ),
                                 ],
                                 if (before != null)
-                                  _Words(before, style: muted),
+                                  WholeWords(before, style: muted),
                               ],
                             ),
                           ),
@@ -1023,7 +1031,7 @@ class _LinkButton extends StatelessWidget {
         foregroundColor: TiedTheme.of(context).palette.onSurface,
       ),
       // No word cut in two, even at 200 % on a small phone.
-      child: _Words(
+      child: WholeWords(
         label,
         said: spoken,
         style: Theme.of(context).textTheme.labelLarge!.copyWith(
@@ -1031,59 +1039,6 @@ class _LinkButton extends StatelessWidget {
           decorationColor: TiedTheme.of(context).palette.onSurface,
         ),
       ),
-    ),
-  );
-}
-
-/// Words of which none is cut in two: one that is wider than its place makes
-/// them all smaller.
-class _Words extends StatelessWidget {
-  const _Words(this.words, {required this.style, this.said})
-    : header = false,
-      most = double.infinity;
-
-  /// The name of a title, in capitals.
-  _Words.title(String title, {required TextStyle style})
-    : this._(title.toUpperCase(), style, title);
-
-  const _Words._(this.words, this.style, this.said) : header = true, most = 1.5;
-
-  final String words;
-  final TextStyle style;
-
-  /// What a screen reader says when it is not [words].
-  final String? said;
-  final bool header;
-
-  /// How much larger they get at most.
-  final double most;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    header: header,
-    child: LayoutBuilder(
-      builder: (context, constraints) {
-        final scaler = MediaQuery.textScalerOf(context)
-            .clamp(maxScaleFactor: most);
-        final painter = TextPainter(
-          text: TextSpan(text: words, style: style),
-          textScaler: scaler,
-          textDirection: Directionality.of(context),
-        )..layout();
-        final widest = painter.minIntrinsicWidth + 1;
-        painter.dispose();
-        final fit = math.min(1.0, constraints.maxWidth / widest);
-        final size = style.fontSize!;
-        return Text(
-          words,
-          semanticsLabel: said,
-          // The scaler leaves the space between the letters as it is.
-          style: style.copyWith(
-            letterSpacing: (style.letterSpacing ?? 0) * fit,
-          ),
-          textScaler: TextScaler.linear(scaler.scale(size) / size * fit),
-        );
-      },
     ),
   );
 }

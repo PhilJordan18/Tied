@@ -6,6 +6,7 @@ import '../../components/dashed_border.dart';
 import '../../components/episode_range_label.dart';
 import '../../components/member_avatars.dart';
 import '../../components/state_views.dart';
+import '../../components/whole_words.dart';
 import '../../components/title_row.dart';
 import '../../components/waiting_card.dart';
 import '../../data/join_requests_repository.dart';
@@ -392,10 +393,11 @@ class _ArchiveCard extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      WholeWords(
                         room.name.toUpperCase(),
-                        semanticsLabel: room.name,
-                        style: theme.textTheme.headlineMedium?.copyWith(
+                        said: room.name,
+                        most: 1.5,
+                        style: theme.textTheme.headlineMedium!.copyWith(
                           color: muted,
                         ),
                       ),
