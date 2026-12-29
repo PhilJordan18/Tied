@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,6 +21,7 @@ import '../../l10n/episode_format.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
+import '../history/deleted_sessions_screen.dart' show deletedSessionsProvider;
 import '../history/history_provider.dart';
 import '../history/history_ribbon.dart';
 import '../rooms/room_link.dart' show shortDay;
@@ -369,6 +371,12 @@ class _CorrectState extends ConsumerState<_Correct> {
         _focus(_deleteNode);
       case DeletionOutcome.deleted:
         _readAgain();
+        // Said once: the line only leaves the history.
+        SemanticsService.sendAnnouncement(
+          View.of(context),
+          labels.deletedCount(1),
+          Directionality.of(context),
+        ).ignore();
         widget.onDone();
       case DeletionOutcome.unknown:
         // It may have gone through: the history says it (condition 4).
@@ -403,6 +411,7 @@ class _CorrectState extends ConsumerState<_Correct> {
   void _readAgain() {
     ref
       ..invalidate(roomHistoryProvider(_roomId))
+      ..invalidate(deletedSessionsProvider(_roomId))
       ..invalidate(titleInProgressProvider(_roomId))
       ..invalidate(catchUpsProvider);
   }

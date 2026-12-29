@@ -242,6 +242,11 @@ void main() {
     await tester.pump();
     expect(deletions.deletes, 1);
     expect(find.text('Suppression…'), findsOneWidget);
+    // Dragged down, it would pop past its PopScope.
+    expect(
+      tester.widget<BottomSheet>(find.byType(BottomSheet)).enableDrag,
+      isFalse,
+    );
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(find.text(_title), findsOneWidget);
@@ -328,4 +333,33 @@ void main() {
       expect(_words(tester), contains(said));
     });
   }
+
+  testWidgets('48 px targets, each named', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _open(tester);
+    await _tap(tester, _delete);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    handle.dispose();
+  });
+
+  testWidgets('320 px at 200 %: nothing overflows, both buttons reachable', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: '$_history/correct/$_session',
+      dataSource: DataSource.fixtures,
+      session: MemorySessionGate(Fx.phil),
+      size: const Size(320, 2400),
+      textScale: 2,
+      overrides: [playlistShownProvider.overrideWithValue(true)],
+    );
+    await _tap(tester, _delete);
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(_confirm);
+    expect(_confirm.hitTestable(), findsOneWidget);
+    expect(_keep.hitTestable(), findsOneWidget);
+  });
 }

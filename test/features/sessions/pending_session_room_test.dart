@@ -171,7 +171,7 @@ void main() {
       findsOneWidget,
     );
     expect(store.read(FakeServer().viewer), contains('r1'));
-    await tester.tap(deleted);
+    await tester.tap(find.byKey(const ValueKey('pending-deleted-close-r1')));
     await tester.pumpAndSettle();
     expect(deleted, findsNothing);
     expect(store.read(FakeServer().viewer), isEmpty);

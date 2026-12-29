@@ -3257,7 +3257,7 @@
   "@deleteNoLongerFinished": {
     "description": "The deletion reopens a title the room had finished."
   },
-  "deleteOnlySession": "It is the title's only session",
+  "deleteOnlySession": "It is the title’s only session",
   "@deleteOnlySession": {
     "description": "No other session is left in this viewing: the title is back at episode 1."
   },
@@ -3314,7 +3314,7 @@
   "@deleteNotConfirmed": {
     "description": "The server did not answer: the deletion may or may not have gone through."
   },
-  "deletedCount": "{count, plural, =1{1 deleted session} other{{count} deleted sessions}}",
+  "deletedCount": "{count, plural, =0{No deleted sessions} =1{1 deleted session} other{{count} deleted sessions}}",
   "@deletedCount": {
     "description": "Link under the past sessions to the deleted ones.",
     "placeholders": {

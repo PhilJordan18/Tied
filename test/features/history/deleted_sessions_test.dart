@@ -12,6 +12,7 @@ import 'package:tied/data/fixtures/fixture_store.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/rooms_repository.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tied/features/history/deleted_sessions_screen.dart';
 import 'package:tied/features/history/history_provider.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/features/rooms/room_provider.dart';
@@ -67,6 +68,7 @@ Future<void> _open(
   before?.call(container.read(fixtureStoreProvider));
   container.invalidate(roomProvider(_room));
   container.invalidate(roomHistoryProvider(_room));
+  container.invalidate(deletedSessionsProvider(_room));
   GoRouter.of(tester.element(find.byType(Scaffold).first))
       .go(AppPaths.deleted(_room));
   await tester.pumpAndSettle();
@@ -146,5 +148,106 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('deleted-retry')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('deleted-fx-session-1')), findsOneWidget);
+  });
+
+  group('the link from the past (#256)', () {
+    final link = find.byKey(const ValueKey('history-deleted'));
+
+    Future<FixtureStore> history(
+      WidgetTester tester, {
+      bool fails = false,
+    }) async {
+      await pumpApp(
+        tester,
+        language: AppLanguage.fr,
+        location: AppPaths.history(_room),
+        dataSource: DataSource.fixtures,
+        session: MemorySessionGate(Fx.phil),
+        size: const Size(390, 1600),
+        overrides: [
+          playlistShownProvider.overrideWithValue(true),
+          if (fails)
+            deletionsRepositoryProvider.overrideWith(
+              (ref) => _Failing(
+                FixtureDeletionsRepository(ref.watch(fixtureStoreProvider)),
+              ),
+            ),
+        ],
+      );
+      return ProviderScope.containerOf(
+        tester.element(find.byType(Scaffold).first),
+      ).read(fixtureStoreProvider);
+    }
+
+    Future<void> again(WidgetTester tester) async {
+      ProviderScope.containerOf(tester.element(find.byType(Scaffold).first))
+        ..invalidate(roomProvider(_room))
+        ..invalidate(roomHistoryProvider(_room))
+        ..invalidate(deletedSessionsProvider(_room));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('none deleted: no link', (tester) async {
+      await history(tester);
+      expect(link, findsNothing);
+    });
+
+    testWidgets('one deleted: the link counts it and opens the page', (
+      tester,
+    ) async {
+      final store = await history(tester);
+      _deleteFirst(store);
+      await again(tester);
+      expect(
+        find.descendant(of: link, matching: find.text('1 séance supprimée')),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(find.text('SÉANCES SUPPRIMÉES'), findsOneWidget);
+    });
+
+    testWidgets('the list unreadable: the past still shows, without the link '
+        '(QA condition 6)', (tester) async {
+      final store = await history(tester, fails: true);
+      store.confirmSession(
+        roomId: _room,
+        titleId: Fx.haikyu,
+        episodes: {6, 7},
+        attendeeIds: {Fx.lina, Fx.phil},
+        idempotencyKey: 'kept',
+      );
+      _deleteFirst(store);
+      await again(tester);
+      expect(link, findsNothing);
+      expect(
+        find.byKey(const ValueKey('history-correct-fx-session-1')),
+        findsNothing,
+      );
+      expect(find.text('Séances indisponibles'), findsNothing);
+      expect(find.text('SÉANCES INDISPONIBLES'), findsNothing);
+    });
+
+    testWidgets('an archive: the link, never "Supprimer la séance" (QA '
+        'condition 6)', (tester) async {
+      final store = await history(tester);
+      _deleteFirst(store);
+      final i = store.rooms.indexWhere((r) => r.room.id == _room);
+      final entry = store.rooms[i];
+      store.rooms[i] = (
+        room: Room(
+          id: _room,
+          name: entry.room.name,
+          archivedAt: DateTime.utc(2026, 12, 29),
+        ),
+        memberIds: entry.memberIds,
+        since: entry.since,
+      );
+      await again(tester);
+      expect(link, findsOneWidget);
+      expect(find.byKey(const ValueKey('correct-delete')), findsNothing);
+      expect(find.textContaining('Corriger'), findsNothing);
+    });
   });
 }

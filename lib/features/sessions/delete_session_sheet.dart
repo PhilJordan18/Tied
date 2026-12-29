@@ -53,6 +53,7 @@ Future<DeletionOutcome?> askToDeleteSession(
 }) => showTiedSheet<DeletionOutcome>(
   context,
   _DeleteSheet(session: session, title: title, film: film, you: you),
+  drag: false,
 );
 
 class _DeleteSheet extends ConsumerStatefulWidget {
@@ -78,18 +79,10 @@ class _DeleteSheetState extends ConsumerState<_DeleteSheet> {
   bool _deleting = false;
   bool _deleteFailed = false;
 
-  final _statusNode = FocusNode();
-
   @override
   void initState() {
     super.initState();
     _ask();
-  }
-
-  @override
-  void dispose() {
-    _statusNode.dispose();
-    super.dispose();
   }
 
   void _close(DeletionOutcome? outcome) {
@@ -123,7 +116,6 @@ class _DeleteSheetState extends ConsumerState<_DeleteSheet> {
       if (!mounted) return;
       if (_outcomeOf(failure) case final outcome?) return _close(outcome);
       setState(() => _previewFailed = true);
-      _focusStatus();
     }
   }
 
@@ -149,13 +141,8 @@ class _DeleteSheetState extends ConsumerState<_DeleteSheet> {
         _deleting = false;
         _deleteFailed = true;
       });
-      _focusStatus();
     }
   }
-
-  void _focusStatus() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (mounted) _statusNode.requestFocus();
-  });
 
   @override
   Widget build(BuildContext context) {
@@ -187,14 +174,19 @@ class _DeleteSheetState extends ConsumerState<_DeleteSheet> {
       );
       buttons = [_main('delete-keep', labels.deleteKeep, () => _close(null))];
     } else {
-      status = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TiedSpacing.md,
-        children: [
-          _roomLines(context, labels, preview),
-          ..._people(context, labels, preview),
-          Text(labels.deleteForGood, style: theme.textTheme.titleSmall),
-        ],
+      // Said when it arrives, before anyone presses "Supprimer".
+      status = Semantics(
+        liveRegion: true,
+        container: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TiedSpacing.md,
+          children: [
+            _roomLines(context, labels, preview),
+            ..._people(context, labels, preview),
+            Text(labels.deleteForGood, style: theme.textTheme.titleSmall),
+          ],
+        ),
       );
       buttons = [
         _main(
@@ -222,10 +214,14 @@ class _DeleteSheetState extends ConsumerState<_DeleteSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Head(
-              session: widget.session,
-              title: widget.title,
-              film: widget.film,
+            // Beyond 1.5 the title beside the block would cut a word at 320 px.
+            MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.5,
+              child: _Head(
+                session: widget.session,
+                title: widget.title,
+                film: widget.film,
+              ),
             ),
             Padding(
               padding:
@@ -285,14 +281,10 @@ class _DeleteSheetState extends ConsumerState<_DeleteSheet> {
         ),
       );
 
-  Widget _status(BuildContext context, String words) => Focus(
-    focusNode: _statusNode,
-    skipTraversal: true,
-    child: NoteBox(
-      child: Semantics(
-        liveRegion: true,
-        child: Text(words, style: Theme.of(context).textTheme.titleSmall),
-      ),
+  Widget _status(BuildContext context, String words) => NoteBox(
+    child: Semantics(
+      liveRegion: true,
+      child: Text(words, style: Theme.of(context).textTheme.titleSmall),
     ),
   );
 
@@ -362,10 +354,12 @@ class _DeleteSheetState extends ConsumerState<_DeleteSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                labels.listOf([
-                  ...group.names,
-                  if (group.you) labels.sessionYou,
-                ]),
+                _capital(
+                  labels.listOf([
+                    ...group.names,
+                    if (group.you) labels.sessionYou,
+                  ]),
+                ),
                 style: theme.textTheme.titleSmall,
               ),
               DefaultTextStyle.merge(
@@ -554,3 +548,7 @@ class _Tail extends CustomPainter {
   @override
   bool shouldRepaint(_Tail old) => old.color != color;
 }
+
+/// "toi" alone starts a line: "Toi".
+String _capital(String words) =>
+    words.isEmpty ? words : words[0].toUpperCase() + words.substring(1);

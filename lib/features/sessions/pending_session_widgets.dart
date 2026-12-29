@@ -231,44 +231,43 @@ class PendingSessionCard extends ConsumerWidget {
     if (send == PendingSendState.refused &&
         ref.read(pendingSendProvider(roomId).notifier).refusal ==
             SessionRefusal.deleted) {
-      return TiedFocusRing(
-        radius: TiedRadii.card,
-        child: Semantics(
-          button: true,
-          onTapHint: labels.sheetClose,
-          child: InkWell(
-            key: ValueKey('pending-deleted-$roomId'),
-            borderRadius: BorderRadius.circular(TiedRadii.card),
-            onTap: () =>
-                ref.read(pendingSendProvider(roomId).notifier).dismiss(),
-            child: Container(
-              padding: const EdgeInsets.all(TiedSpacing.md),
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: theme.colorScheme.outline,
-                  width: TiedSizes.stateOutline,
-                ),
-                borderRadius: BorderRadius.circular(TiedRadii.card),
-              ),
-              child: MergeSemantics(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: TiedSpacing.xs,
-                  children: [
-                    Text(
-                      labels.sessionDeletedFromRoom,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    Text(
-                      detail,
-                      semanticsLabel: spokenDetail,
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ],
+      return Container(
+        key: ValueKey('pending-deleted-$roomId'),
+        padding: const EdgeInsets.all(TiedSpacing.md),
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: theme.colorScheme.outline,
+            width: TiedSizes.stateOutline,
+          ),
+          borderRadius: BorderRadius.circular(TiedRadii.card),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: TiedSpacing.xs,
+          children: [
+            Text(
+              labels.sessionDeletedFromRoom,
+              style: theme.textTheme.titleSmall,
+            ),
+            Text(
+              detail,
+              semanticsLabel: spokenDetail,
+              style: theme.textTheme.bodyMedium,
+            ),
+            Builder(
+              builder: (context) => TiedFocusRing(
+                child: TextButton(
+                  key: ValueKey('pending-deleted-close-$roomId'),
+                  onPressed: () {
+                    // The card leaves with the button: the focus goes on.
+                    FocusScope.of(context).nextFocus();
+                    ref.read(pendingSendProvider(roomId).notifier).dismiss();
+                  },
+                  child: Text(labels.sheetClose),
                 ),
               ),
             ),
-          ),
+          ],
         ),
       );
     }

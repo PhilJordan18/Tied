@@ -128,13 +128,13 @@ class _Deleted extends ConsumerWidget {
                         band: band,
                         first: i == 0,
                         session: s,
-                        title:
-                            ref
-                                .watch(workProvider(s.workId))
-                                .value
-                                ?.titles
-                                .shown(language) ??
-                            labels.titleUnknown,
+                        // Loading and unknown are not said alike.
+                        title: switch (ref.watch(workProvider(s.workId))) {
+                          AsyncValue(:final value?) =>
+                            value.titles.shown(language) ?? labels.titleUnknown,
+                          AsyncValue(isLoading: true) => labels.loadingLabel,
+                          _ => labels.titleUnknown,
+                        },
                         film:
                             ref.watch(workProvider(s.workId)).value?.kind ==
                             TitleKind.film,
@@ -238,7 +238,10 @@ class _Row extends StatelessWidget {
           );
     final spoken = film
         ? labels.sessionFilm
-        : labels.episodeNumbersSpoken(session.episodes);
+        : labels.sessionEpisodes(
+            session.episodes.length,
+            labels.episodeNumbersSpoken(session.episodes),
+          );
     return RibbonRow(
       band: band,
       starts: first,

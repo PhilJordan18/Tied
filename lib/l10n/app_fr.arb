@@ -604,7 +604,7 @@
   "deleteConfirm": "Supprimer",
   "deleteDeleting": "Suppression…",
   "deleteNotConfirmed": "Suppression non confirmée",
-  "deletedCount": "{count, plural, =1{1 séance supprimée} other{{count} séances supprimées}}",
+  "deletedCount": "{count, plural, =0{Aucune séance supprimée} =1{1 séance supprimée} other{{count} séances supprimées}}",
   "deletedTitle": "Séances supprimées",
   "deletedBy": "Supprimée par {name}, {day}",
   "deletedFormer": "{count, plural, =1{{names} a quitté le salon depuis} other{{names} ont quitté le salon depuis}}"
