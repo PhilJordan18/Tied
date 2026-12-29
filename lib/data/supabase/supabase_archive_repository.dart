@@ -1,7 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../archive_repository.dart';
-import '../data_errors.dart';
 import '../retry.dart';
 import 'rows.dart';
 
@@ -19,7 +18,7 @@ class SupabaseArchiveRepository implements ArchiveRepository {
           params: {'p_room_id': checkedUuid(roomId)},
         )
         .retry(enabled: false);
-    return rows.isEmpty ? null : rowOf(rows, _request);
+    return rows.isEmpty ? null : rowOf<ArchiveRequest>(rows, _request);
   }, idempotent: true);
 
   @override

@@ -131,17 +131,29 @@ void main() {
     expect(
       [
         for (final one in sent)
-          (one.url.pathSegments.last, jsonDecode(one.body)),
+          [one.url.pathSegments.last, jsonDecode(one.body)],
       ],
       [
-        (
+        [
           'request_archive',
           {'p_room_id': _id, 'p_membership_id': _mine, 'p_request_key': 'k'},
-        ),
-        ('answer_archive_request', {'p_request_id': _id, 'p_accept': true}),
-        ('cancel_archive_request', {'p_request_id': _id}),
-        ('archive_room', {'p_room_id': _id, 'p_membership_id': _mine}),
-        ('answer_archive_request', {'p_request_id': _id, 'p_accept': false}),
+        ],
+        [
+          'answer_archive_request',
+          {'p_request_id': _id, 'p_accept': true},
+        ],
+        [
+          'cancel_archive_request',
+          {'p_request_id': _id},
+        ],
+        [
+          'archive_room',
+          {'p_room_id': _id, 'p_membership_id': _mine},
+        ],
+        [
+          'answer_archive_request',
+          {'p_request_id': _id, 'p_accept': false},
+        ],
       ],
     );
   });
