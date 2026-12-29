@@ -2736,6 +2736,15 @@
       }
     }
   },
+  "homeWeeksAgoSpoken": "watched {count} weeks ago",
+  "@homeWeeksAgoSpoken": {
+    "description": "Read by a screen reader in place of homeWeeksAgo.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "homeWeeksAgo": "{count} weeks ago",
   "@homeWeeksAgo": {
     "description": "Home: when a title left aside was last watched. Never less than 3.",

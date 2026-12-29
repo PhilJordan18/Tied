@@ -94,6 +94,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   /// The title of a page without a main button.
   final _head = FocusNode(debugLabel: 'home-head', skipTraversal: true);
   final _firstNew = FocusNode(debugLabel: 'home-first-new');
+
+  /// The row that has [_firstNew]: the rows can change places at any read.
+  String? _firstNewId;
   final _query = TextEditingController();
   final _queryFocus = FocusNode(debugLabel: 'home-query');
   bool _all = false;
@@ -179,11 +182,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         // The page says it.
       }
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Only when it was lost: not from where the person has gone since.
-      final now = FocusManager.instance.primaryFocus;
-      if (mounted && (now == null || now is FocusScopeNode)) _aim();
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _keepFocus());
+  }
+
+  /// Only when it was lost: not from where the person has gone since.
+  void _keepFocus() {
+    final now = FocusManager.instance.primaryFocus;
+    if (mounted && (now == null || now is FocusScopeNode)) _aim();
   }
 
   void _aim() =>
@@ -246,16 +251,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       null => _labels.homeSolo,
       final room => _labels.homeRoomSpoken(room.name),
     },
-    ?_why(card),
+    ?_why(card, aloud: true),
   ].join(_labels.listSeparator);
 
-  /// Why to come back to it, or null (#23).
-  String? _why(Resume card) => switch (card) {
+  /// Why to come back to it, or null (#23). [aloud], without the cut ribbon,
+  /// how long it has been says since what.
+  String? _why(Resume card, {bool aloud = false}) => switch (card) {
     Resume(:final newEpisodes?) => _labels.homeNewEpisodes(newEpisodes),
     // The server says it from three weeks on, whatever this clock says.
-    Resume(:final quietSince?) => _labels.homeWeeksAgo(
-      math.max(3, DateTime.now().difference(quietSince).inDays ~/ 7),
-    ),
+    Resume(:final quietSince?) =>
+      (aloud ? _labels.homeWeeksAgoSpoken : _labels.homeWeeksAgo)(
+        math.max(3, DateTime.now().difference(quietSince).inDays ~/ 7),
+      ),
     _ => null,
   };
 
@@ -265,6 +272,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   void _onRead(AsyncValue<HomeView>? before, AsyncValue<HomeView> now) {
     if (now.isLoading) return;
+    final at = FocusManager.instance.primaryFocus;
+    if (at is! FocusScopeNode &&
+        at?.context?.findAncestorStateOfType<_HomeScreenState>() == this) {
+      // What has the focus may leave with this read.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _keepFocus());
+    }
     // What is shown here is not a live region: it is announced once.
     if (now.hasError) {
       // A start says how it went itself.
@@ -295,7 +308,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _showAll() {
-    setState(() => _all = true);
+    final fourth = ref
+        .read(homeProvider)
+        .value
+        ?.cards
+        .elementAtOrNull(1 + _few);
+    setState(() {
+      _all = true;
+      _firstNewId = fourth == null ? null : _idOf(fourth);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final row = _firstNew.context;
       if (!mounted || row == null) return;
@@ -521,6 +542,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   /// Keeps the main button, and its focus, when Rattraper comes or goes
   /// beside it and the row around it changes (#24).
   final _mainSlot = GlobalKey(debugLabel: 'home-main');
+  final _catchUpSlot = GlobalKey(debugLabel: 'home-catch-up');
 
   Widget _button(String label, VoidCallback onPressed, {bool working = false}) {
     return KeyedSubtree(
@@ -836,7 +858,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           ),
         ),
       if (_why(first) case final why?)
-        _in(layout, _Signal(why, fresh: first.newEpisodes != null, main: true)),
+        _in(
+          layout,
+          _Signal(
+            why,
+            spoken: _why(first, aloud: true),
+            fresh: first.newEpisodes != null,
+            main: true,
+          ),
+        ),
       if (missed.isNotEmpty)
         _in(
           layout,
@@ -859,6 +889,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         (final room?, _?) when !_starting => switch (firstGap) {
           final gap? => () {
             final catchUp = TiedFocusRing(
+              key: _catchUpSlot,
               child: OutlinedButton(
                 key: const ValueKey('home-catch-up'),
                 style: OutlinedButton.styleFrom(
@@ -903,7 +934,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ),
           ),
         ),
-        for (final (i, card) in shown.indexed)
+        for (final card in shown)
           Padding(
             key: ValueKey('home-row-${_idOf(card)}'),
             padding: EdgeInsetsDirectional.only(
@@ -929,7 +960,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               people: card.room?.memberCount ?? 1,
               start: layout.wide ? 20 : layout.edge,
               large: layout.large,
-              focusNode: i == _few ? _firstNew : null,
+              focusNode: _idOf(card) == _firstNewId ? _firstNew : null,
               onTap: () => _open(card),
             ),
           ),
@@ -1173,9 +1204,17 @@ class _NoteLine extends StatelessWidget {
 
 /// Why to come back to a title (#23): new episodes, or how long it has been.
 class _Signal extends StatelessWidget {
-  const _Signal(this.words, {required this.fresh, this.main = false});
+  const _Signal(
+    this.words, {
+    this.spoken,
+    required this.fresh,
+    this.main = false,
+  });
 
   final String words;
+
+  /// Null in a row, whose name says it.
+  final String? spoken;
 
   /// New episodes; otherwise, a title left aside.
   final bool fresh;
@@ -1202,6 +1241,7 @@ class _Signal extends StatelessWidget {
         Expanded(
           child: Text(
             words,
+            semanticsLabel: spoken,
             style: fresh
                 ? (main ? text.titleMedium : text.titleSmall)
                 : text.bodyMedium?.copyWith(

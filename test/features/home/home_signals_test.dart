@@ -54,6 +54,18 @@ void main() {
     ],
   );
 
+  /// Leaves the app and returns: Home reads again.
+  Future<void> comeBack(WidgetTester tester) async {
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.paused)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+  }
+
   /// The rows on screen, from the top.
   List<String> order() => [
     for (final e
@@ -68,13 +80,14 @@ void main() {
       (e.widget.key! as ValueKey<String>).value.substring('home-row-'.length),
   ];
 
-  for (final (language, one, two, weeks, spoken) in [
+  for (final (language, one, two, weeks, spoken, since) in [
     (
       AppLanguage.fr,
       'Nouvel épisode',
       '2 nouveaux épisodes',
       'Il y a 3 semaines',
       'Dan Da Dan, Épisode 4, salon Duo, 2 nouveaux épisodes',
+      'regardé il y a 3 semaines',
     ),
     (
       AppLanguage.en,
@@ -82,6 +95,7 @@ void main() {
       '2 new episodes',
       '3 weeks ago',
       'Dan Da Dan, Episode 4, room Duo, 2 new episodes',
+      'watched 3 weeks ago',
     ),
   ]) {
     testWidgets('the words, on the first card and on a row '
@@ -97,11 +111,16 @@ void main() {
       expect(_in(_row('null/frieren'), weeks), findsOneWidget);
       // At the end of the name of the row; the ribbon says nothing.
       expect(find.bySemanticsLabel(spoken), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('^Frieren, .*, Solo, $since\$')),
+        findsOneWidget,
+      );
 
       server.cards = [alone('frieren', resume: 13, quietSince: ago(21))];
       await tester.pumpWidget(const SizedBox());
       await open(tester, language: language);
       expect(find.text(weeks), findsOneWidget);
+      expect(find.bySemanticsLabel(since), findsOneWidget);
     });
   }
 
@@ -165,14 +184,7 @@ void main() {
       inRoom('A', work: 'haikyu', resume: 26),
       inRoom('B', work: 'dan', resume: 4),
     ];
-    tester.binding
-      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
-      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
-      ..handleAppLifecycleStateChanged(AppLifecycleState.paused)
-      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
-      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
-      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
+    await comeBack(tester);
     expect(find.text('REPRISE · ÉPISODE 26'), findsOneWidget);
     expect(find.text('2 nouveaux épisodes'), findsNothing);
   });
@@ -217,6 +229,87 @@ void main() {
       location(tester),
       '/rooms/room-Corbeaux/catch-up/cycle-room-Corbeaux?from=%2F',
     );
+  });
+
+  group('the keyboard focus, when Home reads again', () {
+    List<String> focused() => [
+      for (final e
+          in find
+              .byWidgetPredicate((w) => w.key is ValueKey<String>)
+              .evaluate())
+        if (Focus.maybeOf(e, scopeOk: true) != null &&
+            find
+                .descendant(
+                  of: find.byWidget(e.widget),
+                  matching: find.byElementPredicate(
+                    (x) => x == FocusManager.instance.primaryFocus?.context,
+                  ),
+                )
+                .evaluate()
+                .isNotEmpty)
+          (e.widget.key! as ValueKey<String>).value,
+    ];
+
+    testWidgets('stays on the title shown by "Tout voir"', (tester) async {
+      server.cards = [for (var i = 0; i < 6; i++) inRoom('R$i', work: 'w$i')];
+      await open(tester);
+      await tester.tap(_key('home-all'));
+      await tester.pumpAndSettle();
+      expect(focused(), contains('home-row-room-R4/w4'));
+      // It goes down one place, then up to the first.
+      for (final news in [5, 4]) {
+        server.cards = [
+          for (var i = 0; i < 6; i++)
+            inRoom('R$i', work: 'w$i', newEpisodes: i == news ? 1 : null),
+        ];
+        await comeBack(tester);
+        expect(order().first, 'room-R$news/w$news');
+        expect(focused(), contains('home-row-room-R4/w4'));
+      }
+    });
+
+    testWidgets('goes to the main button when its row leaves', (tester) async {
+      server.cards = [for (var i = 0; i < 6; i++) inRoom('R$i', work: 'w$i')];
+      await open(tester);
+      Focus.of(tester.element(find.text('R3'))).requestFocus();
+      await tester.pumpAndSettle();
+      expect(focused(), contains('home-row-room-R3/w3'));
+      server.cards = [
+        for (var i = 0; i < 6; i++)
+          inRoom('R$i', work: 'w$i', newEpisodes: i == 5 ? 1 : null),
+      ];
+      await comeBack(tester);
+      expect(order(), isNot(contains('room-R3/w3')));
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'home-main');
+    });
+
+    testWidgets('stays on "Rattraper" when a reason comes above it', (
+      tester,
+    ) async {
+      gaps.gaps = [
+        gap('room-Corbeaux', [6], work: 'haikyu'),
+      ];
+      for (final news in [null, 1]) {
+        server.cards = [
+          inRoom(
+            'Corbeaux',
+            work: 'haikyu',
+            resume: 7,
+            missed: [6],
+            newEpisodes: news,
+          ),
+        ];
+        if (news == null) {
+          await open(tester);
+          Focus.of(tester.element(find.text('Rattraper'))).requestFocus();
+          await tester.pumpAndSettle();
+        } else {
+          await comeBack(tester);
+          expect(find.text('Nouvel épisode'), findsOneWidget);
+        }
+        expect(focused(), contains('home-catch-up'));
+      }
+    });
   });
 
   for (final language in AppLanguage.values) {
