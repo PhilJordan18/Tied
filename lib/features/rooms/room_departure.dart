@@ -7,6 +7,8 @@ import '../../components/state_views.dart';
 import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
 import '../../data/rooms_repository.dart';
+import '../../data/sessions_repository.dart'
+    show SessionRefusal, SessionRefused;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
@@ -103,9 +105,17 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
     final waiting = ref.read(pendingSessionsProvider.notifier);
     final pending = ref.read(pendingSessionsProvider)[roomId];
     if (pending == null) return true;
-    final saved = await ref
-        .read(sessionsRepositoryProvider)
-        .confirmation(roomId: roomId, key: pending.key);
+    final String? saved;
+    try {
+      saved = await ref
+          .read(sessionsRepositoryProvider)
+          .confirmation(roomId: roomId, key: pending.key);
+    } on SessionRefused catch (refused) {
+      if (refused.refusal != SessionRefusal.deleted) rethrow;
+      // Its session was deleted (#256): nothing is left to send before going.
+      await waiting.forget(roomId, key: pending.key);
+      return true;
+    }
     if (saved != null) await waiting.forget(roomId, key: pending.key);
     if (!mounted) return false;
     if (saved != null) return true;

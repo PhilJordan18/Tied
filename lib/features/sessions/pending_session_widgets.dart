@@ -11,7 +11,8 @@ import '../../l10n/episode_format.dart';
 import '../../l10n/failure_text.dart';
 import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
-import '../../data/sessions_repository.dart' show SessionRefusal;
+import '../../data/sessions_repository.dart'
+    show SessionRefusal, SessionRefused;
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
 import '../rooms/confirm_sheet.dart';
@@ -84,9 +85,13 @@ class _UnconfirmedSessionCardState
       _answered = id != null;
       if (id != null && mounted) setState(() => _saved = true);
     } on DataFailure catch (failure) {
-      // The database's refusal is an answer: this person is out of the room.
-      // Any other failure, a passing 404 included, keeps the evening.
-      _answered = isRoomUnavailable(failure);
+      // The database's refusal is an answer: this person is out of the room,
+      // or its session was deleted (#256). Any other failure, a passing 404
+      // included, keeps the evening.
+      _answered =
+          isRoomUnavailable(failure) ||
+          failure is SessionRefused &&
+              failure.refusal == SessionRefusal.deleted;
     } on Object {
       // Not an answer.
     }
@@ -171,6 +176,7 @@ class PendingSessionCard extends ConsumerWidget {
           .refusal) {
         SessionRefusal.archived => labels.sessionArchived,
         SessionRefusal.cycleClosed => labels.sessionCycleClosed,
+        SessionRefusal.deleted => labels.sessionDeletedFromRoom,
         _ => labels.sessionAttendeeLeft,
       },
       _ => null,
@@ -200,6 +206,51 @@ class PendingSessionCard extends ConsumerWidget {
     final who = labels.listOf([
       for (final id in pending.attendeeMembershipIds) ?names[id],
     ]);
+    final detail = who.isEmpty
+        ? watched
+        : '$watched${labels.sessionSeparator}$who';
+    // Its session was deleted since (#256): said on a card of its own, and the
+    // evening leaves the device only when the person closes it.
+    if (send == PendingSendState.refused &&
+        ref.read(pendingSendProvider(roomId).notifier).refusal ==
+            SessionRefusal.deleted) {
+      return TiedFocusRing(
+        radius: TiedRadii.card,
+        child: Semantics(
+          button: true,
+          onTapHint: labels.sheetClose,
+          child: InkWell(
+            key: ValueKey('pending-deleted-$roomId'),
+            borderRadius: BorderRadius.circular(TiedRadii.card),
+            onTap: () =>
+                ref.read(pendingSendProvider(roomId).notifier).dismiss(),
+            child: Container(
+              padding: const EdgeInsets.all(TiedSpacing.md),
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: theme.colorScheme.outline,
+                  width: TiedSizes.stateOutline,
+                ),
+                borderRadius: BorderRadius.circular(TiedRadii.card),
+              ),
+              child: MergeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: TiedSpacing.xs,
+                  children: [
+                    Text(
+                      labels.sessionDeletedFromRoom,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    Text(detail, style: theme.textTheme.bodyMedium),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return DashedBorder(
       color: theme.colorScheme.outline,
       radius: TiedRadii.card,
@@ -224,12 +275,7 @@ class PendingSessionCard extends ConsumerWidget {
                       labels.sessionNotSaved,
                       style: theme.textTheme.titleSmall,
                     ),
-                    Text(
-                      who.isEmpty
-                          ? watched
-                          : '$watched${labels.sessionSeparator}$who',
-                      style: theme.textTheme.bodyMedium,
-                    ),
+                    Text(detail, style: theme.textTheme.bodyMedium),
                     if (send == PendingSendState.sending)
                       Text(labels.playlistSending)
                     else if (status != null)
