@@ -14,7 +14,10 @@ import 'package:tied/data/fixtures/fixture_repositories.dart';
 import 'package:tied/features/history/history_provider.dart';
 import 'package:tied/features/history/history_ribbon.dart';
 import 'package:tied/data/repository_providers.dart';
+import 'package:tied/data/sessions_repository.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/rooms/room_provider.dart';
+import 'package:tied/features/solo/catch_up_provider.dart';
 import 'package:tied/session/session_gate.dart';
 
 import '../../app/support.dart';
@@ -142,6 +145,59 @@ class _Unavailable extends _Refusing {
   }) async => throw const DataFailure(FailureKind.notFound);
 }
 
+/// Records the key of every save; the first one fails with [first].
+class _Keys extends _Held {
+  _Keys(CorrectionsRepository inner, this.first)
+    : super(inner, Completer<void>()..complete());
+
+  final Object first;
+  final keys = <String>[];
+
+  @override
+  Future<CorrectedSession> correct({
+    required String sessionId,
+    required Set<String> episodeIds,
+    required Set<String> attendeeMembershipIds,
+    required int expectedRevision,
+    required String key,
+  }) async {
+    keys.add(key);
+    if (keys.length == 1) throw first;
+    return super.correct(
+      sessionId: sessionId,
+      episodeIds: episodeIds,
+      attendeeMembershipIds: attendeeMembershipIds,
+      expectedRevision: expectedRevision,
+      key: key,
+    );
+  }
+}
+
+/// The first preview answers only once [first] completes.
+class _SlowFirstPreview extends _Held {
+  _SlowFirstPreview(CorrectionsRepository inner, this.first)
+    : super(inner, Completer<void>()..complete());
+
+  final Completer<void> first;
+  var _calls = 0;
+
+  @override
+  Future<CorrectionPreview> preview({
+    required String sessionId,
+    required Set<String> episodeIds,
+    required Set<String> attendeeMembershipIds,
+    required int expectedRevision,
+  }) async {
+    if (++_calls == 1) await first.future;
+    return super.preview(
+      sessionId: sessionId,
+      episodeIds: episodeIds,
+      attendeeMembershipIds: attendeeMembershipIds,
+      expectedRevision: expectedRevision,
+    );
+  }
+}
+
 /// The fixtures' history, until [fail] is set: then every reading fails.
 class _Unread implements HistoryRepository {
   late HistoryRepository inner;
@@ -178,6 +234,7 @@ Future<ProviderContainer> _open(
   CorrectionRefusal? refusal,
   bool unavailable = false,
   _Unread? history,
+  CorrectionsRepository Function(CorrectionsRepository fixtures)? wrap,
 }) async {
   await pumpApp(
     tester,
@@ -194,7 +251,13 @@ Future<ProviderContainer> _open(
           (ref) => history
             ..inner = FixtureHistoryRepository(ref.watch(fixtureStoreProvider)),
         ),
-      if (unavailable)
+      if (wrap != null)
+        correctionsRepositoryProvider.overrideWith(
+          (ref) => wrap(
+            FixtureCorrectionsRepository(ref.watch(fixtureStoreProvider)),
+          ),
+        )
+      else if (unavailable)
         correctionsRepositoryProvider.overrideWith(
           (ref) => _Unavailable(
             FixtureCorrectionsRepository(ref.watch(fixtureStoreProvider)),
@@ -472,6 +535,172 @@ void main() {
     expect(
       find.text('Lina a corrigé cette séance entre-temps'),
       findsOneWidget,
+    );
+  });
+
+  testWidgets('"Réessayer" sends the same key again', (tester) async {
+    late _Keys repository;
+    await _open(
+      tester,
+      wrap: (fixtures) =>
+          repository = _Keys(fixtures, const DataFailure(FailureKind.offline)),
+    );
+    await _tap(tester, _cell(5));
+    await _tap(tester, _save);
+    await _tap(tester, find.byKey(const ValueKey('correct-retry')));
+    expect(find.text('CORRIGER LA SÉANCE'), findsNothing);
+    expect(repository.keys, hasLength(2));
+    expect(repository.keys.last, repository.keys.first);
+  });
+
+  testWidgets('a selection changed after a refusal takes a new key', (
+    tester,
+  ) async {
+    late _Keys repository;
+    await _open(
+      tester,
+      wrap: (fixtures) => repository = _Keys(
+        fixtures,
+        const CorrectionRefused(CorrectionRefusal.attendeeNotAllowed),
+      ),
+    );
+    await _tap(tester, _cell(5));
+    await _tap(tester, _save);
+    await _tap(tester, _cell(4));
+    await _tap(tester, _save);
+    expect(repository.keys, hasLength(2));
+    expect(repository.keys.last, isNot(repository.keys.first));
+  });
+
+  testWidgets('nobody ticked: said, and nothing to save', (tester) async {
+    await _open(tester);
+    for (final member in [Fx.lina, Fx.noah, Fx.phil]) {
+      await _tap(tester, _person(member));
+    }
+    expect(find.text('Coche au moins une personne.'), findsOneWidget);
+    expect(_enabled(tester), isFalse);
+  });
+
+  testWidgets('an older preview that answers last is not shown', (
+    tester,
+  ) async {
+    final first = Completer<void>();
+    await _open(tester, wrap: (fixtures) => _SlowFirstPreview(fixtures, first));
+    await _tap(tester, _person(Fx.noah));
+    await _tap(tester, _person(Fx.lina));
+    String lina() => tester
+        .widgetList<RichText>(
+          find.descendant(
+            of: _person(Fx.lina),
+            matching: find.byType(RichText),
+          ),
+        )
+        .map((text) => text.text.toPlainText())
+        .join('|');
+    final newest = lina();
+    expect(newest, contains('épisodes 1 à 5'));
+    first.complete();
+    await tester.pumpAndSettle();
+    expect(lina(), newest);
+  });
+
+  testWidgets('someone who joined after the session is not offered', (
+    tester,
+  ) async {
+    final container = await _open(tester, page: '');
+    final store = container.read(fixtureStoreProvider);
+    final at = store.rooms.indexWhere((entry) => entry.room.id == _room);
+    final entry = store.rooms[at];
+    store.rooms[at] = (
+      room: entry.room,
+      memberIds: [...entry.memberIds, Fx.sami],
+      since: DateTime.utc(2030),
+    );
+    container.invalidate(roomProvider(_room));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(const ValueKey('history-correct-$_session')));
+    expect(_person(Fx.noah), findsOneWidget);
+    expect(_person(Fx.sami), findsNothing);
+  });
+
+  testWidgets('an episode out that another session showed is no hole', (
+    tester,
+  ) async {
+    final container = await _open(tester, page: '');
+    await container
+        .read(sessionsRepositoryProvider)
+        .confirmNumbers(
+          roomId: _room,
+          titleId: Fx.haikyu,
+          episodes: {3},
+          attendeeIds: {Fx.phil},
+          idempotencyKey: 'again-3',
+        );
+    container.invalidate(roomHistoryProvider(_room));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(const ValueKey('history-correct-$_session')));
+    await _tap(tester, _cell(3));
+    expect(find.textContaining('n’aura pas vu'), findsNothing);
+  });
+
+  testWidgets('"Annuler" waits while it saves', (tester) async {
+    final hold = Completer<void>();
+    await _open(tester, hold: hold);
+    await _tap(tester, _cell(5));
+    await tester.tap(_save);
+    await tester.pump();
+    final cancel = tester.widget<TextButton>(
+      find.byKey(const ValueKey('correct-cancel')),
+    );
+    expect(cancel.onPressed, isNull);
+    hold.complete();
+    await tester.pumpAndSettle();
+  });
+
+  for (final (refusal, said) in [
+    (CorrectionRefusal.archived, 'Ce salon est archivé'),
+    (CorrectionRefusal.cycleClosed, 'Ce visionnage est terminé'),
+  ]) {
+    testWidgets('${refusal.name}: said, and it stops', (tester) async {
+      await _open(tester, refusal: refusal);
+      await _tap(tester, _cell(5));
+      await _tap(tester, _save);
+      expect(find.text(said), findsOneWidget);
+      expect(_enabled(tester), isFalse);
+    });
+  }
+
+  testWidgets('after saving, the catch-ups are read again', (tester) async {
+    final container = await _open(tester);
+    container.listen(catchUpsProvider, (_, _) {});
+    int here(List<CatchUp> all) => all
+        .where((one) => one.roomId == _room)
+        .fold(0, (sum, one) => sum + one.episodeIds.length);
+    final before = here(await container.read(catchUpsProvider.future));
+    await _tap(tester, _person(Fx.phil));
+    await _tap(tester, _save);
+    final after = here(await container.read(catchUpsProvider.future));
+    expect(after, greaterThan(before));
+  });
+
+  testWidgets('one correction: no link to the corrections', (tester) async {
+    final container = await _open(tester, page: '');
+    container
+        .read(fixtureStoreProvider)
+        .correctSession(
+          sessionId: _session,
+          episodes: {1, 2, 3, 4},
+          admissions: {_admission(Fx.lina), _admission(Fx.phil)},
+          expectedRevision: 1,
+          key: 'lina',
+          by: Fx.lina,
+        );
+    container.invalidate(roomHistoryProvider(_room));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Corrigée par Lina'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('history-corrections-$_session')),
+      findsNothing,
     );
   });
 
