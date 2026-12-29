@@ -109,6 +109,10 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
     if (saved != null) await waiting.forget(roomId, key: pending.key);
     if (!mounted) return false;
     if (saved != null) return true;
+    // Nothing can be sent to an archive: its question recalls the evening.
+    if (ref.read(roomProvider(roomId)).value?.room.archived ?? false) {
+      return true;
+    }
     if (!_shown) return false;
     setState(() => _status = null);
     final choice = await askAboutUnsent(
@@ -142,6 +146,18 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
 
   Future<void> _ask(RoomView view) async {
     final me = view.members.firstWhere((one) => one.id == view.viewer);
+    // Nobody runs an archive: everyone leaves it alike (#61).
+    if (view.room.archived) {
+      setState(() => _status = null);
+      final sure = await askToLeaveArchive(
+        context,
+        view.room.name,
+        ref.read(pendingSessionsProvider)[roomId],
+        view.members,
+      );
+      if (!mounted) return;
+      return sure ? _send(view.room, me, null) : focusOn(_leaveFocus);
+    }
     if (!view.creator) {
       setState(() => _status = null);
       final sure = await askToLeave(context, view.room.name);

@@ -40,6 +40,8 @@ const _agreed = (
 
 Finder _tab(String name) => find.byKey(ValueKey('archive-$name'));
 final _erase = find.byKey(const ValueKey('archive-erase'));
+final _leave = find.byKey(const ValueKey('room-leave'));
+final _sure = find.byKey(const ValueKey('leave-other'));
 final _again = find.byKey(const ValueKey('archive-ask-again'));
 
 /// Headings are drawn in capitals.
@@ -268,6 +270,7 @@ void main() {
           fr.archivePlaylist,
           fr.archiveSessions,
           fr.membersTitle,
+          if (tab == 'members') fr.leaveRoom,
         }, reason: tab);
         expect(find.byType(ReorderableListView), findsNothing);
         expect(find.byType(PopupMenuButton), findsNothing);
@@ -453,6 +456,130 @@ void main() {
     });
   });
 
+  group('leaving', () {
+    for (final (role, others) in [
+      (MemberRole.member, 2),
+      (MemberRole.creator, 2),
+      (MemberRole.creator, 0),
+    ]) {
+      testWidgets('${role.name} with $others others: asked once, for good, '
+          'with nobody to choose', (tester) async {
+        final server = _server(role: role, others: others);
+        final me = server.all['r1']!.members.first.membershipId;
+        await _open(tester, server, location: '/rooms/r1/members');
+        await _press(tester, _leave);
+        expect(_heading(fr.leaveTitle('Les Corbeaux')), findsOneWidget);
+        expect(find.text(fr.leaveArchiveBody), findsOneWidget);
+        expect(find.text(fr.archiveFinal), findsOneWidget);
+        expect(find.text(fr.sessionLost), findsNothing);
+        expect(server.departures, isEmpty);
+        await _press(tester, _sure);
+        expect(server.departures, [(me, null)]);
+        expect(server.calls, isNot(contains('close')));
+        expect(server.calls, isNot(contains('handOver')));
+        expect(find.text(fr.leftTitle('Les Corbeaux')), findsOneWidget);
+        expect(find.byKey(const ValueKey('archive-card-r1')), findsNothing);
+      });
+    }
+
+    testWidgets('"Rester" sends nothing and gives the focus back', (
+      tester,
+    ) async {
+      final server = _server();
+      await _open(tester, server, location: '/rooms/r1/members');
+      await _press(tester, _leave);
+      await _press(tester, find.byKey(const ValueKey('leave-main')));
+      expect(server.departures, isEmpty);
+      expect(_focusOn(tester, fr.leaveRoom), isTrue);
+    });
+
+    testWidgets('recalls the evening that was not saved, and it goes only '
+        'once they have left', (tester) async {
+      final server = _server();
+      final store = await _evening(server);
+      await _open(
+        tester,
+        server,
+        location: '/rooms/r1/members',
+        pending: store,
+        sessions: _Sessions(null),
+      );
+      await _press(tester, _leave);
+      expect(find.text(fr.sessionLost), findsOneWidget);
+      expect(find.text(fr.pendingSend), findsNothing);
+      expect(store.read('me'), hasLength(1));
+      await _press(tester, _sure);
+      expect(store.read('me'), isEmpty);
+    });
+
+    testWidgets('it had arrived meanwhile: nothing is recalled', (
+      tester,
+    ) async {
+      final server = _server();
+      final sessions = _Sessions(null);
+      final store = await _evening(server);
+      await _open(
+        tester,
+        server,
+        location: '/rooms/r1/members',
+        pending: store,
+        sessions: sessions,
+      );
+      sessions.found = 's1';
+      await _press(tester, _leave);
+      expect(find.text(fr.leaveArchiveBody), findsOneWidget);
+      expect(find.text(fr.sessionLost), findsNothing);
+    });
+
+    testWidgets('nobody knows about the evening: no question, nothing called '
+        'lost', (tester) async {
+      final server = _server();
+      final store = await _evening(server);
+      await _open(
+        tester,
+        server,
+        location: '/rooms/r1/members',
+        pending: store,
+        sessions: _Sessions(_offline),
+      );
+      await _press(tester, _leave);
+      expect(find.text(fr.leaveArchiveBody), findsNothing);
+      expect(_heading(fr.sessionLost), findsNothing);
+      expect(find.text(fr.leaveFailedTitle), findsOneWidget);
+      expect(server.departures, isEmpty);
+      expect(store.read('me'), hasLength(1));
+    });
+
+    testWidgets('the answer is lost: they are out only once the server says '
+        'so', (tester) async {
+      final server = _server()..failures['leave'] = _offline;
+      final me = server.all['r1']!.members.first.membershipId;
+      await _open(tester, server, location: '/rooms/r1/members');
+      await _press(tester, _leave);
+      await _press(tester, _sure);
+      expect(find.text(fr.leaveFailedTitle), findsOneWidget);
+      expect(find.text(fr.leftTitle('Les Corbeaux')), findsNothing);
+      // This time it lands, and only its reply is lost.
+      server.depart('r1', me);
+      await _press(
+        tester,
+        find.widgetWithText(FilledButton, fr.loadErrorRetry),
+      );
+      expect(find.text(fr.leftTitle('Les Corbeaux')), findsOneWidget);
+    });
+
+    testWidgets('archived while the members page is open: the button then '
+        'speaks of the archive', (tester) async {
+      final server = FakeServer()
+        ..addRoom('r1', 'Les Corbeaux', role: MemberRole.creator, others: 2);
+      await _open(tester, server, location: '/rooms/r1/members');
+      server.archive('r1', _day);
+      await _press(tester, _leave);
+      expect(find.text(fr.leaveArchiveBody), findsOneWidget);
+      expect(find.text(fr.takeOverTitle), findsNothing);
+    });
+  });
+
   group('the Rooms tab', () {
     testWidgets('puts archives last, the newest first', (tester) async {
       final server = FakeServer()
@@ -566,6 +693,12 @@ void main() {
           expect(touchProblems(tester), isEmpty, reason: location);
           expect(await readingProblems(tester), isEmpty, reason: location);
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+          if (location.endsWith('members')) {
+            await _press(tester, _leave);
+            expect(tester.takeException(), isNull);
+            expect(touchProblems(tester), isEmpty, reason: 'the question');
+            expect(await readingProblems(tester), isEmpty);
+          }
           await tester.pumpWidget(const SizedBox());
         }
         semantics.dispose();

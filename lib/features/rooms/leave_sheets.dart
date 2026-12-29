@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/screens/placeholder_screen.dart' show PageHeading;
 import '../../components/big_form.dart';
+import '../../components/dashed_border.dart';
 import '../../components/member_avatars.dart';
 import '../../components/tied_knot.dart' show secondRibbon;
 import '../../data/rooms_repository.dart';
@@ -80,6 +81,65 @@ Future<bool> _askToLeave(
           ),
         ],
       ),
+    ),
+  );
+  return sure ?? false;
+}
+
+/// Before anyone leaves an archive (#61), the person who ran the room included.
+/// [lost] is the evening of this device that it refused: it goes with them.
+Future<bool> askToLeaveArchive(
+  BuildContext context,
+  String room,
+  PendingSession? lost,
+  List<Member> members,
+) async {
+  final labels = AppLocalizations.of(context);
+  final sure = await showTiedSheet<bool>(
+    context,
+    Builder(
+      builder: (context) {
+        final theme = Theme.of(context);
+        return _LeaveSheet(
+          title: labels.leaveTitle(room),
+          leaves: true,
+          archived: true,
+          children: [
+            if (lost != null)
+              DashedBorder(
+                color: theme.colorScheme.onSurfaceVariant,
+                radius: TiedRadii.card,
+                child: Padding(
+                  padding: const EdgeInsets.all(TiedSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: TiedSpacing.sm,
+                    children: [
+                      Text(
+                        labels.sessionLost,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      Text(
+                        pendingLine(labels, lost, members),
+                        semanticsLabel: pendingLine(
+                          labels,
+                          lost,
+                          members,
+                          spoken: true,
+                        ),
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            Text(labels.leaveArchiveBody, style: theme.textTheme.bodyLarge),
+            Text(labels.archiveFinal, style: theme.textTheme.titleMedium),
+            _button(context, _Kind.main, labels.leaveStay, false),
+            _button(context, _Kind.other, labels.leaveConfirm, true),
+          ],
+        );
+      },
     ),
   );
   return sure ?? false;
@@ -359,6 +419,7 @@ class _LeaveSheet extends StatelessWidget {
     this.heir,
     this.leaves = false,
     this.closes = false,
+    this.archived = false,
     this.dashed = false,
   });
 
@@ -373,6 +434,9 @@ class _LeaveSheet extends StatelessWidget {
 
   /// Whether the ribbon of the room stops with it.
   final bool closes;
+
+  /// Whether a bar already holds the ribbon of the room.
+  final bool archived;
 
   /// Whether it is only traced: something has not arrived yet.
   final bool dashed;
@@ -397,6 +461,7 @@ class _LeaveSheet extends StatelessWidget {
                   heir: heir == null ? null : initialOf(heir!.displayName),
                   leaves: leaves,
                   closes: closes,
+                  archived: archived,
                   dashed: dashed,
                   letter: theme.textTheme.displayLarge!.copyWith(
                     color: palette.onAccent,
@@ -441,6 +506,7 @@ class _LeavePainter extends CustomPainter {
     required this.heir,
     required this.leaves,
     required this.closes,
+    required this.archived,
     required this.dashed,
     required this.letter,
   });
@@ -451,6 +517,7 @@ class _LeavePainter extends CustomPainter {
   final String? heir;
   final bool leaves;
   final bool closes;
+  final bool archived;
   final bool dashed;
   final TextStyle letter;
 
@@ -467,11 +534,16 @@ class _LeavePainter extends CustomPainter {
       const Offset(0, 34),
       closes
           ? const Offset(150, 34)
+          : archived
+          ? const Offset(262, 34)
           : heir == null
           ? Offset(size.width, 34)
           : end,
       paint,
     );
+    if (archived) {
+      canvas.drawRect(const Rect.fromLTWH(274, 12, 18, 92), paint);
+    }
     final mine = leaves ? 150.0 : size.width;
     paint.color = strand;
     if (dashed) {
@@ -503,6 +575,7 @@ class _LeavePainter extends CustomPainter {
       old.heir != heir ||
       old.leaves != leaves ||
       old.closes != closes ||
+      old.archived != archived ||
       old.dashed != dashed ||
       old.letter != letter;
 }
