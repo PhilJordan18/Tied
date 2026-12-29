@@ -68,6 +68,9 @@ class FixtureStore {
 
   /// How many times someone left a room, by room and person.
   final Map<String, int> _departures = {};
+
+  /// The archives that nobody runs any more (#61).
+  final Set<String> _leftByCreator = {};
   final List<FixtureProposal> playlist = [...Fx.playlist];
   int _proposals = Fx.playlist.length;
 
@@ -153,7 +156,7 @@ class FixtureStore {
           id: id,
           membershipId: _membershipId(roomId, id),
           displayName: nameOf(id),
-          role: id == room.memberIds.first
+          role: id == room.memberIds.first && !_leftByCreator.contains(roomId)
               ? MemberRole.creator
               : MemberRole.member,
           since: room.since,
@@ -283,7 +286,7 @@ class FixtureStore {
   void _archive(String roomId) {
     final entry = _entry(roomId);
     rooms[rooms.indexOf(entry)] = (
-      room: Room(id: roomId, name: entry.room.name, archived: true),
+      room: Room(id: roomId, name: entry.room.name, archivedAt: _clock()),
       memberIds: entry.memberIds,
       since: entry.since,
     );
@@ -320,7 +323,10 @@ class FixtureStore {
     final gone = _admitted(roomId, membershipId);
     if (gone == null) return;
     if (gone == ids.first) {
-      throw const LeaveRefused(LeaveRefusal.creatorCannotLeave);
+      if (!room(roomId).archived) {
+        throw const LeaveRefused(LeaveRefusal.creatorCannotLeave);
+      }
+      _leftByCreator.add(roomId);
     }
     _depart(roomId, gone, ids);
   }
@@ -331,6 +337,9 @@ class FixtureStore {
     final gone = _admitted(roomId, membershipId);
     if (gone == null) return;
     if (gone != ids.first) throw DataNotFoundError('room', roomId);
+    if (room(roomId).archived) {
+      throw const LeaveRefused(LeaveRefusal.archived);
+    }
     if (ids.length > 1) throw const LeaveRefused(LeaveRefusal.membersRemain);
     _endLink(roomId);
     _depart(roomId, gone, ids);
@@ -341,6 +350,9 @@ class FixtureStore {
     final gone = _admitted(roomId, membershipId);
     if (gone == null) return;
     if (gone != ids.first) throw DataNotFoundError('room', roomId);
+    if (room(roomId).archived) {
+      throw const LeaveRefused(LeaveRefusal.archived);
+    }
     final heir = _admitted(roomId, successorId);
     if (heir == null || heir == gone) {
       throw const LeaveRefused(LeaveRefusal.memberUnavailable);

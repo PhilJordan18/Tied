@@ -74,6 +74,29 @@ void main() {
     expect('${sent.single.url}', isNot(contains('someone')));
   });
 
+  test('one room says since when it is archived, as the list does', () async {
+    Object? at = '2026-12-24T20:00:00Z';
+    final (rooms, _, sent) = _on(
+      () => _rows([
+        {'id': _id, 'name': 'Old', 'archived_at': at},
+      ]),
+    );
+    final when = DateTime.utc(2026, 12, 24, 20);
+    expect((await rooms.room(_id)).archivedAt, when);
+    expect((await rooms.rooms('someone')).single.archivedAt, when);
+    for (final one in sent) {
+      expect(one.url.queryParameters['select'], 'id,name,archived_at');
+    }
+
+    at = null;
+    expect((await rooms.room(_id)).archived, isFalse);
+    // Never taken for a room in use.
+    for (final unreadable in ['soon', 3]) {
+      at = unreadable;
+      await expectLater(rooms.room(_id), _fails(FailureKind.unexpected));
+    }
+  });
+
   test('a room that no row describes is not found', () async {
     final (rooms, _, _) = _on(() => _rows([]));
     await expectLater(rooms.room(_id), _fails(FailureKind.notFound));
