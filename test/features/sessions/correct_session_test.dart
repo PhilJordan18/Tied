@@ -1,0 +1,223 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tied/config/data_source.dart';
+import 'package:tied/data/corrections_repository.dart';
+import 'package:tied/data/fixtures/fixture_data.dart';
+import 'package:tied/data/fixtures/fixture_providers.dart';
+import 'package:tied/data/fixtures/fixture_repositories.dart';
+import 'package:tied/features/history/history_provider.dart';
+import 'package:tied/data/repository_providers.dart';
+import 'package:tied/features/language/app_language.dart';
+import 'package:tied/session/session_gate.dart';
+
+import '../../app/support.dart';
+import '../../support/fonts.dart';
+
+/// Correcting a session (#51), on the fixtures: Les Corbeaux watched Haikyu
+/// 1–5 with Lina, Noah and Phil (fx-session-1).
+const _room = Fx.lesCorbeaux;
+const _session = 'fx-session-1';
+const _history = '/rooms/$_room/history';
+String _admission(String member) => 'fx-membership-$_room-$member-0';
+
+final _save = find.byKey(const ValueKey('correct-save'));
+Finder _cell(int n) => find.byKey(ValueKey('correct-episode-$n'));
+Finder _person(String member) =>
+    find.byKey(ValueKey('correct-person-${_admission(member)}'));
+Finder _inPerson(String member, String text) => find.descendant(
+  of: _person(member),
+  matching: find.textContaining(text, findRichText: true),
+);
+
+/// Fails the preview: everything else is the fixtures.
+class _NoPreview implements CorrectionsRepository {
+  _NoPreview(this.inner);
+
+  final CorrectionsRepository inner;
+
+  @override
+  Future<CorrectedSession> correct({
+    required String sessionId,
+    required Set<String> episodeIds,
+    required Set<String> attendeeMembershipIds,
+    required int expectedRevision,
+    required String key,
+  }) => inner.correct(
+    sessionId: sessionId,
+    episodeIds: episodeIds,
+    attendeeMembershipIds: attendeeMembershipIds,
+    expectedRevision: expectedRevision,
+    key: key,
+  );
+
+  @override
+  Future<CorrectionPreview> preview({
+    required String sessionId,
+    required Set<String> episodeIds,
+    required Set<String> attendeeMembershipIds,
+    required int expectedRevision,
+  }) async => throw StateError('no preview');
+
+  @override
+  Future<List<SessionCorrection>> corrections(String sessionId) =>
+      inner.corrections(sessionId);
+}
+
+Future<ProviderContainer> _open(
+  WidgetTester tester, {
+  String page = '/correct/$_session',
+  AppLanguage language = AppLanguage.fr,
+  Size size = const Size(390, 1400),
+  double textScale = 1,
+  bool preview = true,
+}) async {
+  await pumpApp(
+    tester,
+    language: language,
+    location: '$_history$page',
+    dataSource: DataSource.fixtures,
+    session: MemorySessionGate(Fx.phil),
+    size: size,
+    textScale: textScale,
+    overrides: [
+      playlistShownProvider.overrideWithValue(true),
+      if (!preview)
+        correctionsRepositoryProvider.overrideWith(
+          (ref) => _NoPreview(
+            FixtureCorrectionsRepository(ref.watch(fixtureStoreProvider)),
+          ),
+        ),
+    ],
+  );
+  return ProviderScope.containerOf(tester.element(find.byType(Scaffold).first));
+}
+
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+bool _enabled(WidgetTester tester) =>
+    tester.widget<FilledButton>(_save).onPressed != null;
+
+void main() {
+  setUpAll(loadTiedFonts);
+
+  testWidgets('from the history: "Corriger" opens the session', (tester) async {
+    await _open(tester, page: '');
+    final correct = find.byKey(const ValueKey('history-correct-$_session'));
+    expect(
+      find.bySemanticsLabel(RegExp('^Corriger la séance, Épisodes 1 à 5')),
+      findsOneWidget,
+    );
+    await _tap(tester, correct);
+    expect(find.text('CORRIGER LA SÉANCE'), findsOneWidget);
+    expect(_enabled(tester), isFalse, reason: 'nothing changed yet');
+  });
+
+  testWidgets('Noah taken out: his gap, then the history says who and what '
+      'it replaced', (tester) async {
+    await _open(tester);
+    await _tap(tester, _person(Fx.noah));
+    expect(_inPerson(Fx.noah, 'Là'), findsOneWidget, reason: 'struck');
+    expect(_inPerson(Fx.noah, 'épisodes 1 à 5 à rattraper'), findsOneWidget);
+    expect(_enabled(tester), isTrue);
+    // Back as it was: nothing to save.
+    await _tap(tester, _person(Fx.noah));
+    expect(_enabled(tester), isFalse);
+    await _tap(tester, _person(Fx.noah));
+    await _tap(tester, _save);
+    expect(find.text('CORRIGER LA SÉANCE'), findsNothing);
+    expect(find.text('Corrigée par Phil, Aujourd’hui'), findsOneWidget);
+    expect(find.text('Avant : Lina, Noah et toi'), findsOneWidget);
+  });
+
+  testWidgets('an episode out in the middle: the room won\'t have seen it', (
+    tester,
+  ) async {
+    await _open(tester);
+    await _tap(tester, _cell(3));
+    expect(find.text('Le salon n’aura pas vu l’épisode 3'), findsOneWidget);
+    expect(find.textContaining('Le salon reprendra'), findsOneWidget);
+  });
+
+  testWidgets('no episode left: said, and nothing to save', (tester) async {
+    await _open(tester);
+    for (final n in [1, 2, 3, 4, 5]) {
+      await _tap(tester, _cell(n));
+    }
+    expect(find.text('Choisis au moins un épisode.'), findsOneWidget);
+    expect(_enabled(tester), isFalse);
+  });
+
+  testWidgets('effects unavailable: said, and saving still works', (
+    tester,
+  ) async {
+    await _open(tester, preview: false);
+    await _tap(tester, _cell(5));
+    expect(find.text('Effets indisponibles'), findsOneWidget);
+    expect(_enabled(tester), isTrue);
+    await _tap(tester, _save);
+    expect(find.textContaining('Corrigée par Phil'), findsOneWidget);
+  });
+
+  testWidgets('corrected meanwhile: their values and their name, nothing to '
+      'save until something changes', (tester) async {
+    final container = await _open(tester);
+    await _tap(tester, _cell(5));
+    container
+        .read(fixtureStoreProvider)
+        .correctSession(
+          sessionId: _session,
+          episodes: {1, 2, 3, 4},
+          admissions: {_admission(Fx.lina), _admission(Fx.phil)},
+          expectedRevision: 1,
+          key: 'lina',
+          by: Fx.lina,
+        );
+    await _tap(tester, _save);
+    expect(
+      find.text('Lina a corrigé cette séance entre-temps'),
+      findsOneWidget,
+    );
+    expect(_enabled(tester), isFalse);
+    expect(_inPerson(Fx.noah, 'à rattraper'), findsOneWidget);
+    await _tap(tester, _cell(4));
+    expect(_enabled(tester), isTrue);
+  });
+
+  testWidgets('two corrections: the link, then all of them and the origin', (
+    tester,
+  ) async {
+    final container = await _open(tester, page: '');
+    final store = container.read(fixtureStoreProvider);
+    for (final (revision, episodes) in [
+      (1, {1, 2, 3, 4}),
+      (2, {1, 2, 3}),
+    ]) {
+      store.correctSession(
+        sessionId: _session,
+        episodes: episodes,
+        admissions: {
+          _admission(Fx.lina),
+          _admission(Fx.noah),
+          _admission(Fx.phil),
+        },
+        expectedRevision: revision,
+        key: 'k$revision',
+        by: Fx.noah,
+      );
+    }
+    container.invalidate(roomHistoryProvider(_room));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Voir les 2 corrections'));
+    expect(find.text('CORRECTIONS'), findsOneWidget);
+    expect(find.text('Corrigée par Noah'), findsNWidgets(2));
+    expect(find.text('Au départ'), findsOneWidget);
+    // The first correction replaced it, and the origin was it.
+    expect(find.text('1 À 5'), findsNWidgets(2));
+  });
+}

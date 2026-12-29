@@ -141,8 +141,9 @@ class _CorrectState extends ConsumerState<_Correct> {
 
   Future<void> _ask() async {
     final base = _base;
+    if (base == null) return;
     final setup = ref.read(_setupOf(base)).value;
-    if (base == null || setup == null) return;
+    if (setup == null) return;
     final asked = ++_asked;
     if (!_changed || _episodes.isEmpty) {
       setState(() {
@@ -175,10 +176,8 @@ class _CorrectState extends ConsumerState<_Correct> {
     }
   }
 
-  FutureProvider<_Setup> _setupOf(PastSession? base) => _setupProvider((
-    workId: base?.workId ?? '',
-    cycleId: base?.cycleId ?? '',
-  ));
+  FutureProvider<_Setup> _setupOf(PastSession base) =>
+      _setupProvider((workId: base.workId, cycleId: base.cycleId));
 
   Future<void> _save(_Setup setup) async {
     final base = _base!;
@@ -262,8 +261,11 @@ class _CorrectState extends ConsumerState<_Correct> {
         .where((s) => s.id == widget.sessionId)
         .firstOrNull;
     if (_base == null && session != null) _take(session);
-    final setup = ref.watch(_setupOf(_base));
     final base = _base;
+    // Read only once the session is known: its work and viewing are the key.
+    final setup = base == null
+        ? const AsyncValue<_Setup>.loading()
+        : ref.watch(_setupOf(base));
     if (base == null || setup.value == null) {
       final failed =
           history.hasError ||
