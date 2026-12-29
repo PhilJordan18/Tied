@@ -130,7 +130,7 @@ export function createMaintenance(deps: Deps) {
         // An airing title read before its 5 months is tried again tomorrow: a
         // passing failure opens no issue, the answer's `stopped` still says it.
         if (
-          why === "upstream" &&
+          e instanceof Failure && e.code.startsWith("upstream_") &&
           Date.parse(String(row.refresh_due_at)) > now.getTime()
         ) continue;
         // The refusal rolled the import back; the issue is its own call.

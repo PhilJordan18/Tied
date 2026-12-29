@@ -3,7 +3,10 @@
 
 BEGIN;
 
-SELECT plan(39);
+-- Not UTC on purpose: the days of the rules must not follow the session's zone.
+SET LOCAL timezone = 'America/Toronto';
+
+SELECT plan(43);
 
 -- Lina created room A, with Noah and Phil. Phil created room B, joined later, alone.
 -- Zoe is in no room. Ann signed in anonymously, and is a member of room A on purpose.
@@ -188,17 +191,16 @@ SELECT is(pg_temp.why('e3', 'a3'), 'A inactive | alone -', 'and the reverse');
 SELECT pg_temp.out('a3', '4=? 5=?');
 SELECT is(pg_temp.why('e1', 'a3'), 'A inactive', 'no date is needed: something waits, and nobody watched it');
 
--- Two rooms and alone, on the same title. Room B's latest session is another title.
-SELECT pg_temp.propose('e3', 'b0', 'a3'), pg_temp.start('e3', 'b0', 'a3'), pg_temp.evening('b0', 'a3', '1 2 3', 'e3', 1);
-SELECT pg_temp.out('a3', '4=9 5=8'), pg_temp.watched('b0', 'a3', 10), pg_temp.watched('e3', 'a3', 3);
-SELECT is(pg_temp.why('e3', 'a3'), 'A inactive | B new 2 | alone -', 'two rooms and alone: three answers');
+-- Two rooms and alone, on the same title. Room B waits for episode 3, which has no date.
+SELECT pg_temp.propose('e3', 'b0', 'a3'), pg_temp.start('e3', 'b0', 'a3'), pg_temp.evening('b0', 'a3', '1 2', 'e3', 1);
+SELECT pg_temp.out('a3', '4=9 5=8'), pg_temp.watched('b0', 'a3', 25), pg_temp.watched('e3', 'a3', 3);
+SELECT is(pg_temp.why('e3', 'a3'), 'A new 2 | B inactive | alone -', 'two rooms and alone: three answers');
 -- Room B watched a1 last night, before it went back to a3.
 WITH y AS (
   INSERT INTO public.collective_cycles (room_id, work_id, cycle_number) VALUES ('40000000-0000-4000-8000-0000000000b0', '10000000-0000-4000-8000-0000000000a1', 1) RETURNING id
 )
 INSERT INTO public.watch_sessions (cycle_id, room_id, work_id, confirmed_by_membership_id, confirmed_at, confirmation_key, request_payload_hash)
 SELECT y.id, '40000000-0000-4000-8000-0000000000b0', '10000000-0000-4000-8000-0000000000a1', '50000000-0000-4000-8000-00000000b0e3', now(), 'other', repeat('0', 64) FROM y;
-SELECT pg_temp.watched('b0', 'a3', 25);
 SELECT is(
   (SELECT concat_ws(' ', c ->> 'signal', (c ->> 'last_activity_at')::timestamptz = now()) FROM jsonb_array_elements(pg_temp.as_('e3', 'SELECT * FROM public.list_resumes()')) c WHERE c ->> 'room_name' = 'B'),
   'inactive t', 'another title last night in the room: this one is still left aside'
@@ -209,19 +211,26 @@ SELECT is(
 -- ---------------------------------------------------------------------------
 
 SELECT pg_temp.watched('a0', 'a3', 10), pg_temp.watched('e3', 'a3', 25);
-SELECT is(pg_temp.why('e3', 'a3'), 'A new 2 | B inactive | alone inactive', 'before any status');
+SELECT is(pg_temp.why('e3', 'a3'), 'A new 2 | B inactive | alone new 2', 'before any status');
+SELECT is(
+  ARRAY[pg_temp.alone('e3', 'a3', '1 2', pg_temp.cycle('a0', 'a3')), pg_temp.why('e3', 'a3')], ARRAY['ok', 'A new 2 | B inactive | alone new 2'], 'a catch-up tonight moves neither date'
+);
+SELECT pg_temp.as_('e1', 'SELECT * FROM public.remove_member(%L, %L)', '40000000-0000-4000-8000-0000000000a0', '50000000-0000-4000-8000-00000000a0e3');
+SELECT is(pg_temp.why('e3', 'a3'), 'B inactive | alone new 2', 'removed from a room: nothing of it');
+INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES ('40000000-0000-4000-8000-0000000000a0', '00000000-0000-4000-8000-0000000000e3', 'Phil');
+SELECT is(pg_temp.why('e3', 'a3'), 'A new 2 | B inactive | alone new 2', 'let in again: the room says it again, once');
 SELECT pg_temp.list('e3', 'a3', 'on_hold');
-SELECT is(pg_temp.why('e3', 'a3'), 'A new 2 | B - | alone -', 'on hold: new episodes only');
+SELECT is(pg_temp.why('e3', 'a3'), 'A new 2 | B - | alone new 2', 'on hold: new episodes only');
 SELECT pg_temp.list('e3', 'a3', 'dropped');
 SELECT is(
   ARRAY[pg_temp.why('e3', 'a3'), pg_temp.why('e1', 'a3'), pg_temp.why('e2', 'a3')], ARRAY['A - | B - | alone -', 'A new 2', 'A new 2'],
   'dropped: nothing, the cards stay, and the others in the room see no difference'
 );
 SELECT pg_temp.list('e2', 'a3', 'dropped'), pg_temp.list('e3', 'a3', 'watching');
-SELECT is(ARRAY[pg_temp.why('e3', 'a3'), pg_temp.why('e2', 'a3')], ARRAY['A new 2 | B inactive | alone inactive', 'A -'], 'the opposite: each one has their own answer');
+SELECT is(ARRAY[pg_temp.why('e3', 'a3'), pg_temp.why('e2', 'a3')], ARRAY['A new 2 | B inactive | alone new 2', 'A -'], 'the opposite: each one has their own answer');
 SELECT is(
   (SELECT string_agg(s || ': ' || w, ', ' ORDER BY s) FROM (SELECT s, (SELECT pg_temp.why('e3', 'a3') FROM pg_temp.list('e3', 'a3', s)) w FROM unnest(ARRAY['completed', 'planned']) s) x),
-  'completed: A new 2 | B inactive | alone inactive, planned: A new 2 | B inactive | alone inactive', 'the other statuses change nothing'
+  'completed: A new 2 | B inactive | alone new 2, planned: A new 2 | B inactive | alone new 2', 'the other statuses change nothing'
 );
 
 -- ---------------------------------------------------------------------------
@@ -264,12 +273,18 @@ WITH v AS (
 INSERT INTO public.viewing_episode_coverage (viewing_id, work_id, episode_id, source)
 SELECT v.id, v.work_id, e::uuid, 'solo' FROM v, unnest(pg_temp.eps('a3', '1')::text[]) e;
 SELECT is(pg_temp.why('e3', 'a3'), 'A inactive | B inactive | alone -', 'alone, a second viewing started today: eight months do not count either');
+-- The reverse: the first viewing changed five days ago, the second 22 days ago.
+UPDATE public.viewing_episode_coverage c SET recorded_at = now() - CASE WHEN v.id = (
+  SELECT id FROM public.viewings WHERE kind = 'solo' AND member_id = v.member_id AND work_id = v.work_id AND catch_up_target_viewing_id IS NULL ORDER BY created_at DESC LIMIT 1
+) THEN interval '22 days' ELSE interval '5 days' END
+FROM public.viewings v WHERE v.id = c.viewing_id AND v.kind = 'solo' AND v.catch_up_target_viewing_id IS NULL AND v.member_id = '00000000-0000-4000-8000-0000000000e3' AND v.work_id = '10000000-0000-4000-8000-0000000000a3';
+SELECT is(pg_temp.why('e3', 'a3'), 'A inactive | B inactive | alone inactive', 'only the latest viewing has a say');
 
-SELECT pg_temp.watched('b0', 'a3', 10);
-SELECT is(pg_temp.why('e3', 'a3'), 'A inactive | B new 2 | alone -', 'before the purge');
+SELECT pg_temp.watched('b0', 'a3', 10), pg_temp.out('a3', '3=9');
+SELECT is(pg_temp.why('e3', 'a3'), 'A inactive | B new 3 | alone inactive', 'before the purge');
 UPDATE public.works SET title = '?', airing = NULL WHERE id = '10000000-0000-4000-8000-0000000000a3';
 UPDATE public.episodes SET air_date = NULL WHERE work_id = '10000000-0000-4000-8000-0000000000a3';
-SELECT is(pg_temp.why('e3', 'a3'), 'A inactive | B - | alone -', 'a title purged from the catalog has no date: no new episode, and nothing false');
+SELECT is(pg_temp.why('e3', 'a3'), 'A inactive | B - | alone inactive', 'a title purged from the catalog has no date: no new episode, and nothing false');
 
 SELECT pg_temp.alone('e3', 'a2', '1'), pg_temp.watched('e3', 'a2', 60);
 SELECT is(pg_temp.why('e3', 'a2'), 'no card', 'a film has nothing left to come back to');
@@ -288,7 +303,7 @@ INSERT INTO public.works (id, kind, title, airing)
 SELECT ('10000000-0000-4000-8000-0000000000' || w)::uuid, 'series', w, airing
 FROM (VALUES ('b1', true), ('b2', true), ('b3', true), ('b4', true), ('b5', false), ('b6', true), ('b7', false), ('b8', true)) t(w, airing);
 INSERT INTO public.external_mappings (entity_type, work_id, provider, external_kind, external_id, source, fetched_at, refresh_due_at)
-SELECT 'work', ('10000000-0000-4000-8000-0000000000' || w)::uuid, 'tmdb', 'tv', w, 'tmdb_api', now() - ago, now() - ago + interval '5 months'
+SELECT 'work', ('10000000-0000-4000-8000-0000000000' || w)::uuid, 'tmdb', 'tv', w, 'tmdb_api', now() - ago, now() - ago + interval '150 days'
 FROM (VALUES ('b1', interval '21 hours'), ('b2', interval '19 hours'), ('b3', interval '30 hours'), ('b4', interval '40 hours'), ('b5', interval '40 hours'),
   ('b6', interval '21 hours'), ('b7', interval '154 days'), ('b8', interval '50 hours')) t(w, ago);
 CREATE FUNCTION pg_temp.due(p_limit integer DEFAULT 25) RETURNS text LANGUAGE sql AS $$ SELECT string_agg(external_id, ' ' ORDER BY n) FROM public.catalog_due_works(p_limit) WITH ORDINALITY d(work_id, external_kind, external_id, refresh_due_at, n) $$;

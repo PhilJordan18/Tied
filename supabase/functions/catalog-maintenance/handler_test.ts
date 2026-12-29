@@ -282,13 +282,15 @@ Deno.test("an airing work read before its 5 months: a passing failure opens no i
     refresh_due_at: "2027-05-01T00:00:00Z",
   });
   const t = setup({
-    works: [due(1), airing(2), airing(3), airing(4), airing(5)],
+    works: [due(1), ...[2, 3, 4, 5, 6].map(airing)],
     tmdb404: "400003",
     importReply: (p) =>
       ["400001", "400002"].includes(p.external_id)
         ? Promise.reject(new DbRefusal("unreachable"))
         : p.external_id === "400004"
         ? Promise.reject(new DbRefusal("catalog_renumbered"))
+        : p.external_id === "400005"
+        ? Promise.reject(new DbRefusal("catalog_payload_invalid"))
         : Promise.resolve({ work_id: "w", created: false }),
   });
   const body = await (await t.call({ [HEADER]: SECRET })).json();
@@ -298,6 +300,7 @@ Deno.test("an airing work read before its 5 months: a passing failure opens no i
     "upstream",
     "not_found",
     "renumbered",
+    "upstream",
   ], "the answer still says every one");
   eq(
     t.sql.filter((c) => c.fn === "catalog_record_issue").map((c) => [
@@ -308,8 +311,9 @@ Deno.test("an airing work read before its 5 months: a passing failure opens no i
       [due(1).work_id, "upstream"],
       [due(3).work_id, "not_found"],
       [due(4).work_id, "renumbered"],
+      [due(5).work_id, "upstream"],
     ],
-    "due by the limit, unknown at TMDB, renumbered: recorded as before",
+    "due by the limit, unknown at TMDB, renumbered, refused by the database: recorded as before",
   );
 });
 

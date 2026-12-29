@@ -98,7 +98,8 @@ Enable RLS on every table in the exposed schema and deny client table operations
     - **Days are counted in UTC, on the server.** An evening in Quebec is already the next day there, so an episode of that next day is not announced. The card still offers it.
     - No date, no `new_episodes`: an episode without one, or a title purged from the catalog. Unknown is not "none".
     - **The caller's own status wins**, in their rooms too: `dropped` silences both signals, `on_hold` silences `inactive`. It changes the caller's cards only, and nobody else can tell.
-    - **Limits**: a room that has moved on to another title has no card for an earlier one, so it is told nothing of its new season. An episode enters Tied when its title is read again: the day after for an airing title, up to 5 months for one that TMDB no longer gives as airing.
+    - **Limits**: a room that has moved on to another title has no card for an earlier one, so it is told nothing of its new season. An episode enters Tied when its title is read again: the day after for an airing title, up to 5 months for one that TMDB no longer gives as airing. The rule compares dates, not the day Tied learned of the episode: one that came late, after a session, is not announced.
+    - **Limits, alone**: what a person watched in a room does not move their solo card, which can say that a title waits when they went on with the room. Anything recorded alone is a session, a special included.
   - All ordinals are positions in the whole work, not numbers within a season.
   - The same title alone and in a room gives two cards.
   - A title the person has dropped still has its card, solo or room: leaving out what they dropped is #26.
