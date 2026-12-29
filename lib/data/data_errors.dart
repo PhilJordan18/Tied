@@ -103,6 +103,13 @@ bool isRoomUnavailable(DataFailure failure) => switch (failure.cause) {
   _ => false,
 };
 
+/// The database's own refusal `session_deleted` (#256): the session this key
+/// saved had arrived, and someone deleted it since. Told only to who saved it.
+bool isSessionDeleted(DataFailure failure) => switch (failure.cause) {
+  PostgrestException(message: 'session_deleted') => true,
+  _ => false,
+};
+
 /// The failure an HTTP error status stands for.
 DataFailure failureFromStatus(int status) => DataFailure(switch (status) {
   401 => FailureKind.authExpired,

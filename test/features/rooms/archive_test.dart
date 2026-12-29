@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:tied/data/archive_repository.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/playlist_repository.dart';
@@ -408,7 +409,34 @@ void main() {
       expect(store.read('me'), isEmpty);
     });
 
+    testWidgets('it had arrived, then someone deleted it: forgotten, nothing '
+        'called lost', (tester) async {
+      final server = _server();
+      final store = await _evening(server);
+      await _open(
+        tester,
+        server,
+        pending: store,
+        sessions: _Sessions(
+          const DataFailure(
+            FailureKind.refused,
+            PostgrestException(code: '23514', message: 'session_deleted'),
+          ),
+        ),
+      );
+      expect(_heading(fr.sessionLost), findsNothing);
+      expect(_heading(fr.pendingTag), findsNothing);
+      expect(store.read('me'), isEmpty);
+    });
+
     for (final (name, failure) in [
+      (
+        'another refusal',
+        const DataFailure(
+          FailureKind.refused,
+          PostgrestException(code: '23514', message: 'something_else'),
+        ),
+      ),
       ('the network is cut', _offline),
       ('the session expired', const DataFailure(FailureKind.authExpired)),
       ('the answer cannot be read', const DataFailure(FailureKind.unexpected)),
@@ -422,7 +450,9 @@ void main() {
         expect(_heading(fr.pendingTag), findsOneWidget);
         expect(_erase, findsNothing);
         expect(store.read('me'), hasLength(1));
-        if (identical(failure, _offline)) {
+        // Every failure leaves a way out.
+        expect(_again, findsOneWidget);
+        if (failure.kind != FailureKind.authExpired) {
           sessions.found = null;
           await _press(tester, _again);
           expect(_heading(fr.sessionLost), findsOneWidget);
@@ -471,6 +501,13 @@ void main() {
       expect(find.text(fr.archivedOn('28 déc. 2026')), findsOneWidget);
       await _press(tester, newest);
       expect(find.text(fr.archiveTag), findsOneWidget);
+    });
+
+    testWidgets('reads nothing more of an archive', (tester) async {
+      final server = _server();
+      await _open(tester, server, location: '/rooms');
+      expect(find.byKey(const ValueKey('archive-card-r1')), findsOneWidget);
+      expect(server.calls, isNot(contains('members')));
     });
 
     testWidgets('no archive, no heading', (tester) async {
