@@ -12,7 +12,8 @@ import '../solo/catch_up_provider.dart';
 
 /// What Home shows (#22).
 typedef HomeView = ({
-  /// In the order of the server.
+  /// The latest activity first, then the rows: those with new episodes before
+  /// the others, each in the order of the server (#23).
   List<Resume> cards,
 
   /// The titles of all of them, by id. One that could not be read is missing.
@@ -35,6 +36,15 @@ final homeProvider = FutureProvider.autoDispose<HomeView>(
   retry: (_, _) => null,
 );
 
+/// [cards] with the rows that have new episodes before the others. The first
+/// card stays: it is always the latest activity.
+List<Resume> _newFirst(List<Resume> cards) => [
+  ...cards.take(1),
+  for (final fresh in [true, false])
+    for (final card in cards.skip(1))
+      if ((card.newEpisodes != null) == fresh) card,
+];
+
 Future<HomeView> _load(Ref ref) async {
   final viewer = ref.watch(sessionGateProvider).currentMemberId;
   final resumes = ref.watch(resumesRepositoryProvider);
@@ -54,7 +64,7 @@ Future<HomeView> _load(Ref ref) async {
   final gaps = ref
       .watch(catchUpsProvider.future)
       .then((all) => all, onError: (Object _) => const <CatchUp>[]);
-  final cards = await resumes.resumes();
+  final cards = _newFirst(await resumes.resumes());
   if (cards.isEmpty) {
     return (
       cards: cards,

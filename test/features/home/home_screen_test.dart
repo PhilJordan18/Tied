@@ -320,38 +320,43 @@ void main() {
   });
 
   group('also in progress', () {
-    testWidgets('three rows, then all of them in the order of the server', (
-      tester,
-    ) async {
-      server.cards = [
-        for (var i = 0; i < 50; i++) inRoom('R$i', work: 'w$i', resume: i + 2),
-      ];
-      await open(tester);
-      final rows = find.byWidgetPredicate(
-        (w) => switch (w.key) {
-          ValueKey(value: final String v) => v.startsWith('home-row-'),
-          _ => false,
-        },
-      );
-      List<String> order() => [
-        for (final e in rows.evaluate()) (e.widget.key! as ValueKey).value,
-      ];
-      expect(order(), [for (var i = 1; i <= 3; i++) 'home-row-room-R$i/w$i']);
-      expect(server.count('works'), 1, reason: 'one read for all titles');
-      final handle = tester.ensureSemantics();
-      await tap(tester, _key('home-all'));
-      expect(order(), [for (var i = 1; i < 50; i++) 'home-row-room-R$i/w$i']);
-      expect(_key('home-all'), findsNothing);
-      expect(FocusManager.instance.primaryFocus?.debugLabel, 'home-first-new');
-      expect(
-        tester.getSemantics(
-          find.bySemanticsLabel('Show 4, Épisode 6, salon R4'),
-        ),
-        isSemantics(isFocused: true, isButton: true, hasTapAction: true),
-        reason: 'the screen reader knows where the focus is',
-      );
-      handle.dispose();
-    });
+    testWidgets(
+      'three rows, then all of them, without a signal in the order of the server',
+      (tester) async {
+        server.cards = [
+          for (var i = 0; i < 50; i++)
+            inRoom('R$i', work: 'w$i', resume: i + 2),
+        ];
+        await open(tester);
+        final rows = find.byWidgetPredicate(
+          (w) => switch (w.key) {
+            ValueKey(value: final String v) => v.startsWith('home-row-'),
+            _ => false,
+          },
+        );
+        List<String> order() => [
+          for (final e in rows.evaluate()) (e.widget.key! as ValueKey).value,
+        ];
+        expect(order(), [for (var i = 1; i <= 3; i++) 'home-row-room-R$i/w$i']);
+        expect(server.count('works'), 1, reason: 'one read for all titles');
+        final handle = tester.ensureSemantics();
+        await tap(tester, _key('home-all'));
+        expect(order(), [for (var i = 1; i < 50; i++) 'home-row-room-R$i/w$i']);
+        expect(_key('home-all'), findsNothing);
+        expect(
+          FocusManager.instance.primaryFocus?.debugLabel,
+          'home-first-new',
+        );
+        expect(
+          tester.getSemantics(
+            find.bySemanticsLabel('Show 4, Épisode 6, salon R4'),
+          ),
+          isSemantics(isFocused: true, isButton: true, hasTapAction: true),
+          reason: 'the screen reader knows where the focus is',
+        );
+        handle.dispose();
+      },
+    );
 
     testWidgets('four cards fit without the button; a single one has no list', (
       tester,

@@ -67,27 +67,59 @@ const _solo = <String, Object?>{
 };
 
 void main() {
-  test('columns this version does not know change nothing (#23)', () async {
-    final (before, _) = _on(() => _ok([_row()]));
-    final (after, _) = _on(
+  test('why to come back, one reason at most (#23)', () async {
+    const at = '2026-12-01T20:00:00Z';
+    final (resumes, _) = _on(
       () => _ok([
         _row({
           'signal': 'new_episodes',
           'new_episode_count': 2,
-          'title_activity_at': '2026-12-25T20:00:00Z',
+          'title_activity_at': at,
+        }),
+        _row({
+          'signal': 'inactive',
+          'new_episode_count': null,
+          'title_activity_at': at,
+        }),
+        _row({
+          'signal': null,
+          'new_episode_count': null,
+          'title_activity_at': at,
         }),
       ]),
     );
-    final [old] = await before.resumes();
-    final [now] = await after.resumes();
-
+    final cards = await resumes.resumes();
     expect(
-      (now.room, now.workId, now.state),
-      (old.room, old.workId, old.state),
+      [for (final card in cards) (card.newEpisodes, card.quietSince)],
+      [(2, null), (null, DateTime.utc(2026, 12, 1, 20)), (null, null)],
     );
-    expect((now.resume, now.next), (old.resume, old.next));
-    expect(now.missed, old.missed);
   });
+
+  test(
+    'a reason that cannot be read is not said, and the card stays',
+    () async {
+      final strange = [
+        // The columns are not there: a server without #23.
+        <String, Object?>{},
+        {'signal': 'later', 'new_episode_count': 2},
+        {'signal': 'new_episodes', 'new_episode_count': null},
+        {'signal': 'new_episodes', 'new_episode_count': 0},
+        {'signal': 'inactive', 'title_activity_at': null},
+        {'signal': 'inactive', 'title_activity_at': 'yesterday'},
+        {'one more column': 1},
+      ];
+      final (resumes, _) = _on(
+        () => _ok([for (final row in strange) _row(row)]),
+      );
+      final cards = await resumes.resumes();
+      expect(cards, hasLength(strange.length));
+      for (final card in cards) {
+        expect((card.newEpisodes, card.quietSince), (null, null));
+        expect((card.room?.id, card.workId, card.resume), (_room, _work, 10));
+        expect(card.missed, [6, 7, 8, 9]);
+      }
+    },
+  );
 
   test('one call; the cards in the order of the server', () async {
     final (resumes, sent) = _on(
