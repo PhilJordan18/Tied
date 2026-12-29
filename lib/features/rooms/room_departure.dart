@@ -103,9 +103,17 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
     final waiting = ref.read(pendingSessionsProvider.notifier);
     final pending = ref.read(pendingSessionsProvider)[roomId];
     if (pending == null) return true;
-    final saved = await ref
-        .read(sessionsRepositoryProvider)
-        .confirmation(roomId: roomId, key: pending.key);
+    final String? saved;
+    try {
+      saved = await ref
+          .read(sessionsRepositoryProvider)
+          .confirmation(roomId: roomId, key: pending.key);
+    } on DataFailure catch (failure) {
+      if (!isSessionDeleted(failure)) rethrow;
+      // It had arrived, and someone deleted it since (#256): nothing to send.
+      await waiting.forget(roomId, key: pending.key);
+      return mounted;
+    }
     if (saved != null) await waiting.forget(roomId, key: pending.key);
     if (!mounted) return false;
     if (saved != null) return true;

@@ -543,24 +543,34 @@ void main() {
       expect(store.read('me'), isEmpty);
     });
 
-    testWidgets('it had arrived meanwhile: nothing is recalled', (
-      tester,
-    ) async {
-      final server = _server();
-      final sessions = _Sessions(null);
-      final store = await _evening(server);
-      await _open(
-        tester,
-        server,
-        location: '/rooms/r1/members',
-        pending: store,
-        sessions: sessions,
-      );
-      sessions.found = 's1';
-      await _press(tester, _leave);
-      expect(find.text(fr.leaveArchiveBody), findsOneWidget);
-      expect(find.text(fr.sessionLost), findsNothing);
-    });
+    for (final (name, answer) in <(String, Object)>[
+      ('it had arrived meanwhile', 's1'),
+      (
+        'it had arrived, then someone deleted it',
+        const DataFailure(
+          FailureKind.refused,
+          PostgrestException(code: '23514', message: 'session_deleted'),
+        ),
+      ),
+    ]) {
+      testWidgets('$name: nothing is recalled', (tester) async {
+        final server = _server();
+        final sessions = _Sessions(null);
+        final store = await _evening(server);
+        await _open(
+          tester,
+          server,
+          location: '/rooms/r1/members',
+          pending: store,
+          sessions: sessions,
+        );
+        sessions.found = answer;
+        await _press(tester, _leave);
+        expect(find.text(fr.leaveArchiveBody), findsOneWidget);
+        expect(find.text(fr.sessionLost), findsNothing);
+        expect(store.read('me'), isEmpty);
+      });
+    }
 
     testWidgets('nobody knows about the evening: no question, nothing called '
         'lost', (tester) async {
