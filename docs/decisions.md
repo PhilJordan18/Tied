@@ -19,6 +19,7 @@ Recorded decisions are in [decisions/](decisions/README.md), one record each. Th
 | Closing a room | Someone alone in their room who leaves closes it. They keep what they watched; the room is not erased, and nobody can open it any more | [#64](https://github.com/PhilJordan18/Tied/issues/64#issuecomment-8161878435) |
 | Frozen sequence | Any member unfreezes it, and the others see who did. While it is frozen, only the person who proposed a title and the person who runs the room today can remove it. The title in progress cannot be removed | [#65](https://github.com/PhilJordan18/Tied/issues/65#issuecomment-8162738976) |
 | Reading an archived room | Only the people who were members when it was archived. Those who had left before keep their own history. A room closed by the last person in it (#64) stays shut for everybody, that person included | [#66](https://github.com/PhilJordan18/Tied/issues/66#issuecomment-8162739491) |
+| Archiving a room | Asked by whoever runs the room; the first answer of another member decides, and the person who asked is told of a refusal, not by whom. Someone alone archives at once and keeps reading. An archive is final. Anyone may leave it, the person who ran it included, with no one to choose; the others still read it (to be built with #61) | [#60](https://github.com/PhilJordan18/Tied/issues/60#issuecomment-8171267729) |
 | Notifications | Kept 90 days, read or not. This decides nothing else of #67 | [#62](https://github.com/PhilJordan18/Tied/issues/62#issuecomment-8162676421) |
 | Why to come back to a title | Home says it when new episodes came out, or when nothing was watched for 21 days, with how long it has been ("Il y a 3 semaines"), never "En suspens". Rows with new episodes come first; the main card never changes. A room that has moved on to another title is told nothing | [#23](https://github.com/PhilJordan18/Tied/issues/23#issuecomment-8170187611) |
 | Correcting a session | By the people who attended it and the person who runs the room today. Every current member sees who corrected it and what changed. The history of someone who left never changes, and they stay in the session. A title finished by mistake does not reopen by itself. An episode taken out in the middle is missing for nobody | [#51](https://github.com/PhilJordan18/Tied/issues/51#issuecomment-8166392626) |
@@ -41,7 +42,6 @@ Nothing below is decided.
 
 | Question | Blocks only | Issue |
 |---|---|---|
-| Last member archiving **without leaving** | Archive request flow | [#60](https://github.com/PhilJordan18/Tied/issues/60) |
 | Retention and anonymisation beyond existing guarantees | Departed members in averages and history; account deletion | [#67](https://github.com/PhilJordan18/Tied/issues/67) |
 
 The rest of the backlog can move forward while these are open.
