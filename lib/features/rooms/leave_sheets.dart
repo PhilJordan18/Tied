@@ -9,7 +9,6 @@ import '../../components/member_avatars.dart';
 import '../../components/tied_knot.dart' show secondRibbon;
 import '../../data/rooms_repository.dart';
 import '../../l10n/app_localizations.dart';
-import '../../l10n/episode_format.dart';
 import '../../l10n/failure_text.dart';
 import '../../theme/tied_choice_group.dart';
 import '../../theme/tied_focus_ring.dart';
@@ -17,7 +16,7 @@ import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 import '../auth/sign_in_layout.dart' show SignInLayout;
 import '../sessions/pending_session_store.dart';
-import '../sessions/pending_session_widgets.dart' show pendingWatched;
+import '../sessions/pending_session_widgets.dart' show pendingLine;
 import '../sessions/pending_sessions.dart';
 import 'confirm_sheet.dart';
 
@@ -302,19 +301,13 @@ class _UnsentSheetState extends ConsumerState<_UnsentSheet> {
     final state = ref.watch(_send);
     final sending = state == PendingSendState.sending;
     final pending = widget.pending;
-    final who = labels.listOf([
-      for (final member in widget.members)
-        if (pending.attendeeMembershipIds.contains(member.membershipId))
-          member.displayName,
-    ]);
-    final watched = pendingWatched(labels, pending);
     final failure = ref.read(_send.notifier).failure;
     return _LeaveSheet(
       title: labels.leaveUnsentTitle,
       dashed: true,
       children: [
         Text(
-          who.isEmpty ? watched : '$watched${labels.sessionSeparator}$who',
+          pendingLine(labels, pending, widget.members),
           style: theme.textTheme.titleMedium,
         ),
         Text(labels.leaveUnsentBody, style: theme.textTheme.bodyLarge),

@@ -485,6 +485,10 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     }
     readAgain(widget.roomId);
     if (!mounted) return;
+    // The room may have been archived meanwhile: its page then says so (#61).
+    if (failure is PlaylistRefused) {
+      ref.invalidate(roomProvider(widget.roomId));
+    }
     await _settled();
     if (!mounted) return;
     _busy = false;

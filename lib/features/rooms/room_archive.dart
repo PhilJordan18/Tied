@@ -1,0 +1,308 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../components/state_views.dart';
+import '../../components/title_row.dart';
+import '../../data/archive_repository.dart';
+import '../../data/playlist_repository.dart';
+import '../../data/repository_providers.dart';
+import '../../l10n/app_localizations.dart';
+import '../../theme/tied_focus_ring.dart';
+import '../../theme/tied_tokens.dart';
+import '../history/history_provider.dart';
+import 'archive_band.dart';
+import 'archived_session.dart';
+import 'member_row.dart';
+import 'room_provider.dart';
+
+/// Who asked for the archive and who agreed (#60).
+final archiveRequestProvider = FutureProvider.autoDispose
+    .family<ArchiveRequest?, String>(
+      (ref, roomId) => ref.watch(archiveRepositoryProvider).latest(roomId),
+      retry: (_, _) => null,
+    );
+
+enum ArchiveTab { playlist, sessions, members }
+
+/// The day a room was archived, on this device: "28 déc. 2026".
+String archiveDay(BuildContext context, DateTime at) =>
+    MaterialLocalizations.of(context).formatShortDate(at.toLocal());
+
+/// A room that is only read (#61). Every action is gone, not disabled.
+class ArchivedRoom extends ConsumerStatefulWidget {
+  const ArchivedRoom({
+    super.key,
+    required this.view,
+    required this.back,
+    required this.onRooms,
+    this.tab = ArchiveTab.playlist,
+  });
+
+  final RoomView view;
+  final Widget back;
+  final VoidCallback onRooms;
+
+  /// The one the address of the page opens.
+  final ArchiveTab tab;
+
+  @override
+  ConsumerState<ArchivedRoom> createState() => _ArchivedRoomState();
+}
+
+class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
+  late ArchiveTab _tab = widget.tab;
+  final _tabs = FocusNode(debugLabel: 'archive-tab');
+
+  String get _roomId => widget.view.room.id;
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    ref
+      ..invalidate(archiveRequestProvider(_roomId))
+      ..invalidate(archivedSessionLostProvider(_roomId))
+      ..invalidate(playlistProvider(_roomId))
+      ..invalidate(roomHistoryProvider(_roomId))
+      ..invalidate(roomProvider(_roomId));
+    try {
+      await ref.read(roomProvider(_roomId).future);
+    } on Object {
+      // The page says it.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final room = widget.view.room;
+    final playlist = ref.watch(playlistShownProvider);
+    final tab = playlist ? _tab : ArchiveTab.members;
+    final by = _by(labels);
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final margins = roomsColumn(constraints.maxWidth);
+          return SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: margins,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      widget.back,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: muted),
+                          borderRadius: BorderRadius.circular(TiedSpacing.sm),
+                        ),
+                        child: Text(
+                          labels.archiveTag,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: muted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: TiedSpacing.sm),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    room.name.toUpperCase(),
+                    semanticsLabel: room.name,
+                    style: theme.textTheme.headlineLarge?.copyWith(
+                      color: muted,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: TiedSpacing.lg),
+                ArchiveBand(
+                  bleed: margins.left,
+                  child: MergeSemantics(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          labels.archivedReadOnly(
+                            archiveDay(context, room.archivedAt!),
+                          ),
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        if (by != null)
+                          Text(
+                            by,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: muted,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                ArchivedSessionCard(
+                  roomId: _roomId,
+                  members: widget.view.members,
+                  onErased: _tabs.requestFocus,
+                ),
+                const SizedBox(height: TiedSpacing.md),
+                if (playlist)
+                  Wrap(
+                    spacing: TiedSpacing.sm,
+                    children: [
+                      for (final one in ArchiveTab.values)
+                        Semantics(
+                          inMutuallyExclusiveGroup: true,
+                          child: TiedFocusRing(
+                            radius: TiedSizes.button / 2,
+                            child: ChoiceChip(
+                              key: ValueKey('archive-${one.name}'),
+                              focusNode: one == tab ? _tabs : null,
+                              showCheckmark: false,
+                              label: Text(switch (one) {
+                                ArchiveTab.playlist => labels.archivePlaylist,
+                                ArchiveTab.sessions => labels.archiveSessions,
+                                ArchiveTab.members => labels.membersTitle,
+                              }),
+                              selected: one == tab,
+                              onSelected: (_) => setState(() => _tab = one),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                const SizedBox(height: TiedSpacing.md),
+                switch (tab) {
+                  ArchiveTab.playlist => _playlist(labels),
+                  ArchiveTab.sessions => const SizedBox.shrink(),
+                  ArchiveTab.members => Column(
+                    spacing: TiedSpacing.sm,
+                    children: [
+                      for (final member in widget.view.members)
+                        MemberRow(
+                          member: member,
+                          viewer: member.id == widget.view.viewer,
+                          // Nobody runs an archive.
+                          role: false,
+                        ),
+                    ],
+                  ),
+                },
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// Null when it is not known: nothing is guessed.
+  String? _by(AppLocalizations labels) {
+    final state = ref.watch(archiveRequestProvider(_roomId));
+    if (!state.hasValue || state.hasError) return null;
+    final request = state.value;
+    if (request != null && request.state == ArchiveState.agreed) {
+      final agreedBy = request.agreedBy;
+      return agreedBy == null
+          ? null
+          : labels.archivedBy(request.askedBy, agreedBy);
+    }
+    // Without a yes, only someone alone archives.
+    return widget.view.members.length == 1 ? labels.archivedByYou : null;
+  }
+
+  Widget _playlist(AppLocalizations labels) {
+    // Only for where a title stopped: without it, that line is missing.
+    final history = ref.watch(roomHistoryProvider(_roomId)).value;
+    return AsyncStateView(
+      value: ref.watch(playlistProvider(_roomId)),
+      onRetry: () => ref.invalidate(playlistProvider(_roomId)),
+      onSignIn: () => ref.read(authClientProvider).signOut().ignore(),
+      leaveLabel: labels.noAccessAction,
+      onLeave: widget.onRooms,
+      errorTitle: labels.playlistLoadError,
+      builder: (all) {
+        final current = all.current;
+        final rows = [
+          if (current != null)
+            (
+              work: current.workId,
+              state: current.state,
+              resume: current.resume,
+            ),
+          for (final entry in all.entries)
+            (work: entry.workId, state: entry.state, resume: null),
+        ];
+        if (rows.isEmpty) {
+          return Text(
+            labels.playlistEmpty,
+            style: Theme.of(context).textTheme.titleMedium,
+          );
+        }
+        return Column(
+          spacing: TiedSpacing.sm,
+          children: [
+            for (final row in rows)
+              ReadRow(
+                child: TitleRow(
+                  title:
+                      all.titles[row.work]?.shown(
+                        Localizations.localeOf(context).languageCode,
+                      ) ??
+                      labels.titleUnknown,
+                  posterFile: all.titles[row.work]?.posterPath,
+                  detail: switch (_stopped(labels, row, history)) {
+                    final line? => Text(line),
+                    null => null,
+                  },
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Where the room stopped with a title. Null when that is not certain: a
+  /// title is never said unwatched because its sessions were not read.
+  static String? _stopped(
+    AppLocalizations labels,
+    ({String work, TitleState state, int? resume}) row,
+    RoomHistory? history,
+  ) {
+    switch (row.state) {
+      case TitleState.finished:
+        return labels.historyFinished;
+      case TitleState.upToDate:
+        return labels.currentUpToDate;
+      case TitleState.unknown:
+        return null;
+      case TitleState.toWatch:
+    }
+    final last = history?.sessions
+        .where((session) => session.workId == row.work)
+        .firstOrNull;
+    final next = row.resume ?? history?.resumes[last?.cycleId];
+    if (next != null && next > 1) return labels.archiveStopped(next - 1);
+    return history == null || history.more || last != null
+        ? null
+        : labels.archiveNever;
+  }
+}

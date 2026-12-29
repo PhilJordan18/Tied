@@ -3156,5 +3156,76 @@
   "correctNotAllowed": "You can no longer correct this session",
   "@correctNotAllowed": {
     "description": "Correcting a session: the server said the person may no longer correct it, for example after someone took them out of it."
+  },
+  "archiveTag": "Archive",
+  "@archiveTag": {
+    "description": "Tag beside the name of an archived room (#61)."
+  },
+  "archivedReadOnly": "Archived on {date} · read-only",
+  "@archivedReadOnly": {
+    "description": "Banner of an archived room.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "archivedOn": "Archived on {date}",
+  "@archivedOn": {
+    "description": "Under the name of an archived room in the Rooms tab.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "archivedBy": "Requested by {asker}, accepted by {accepter}",
+  "@archivedBy": {
+    "description": "Who archived the room, by the names they had then.",
+    "placeholders": {
+      "asker": {
+        "type": "String"
+      },
+      "accepter": {
+        "type": "String"
+      }
+    }
+  },
+  "archivedByYou": "By you",
+  "@archivedByYou": {
+    "description": "The person was alone in the room when they archived it."
+  },
+  "archivesTitle": "Archives",
+  "@archivesTitle": {
+    "description": "Heading of the archived rooms in the Rooms tab."
+  },
+  "archivePlaylist": "Playlist",
+  "@archivePlaylist": {
+    "description": "Tab of an archived room."
+  },
+  "archiveSessions": "Sessions",
+  "@archiveSessions": {
+    "description": "Tab of an archived room."
+  },
+  "archiveStopped": "Stopped at episode {episode}",
+  "@archiveStopped": {
+    "description": "The last episode the room watched of a title, in an archive.",
+    "placeholders": {
+      "episode": {
+        "type": "int"
+      }
+    }
+  },
+  "archiveNever": "Never started",
+  "@archiveNever": {
+    "description": "A title the room never watched, in an archive."
+  },
+  "sessionLost": "Session not saved",
+  "@sessionLost": {
+    "description": "An evening kept on this device that the archived room refused."
+  },
+  "sessionLostWhy": "The room was archived before it was sent.",
+  "@sessionLostWhy": {
+    "description": "Why it was not saved."
   }
 }
