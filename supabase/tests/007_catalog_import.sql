@@ -145,13 +145,13 @@ SELECT is(pg_temp.all_rows(), :'before', 'and nothing is written');
 
 SELECT pg_temp.import(pg_temp.series('air', '1:1-3', '{"airing": true}')) ->> 'work_id' AS air \gset
 SELECT pg_temp.ids(:'air') AS known \gset
-SELECT pg_temp.older(:'air', '24 hours');
+SELECT pg_temp.older(:'air', '20 hours');
 SELECT pg_temp.import(pg_temp.series('air', '1:1-4', '{"airing": true}'));
-SELECT is(pg_temp.shape(:'air'), '1: 1=1 2=2 3=3', 'an airing title fetched 24 hours ago is not due yet');
+SELECT is(pg_temp.shape(:'air'), '1: 1=1 2=2 3=3', 'an airing title fetched 20 hours ago is not due yet');
 SELECT pg_temp.older(:'air', '1 second');
 SELECT is(
   pg_temp.import(pg_temp.series('air', '1:1-4 2:1', '{"airing": true, "title": "New", "title_fr": null}')),
-  jsonb_build_object('work_id', :'air', 'created', false), 'after 24 hours, it is'
+  jsonb_build_object('work_id', :'air', 'created', false), 'after 20 hours, it is'
 );
 SELECT is(
   ARRAY[pg_temp.shape(:'air'), (SELECT title || COALESCE(title_fr, '') FROM public.works WHERE id = :'air')],

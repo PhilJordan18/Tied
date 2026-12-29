@@ -67,6 +67,28 @@ const _solo = <String, Object?>{
 };
 
 void main() {
+  test('columns this version does not know change nothing (#23)', () async {
+    final (before, _) = _on(() => _ok([_row()]));
+    final (after, _) = _on(
+      () => _ok([
+        _row({
+          'signal': 'new_episodes',
+          'new_episode_count': 2,
+          'title_activity_at': '2026-12-25T20:00:00Z',
+        }),
+      ]),
+    );
+    final [old] = await before.resumes();
+    final [now] = await after.resumes();
+
+    expect(
+      (now.room, now.workId, now.state),
+      (old.room, old.workId, old.state),
+    );
+    expect((now.resume, now.next), (old.resume, old.next));
+    expect(now.missed, old.missed);
+  });
+
   test('one call; the cards in the order of the server', () async {
     final (resumes, sent) = _on(
       () => _ok([

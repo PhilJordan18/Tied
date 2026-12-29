@@ -50,6 +50,8 @@ function setup(
     openIssues?: Json[];
     refreshBudgetMs?: number;
     dueFails?: boolean;
+    /** The works listed; by default three, past their 5 months. */
+    works?: Json[];
   } = {},
 ) {
   const order: string[] = [];
@@ -63,7 +65,7 @@ function setup(
       case "catalog_due_works":
         return opts.dueFails
           ? Promise.reject(new DbRefusal("unreachable"))
-          : Promise.resolve([due(1), due(2), due(3)]);
+          : Promise.resolve(opts.works ?? [due(1), due(2), due(3)]);
       case "catalog_import_work":
         return opts.importReply?.(args.payload) ??
           Promise.resolve({ work_id: "w", created: false });
@@ -272,6 +274,60 @@ Deno.test("refreshes stop at their time budget, and the purge still runs", async
     "catalog_purge_expired",
     "catalog_open_issues",
   ]);
+});
+
+Deno.test("an airing work read before its 5 months: a passing failure opens no issue", async () => {
+  const airing = (n: number) => ({
+    ...due(n),
+    refresh_due_at: "2027-05-01T00:00:00Z",
+  });
+  const t = setup({
+    works: [due(1), airing(2), airing(3), airing(4), airing(5)],
+    tmdb404: "400003",
+    importReply: (p) =>
+      ["400001", "400002"].includes(p.external_id)
+        ? Promise.reject(new DbRefusal("unreachable"))
+        : p.external_id === "400004"
+        ? Promise.reject(new DbRefusal("catalog_renumbered"))
+        : Promise.resolve({ work_id: "w", created: false }),
+  });
+  const body = await (await t.call({ [HEADER]: SECRET })).json();
+  eq(body.data.refreshed, 1, "the others go on");
+  eq(body.data.stopped.map((s: Json) => s.reason), [
+    "upstream",
+    "upstream",
+    "not_found",
+    "renumbered",
+  ], "the answer still says every one");
+  eq(
+    t.sql.filter((c) => c.fn === "catalog_record_issue").map((c) => [
+      c.args.work_id,
+      c.args.reason,
+    ]),
+    [
+      [due(1).work_id, "upstream"],
+      [due(3).work_id, "not_found"],
+      [due(4).work_id, "renumbered"],
+    ],
+    "due by the limit, unknown at TMDB, renumbered: recorded as before",
+  );
+});
+
+Deno.test("airing works use up all the time, and the purge still runs", async () => {
+  const t = setup({
+    works: [1, 2, 3].map((n) => ({
+      ...due(n),
+      refresh_due_at: "2027-05-01T00:00:00Z",
+    })),
+    refreshBudgetMs: 20,
+    importReply: () =>
+      new Promise((r) =>
+        setTimeout(() => r({ work_id: "w", created: false }), 40)
+      ),
+  });
+  const body = await (await t.call({ [HEADER]: SECRET })).json();
+  eq([body.data.cut, body.data.refreshed], ["time", 1]);
+  eq(body.data.purged, 2);
 });
 
 Deno.test("the purge runs even when the due list cannot be read", async () => {
