@@ -11,6 +11,7 @@ import 'package:tied/data/rooms_repository.dart';
 import 'package:tied/data/sessions_repository.dart';
 import 'package:tied/data/work_repository.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/rooms/room_provider.dart';
 import 'package:tied/features/sessions/pending_session_store.dart';
 import 'package:tied/features/sessions/pending_sessions.dart';
 import 'package:tied/l10n/episode_format.dart';
@@ -893,7 +894,101 @@ void main() {
     }
   });
 
+  group('a screen reader', () {
+    int times(WidgetTester tester, String words) =>
+        tester.takeAnnouncements().where((one) => one.message == words).length;
+
+    testWidgets(
+      'hears once that it is asked, and the card does not repeat it',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        final world = _World();
+        await world.open(tester, at: _members);
+        await _press(tester, _archive);
+        await _press(tester, _yes);
+        expect(times(tester, fr.archiveAsked), 1);
+        expect(
+          tester
+              .getSemantics(_heading(fr.archiveAsked))
+              .flagsCollection
+              .isLiveRegion,
+          isFalse,
+        );
+        semantics.dispose();
+      },
+    );
+
+    testWidgets('hears once that the room is archived, from its members', (
+      tester,
+    ) async {
+      final world = _World(others: 0);
+      await world.open(tester);
+      await _press(tester, _key('room-members'));
+      expect(location(tester), _members);
+      await _press(tester, _archive);
+      await _press(tester, _yes);
+      expect(times(tester, fr.archivedReadOnly('28 déc. 2026')), 1);
+    });
+
+    testWidgets('hears what the two answers are about, and nothing sent while '
+        'it is only read', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final world = _World(role: MemberRole.member)
+        ..archives.waiting(mine: false);
+      await world.open(tester);
+      expect(find.bySemanticsLabel(fr.archiveAcceptSpoken), findsOneWidget);
+      expect(find.bySemanticsLabel(fr.archiveRefuseSpoken), findsOneWidget);
+      world.server.holds['room'] = Completer();
+      await tester.tap(_accept);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text(fr.requestAnswering), findsNothing);
+      expect(find.text(fr.loadingLabel), findsOneWidget);
+      world.server.holds.remove('room')!.complete();
+      await tester.pumpAndSettle();
+      semantics.dispose();
+    });
+  });
+
+  testWidgets('the request stays when it cannot be read again, and the focus '
+      'goes on when someone else ends it', (tester) async {
+    final world = _World(role: MemberRole.member)
+      ..archives.waiting(mine: false);
+    await world.open(tester);
+    final again = _container(tester).read(readRoomAgainProvider);
+    world.archives.unread = _offline;
+    again('r1');
+    await tester.pumpAndSettle();
+    expect(_card, findsOneWidget);
+    await _press(tester, _accept);
+    expect(find.text(fr.archiveAnswerFailed), findsOneWidget);
+    world.archives.unread = null;
+    await _press(tester, _retry);
+    await _press(tester, _no);
+    expect(_focused(tester, _accept), isTrue);
+    world.archives.end(ArchiveState.cancelled);
+    again('r1');
+    await tester.pumpAndSettle();
+    expect(_card, findsNothing);
+    expect(
+      tester.widget<TextButton>(_key('room-members')).focusNode!.hasFocus,
+      isTrue,
+    );
+  });
+
+  testWidgets('alone, a room that cannot be read is no request', (
+    tester,
+  ) async {
+    final world = _World(others: 0);
+    await world.open(tester, at: _members);
+    world.server.failures['room'] = _offline;
+    await _press(tester, _archive);
+    expect(find.text(fr.archiveFailed), findsOneWidget);
+    expect(find.text(fr.archiveAskFailed), findsNothing);
+  });
+
   for (final (language, size, scale) in [
+    (AppLanguage.fr, const Size(320, 2600), 1.3),
     (AppLanguage.fr, const Size(390, 1400), 1.0),
     (AppLanguage.en, const Size(320, 2600), 2.0),
     (AppLanguage.fr, const Size(320, 2600), 2.0),
@@ -940,6 +1035,25 @@ void main() {
       await check('the members');
       await _press(tester, _archive);
       await check('asking');
+      await _press(tester, _no);
+      world.archives.before = _offline;
+      await _press(tester, _archive);
+      await _press(tester, _yes);
+      await check('not sent');
+      await tester.pumpWidget(const SizedBox());
+      final alone = _World(others: 0);
+      await alone.store.write('me', alone.evening('k'));
+      await alone.open(
+        tester,
+        at: _members,
+        language: language,
+        size: size,
+        textScale: scale,
+      );
+      await _press(tester, _archive);
+      await check('the evening');
+      await _press(tester, _yes);
+      await check('alone');
       semantics.dispose();
     });
   }

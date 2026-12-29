@@ -194,15 +194,18 @@ void main() {
     String said(String id) => tester.getSemantics(_said(id)).label;
     expect(
       said('lead'),
-      'Nouveau, Nous deux, Tu gères maintenant ce salon, Aujourd’hui',
+      'Nouveau, Nous deux, Aujourd’hui, Tu gères maintenant ce salon',
     );
     expect(
       said('out'),
-      'Nouveau, Les Corbeaux, Tu n’es plus dans ce salon, Hier',
+      'Nouveau, Les Corbeaux, Hier, Tu n’es plus dans ce salon',
     );
     expect(
       said('old'),
-      startsWith('Ciné du dimanche, Tu n’es plus dans ce salon, '),
+      allOf(
+        startsWith('Ciné du dimanche, '),
+        endsWith(', Tu n’es plus dans ce salon'),
+      ),
     );
     final out = tester.getSemantics(_said('out')).getSemanticsData();
     expect(out.flagsCollection.isButton, isFalse);
@@ -237,11 +240,11 @@ void main() {
     await _tap(tester, _bell);
     expect(
       tester.getSemantics(_said('lead')).label,
-      'New, Nous deux, You now run this room, Today',
+      'New, Nous deux, Today, You now run this room',
     );
     expect(
       tester.getSemantics(_said('out')).label,
-      'New, Les Corbeaux, You’re no longer in this room, Yesterday',
+      'New, Les Corbeaux, Yesterday, You’re no longer in this room',
     );
     semantics.dispose();
   });

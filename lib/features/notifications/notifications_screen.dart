@@ -377,8 +377,8 @@ class _Row extends StatelessWidget {
       label: [
         if (fresh) labels.notificationsNew,
         row.roomName,
-        sentence,
         day,
+        sentence,
       ].join(', '),
       child: ExcludeSemantics(child: content),
     );

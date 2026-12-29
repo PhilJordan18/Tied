@@ -3265,7 +3265,7 @@
   "@archiveReadOnly": {
     "description": "What an archive is."
   },
-  "archiveGap": "{count, plural, one{Your episode {episodes} leaves “To catch up”.} other{Your episodes {episodes} leave “To catch up”.}}",
+  "archiveGap": "{count, plural, one{Your episode {episodes} leaves “Catch up”.} other{Your episodes {episodes} leave “Catch up”.}}",
   "@archiveGap": {
     "description": "What the person loses, on one title. episodes is formatted.",
     "placeholders": {
@@ -3277,7 +3277,7 @@
       }
     }
   },
-  "archiveGaps": "These episodes leave “To catch up”:",
+  "archiveGaps": "These episodes leave “Catch up”:",
   "@archiveGaps": {
     "description": "Above one line for each title."
   },
@@ -3426,5 +3426,13 @@
   "notificationsArchiveRefused": "Archiving declined",
   "@notificationsArchiveRefused": {
     "description": "For the person who asked. It never says who refused."
+  },
+  "archiveAcceptSpoken": "Accept archiving",
+  "@archiveAcceptSpoken": {
+    "description": "Read by a screen reader instead of requestAccept, on the card of an archive request."
+  },
+  "archiveRefuseSpoken": "Decline archiving",
+  "@archiveRefuseSpoken": {
+    "description": "Read by a screen reader instead of archiveRefuse."
   }
 }

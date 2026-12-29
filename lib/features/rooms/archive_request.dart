@@ -52,6 +52,9 @@ mixin ArchiveActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
   /// Whether the button of [_act] says that it works.
   bool _busy = false;
+
+  /// Whether it is being sent, and not only read.
+  bool _sends = false;
   _Problem? _problem;
   bool _shown = true;
 
@@ -59,6 +62,18 @@ mixin ArchiveActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   String? _dropped;
 
   bool get archiving => _act != null;
+
+  /// Whether what went wrong has a way to try again.
+  bool get archiveRetries => _problem?.again != null;
+
+  /// The request, kept on screen when reading it again fails for a reason that
+  /// trying again can solve. Any other failure: as if there were none.
+  ArchiveRequest? _latest() {
+    final state = ref.watch(archiveRequestProvider(roomId));
+    return state.hasError && failureAction(state.error!) != FailureAction.retry
+        ? null
+        : state.value;
+  }
 
   @override
   void didChangeDependencies() {
@@ -89,6 +104,7 @@ mixin ArchiveActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         setState(() {
           _act = null;
           _busy = false;
+          _sends = false;
         });
       }
     }
@@ -96,9 +112,11 @@ mixin ArchiveActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
   /// For the person who runs the room.
   Future<void> _begin() => _work(_Act.ask, () async {
-    if (!await _settle(_Act.ask)) return;
+    final alone = ref.read(roomProvider(roomId)).value?.members.length == 1;
+    final first = alone ? _Act.alone : _Act.ask;
+    if (!await _settle(first)) return;
     while (true) {
-      final now = await _readOr(_Act.ask, _begin);
+      final now = await _readOr(first, _begin);
       final view = now?.view;
       if (view == null || view.room.archived || !_shown) return;
       if (now!.request?.state == ArchiveState.waiting) return archiveAsked();
@@ -328,7 +346,7 @@ mixin ArchiveActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       if (!same && mounted) await _begin();
     }
 
-    setState(() => _busy = true);
+    setState(() => _busy = _sends = true);
     Object? failure;
     try {
       await send(ref.read(archiveRepositoryProvider));
@@ -487,8 +505,7 @@ mixin ArchiveActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// The way to archive, for the person who runs the room, under what went
   /// wrong.
   Widget buildArchive() {
-    final state = ref.watch(archiveRequestProvider(roomId));
-    final waits = !state.hasError && state.value?.state == ArchiveState.waiting;
+    final waits = _latest()?.state == ArchiveState.waiting;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -541,16 +558,34 @@ class _ArchiveRequestCardState extends ConsumerState<ArchiveRequestCard>
 
   /// It is here already.
   @override
-  void archiveAsked() {}
+  void archiveAsked() => _focusOn(_button);
+
+  final _inside = FocusNode(
+    debugLabel: 'archive-request',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
+  @override
+  void dispose() {
+    _inside.dispose();
+    super.dispose();
+  }
 
   @override
   void archiveGone() => _focusOn(widget.next);
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(archiveRequestProvider(roomId));
-    // Not known: the room stays as it is, without the card.
-    final request = state.hasError ? null : state.value;
+    // Someone else ended it: the focus does not go with the card.
+    ref.listen(archiveRequestProvider(roomId), (_, now) {
+      if (_inside.hasFocus &&
+          !archiving &&
+          now.value?.state != ArchiveState.waiting) {
+        archiveGone();
+      }
+    });
+    final request = _latest();
     final problem = _problem;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -566,7 +601,7 @@ class _ArchiveRequestCardState extends ConsumerState<ArchiveRequestCard>
             !(problem?.doubt ?? false))
           Padding(
             padding: const EdgeInsets.only(top: TiedSpacing.md),
-            child: _card(request),
+            child: Focus(focusNode: _inside, child: _card(request)),
           ),
       ],
     );
@@ -583,28 +618,37 @@ class _ArchiveRequestCardState extends ConsumerState<ArchiveRequestCard>
       for (final one in widget.view.members)
         if (one.id != widget.view.viewer) one.displayName,
     ];
-    Widget button(String name, String label, _Act act, VoidCallback press) =>
-        TiedFocusRing(
-          child: OutlinedButton(
-            key: ValueKey('archive-$name'),
-            focusNode: act == _Act.accept ? _button : null,
-            onPressed: archiving ? null : press,
-            child: _act == act && _busy
-                ? ButtonStatus(_labels.requestAnswering)
-                : Text(label, textAlign: TextAlign.center),
-          ),
-        );
+    Widget button(
+      String name,
+      String label,
+      _Act act,
+      VoidCallback press, {
+      String? spoken,
+    }) => TiedFocusRing(
+      child: OutlinedButton(
+        key: ValueKey('archive-$name'),
+        focusNode: act == _Act.accept ? _button : null,
+        onPressed: archiving ? null : press,
+        child: _act == act && _busy
+            ? ButtonStatus(
+                _sends ? _labels.requestAnswering : _labels.loadingLabel,
+              )
+            : Text(label, semanticsLabel: spoken, textAlign: TextAlign.center),
+      ),
+    );
     final no = button(
       'refuse',
       _labels.archiveRefuse,
       _Act.refuse,
       () => _refuse(request),
+      spoken: _labels.archiveRefuseSpoken,
     );
     final yes = button(
       'accept',
       _labels.requestAccept,
       _Act.accept,
       () => _accept(request),
+      spoken: _labels.archiveAcceptSpoken,
     );
     final large = MediaQuery.textScalerOf(context).scale(16) > 16 * 1.3;
     return Container(
@@ -638,7 +682,8 @@ class _ArchiveRequestCardState extends ConsumerState<ArchiveRequestCard>
               children: [
                 Semantics(
                   header: true,
-                  liveRegion: true,
+                  // Whoever asked has just been told.
+                  liveRegion: !request.mine,
                   child: Text(
                     title.toUpperCase(),
                     semanticsLabel: title,

@@ -628,5 +628,7 @@
   "archiveUnknown": "Archivage à vérifier",
   "notificationsArchiveAsked": "Archiver ce salon ?",
   "notificationsArchived": "Salon archivé",
-  "notificationsArchiveRefused": "Archivage refusé"
+  "notificationsArchiveRefused": "Archivage refusé",
+  "archiveAcceptSpoken": "Accepter d’archiver",
+  "archiveRefuseSpoken": "Refuser d’archiver"
 }

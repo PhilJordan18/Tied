@@ -215,7 +215,8 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
                 if (live ||
                     failure != null &&
                         !(linkProblem?.retry ?? false) &&
-                        !removalRetries)
+                        !removalRetries &&
+                        !archiveRetries)
                   TiedFocusRing(
                     child: OutlinedButton(
                       focusNode: endLinkFocus,
