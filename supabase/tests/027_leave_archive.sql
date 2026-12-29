@@ -3,13 +3,13 @@
 
 BEGIN;
 
-SELECT plan(21);
+SELECT plan(23);
 
--- Lina runs every room below, with Noah and Phil in some. Max and Zoe were in room 1. Omar
+-- Lina runs every room below, with Noah and Phil in some. Max and Zoe were in room 1; Sami is in it, blocked. Omar
 -- asks to come in.
 INSERT INTO auth.users (id, email, raw_user_meta_data)
 SELECT ('00000000-0000-4000-8000-0000000000' || who)::uuid, who || '-leave-archive@example.test', jsonb_build_object('display_name', name)
-FROM (VALUES ('a1', 'Lina'), ('a2', 'Noah'), ('a3', 'Phil'), ('a4', 'Max'), ('a5', 'Omar'), ('a7', 'Zoe')) p(who, name);
+FROM (VALUES ('a1', 'Lina'), ('a2', 'Noah'), ('a3', 'Phil'), ('a4', 'Max'), ('a5', 'Omar'), ('a7', 'Zoe'), ('a8', 'Sami')) p(who, name);
 
 CREATE FUNCTION pg_temp.run_as(p_person uuid, p_sql text) RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE
@@ -60,7 +60,7 @@ $$;
 -- chosen in a correction changes with every departure, and serves nothing in an archive.
 CREATE FUNCTION pg_temp.page(p_who text, p_room text) RETURNS jsonb LANGUAGE sql AS $$
   SELECT jsonb_object_agg(q, pg_temp.as_(p_who, q, pg_temp.room(p_room))) FROM unnest(ARRAY[
-    'SELECT id, name, archived_at FROM public.rooms WHERE id = %L', 'SELECT to_jsonb(s) - ''attendee_membership_ids'' - ''former_attendee_names'' AS s FROM public.list_room_sessions(%L, NULL) s', 'SELECT * FROM public.list_deleted_sessions(%L)',
+    'SELECT id, name, archived_at FROM public.rooms WHERE id = %L', 'SELECT to_jsonb(s) - ''attendee_membership_ids'' - ''former_attendee_names'' AS s FROM public.list_room_sessions(%L, NULL) s', 'SELECT to_jsonb(s) - ''former_attendee_names'' AS s FROM public.list_deleted_sessions(%L) s',
     'SELECT * FROM public.list_playlist(%L)', 'SELECT * FROM public.get_current_title(%L)', 'SELECT * FROM public.get_archive_request(%L)',
     'SELECT session_id, display_name_snapshot FROM public.watch_session_attendees WHERE room_id = %L']) q
 $$;
@@ -80,10 +80,10 @@ BEGIN
 END;
 $$;
 
-INSERT INTO public.works (id, kind, title) SELECT ('10000000-0000-4000-8000-0000000000' || f)::uuid, 'film', f FROM unnest(ARRAY['f1', 'f2', 'f3', 'f4']) f;
-INSERT INTO public.episodes (id, work_id, kind, ordinal) SELECT ('20000000-0000-4000-8000-0000000000' || f)::uuid, ('10000000-0000-4000-8000-0000000000' || f)::uuid, 'film', 1 FROM unnest(ARRAY['f1', 'f2', 'f3', 'f4']) f;
+INSERT INTO public.works (id, kind, title) SELECT ('10000000-0000-4000-8000-0000000000' || f)::uuid, 'film', f FROM unnest(ARRAY['f1', 'f2', 'f3', 'f4', 'f5']) f;
+INSERT INTO public.episodes (id, work_id, kind, ordinal) SELECT ('20000000-0000-4000-8000-0000000000' || f)::uuid, ('10000000-0000-4000-8000-0000000000' || f)::uuid, 'film', 1 FROM unnest(ARRAY['f1', 'f2', 'f3', 'f4', 'f5']) f;
 
--- A room with a playlist, an evening of Lina and Noah, a link and Omar waiting.
+-- A room with a playlist, an evening of Lina and Noah, another one deleted, a link and Omar waiting.
 CREATE FUNCTION pg_temp.furnish(p_room text) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE v_token text; v_answer jsonb; v_call text;
 BEGIN
@@ -92,8 +92,11 @@ BEGIN
   END LOOP;
   PERFORM pg_temp.as_('a1', 'SELECT * FROM public.start_title(%L, %L)', pg_temp.room(p_room),
     (SELECT id::text FROM public.playlist_entries WHERE room_id = pg_temp.room(p_room)::uuid AND work_id::text LIKE '%f1'));
-  v_answer := pg_temp.as_('a1', 'SELECT * FROM public.confirm_watch_session(%L, %L, NULL, %L, ARRAY[%L]::uuid[], ARRAY[%L, %L]::uuid[], 1)', pg_temp.room(p_room),
-    '10000000-0000-4000-8000-0000000000f1', 'evening', '20000000-0000-4000-8000-0000000000f1', pg_temp.seat(p_room, 'a1'), pg_temp.seat(p_room, 'a2'));
+  FOREACH v_call IN ARRAY ARRAY['f1', 'f5'] LOOP
+    v_answer := pg_temp.as_('a1', 'SELECT * FROM public.confirm_watch_session(%L, %L, NULL, %L, ARRAY[%L]::uuid[], ARRAY[%L, %L]::uuid[], 1)', pg_temp.room(p_room),
+      '10000000-0000-4000-8000-0000000000' || v_call, v_call, '20000000-0000-4000-8000-0000000000' || v_call, pg_temp.seat(p_room, 'a1'), pg_temp.seat(p_room, 'a2'));
+  END LOOP;
+  PERFORM pg_temp.as_('a1', 'SELECT * FROM public.delete_watch_session(%L, 1)', v_answer -> 0 ->> 'session_id');
   v_token := pg_temp.as_('a1', 'SELECT * FROM public.create_invitation(%L)', pg_temp.room(p_room)) -> 0 ->> 'token';
   PERFORM set_config('test.token_' || p_room, v_token, true);
   PERFORM pg_temp.as_('a5', 'SELECT * FROM public.request_to_join(%L)', v_token);
@@ -108,12 +111,13 @@ $$;
 -- 1. Leaving
 -- ---------------------------------------------------------------------------
 
--- Before the archive, Max left and Zoe was removed.
-SELECT pg_temp.open_room('01', 'a2 a3 a4 a7'), pg_temp.furnish('01'), pg_temp.go('leave_room', 'a4', '01') \g /dev/null
+-- Before the archive, Max left and Zoe was removed. Sami is blocked, and still in the room.
+SELECT pg_temp.open_room('01', 'a2 a3 a4 a7 a8'), pg_temp.furnish('01'), pg_temp.go('leave_room', 'a4', '01') \g /dev/null
 SELECT pg_temp.as_('a1', 'SELECT * FROM public.remove_member(%L, %L)', pg_temp.room('01'), pg_temp.seat('01', 'a7')) AS x \gset
+UPDATE auth.users SET banned_until = 'infinity' WHERE id = '00000000-0000-4000-8000-0000000000a8';
 SELECT is(pg_temp.archive('01', 'a2'), 'ok', 'the room is archived');
 SELECT archived_at AS archived FROM public.rooms WHERE id = pg_temp.room('01')::uuid \gset
-SELECT pg_temp.page('a2', '01') AS noah, pg_temp.page('a3', '01') AS phil, (SELECT count(*) FROM public.notifications) AS told, pg_temp.everything() AS rows \gset
+SELECT pg_temp.page('a2', '01') AS noah, pg_temp.page('a3', '01') AS phil, pg_temp.as_('a1', 'SELECT id, work_id FROM public.viewings') AS hers, (SELECT count(*) FROM public.notifications) AS told, pg_temp.everything() AS rows \gset
 SELECT is(
   ARRAY[pg_temp.short(pg_temp.go('close_room', 'a1', '01')), pg_temp.short(pg_temp.as_('a1', 'SELECT * FROM public.hand_over_room(%L, %L, NULL)', pg_temp.room('01'), pg_temp.seat('01', 'a1'))),
     pg_temp.short(pg_temp.as_('a5', 'SELECT * FROM public.leave_room(%L, %L)', pg_temp.room('01'), pg_temp.seat('01', 'a1'))), pg_temp.short(pg_temp.as_('a2', 'SELECT * FROM public.leave_room(%L, %L)', pg_temp.room('01'), pg_temp.seat('01', 'a1'))),
@@ -137,10 +141,10 @@ SELECT is(
   ARRAY[true, true, true, true], 'the archive keeps its date, nobody takes over and nobody is told'
 );
 SELECT is(ARRAY[pg_temp.page('a2', '01'), pg_temp.page('a3', '01')], ARRAY[:'noah', :'phil']::jsonb[], 'Noah and Phil read exactly the same, her name included');
-SELECT is(ARRAY[pg_temp.members('a2', '01'), pg_temp.members('a3', '01'), pg_temp.members('a1', '01')], ARRAY['Noah Phil', 'Noah Phil', 'room_unavailable'], 'she is no longer among the members');
+SELECT is(ARRAY[pg_temp.members('a2', '01'), pg_temp.members('a3', '01'), pg_temp.members('a1', '01')], ARRAY['Noah Phil Sami', 'Noah Phil Sami', 'room_unavailable'], 'she is no longer among the members');
 SELECT is(
   ARRAY[(SELECT count(*) FROM jsonb_each(pg_temp.page('a1', '01')) e WHERE e.value <> '[]' AND e.value ->> 'message' IS DISTINCT FROM 'room_unavailable'),
-    (SELECT count(*) FROM jsonb_array_elements(pg_temp.as_('a1', 'SELECT id FROM public.viewings WHERE room_id = %L', pg_temp.room('01')))),
+    (pg_temp.as_('a1', 'SELECT id, work_id FROM public.viewings') = :'hers' AND jsonb_array_length(:'hers') > 0)::int::bigint,
     (SELECT count(*) FROM jsonb_array_elements(pg_temp.as_('a1', 'SELECT * FROM public.list_notifications()')) n WHERE n ->> 'kind' = 'room_archived' AND n ->> 'room_id' IS NOT NULL)],
   ARRAY[0, 1, 0]::bigint[], 'she reads nothing of it any more, and keeps what she watched'
 );
@@ -151,14 +155,19 @@ SELECT is(
     pg_temp.short(pg_temp.go('archive_room', 'a1', '01')) = 'room_unavailable', pg_temp.everything() = :'rows'],
   ARRAY[true, true, true, true, true], 'sent again: the same row. She did not close the room, and does nothing more in it'
 );
--- Zoe was removed, and Max is blocked, then not.
-UPDATE auth.users SET banned_until = 'infinity' WHERE id = '00000000-0000-4000-8000-0000000000a4';
+-- Who still gets something from the page of a room.
+CREATE FUNCTION pg_temp.readers(p_room text) RETURNS text LANGUAGE sql AS $$
+  SELECT COALESCE(string_agg(who, ' ' ORDER BY who), 'nobody') FROM unnest(ARRAY['a1', 'a2', 'a3', 'a4', 'a5', 'a7', 'a8']) who
+  WHERE EXISTS (SELECT 1 FROM jsonb_each(pg_temp.page(who, p_room)) e WHERE e.value <> '[]' AND e.value ->> 'message' IS NULL)
+$$;
 SELECT pg_temp.go('leave_room', 'a3', '01'), pg_temp.go('leave_room', 'a2', '01') \g /dev/null
-UPDATE auth.users SET banned_until = NULL WHERE id = '00000000-0000-4000-8000-0000000000a4';
+SELECT pg_temp.readers('01') AS blocked_, pg_temp.short(pg_temp.go('leave_room', 'a8', '01')) AS stuck \gset
+UPDATE auth.users SET banned_until = NULL WHERE id = '00000000-0000-4000-8000-0000000000a8';
+SELECT is(ARRAY[:'blocked_', :'stuck', pg_temp.readers('01')], ARRAY['nobody', 'not_authenticated', 'a8'], 'Sami, blocked, neither reads nor leaves; unblocked, he is still a member, and the only one');
+SELECT pg_temp.go('leave_room', 'a8', '01') AS x \gset
 SELECT is(
-  ARRAY(SELECT count(*) FROM unnest(ARRAY['a1', 'a2', 'a3', 'a4', 'a5', 'a7']) who, jsonb_each(pg_temp.page(who, '01')) e WHERE e.value <> '[]' AND e.value ->> 'message' IS DISTINCT FROM 'room_unavailable')
-    || (SELECT count(*) FROM public.watch_sessions WHERE room_id = pg_temp.room('01')::uuid),
-  ARRAY[0, 1]::bigint[], 'the last ones leave: nobody reads it, whatever they were in it, and nothing is erased'
+  ARRAY[pg_temp.readers('01'), EXISTS (SELECT 1 FROM public.watch_sessions WHERE room_id = pg_temp.room('01')::uuid AND deleted_at IS NULL)::text],
+  ARRAY['nobody', 'true'], 'the last one leaves: nobody reads it, whatever they were in it, and nothing is erased'
 );
 
 -- Alone: archived, then left at once. And a room closed, for comparison.
@@ -173,8 +182,9 @@ SELECT is(ARRAY[pg_temp.go('close_room', 'a1', '03'), pg_temp.go('leave_room', '
 -- 2. An archive refuses every write
 -- ---------------------------------------------------------------------------
 
--- Every function a signed-in person can call. `write`: it writes in a room, and is called below.
--- `person`: it writes what belongs to the person alone. `read`: it writes nothing.
+-- Every function a signed-in person can call. `write`: it writes in a room. `read`: it writes
+-- nothing. Both are called below, so a write listed as a read is seen. `person`: it writes only
+-- what belongs to the person, or a new room.
 CREATE TEMP TABLE operation (signature text PRIMARY KEY, kind text, call text, open_ text[], archived text[]);
 GRANT SELECT ON operation TO authenticated;
 INSERT INTO operation VALUES
@@ -204,10 +214,14 @@ INSERT INTO operation VALUES
   ('stop_title(uuid, uuid, boolean)', 'write', '({room}, {entry1}, true)', '{ok!,ok!}', '{room_archived,room_archived}'),
   -- The only write an archive accepts.
   ('leave_room(uuid, uuid)', 'write', '({room}, {me})', '{creator_cannot_leave,ok!}', '{ok!,ok!}');
-INSERT INTO operation (signature, kind) SELECT unnest(ARRAY['create_room(text, text)', 'set_my_display_name(text)', 'set_library_status(uuid, text)', 'remove_from_library(uuid)', 'mark_notifications_read(uuid[])']), 'person';
-INSERT INTO operation (signature, kind) SELECT unnest(ARRAY['current_actor_id()', 'my_active_room_ids()', 'list_room_members(uuid)', 'get_cycle_progress(uuid)', 'get_cycle_resume(uuid)', 'list_invitations(uuid)', 'preview_invitation(text)',
-  'my_join_requests()', 'list_join_requests(uuid)', 'get_archive_request(uuid)', 'list_notifications()', 'get_confirmation(uuid, text)', 'get_last_attendees(uuid)', 'list_room_sessions(uuid, uuid)', 'list_session_corrections(uuid)',
-  'list_deleted_sessions(uuid)', 'list_library(uuid)', 'list_resumes()', 'list_catch_ups()', 'list_playlist(uuid)', 'get_current_title(uuid)']), 'read';
+INSERT INTO operation (signature, kind) SELECT unnest(ARRAY['create_room(text, text)', 'set_my_display_name(text)', 'set_library_status(uuid, text)', 'remove_from_library(uuid)', 'mark_notifications_read(uuid[])', 'list_notifications()']), 'person';
+INSERT INTO operation (signature, kind, call, archived)
+SELECT signature, 'read', call, CASE answer WHEN 'creator' THEN '{ok,room_unavailable}' WHEN 'ended' THEN '{invitation_unavailable,invitation_unavailable}' ELSE '{ok,ok}' END::text[]
+FROM (VALUES ('current_actor_id()', '()', ''), ('my_active_room_ids()', '()', ''), ('list_room_members(uuid)', '({room})', ''), ('get_cycle_progress(uuid)', '({cycle})', ''), ('get_cycle_resume(uuid)', '({cycle})', ''),
+  ('list_invitations(uuid)', '({room})', 'creator'), ('preview_invitation(text)', '({token})', 'ended'), ('my_join_requests()', '()', ''), ('list_join_requests(uuid)', '({room})', 'creator'),
+  ('get_archive_request(uuid)', '({room})', ''), ('get_confirmation(uuid, text)', '({room}, ''f1'')', ''), ('get_last_attendees(uuid)', '({room})', ''), ('list_room_sessions(uuid, uuid)', '({room}, NULL)', ''),
+  ('list_session_corrections(uuid)', '({session})', ''), ('list_deleted_sessions(uuid)', '({room})', ''), ('list_library(uuid)', '(NULL)', ''), ('list_resumes()', '()', ''), ('list_catch_ups()', '()', ''),
+  ('list_playlist(uuid)', '({room})', ''), ('get_current_title(uuid)', '({room})', '')) r(signature, call, answer);
 
 -- The functions really open, with their arguments, that the list does not have; and the reverse.
 CREATE FUNCTION pg_temp.unlisted() RETURNS text LANGUAGE sql AS $$
@@ -239,8 +253,8 @@ CREATE FUNCTION pg_temp.value_of(p_name text, p_who text) RETURNS text LANGUAGE 
     WHEN p_name = 'link' THEN (SELECT id::text FROM public.invitations WHERE room_id = pg_temp.room('04')::uuid)
     WHEN p_name = 'omar' THEN (SELECT id::text FROM public.join_requests WHERE room_id = pg_temp.room('04')::uuid)
     WHEN p_name = 'request' THEN (SELECT id::text FROM public.archive_requests WHERE room_id = pg_temp.room('04')::uuid)
-    WHEN p_name = 'session' THEN (SELECT id::text FROM public.watch_sessions WHERE room_id = pg_temp.room('04')::uuid)
-    WHEN p_name = 'cycle' THEN (SELECT id::text FROM public.collective_cycles WHERE room_id = pg_temp.room('04')::uuid)
+    WHEN p_name = 'session' THEN (SELECT id::text FROM public.watch_sessions WHERE room_id = pg_temp.room('04')::uuid AND deleted_at IS NULL)
+    WHEN p_name = 'cycle' THEN (SELECT id::text FROM public.collective_cycles WHERE room_id = pg_temp.room('04')::uuid AND work_id::text LIKE '%f1')
     WHEN p_name LIKE 'entry_' THEN (SELECT id::text FROM public.playlist_entries WHERE room_id = pg_temp.room('04')::uuid AND work_id::text LIKE '%f' || right(p_name, 1))
     WHEN p_name LIKE 'film_' THEN '20000000-0000-4000-8000-0000000000f' || right(p_name, 1)
     WHEN p_name LIKE 'f_' THEN '10000000-0000-4000-8000-0000000000' || p_name
@@ -262,15 +276,17 @@ $$;
 CREATE FUNCTION pg_temp.different(p_archived boolean) RETURNS text LANGUAGE sql AS $$
   SELECT COALESCE(string_agg(signature || ' ' || who || ': ' || got || ', expected ' || want, E'\n' ORDER BY signature, who), 'none')
   FROM (SELECT o.signature, p.who, pg_temp.try(o.signature, p.who) AS got, (CASE WHEN p_archived THEN o.archived ELSE o.open_ END)[p.n] AS want
-    FROM operation o, (VALUES ('a1', 1), ('a2', 2)) p(who, n) WHERE o.kind = 'write' AND (p_archived OR o.open_ IS NOT NULL)) t
+    FROM operation o, (VALUES ('a1', 1), ('a2', 2)) p(who, n) WHERE o.kind <> 'person' AND (p_archived OR o.open_ IS NOT NULL)) t
   WHERE got IS DISTINCT FROM want
 $$;
-SELECT is((SELECT count(*) FROM operation WHERE kind = 'write' AND (call IS NULL OR archived IS NULL)), 0::bigint, 'every write is called');
-SELECT is(pg_temp.different(false), 'none', 'in a room in use, each of these calls works for whoever may make it, and writes');
+SELECT is((SELECT count(*) FROM operation WHERE kind <> 'person' AND (call IS NULL OR archived IS NULL)), 0::bigint, 'every write and every read is called');
+SELECT is(pg_temp.different(false), 'none', 'in a room in use, the same calls get past the check of the archive: most write, closing and archiving alone need nobody else');
+SELECT pg_temp.try('request_to_join(text)', 'a7') AS zoe_asks \gset
 SELECT pg_temp.archive('04', 'a2') AS archived_04 \gset
 SELECT pg_temp.everything() AS rows \gset
 SELECT is(:'archived_04'::text, 'ok', 'the same room is archived');
-SELECT is(pg_temp.different(true), 'none', 'the same calls in the archive: refused, and nothing is written, but for leaving');
+SELECT is(pg_temp.different(true), 'none', 'the same calls in the archive: every write is refused, but for leaving, and no read writes');
+SELECT is(ARRAY[:'zoe_asks', pg_temp.try('request_to_join(text)', 'a7')], ARRAY['ok!', 'invitation_unavailable'], 'nor does anyone ask to come in');
 SELECT is(pg_temp.everything(), :'rows', 'and the archive is as it was');
 
 -- Without a function: every table, by both.
