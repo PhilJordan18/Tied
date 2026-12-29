@@ -6,6 +6,7 @@ import '../../components/dashed_border.dart';
 import '../../components/episode_range_label.dart';
 import '../../components/member_avatars.dart';
 import '../../components/state_views.dart';
+import '../../components/whole_words.dart';
 import '../../components/title_row.dart';
 import '../../components/waiting_card.dart';
 import '../../data/join_requests_repository.dart';
@@ -16,7 +17,10 @@ import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
 import '../sessions/pending_sessions.dart';
+import 'archive_band.dart';
+import 'archived_session.dart';
 import 'paste_link.dart';
+import 'room_archive.dart' show archiveDay;
 import 'room_link.dart' show onTop;
 import 'room_provider.dart';
 import 'rooms_list_provider.dart';
@@ -94,87 +98,137 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
     final departed = ref.watch(departedRoomProvider);
     return RefreshIndicator(
       onRefresh: _refresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(TiedSpacing.lg),
-        children: [
-          PageHeading(title: labels.shellRooms),
-          const SizedBox(height: TiedSpacing.lg),
-          if (departed != null)
-            _DepartedCard(departed, key: ObjectKey(departed)),
-          AsyncStateView(
-            value: ref.watch(roomsListProvider),
-            onRetry: ref.read(readRoomsAgainProvider),
-            onSignIn: () => ref.read(authClientProvider).signOut(),
-            leaveLabel: widget.onHome == null
-                ? labels.loadErrorRetry
-                : labels.shellNotFoundAction,
-            onLeave: widget.onHome ?? ref.read(readRoomsAgainProvider),
-            errorTitle: labels.roomsLoadError,
-            builder: (rooms) => Column(
-              children: [
-                // Reading again takes it away, so the press has an effect.
-                if (mine.hasError && !mine.isLoading)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: TiedSpacing.md),
-                    child: StateCard(
-                      title: labels.waitLoadError,
-                      message: failureText(labels, mine.error!),
-                      actionLabel: labels.loadErrorRetry,
-                      onAction: () => ref.invalidate(myJoinRequestsProvider),
-                    ),
-                  ),
-                // A room left behind with an evening waiting: said here, or
-                // nobody would learn it (#50, QA condition 4).
-                for (final gone in ref.watch(pendingSessionsProvider).values)
-                  if (!rooms.any((room) => room.id == gone.roomId))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: TiedSpacing.md),
-                      child: _GoneRoomCard(
-                        name: gone.roomName,
-                        onTap: () => widget.onRoom(gone.roomId),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final margins = roomsColumn(constraints.maxWidth);
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: margins,
+            children: [
+              PageHeading(title: labels.shellRooms),
+              const SizedBox(height: TiedSpacing.lg),
+              if (departed != null)
+                _DepartedCard(departed, key: ObjectKey(departed)),
+              AsyncStateView(
+                value: ref.watch(roomsListProvider),
+                onRetry: ref.read(readRoomsAgainProvider),
+                onSignIn: () => ref.read(authClientProvider).signOut(),
+                leaveLabel: widget.onHome == null
+                    ? labels.loadErrorRetry
+                    : labels.shellNotFoundAction,
+                onLeave: widget.onHome ?? ref.read(readRoomsAgainProvider),
+                errorTitle: labels.roomsLoadError,
+                builder: (all) {
+                  final rooms = [
+                    for (final room in all)
+                      if (room.archivedAt == null) room,
+                  ];
+                  final archives = [
+                    for (final room in all)
+                      if (room.archivedAt != null) room,
+                  ]..sort((a, b) => b.archivedAt!.compareTo(a.archivedAt!));
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Reading again takes it away, so the press has an effect.
+                      if (mine.hasError && !mine.isLoading)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: TiedSpacing.md,
+                          ),
+                          child: StateCard(
+                            title: labels.waitLoadError,
+                            message: failureText(labels, mine.error!),
+                            actionLabel: labels.loadErrorRetry,
+                            onAction: () =>
+                                ref.invalidate(myJoinRequestsProvider),
+                          ),
+                        ),
+                      // A room left behind with an evening waiting: said here, or
+                      // nobody would learn it (#50, QA condition 4).
+                      for (final gone
+                          in ref.watch(pendingSessionsProvider).values)
+                        if (!all.any((room) => room.id == gone.roomId))
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: TiedSpacing.md,
+                            ),
+                            child: _GoneRoomCard(
+                              name: gone.roomName,
+                              onTap: () => widget.onRoom(gone.roomId),
+                            ),
+                          ),
+                      for (final request in waiting)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: TiedSpacing.md,
+                          ),
+                          child: WaitingCard(
+                            request: request,
+                            onTap: () => widget.onRequest(request.id),
+                          ),
+                        ),
+                      for (final room in rooms)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: TiedSpacing.md,
+                          ),
+                          child: _RoomCard(
+                            room: room,
+                            onTap: () => widget.onRoom(room.id),
+                          ),
+                        ),
+                      if (rooms.isEmpty && waiting.isEmpty && mine.hasValue)
+                        StateCard.empty(
+                          title: labels.roomsEmptyTitle,
+                          message: labels.roomsEmptyBody,
+                          actionLabel: labels.roomCreate,
+                          onAction: widget.onCreate,
+                        )
+                      else
+                        SizedBox(
+                          width: double.infinity,
+                          child: TiedFocusRing(
+                            child: OutlinedButton(
+                              key: const ValueKey('rooms-create'),
+                              onPressed: widget.onCreate,
+                              child: Text(labels.roomCreate),
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: TiedSpacing.md),
+                      Center(
+                        child: PasteLinkButton(
+                          onInvitation: widget.onInvitation,
+                        ),
                       ),
-                    ),
-                for (final request in waiting)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: TiedSpacing.md),
-                    child: WaitingCard(
-                      request: request,
-                      onTap: () => widget.onRequest(request.id),
-                    ),
-                  ),
-                for (final room in rooms)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: TiedSpacing.md),
-                    child: _RoomCard(
-                      room: room,
-                      onTap: () => widget.onRoom(room.id),
-                    ),
-                  ),
-                if (rooms.isEmpty && waiting.isEmpty && mine.hasValue)
-                  StateCard.empty(
-                    title: labels.roomsEmptyTitle,
-                    message: labels.roomsEmptyBody,
-                    actionLabel: labels.roomCreate,
-                    onAction: widget.onCreate,
-                  )
-                else
-                  SizedBox(
-                    width: double.infinity,
-                    child: TiedFocusRing(
-                      child: OutlinedButton(
-                        key: const ValueKey('rooms-create'),
-                        onPressed: widget.onCreate,
-                        child: Text(labels.roomCreate),
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: TiedSpacing.md),
-                PasteLinkButton(onInvitation: widget.onInvitation),
-              ],
-            ),
-          ),
-        ],
+                      if (archives.isNotEmpty) ...[
+                        const SizedBox(height: TiedSpacing.xl),
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            labels.archivesTitle.toUpperCase(),
+                            semanticsLabel: labels.archivesTitle,
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
+                        ),
+                        for (final room in archives)
+                          Padding(
+                            padding: const EdgeInsets.only(top: TiedSpacing.sm),
+                            child: _ArchiveCard(
+                              room: room,
+                              bleed: margins.left,
+                              onTap: () => widget.onRoom(room.id),
+                            ),
+                          ),
+                      ],
+                    ],
+                  );
+                },
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -289,6 +343,89 @@ class _RoomCard extends ConsumerWidget {
                   ],
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A room that is only read (#61). It opens like the others.
+class _ArchiveCard extends ConsumerWidget {
+  const _ArchiveCard({
+    required this.room,
+    required this.bleed,
+    required this.onTap,
+  });
+
+  final RoomSummary room;
+  final double bleed;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final labels = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final kept = ref.watch(
+      pendingSessionsProvider.select((all) => all.containsKey(room.id)),
+    );
+    // Lost only once the server has said so.
+    final lost =
+        kept &&
+        switch (ref.watch(archivedSessionLostProvider(room.id))) {
+          AsyncData(value: true, isLoading: false) => true,
+          _ => false,
+        };
+    return TiedFocusRing(
+      radius: TiedRadii.card,
+      child: MergeSemantics(
+        key: ValueKey('archive-card-${room.id}'),
+        child: ArchiveBand(
+          bleed: bleed,
+          onTap: onTap,
+          child: Semantics(
+            button: true,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      WholeWords(
+                        room.name.toUpperCase(),
+                        said: room.name,
+                        most: 1.5,
+                        style: theme.textTheme.headlineMedium!.copyWith(
+                          color: muted,
+                        ),
+                      ),
+                      Text(
+                        labels.archivedOn(
+                          archiveDay(context, room.archivedAt!),
+                        ),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: muted,
+                        ),
+                      ),
+                      if (kept)
+                        Padding(
+                          padding: const EdgeInsets.only(top: TiedSpacing.sm),
+                          child: PendingTag(
+                            label: lost
+                                ? labels.sessionLost
+                                : labels.pendingTag,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(right: TiedSpacing.sm),
+                  child: Icon(Icons.chevron_right),
+                ),
+              ],
             ),
           ),
         ),

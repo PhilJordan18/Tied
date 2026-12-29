@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/screens/placeholder_screen.dart' show BackLink, PageHeading;
 import '../../app/system_back.dart';
 import '../../components/big_form.dart' show ButtonStatus;
-import '../../components/member_avatars.dart';
 import '../../components/state_views.dart';
 import '../../data/invitations_repository.dart';
 import '../../data/rooms_repository.dart';
@@ -15,6 +14,8 @@ import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 import '../auth/sign_in_layout.dart' show SignInLayout;
 import 'member_removal.dart';
+import 'member_row.dart';
+import 'room_archive.dart';
 import 'room_departure.dart';
 import 'room_link.dart';
 import 'room_loader.dart';
@@ -28,11 +29,15 @@ class RoomMembersScreen extends ConsumerStatefulWidget {
     required this.roomId,
     required this.onRooms,
     required this.onRoom,
+    this.onCorrections,
   });
 
   final String roomId;
   final VoidCallback onRooms;
   final VoidCallback onRoom;
+
+  /// Opens every correction of a session, from an archive (#61).
+  final ValueChanged<String>? onCorrections;
 
   @override
   ConsumerState<RoomMembersScreen> createState() => _RoomMembersScreenState();
@@ -58,7 +63,14 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
       child: RoomLoader(
         roomId: widget.roomId,
         onRooms: widget.onRooms,
-        builder: (view) => _build(context, view),
+        builder: (view) => view.room.archived
+            ? ArchivedRoom(
+                view: view,
+                tab: ArchiveTab.members,
+                onRooms: widget.onRooms,
+                onCorrections: widget.onCorrections,
+              )
+            : _build(context, view),
       ),
     );
   }
@@ -94,7 +106,7 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
             for (final member in stillIn(view))
               Padding(
                 padding: const EdgeInsets.only(bottom: TiedSpacing.sm),
-                child: _MemberRow(
+                child: MemberRow(
                   member: member,
                   viewer: member.id == view.viewer,
                   focusNode: member.role == MemberRole.creator
@@ -237,98 +249,6 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
             secondary: live || failure != null,
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _MemberRow extends StatelessWidget {
-  const _MemberRow({
-    required this.member,
-    required this.viewer,
-    required this.focusNode,
-    required this.remove,
-  });
-
-  final Member member;
-  final bool viewer;
-  final FocusNode? focusNode;
-
-  /// The button that removes them, or null.
-  final Widget? remove;
-
-  @override
-  Widget build(BuildContext context) {
-    final labels = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final who = MergeSemantics(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ExcludeSemantics(
-            child: MemberAvatar(
-              initial: initialOf(member.displayName),
-              kind: viewer ? AvatarKind.viewer : AvatarKind.member,
-              size: 34,
-            ),
-          ),
-          const SizedBox(width: TiedSpacing.md),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  viewer
-                      ? labels.memberYou(member.displayName)
-                      : member.displayName,
-                  style: theme.textTheme.titleMedium,
-                ),
-                Text(switch (member.role) {
-                  MemberRole.creator => labels.memberCreated,
-                  MemberRole.member => labels.memberSince(
-                    MaterialLocalizations.of(context)
-                        .formatMonthYear(member.since.toLocal()),
-                  ),
-                }, style: theme.textTheme.bodySmall),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-    final remove = this.remove;
-    final row = Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(minHeight: TiedSizes.selectorRow),
-      padding: const EdgeInsets.symmetric(
-        horizontal: TiedSpacing.md,
-        vertical: TiedSpacing.sm,
-      ),
-      alignment: Alignment.centerLeft,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(TiedRadii.card),
-      ),
-      child: remove == null
-          ? who
-          // The button goes under a name that needs the whole width.
-          : SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: TiedSpacing.sm,
-                runSpacing: TiedSpacing.sm,
-                children: [who, remove],
-              ),
-            ),
-    );
-    if (remove != null) return row;
-    // A stop for the keyboard, which scrolls the list by moving through it.
-    return MergeSemantics(
-      child: TiedFocusRing(
-        radius: TiedRadii.card,
-        child: Focus(focusNode: focusNode, child: row),
       ),
     );
   }

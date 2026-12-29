@@ -526,8 +526,10 @@ class _ConfirmationState extends ConsumerState<_Confirmation> {
         Directionality.of(context),
       );
     } on SessionRefused catch (refused) {
-      // Answered: only a room that moved on keeps the evening, to review.
-      if (refused.refusal != SessionRefusal.progressChanged) {
+      // Answered: a room that moved on keeps the evening, to review, and an
+      // archived one until its page has said that it is lost (#61).
+      if (refused.refusal != SessionRefusal.progressChanged &&
+          refused.refusal != SessionRefusal.archived) {
         await waiting.forget(roomId, key: _key);
       }
       if (mounted) _refused(refused);

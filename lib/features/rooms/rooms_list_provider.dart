@@ -14,6 +14,10 @@ import '../../config/data_source.dart';
 typedef RoomSummary = ({
   String id,
   String name,
+
+  /// Null while the room is in use. An archive has nothing else to show: the
+  /// rest is not read (#61).
+  DateTime? archivedAt,
   List<AvatarMember> members,
 
   /// Whether the viewer answers its requests (#17).
@@ -65,10 +69,12 @@ Future<List<RoomSummary>> _load(Ref ref) async {
     return Future.wait([
       for (final room in await roomsRepository.rooms(viewer))
         () async {
+          if (room.archived) return _archived(room);
           final members = await roomsRepository.members(room.id);
           return (
             id: room.id,
             name: room.name,
+            archivedAt: null,
             members: avatars(members),
             creator: creates(members),
             currentTitle: null,
@@ -97,6 +103,7 @@ Future<List<RoomSummary>> _load(Ref ref) async {
   return Future.wait([
     for (final room in rooms)
       () async {
+        if (room.archived) return _archived(room);
         final membersCall = roomsRepository.members(room.id);
         final playlistCall = playlists.playlist(room.id);
         final currentCall = playlists.current(room.id);
@@ -112,6 +119,7 @@ Future<List<RoomSummary>> _load(Ref ref) async {
         return (
           id: room.id,
           name: room.name,
+          archivedAt: null,
           members: avatars(members),
           creator: creates(members),
           currentTitle: title?.name,
@@ -157,7 +165,10 @@ Future<List<RoomSummary>> _fromServer(
             line.workId;
   final works = {for (final room in rooms) ?shownWork(resumes[room.id])};
   final membersCalls = [
-    for (final room in rooms) roomsRepository.members(room.id),
+    for (final room in rooms)
+      room.archived
+          ? Future.value(const <Member>[])
+          : roomsRepository.members(room.id),
   ];
   final titlesCall = works.isEmpty
       ? Future.value(const <String, WorkTitles>{})
@@ -166,17 +177,33 @@ Future<List<RoomSummary>> _fromServer(
   final titles = await titlesCall;
   return [
     for (final (i, room) in rooms.indexed)
-      _summary(
-        room,
-        await membersCalls[i],
-        resumes[room.id],
-        titles,
-        shownWork,
-        avatars,
-        creates,
-      ),
+      if (room.archived)
+        _archived(room)
+      else
+        _summary(
+          room,
+          await membersCalls[i],
+          resumes[room.id],
+          titles,
+          shownWork,
+          avatars,
+          creates,
+        ),
   ];
 }
+
+RoomSummary _archived(Room room) => (
+  id: room.id,
+  name: room.name,
+  archivedAt: room.archivedAt,
+  members: const [],
+  creator: false,
+  currentTitle: null,
+  titles: null,
+  titlesKnown: false,
+  resumeEpisode: null,
+  catchUp: const {},
+);
 
 RoomSummary _summary(
   Room room,
@@ -196,6 +223,7 @@ RoomSummary _summary(
   return (
     id: room.id,
     name: room.name,
+    archivedAt: null,
     members: avatars(members),
     creator: creates(members),
     currentTitle: work == null ? null : titles![work]?.title,
