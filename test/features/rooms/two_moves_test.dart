@@ -389,11 +389,15 @@ void main() {
   });
 
   group('while the sheet of a title is open', () {
-    /// Opens the sheet of "c" after a move, then the read that was on its way
-    /// arrives.
-    Future<void> late(WidgetTester tester, VoidCallback change) async {
+    /// Opens the sheet of "c", after a move or not, then the read that was on
+    /// its way arrives.
+    Future<void> late(
+      WidgetTester tester,
+      VoidCallback change, {
+      bool moved = true,
+    }) async {
       await open(tester);
-      await move(tester, 'd', 'first');
+      if (moved) await move(tester, 'd', 'first');
       change();
       final hold = server.holds['playlist'] = Completer();
       await comeBack(tester);
@@ -417,15 +421,15 @@ void main() {
     testWidgets('it leaves: closed, the focus goes to the heading', (
       tester,
     ) async {
-      await late(tester, gone);
+      await late(tester, gone, moved: false);
       await press(tester, find.text(_fr.sheetClose));
       expect(label(), 'playlist');
     });
 
     testWidgets('the order changes: said with my move', (tester) async {
       await late(tester, () => server.place('r1', 'e1', null));
-      await press(tester, _button('last'));
-      expect(shown(tester), 'bdac');
+      await press(tester, _button('first'));
+      expect(shown(tester), 'cbda');
       expect(_changed, findsOneWidget);
     });
   });
