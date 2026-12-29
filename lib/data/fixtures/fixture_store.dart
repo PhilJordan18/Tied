@@ -548,19 +548,24 @@ class FixtureStore {
 
   /// The corrections of each session, latest first (#51).
   final Map<String, List<SessionCorrection>> corrections = {};
-  final Map<String, ({String session, Set<int> episodes, Set<String> people})>
+  // By session, like the server's unique (session, key).
+  final Map<
+    (String, String),
+    ({int revision, Set<int> episodes, Set<String> admissions})
+  >
   _correctionKeys = {};
 
   int revisionOf(String sessionId) => _revisions[sessionId] ?? 1;
 
   /// Replaces the episodes and the people of [sessionId] (#51), and recomputes
-  /// the viewings of everyone concerned. [people] are members still in the
-  /// room; those who left stay by themselves. A replayed [key] returns the
-  /// session as it is now.
+  /// the viewings of everyone concerned. [admissions] are of members still in
+  /// the room; those who left stay by themselves. A replayed [key] returns the
+  /// session as it is now. Checks in the server's order: key, right, archive,
+  /// revision, then the lists.
   ({WatchSession session, bool replay}) correctSession({
     required String sessionId,
     required Set<int> episodes,
-    required Set<String> people,
+    required Set<String> admissions,
     required int expectedRevision,
     required String key,
     required String by,
@@ -568,14 +573,22 @@ class FixtureStore {
     final index = sessions.indexWhere((s) => s.id == sessionId);
     if (index < 0) throw DataNotFoundError('session', sessionId);
     final current = sessions[index];
-    final recorded = _correctionKeys[key];
+    final recorded = _correctionKeys[(sessionId, key)];
     if (recorded != null) {
       final same =
-          recorded.session == sessionId &&
+          recorded.revision == expectedRevision &&
           setEquals(recorded.episodes, episodes) &&
-          setEquals(recorded.people, people);
+          setEquals(recorded.admissions, admissions);
       if (!same) throw const CorrectionRefused(CorrectionRefusal.keyConflict);
       return (session: current, replay: true);
+    }
+    // The right: attended, or created the room; anyone else is not told more.
+    final creator = this
+        .members(current.roomId)
+        .where((m) => m.role == MemberRole.creator)
+        .firstOrNull;
+    if (!current.attendeeIds.contains(by) && creator?.id != by) {
+      throw DataNotFoundError('session', sessionId);
     }
     final room = this.room(current.roomId);
     if (room.archived) {
@@ -584,11 +597,17 @@ class FixtureStore {
     if (revisionOf(sessionId) != expectedRevision) {
       throw const CorrectionRefused(CorrectionRefusal.changed);
     }
-    final members = memberIds(current.roomId);
-    if (!people.every(members.contains)) {
-      throw const CorrectionRefused(CorrectionRefusal.attendeeLeft);
-    }
     _checkEpisodes(current.titleId, episodes);
+    // shortcut: the fixtures have no join date per member, so someone who
+    // joined after the session is not refused here; the server refuses it.
+    final people = {
+      for (final id in admissions)
+        memberOf(current.roomId, id) ??
+            (throw const CorrectionRefused(
+              CorrectionRefusal.attendeeNotAllowed,
+            )),
+    };
+    final members = memberIds(current.roomId);
     final gone = current.attendeeIds.where((id) => !members.contains(id));
     final attendees = {...people, ...gone};
     if (episodes.isEmpty || attendees.isEmpty) {
@@ -635,10 +654,10 @@ class FixtureStore {
         othersBefore: peopleChanged ? others(current.attendeeIds) : null,
       ),
     );
-    _correctionKeys[key] = (
-      session: sessionId,
+    _correctionKeys[(sessionId, key)] = (
+      revision: expectedRevision,
       episodes: episodes,
-      people: people,
+      admissions: admissions,
     );
     // Those who left keep their viewing as it was.
     for (final member in {...current.attendeeIds, ...attendees}) {

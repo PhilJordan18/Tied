@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/config/data_source.dart';
 import 'package:tied/data/corrections_repository.dart';
+import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/fixtures/fixture_providers.dart';
 import 'package:tied/data/fixtures/fixture_store.dart' show fixtureEpisodeId;
@@ -191,5 +192,57 @@ void main() {
     );
     expect((await past(first)).revision, 1);
     expect(await corrections.corrections(first), isEmpty);
+  });
+  test(
+    'a session Phil missed, in a room he did not create: not found',
+    () async {
+      final missed = await sessions.confirmNumbers(
+        roomId: room,
+        titleId: title,
+        episodes: {6},
+        attendeeIds: {Fx.lina, Fx.noah},
+        idempotencyKey: 'k-6',
+      );
+      expect((await past(missed.id)).canCorrect, isFalse);
+      await expectLater(
+        corrections.correct(
+          sessionId: missed.id,
+          episodeIds: ep([6, 7]),
+          attendeeMembershipIds: {admission(Fx.lina), admission(Fx.noah)},
+          expectedRevision: 1,
+          key: 'not-mine',
+        ),
+        throwsA(
+          isA<DataFailure>().having(
+            (e) => e.kind,
+            'kind',
+            FailureKind.notFound,
+          ),
+        ),
+      );
+    },
+  );
+
+  test('a key belongs to its session: the same one elsewhere is new', () async {
+    final second = await sessions.confirmNumbers(
+      roomId: room,
+      titleId: title,
+      episodes: {6},
+      attendeeIds: {Fx.lina, Fx.phil},
+      idempotencyKey: 'k-6b',
+    );
+    for (final (id, eps) in [
+      (first, [1, 2, 3, 4]),
+      (second.id, [6, 7]),
+    ]) {
+      final done = await corrections.correct(
+        sessionId: id,
+        episodeIds: ep(eps),
+        attendeeMembershipIds: {admission(Fx.lina), admission(Fx.phil)},
+        expectedRevision: 1,
+        key: 'shared',
+      );
+      expect((done.revision, done.alreadyRecorded), (2, false));
+    }
   });
 }

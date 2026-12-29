@@ -182,7 +182,7 @@ class SupabaseCorrectionsRepository implements CorrectionsRepository {
         'session_changed' => CorrectionRefusal.changed,
         'room_archived' => CorrectionRefusal.archived,
         'cycle_closed' => CorrectionRefusal.cycleClosed,
-        'invalid_attendee_admission' => CorrectionRefusal.attendeeLeft,
+        'invalid_attendee_admission' => CorrectionRefusal.attendeeNotAllowed,
         'correction_key_conflict' => CorrectionRefusal.keyConflict,
         _ => null,
       };

@@ -709,7 +709,9 @@ class FixtureHistoryRepository implements HistoryRepository {
       canCorrect:
           !_store.room(roomId).archived &&
           (session.attendeeIds.contains(Fx.phil) ||
-              members.firstOrNull?.id == Fx.phil),
+              members.any(
+                (m) => m.id == Fx.phil && m.role == MemberRole.creator,
+              )),
       former: [
         for (final id in session.attendeeIds)
           if (!here.containsKey(id)) _store.nameOf(id),
@@ -773,25 +775,14 @@ class FixtureCorrectionsRepository implements CorrectionsRepository {
       _store.sessions.where((s) => s.id == id).firstOrNull ??
       (throw DataNotFoundError('session', id));
 
-  ({Set<int> episodes, Set<String> people}) _values(
-    WatchSession session,
-    Set<String> episodeIds,
-    Set<String> attendeeMembershipIds,
-  ) => (
-    episodes: {
-      for (final id in episodeIds)
-        if (id.split('#') case [final work, final n]
-            when work == session.titleId && int.tryParse(n) != null)
-          int.parse(n)
-        else
-          throw const InvalidDataRequestError('Unknown episode.'),
-    },
-    people: {
-      for (final id in attendeeMembershipIds)
-        _store.memberOf(session.roomId, id) ??
-            (throw const CorrectionRefused(CorrectionRefusal.attendeeLeft)),
-    },
-  );
+  Set<int> _episodes(WatchSession session, Set<String> episodeIds) => {
+    for (final id in episodeIds)
+      if (id.split('#') case [final work, final n]
+          when work == session.titleId && int.tryParse(n) != null)
+        int.parse(n)
+      else
+        throw const InvalidDataRequestError('Unknown episode.'),
+  };
 
   int? _resume(WatchSession session) => rules.resumeEpisode(
     sessions: _store.sessionsOf(session.roomId, session.titleId),
@@ -821,15 +812,11 @@ class FixtureCorrectionsRepository implements CorrectionsRepository {
     required String key,
   }) => _store.answer(() {
     final session = _session(sessionId);
-    final (:episodes, :people) = _values(
-      session,
-      episodeIds,
-      attendeeMembershipIds,
-    );
+    final episodes = _episodes(session, episodeIds);
     final (session: corrected, :replay) = _store.correctSession(
       sessionId: sessionId,
       episodes: episodes,
-      people: people,
+      admissions: attendeeMembershipIds,
       expectedRevision: expectedRevision,
       key: key,
       by: Fx.phil,
@@ -856,17 +843,13 @@ class FixtureCorrectionsRepository implements CorrectionsRepository {
     required int expectedRevision,
   }) => _store.answer(() {
     final session = _session(sessionId);
-    final (:episodes, :people) = _values(
-      session,
-      episodeIds,
-      attendeeMembershipIds,
-    );
+    final episodes = _episodes(session, episodeIds);
     final before = _gaps(session);
     return _store.dryRun(() {
       _store.correctSession(
         sessionId: sessionId,
         episodes: episodes,
-        people: people,
+        admissions: attendeeMembershipIds,
         expectedRevision: expectedRevision,
         key: 'preview-${_store.sessions.length}-$expectedRevision',
         by: Fx.phil,

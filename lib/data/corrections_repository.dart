@@ -14,8 +14,9 @@ enum CorrectionRefusal {
   /// The viewing was closed meanwhile.
   cycleClosed,
 
-  /// Someone added is no longer in the room.
-  attendeeLeft,
+  /// Someone added may not be in this session: they left the room, joined it
+  /// after the session, or are not of this room.
+  attendeeNotAllowed,
 
   /// This key went with other values.
   keyConflict,

@@ -76,16 +76,21 @@ void main() {
     );
   });
 
-  for (final (code, refusal) in [
-    ('session_changed', CorrectionRefusal.changed),
-    ('room_archived', CorrectionRefusal.archived),
-    ('cycle_closed', CorrectionRefusal.cycleClosed),
-    ('invalid_attendee_admission', CorrectionRefusal.attendeeLeft),
-    ('correction_key_conflict', CorrectionRefusal.keyConflict),
+  // The SQLSTATEs the migration raises.
+  for (final (state, code, refusal) in [
+    ('23514', 'session_changed', CorrectionRefusal.changed),
+    ('23514', 'room_archived', CorrectionRefusal.archived),
+    ('23514', 'cycle_closed', CorrectionRefusal.cycleClosed),
+    (
+      '23514',
+      'invalid_attendee_admission',
+      CorrectionRefusal.attendeeNotAllowed,
+    ),
+    ('23505', 'correction_key_conflict', CorrectionRefusal.keyConflict),
   ]) {
     test('correct: $code is told once, never retried', () async {
       final (repo, sent) = _on(
-        (_) => {'code': 'P0001', 'message': code},
+        (_) => {'code': state, 'message': code},
         status: 400,
       );
       await expectLater(
@@ -103,6 +108,29 @@ void main() {
       expect(sent, hasLength(1));
     });
   }
+
+  test(
+    'correct: a list the server refuses is a refusal, never retried',
+    () async {
+      final (repo, sent) = _on(
+        (_) => {'code': '23514', 'message': 'episodes_required'},
+        status: 400,
+      );
+      await expectLater(
+        repo.correct(
+          sessionId: _session,
+          episodeIds: const {},
+          attendeeMembershipIds: {_lina},
+          expectedRevision: 1,
+          key: 'k',
+        ),
+        throwsA(
+          isA<DataFailure>().having((e) => e.kind, 'kind', FailureKind.refused),
+        ),
+      );
+      expect(sent, hasLength(1));
+    },
+  );
 
   test('correct: someone who may not correct is not found', () async {
     final (repo, _) = _on(
