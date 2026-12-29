@@ -10,6 +10,8 @@ class Resume {
     required this.resume,
     this.missed = const [],
     this.next,
+    this.newEpisodes,
+    this.quietSince,
   });
 
   /// Null when it is watched alone.
@@ -30,10 +32,18 @@ class Resume {
 
   /// The first title of the playlist that is ready to start.
   final ({String entryId, String workId})? next;
+
+  /// Why to come back (#23), as the server says it, one at most. How many
+  /// episodes came out since the last session, or null.
+  final int? newEpisodes;
+
+  /// The last session of a title left aside for three weeks or more, or null.
+  final DateTime? quietSince;
 }
 
 abstract interface class ResumesRepository {
-  /// Already in the order to show: it is never sorted again.
+  /// The latest activity first. Home only brings the rows with new episodes
+  /// before the others (#23).
   Future<List<Resume>> resumes();
 
   /// Whether the person has ever recorded a viewing, alone or in a room.

@@ -94,6 +94,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   /// The title of a page without a main button.
   final _head = FocusNode(debugLabel: 'home-head', skipTraversal: true);
   final _firstNew = FocusNode(debugLabel: 'home-first-new');
+
+  /// The row that has [_firstNew]: the rows can change places at any read.
+  String? _firstNewId;
   final _query = TextEditingController();
   final _queryFocus = FocusNode(debugLabel: 'home-query');
   bool _all = false;
@@ -179,11 +182,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         // The page says it.
       }
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Only when it was lost: not from where the person has gone since.
-      final now = FocusManager.instance.primaryFocus;
-      if (mounted && (now == null || now is FocusScopeNode)) _aim();
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _keepFocus());
+  }
+
+  /// Only when it was lost: not from where the person has gone since.
+  void _keepFocus() {
+    final now = FocusManager.instance.primaryFocus;
+    if (mounted && (now == null || now is FocusScopeNode)) _aim();
   }
 
   void _aim() =>
@@ -246,7 +251,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       null => _labels.homeSolo,
       final room => _labels.homeRoomSpoken(room.name),
     },
+    ?_why(card, aloud: true),
   ].join(_labels.listSeparator);
+
+  /// Why to come back to it, or null (#23). [aloud], without the cut ribbon,
+  /// how long it has been says since what.
+  String? _why(Resume card, {bool aloud = false}) => switch (card) {
+    Resume(:final newEpisodes?) => _labels.homeNewEpisodes(newEpisodes),
+    // The server says it from three weeks on, whatever this clock says.
+    Resume(:final quietSince?) =>
+      (aloud ? _labels.homeWeeksAgoSpoken : _labels.homeWeeksAgo)(
+        math.max(3, DateTime.now().difference(quietSince).inDays ~/ 7),
+      ),
+    _ => null,
+  };
 
   // Acting --------------------------------------------------------------------
 
@@ -254,6 +272,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   void _onRead(AsyncValue<HomeView>? before, AsyncValue<HomeView> now) {
     if (now.isLoading) return;
+    final at = FocusManager.instance.primaryFocus;
+    if (at is! FocusScopeNode &&
+        at?.context?.findAncestorStateOfType<_HomeScreenState>() == this) {
+      // What has the focus may leave with this read.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _keepFocus());
+    }
     // What is shown here is not a live region: it is announced once.
     if (now.hasError) {
       // A start says how it went itself.
@@ -284,7 +308,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _showAll() {
-    setState(() => _all = true);
+    final fourth = ref
+        .read(homeProvider)
+        .value
+        ?.cards
+        .elementAtOrNull(1 + _few);
+    setState(() {
+      _all = true;
+      _firstNewId = fourth == null ? null : _idOf(fourth);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final row = _firstNew.context;
       if (!mounted || row == null) return;
@@ -510,6 +542,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   /// Keeps the main button, and its focus, when Rattraper comes or goes
   /// beside it and the row around it changes (#24).
   final _mainSlot = GlobalKey(debugLabel: 'home-main');
+  final _catchUpSlot = GlobalKey(debugLabel: 'home-catch-up');
 
   Widget _button(String label, VoidCallback onPressed, {bool working = false}) {
     return KeyedSubtree(
@@ -824,6 +857,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ),
           ),
         ),
+      if (_why(first) case final why?)
+        _in(
+          layout,
+          _Signal(
+            why,
+            spoken: _why(first, aloud: true),
+            fresh: first.newEpisodes != null,
+            main: true,
+          ),
+        ),
       if (missed.isNotEmpty)
         _in(
           layout,
@@ -846,6 +889,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         (final room?, _?) when !_starting => switch (firstGap) {
           final gap? => () {
             final catchUp = TiedFocusRing(
+              key: _catchUpSlot,
               child: OutlinedButton(
                 key: const ValueKey('home-catch-up'),
                 style: OutlinedButton.styleFrom(
@@ -890,7 +934,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ),
           ),
         ),
-        for (final (i, card) in shown.indexed)
+        for (final card in shown)
           Padding(
             key: ValueKey('home-row-${_idOf(card)}'),
             padding: EdgeInsetsDirectional.only(
@@ -909,10 +953,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               title: _headline(view, card),
               place: card.room?.name ?? _labels.homeSolo,
               spoken: _spoken(view, card),
+              signal: switch (_why(card)) {
+                final why? => _Signal(why, fresh: card.newEpisodes != null),
+                null => null,
+              },
               people: card.room?.memberCount ?? 1,
               start: layout.wide ? 20 : layout.edge,
               large: layout.large,
-              focusNode: i == _few ? _firstNew : null,
+              focusNode: _idOf(card) == _firstNewId ? _firstNew : null,
               onTap: () => _open(card),
             ),
           ),
@@ -1154,6 +1202,92 @@ class _NoteLine extends StatelessWidget {
   }
 }
 
+/// Why to come back to a title (#23): new episodes, or how long it has been.
+class _Signal extends StatelessWidget {
+  const _Signal(
+    this.words, {
+    this.spoken,
+    required this.fresh,
+    this.main = false,
+  });
+
+  final String words;
+
+  /// Null in a row, whose name says it.
+  final String? spoken;
+
+  /// New episodes; otherwise, a title left aside.
+  final bool fresh;
+
+  /// On the first card, larger than in a row.
+  final bool main;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final palette = TiedTheme.of(context).palette;
+    // As drawn: 1.4 times larger with large text.
+    final scale = MediaQuery.textScalerOf(context).scale(10).clamp(10, 14) / 10;
+    return Row(
+      spacing: TiedSpacing.sm * scale,
+      children: [
+        CustomPaint(
+          size: Size(18, 8) * scale,
+          painter: _EndPainter(
+            whole: fresh,
+            color: fresh ? palette.accent : palette.onSurfaceMuted,
+          ),
+        ),
+        Expanded(
+          child: Text(
+            words,
+            semanticsLabel: spoken,
+            style: fresh
+                ? (main ? text.titleMedium : text.titleSmall)
+                : text.bodyMedium?.copyWith(
+                    color: palette.onSurfaceMuted,
+                    fontSize: main ? TiedTypeScale.rowTitle : null,
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The end of a ribbon, whole, or cut in two.
+class _EndPainter extends CustomPainter {
+  const _EndPainter({required this.whole, required this.color});
+
+  final bool whole;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Size(:width, :height) = size;
+    final paint = Paint()..color = color;
+    if (whole) {
+      canvas.drawPath(
+        Path()
+          ..lineTo(width, 0)
+          ..lineTo(width * .72, height / 2)
+          ..lineTo(width, height)
+          ..lineTo(0, height)
+          ..close(),
+        paint,
+      );
+      return;
+    }
+    canvas
+      ..drawRect(Rect.fromLTWH(0, 0, width * .38, height), paint)
+      ..drawRect(Rect.fromLTRB(width * .66, 0, width, height), paint);
+  }
+
+  @override
+  bool shouldRepaint(_EndPainter old) =>
+      old.whole != whole || old.color != color;
+}
+
 /// Something else in progress: a ribbon with the strands of its people.
 class _ResumeRow extends StatelessWidget {
   const _ResumeRow({
@@ -1161,6 +1295,7 @@ class _ResumeRow extends StatelessWidget {
     required this.title,
     required this.place,
     required this.spoken,
+    this.signal,
     required this.people,
     required this.start,
     required this.large,
@@ -1173,6 +1308,7 @@ class _ResumeRow extends StatelessWidget {
   final String title;
   final String place;
   final String spoken;
+  final Widget? signal;
 
   /// One strand each; null for none, as in the rows of gaps.
   final int? people;
@@ -1205,6 +1341,7 @@ class _ResumeRow extends StatelessWidget {
             color: palette.onSurfaceMuted,
           ),
         ),
+        ?signal,
       ],
     );
     final number = mark == null

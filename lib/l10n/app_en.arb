@@ -2727,6 +2727,33 @@
       }
     }
   },
+  "homeNewEpisodes": "{count, plural, =1{New episode} other{{count} new episodes}}",
+  "@homeNewEpisodes": {
+    "description": "Home: episodes of this title came out since its last session.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWeeksAgoSpoken": "watched {count} weeks ago",
+  "@homeWeeksAgoSpoken": {
+    "description": "Read by a screen reader in place of homeWeeksAgo.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWeeksAgo": "{count} weeks ago",
+  "@homeWeeksAgo": {
+    "description": "Home: when a title left aside was last watched. Never less than 3.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "homeCatchUpCount": "For you · {count} episodes to catch up",
   "@homeCatchUpCount": {
     "description": "Home: in place of the numbers when the episodes missed are in more than two pieces. Never one.",

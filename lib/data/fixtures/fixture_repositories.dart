@@ -626,7 +626,8 @@ class FixtureSessionsRepository implements SessionsRepository {
   });
 }
 
-/// What the sample viewer can resume, in the order of the server.
+/// What the sample viewer can resume, in the order of the server. No signal
+/// (#23): the sample episodes have no date.
 class FixtureResumesRepository implements ResumesRepository {
   const FixtureResumesRepository(this._store);
 
