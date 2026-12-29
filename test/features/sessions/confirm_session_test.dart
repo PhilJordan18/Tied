@@ -1127,10 +1127,16 @@ void main() {
       tester,
     ) async {
       final sessions = FakeSessions()..failures.add(SessionRefused(refusal));
-      await _open(tester, sessions);
+      final store = MemoryPendingSessionStore();
+      await _open(tester, sessions, pending: store);
       await _continue(tester);
       await _confirm(tester);
       expect(_text(title), findsOneWidget);
+      // The page of the archive then says that it is lost (#61).
+      expect(
+        store.read(FakeServer().viewer).isNotEmpty,
+        refusal == SessionRefusal.archived,
+      );
       expect(
         find.widgetWithText(FilledButton, fr.sessionConfirm),
         findsNothing,
