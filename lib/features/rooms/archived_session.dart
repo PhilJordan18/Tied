@@ -6,6 +6,7 @@ import '../../components/big_form.dart' show ButtonStatus;
 import '../../components/dashed_border.dart';
 import '../../components/state_views.dart';
 import '../../components/whole_words.dart';
+import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
 import '../../data/rooms_repository.dart' show Member;
 import '../../l10n/app_localizations.dart';
@@ -27,10 +28,15 @@ final archivedSessionLostProvider = FutureProvider.autoDispose
       );
       if (key == null) return false;
       final waiting = ref.read(pendingSessionsProvider.notifier);
-      final saved = await ref
-          .watch(sessionsRepositoryProvider)
-          .confirmation(roomId: roomId, key: key);
-      if (saved == null) return true;
+      try {
+        final saved = await ref
+            .watch(sessionsRepositoryProvider)
+            .confirmation(roomId: roomId, key: key);
+        if (saved == null) return true;
+      } on DataFailure catch (failure) {
+        // It had arrived too, before someone deleted it (#256).
+        if (!isSessionDeleted(failure)) rethrow;
+      }
       await waiting.forget(roomId, key: key);
       return false;
     }, retry: (_, _) => null);
@@ -166,7 +172,7 @@ class _ArchivedSessionCardState extends ConsumerState<ArchivedSessionCard> {
                 )
               else if (again == null)
                 ButtonStatus(labels.loadingLabel)
-              else if (again != FailureAction.leave)
+              else
                 TiedFocusRing(
                   child: OutlinedButton(
                     key: const ValueKey('archive-ask-again'),
