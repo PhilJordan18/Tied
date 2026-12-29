@@ -44,9 +44,10 @@ class FakeServer
     String name, {
     MemberRole role = MemberRole.creator,
     int others = 0,
+    DateTime? archivedAt,
   }) {
     all[id] = (
-      room: Room(id: id, name: name),
+      room: Room(id: id, name: name, archivedAt: archivedAt),
       members: [
         member(viewer, 'Phil', role),
         for (var i = 0; i < others; i++)
@@ -58,6 +59,15 @@ class FakeServer
                 : MemberRole.member,
           ),
       ],
+    );
+  }
+
+  /// Someone archives the room, whoever is reading it.
+  void archive(String id, DateTime at) {
+    final (:room, :members) = all[id]!;
+    all[id] = (
+      room: Room(id: id, name: room.name, archivedAt: at),
+      members: members,
     );
   }
 

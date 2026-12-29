@@ -9,6 +9,7 @@ import '../../app/width_class.dart';
 import '../../components/big_form.dart' show ButtonStatus;
 import '../../components/state_views.dart';
 import '../../components/tied_knot.dart' show secondRibbon;
+import '../../components/whole_words.dart';
 import '../../data/data_errors.dart';
 import '../../data/history_repository.dart';
 import '../../data/playlist_repository.dart';
@@ -18,6 +19,7 @@ import '../../l10n/episode_format.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
+import '../rooms/room_archive.dart';
 import '../rooms/room_link.dart' show onTop, shortDay;
 import '../rooms/room_loader.dart';
 import '../rooms/room_playlist.dart' show NoteBox;
@@ -52,24 +54,58 @@ class RoomHistoryScreen extends StatelessWidget {
   Widget build(BuildContext context) => RoomLoader(
     roomId: roomId,
     onRooms: onRooms,
-    builder: (view) => _History(
-      view: view,
-      onRoom: onRoom,
-      onCorrect: onCorrect,
-      onCorrections: onCorrections,
-    ),
+    builder: (view) => view.room.archived
+        ? ArchivedRoom(
+            view: view,
+            tab: ArchiveTab.sessions,
+            onRooms: onRooms,
+            onCorrections: onCorrections,
+          )
+        : _History(
+            view: view,
+            onRoom: onRoom,
+            onCorrect: onCorrect,
+            onCorrections: onCorrections,
+          ),
+  );
+}
+
+/// The same past inside another page (#61): each viewing under its title, with
+/// nothing to confirm nor to correct.
+class RoomHistoryList extends StatelessWidget {
+  const RoomHistoryList({
+    super.key,
+    required this.view,
+    required this.onRoom,
+    this.onCorrections,
+  });
+
+  final RoomView view;
+  final VoidCallback onRoom;
+  final ValueChanged<String>? onCorrections;
+
+  @override
+  Widget build(BuildContext context) => _History(
+    view: view,
+    inside: true,
+    onRoom: onRoom,
+    onCorrections: onCorrections,
   );
 }
 
 class _History extends ConsumerStatefulWidget {
   const _History({
     required this.view,
+    this.inside = false,
     required this.onRoom,
     this.onCorrect,
     this.onCorrections,
   });
 
   final RoomView view;
+
+  /// In another page, which has the title and scrolls.
+  final bool inside;
   final VoidCallback onRoom;
   final ValueChanged<String>? onCorrect;
   final ValueChanged<String>? onCorrections;
@@ -168,9 +204,14 @@ class _HistoryState extends ConsumerState<_History>
     if (ref.read(roomHistoryProvider(_roomId)).isLoading) return;
     await _again();
     if (!mounted) return;
-    ref.read(roomHistoryProvider(_roomId)).hasError
-        ? _sayFailed()
-        : _focus(_heading);
+    final now = ref.read(roomHistoryProvider(_roomId));
+    if (now.hasError) return _sayFailed();
+    // Inside another page, the first session stands for the title.
+    final first = widget.inside
+        ? now.value?.viewings.values.firstOrNull?.firstOrNull
+        : null;
+    if (first != null) setState(() => _focused = first.id);
+    _focus(first == null ? _heading : _session);
   }
 
   Future<void> _older() async {
@@ -250,6 +291,21 @@ class _HistoryState extends ConsumerState<_History>
         ? null
         : state.value;
     if (history != null) _tieIn();
+    if (widget.inside) {
+      return LayoutBuilder(
+        builder: (context, constraints) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _body(context, state, history, (
+            column: constraints.maxWidth,
+            band: ribbonBand(context, constraints.maxWidth),
+            gap: 18,
+            left: 0,
+            right: 0,
+            wide: false,
+          )),
+        ),
+      );
+    }
     return RefreshIndicator(
       onRefresh: _again,
       child: LayoutBuilder(
@@ -309,6 +365,21 @@ class _HistoryState extends ConsumerState<_History>
             ),
       ];
     }
+    if (history.sessions.isEmpty && widget.inside) {
+      return [
+        ?failed,
+        TiedFocusRing(
+          child: Focus(
+            focusNode: _heading,
+            skipTraversal: true,
+            child: WholeWords(
+              labels.historyNone,
+              style: Theme.of(context).textTheme.titleMedium!,
+            ),
+          ),
+        ),
+      ];
+    }
     if (history.sessions.isEmpty) {
       final confirm = history.current?.state == TitleState.toWatch
           ? ConfirmSessionButton(roomId: _roomId)
@@ -321,7 +392,7 @@ class _HistoryState extends ConsumerState<_History>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TiedSpacing.lg,
           children: [
-            _Words(
+            WholeWords(
               labels.historyNone,
               style: Theme.of(context).textTheme.titleMedium!,
             ),
@@ -388,7 +459,7 @@ class _HistoryState extends ConsumerState<_History>
         ),
       for (final MapEntry(key: cycle, value: sessions)
           in history.viewings.entries) ...[
-        if (cycle != history.current?.cycleId)
+        if (widget.inside || cycle != history.current?.cycleId)
           _groupHead(context, history, sessions.first, sizes),
         for (final (i, people) in strandsOf(sessions).indexed)
           _sessionRow(
@@ -508,7 +579,7 @@ class _HistoryState extends ConsumerState<_History>
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: TiedSpacing.sm,
             children: [
-              _Words.title(
+              WholeWords.title(
                 current == null
                     ? labels.historyTitle
                     : _name(history!, current.workId),
@@ -519,21 +590,21 @@ class _HistoryState extends ConsumerState<_History>
                         .copyWith(color: palette.onAccent, height: 1),
               ),
               if (viewing > 1)
-                _Words(
+                WholeWords(
                   labels.historyViewing(viewing),
                   style: theme.textTheme.bodyMedium!.copyWith(
                     color: palette.onAccent,
                   ),
                 ),
               if (status != null)
-                _Words(
+                WholeWords(
                   status,
                   style: theme.textTheme.titleMedium!.copyWith(
                     color: palette.onAccent,
                   ),
                 ),
               if (missed.isNotEmpty)
-                _Words(
+                WholeWords(
                   labels.forYouCatchUp(
                     film ? labels.sessionFilm : labels.episodeNumbers(missed),
                   ),
@@ -652,6 +723,34 @@ class _HistoryState extends ConsumerState<_History>
     final labels = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final palette = TiedTheme.of(context).palette;
+    if (widget.inside) {
+      return Padding(
+        padding: const EdgeInsets.only(top: TiedSpacing.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            WholeWords.title(
+              _name(history, session.workId),
+              style: theme.textTheme.headlineMedium!,
+            ),
+            if (session.cycleNumber > 1)
+              WholeWords(
+                labels.historyViewing(session.cycleNumber),
+                style: theme.textTheme.bodyMedium!.copyWith(
+                  color: palette.onSurfaceMuted,
+                ),
+              ),
+            // The end of the ribbon, before its first knot.
+            Container(
+              width: sizes.band,
+              height: 10,
+              margin: const EdgeInsets.only(top: TiedSpacing.xs, bottom: 6),
+              color: palette.accent,
+            ),
+          ],
+        ),
+      );
+    }
     // Stopped partway: nothing is said.
     final line = [
       if (session.cycleNumber > 1) labels.historyViewing(session.cycleNumber),
@@ -682,12 +781,12 @@ class _HistoryState extends ConsumerState<_History>
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: TiedSpacing.xs,
             children: [
-              _Words.title(
+              WholeWords.title(
                 _name(history, session.workId),
                 style: theme.textTheme.headlineMedium!.copyWith(height: 1),
               ),
               if (line.isNotEmpty)
-                _Words(
+                WholeWords(
                   line,
                   style: theme.textTheme.bodyMedium!.copyWith(
                     color: palette.onSurfaceMuted,
@@ -730,7 +829,11 @@ class _HistoryState extends ConsumerState<_History>
             if (session.attended) labels.sessionYou,
           ]);
     final day = _day(context, session.confirmedAt);
-    final bottom = last ? 32.0 : 10.0;
+    final bottom = !last
+        ? 10.0
+        : widget.inside
+        ? 0.0
+        : 32.0;
     final spoken = [
       film
           ? labels.sessionFilm
@@ -856,20 +959,20 @@ class _HistoryState extends ConsumerState<_History>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                _Words(
+                                WholeWords(
                                   who,
                                   style: theme.textTheme.titleMedium!,
                                 ),
-                                _Words(day, style: muted),
+                                WholeWords(day, style: muted),
                                 if (corrected != null) ...[
                                   const SizedBox(height: TiedSpacing.sm),
-                                  _Words(
+                                  WholeWords(
                                     corrected,
                                     style: theme.textTheme.bodyMedium!,
                                   ),
                                 ],
                                 if (before != null)
-                                  _Words(before, style: muted),
+                                  WholeWords(before, style: muted),
                               ],
                             ),
                           ),
@@ -958,7 +1061,7 @@ class _LinkButton extends StatelessWidget {
         foregroundColor: TiedTheme.of(context).palette.onSurface,
       ),
       // No word cut in two, even at 200 % on a small phone.
-      child: _Words(
+      child: WholeWords(
         label,
         said: spoken,
         style: Theme.of(context).textTheme.labelLarge!.copyWith(
@@ -966,59 +1069,6 @@ class _LinkButton extends StatelessWidget {
           decorationColor: TiedTheme.of(context).palette.onSurface,
         ),
       ),
-    ),
-  );
-}
-
-/// Words of which none is cut in two: one that is wider than its place makes
-/// them all smaller.
-class _Words extends StatelessWidget {
-  const _Words(this.words, {required this.style, this.said})
-    : header = false,
-      most = double.infinity;
-
-  /// The name of a title, in capitals.
-  _Words.title(String title, {required TextStyle style})
-    : this._(title.toUpperCase(), style, title);
-
-  const _Words._(this.words, this.style, this.said) : header = true, most = 1.5;
-
-  final String words;
-  final TextStyle style;
-
-  /// What a screen reader says when it is not [words].
-  final String? said;
-  final bool header;
-
-  /// How much larger they get at most.
-  final double most;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    header: header,
-    child: LayoutBuilder(
-      builder: (context, constraints) {
-        final scaler = MediaQuery.textScalerOf(context)
-            .clamp(maxScaleFactor: most);
-        final painter = TextPainter(
-          text: TextSpan(text: words, style: style),
-          textScaler: scaler,
-          textDirection: Directionality.of(context),
-        )..layout();
-        final widest = painter.minIntrinsicWidth + 1;
-        painter.dispose();
-        final fit = math.min(1.0, constraints.maxWidth / widest);
-        final size = style.fontSize!;
-        return Text(
-          words,
-          semanticsLabel: said,
-          // The scaler leaves the space between the letters as it is.
-          style: style.copyWith(
-            letterSpacing: (style.letterSpacing ?? 0) * fit,
-          ),
-          textScaler: TextScaler.linear(scaler.scale(size) / size * fit),
-        );
-      },
     ),
   );
 }

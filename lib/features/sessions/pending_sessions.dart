@@ -179,9 +179,11 @@ class PendingSend extends Notifier<PendingSendState> {
           _answer(PendingSendState.saved);
         case SessionRefusal.progressChanged:
           _answer(PendingSendState.roomMoved);
-        case SessionRefusal.archived ||
-            SessionRefusal.cycleClosed ||
-            SessionRefusal.attendeeLeft:
+        // Kept until the person has read, in the archive, that it is lost (#61).
+        case SessionRefusal.archived:
+          refusal = refused.refusal;
+          _answer(PendingSendState.refused);
+        case SessionRefusal.cycleClosed || SessionRefusal.attendeeLeft:
           refusal = refused.refusal;
           await waiting.forget(roomId, key: pending.key);
           _answer(PendingSendState.refused);

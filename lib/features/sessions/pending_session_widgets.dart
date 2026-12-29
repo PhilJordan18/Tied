@@ -11,6 +11,7 @@ import '../../l10n/episode_format.dart';
 import '../../l10n/failure_text.dart';
 import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
+import '../../data/rooms_repository.dart' show Member;
 import '../../data/sessions_repository.dart' show SessionRefusal;
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
@@ -33,13 +34,37 @@ bool pendingSessionShown(WidgetRef ref, String roomId) =>
     };
 
 /// "Épisodes 6 à 9", or "Film".
-String pendingWatched(AppLocalizations labels, PendingSession pending) =>
-    pending.film
+String pendingWatched(
+  AppLocalizations labels,
+  PendingSession pending, {
+  bool spoken = false,
+}) => pending.film
     ? labels.sessionFilm
     : labels.sessionEpisodes(
         pending.episodeNumbers.length,
-        labels.episodeNumbers(pending.episodeNumbers),
+        spoken
+            ? labels.episodeNumbersSpoken(pending.episodeNumbers)
+            : labels.episodeNumbers(pending.episodeNumbers),
       );
+
+/// "Épisodes 6 à 9 · Lina et Noah". Only those of [members] have a name.
+/// [spoken] is for a screen reader.
+String pendingLine(
+  AppLocalizations labels,
+  PendingSession pending,
+  List<Member> members, {
+  bool spoken = false,
+}) =>
+    [
+          pendingWatched(labels, pending, spoken: spoken),
+          labels.listOf([
+            for (final member in members)
+              if (pending.attendeeMembershipIds.contains(member.membershipId))
+                member.displayName,
+          ]),
+        ]
+        .where((part) => part.isNotEmpty)
+        .join(spoken ? labels.listSeparator : labels.sessionSeparator);
 
 /// On the page of a room that is no longer open (#50, UI & Design): the
 /// evening that waited for it, with no action. The server is asked for its
@@ -191,15 +216,6 @@ class PendingSessionCard extends ConsumerWidget {
           ? const SizedBox.shrink()
           : Text(status, style: theme.textTheme.bodyMedium);
     }
-    final names = {
-      for (final member
-          in ref.watch(roomProvider(roomId)).value?.members ?? const [])
-        member.membershipId: member.displayName,
-    };
-    final watched = pendingWatched(labels, pending);
-    final who = labels.listOf([
-      for (final id in pending.attendeeMembershipIds) ?names[id],
-    ]);
     return DashedBorder(
       color: theme.colorScheme.outline,
       radius: TiedRadii.card,
@@ -225,9 +241,19 @@ class PendingSessionCard extends ConsumerWidget {
                       style: theme.textTheme.titleSmall,
                     ),
                     Text(
-                      who.isEmpty
-                          ? watched
-                          : '$watched${labels.sessionSeparator}$who',
+                      pendingLine(
+                        labels,
+                        pending,
+                        ref.watch(roomProvider(roomId)).value?.members ??
+                            const [],
+                      ),
+                      semanticsLabel: pendingLine(
+                        labels,
+                        pending,
+                        ref.watch(roomProvider(roomId)).value?.members ??
+                            const [],
+                        spoken: true,
+                      ),
                       style: theme.textTheme.bodyMedium,
                     ),
                     if (send == PendingSendState.sending)

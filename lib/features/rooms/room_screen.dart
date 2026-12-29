@@ -14,6 +14,7 @@ import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 import '../auth/sign_in_layout.dart';
+import 'room_archive.dart';
 import 'room_link.dart';
 import 'room_loader.dart';
 import 'room_motion.dart';
@@ -31,6 +32,7 @@ class RoomScreen extends ConsumerStatefulWidget {
     this.onNotifications,
     required this.onMembers,
     required this.onPropose,
+    this.onCorrections,
   });
 
   final String roomId;
@@ -40,6 +42,9 @@ class RoomScreen extends ConsumerStatefulWidget {
   final VoidCallback? onNotifications;
   final VoidCallback onMembers;
   final VoidCallback onPropose;
+
+  /// Opens every correction of a session, from an archive (#61).
+  final ValueChanged<String>? onCorrections;
 
   @override
   ConsumerState<RoomScreen> createState() => _RoomScreenState();
@@ -90,12 +95,23 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
   Widget build(BuildContext context) {
     watchLink();
     return BackCloses(
-      onBack: link == null ? null : closeLink,
+      // An archive has no link to close (#61).
+      onBack:
+          link == null ||
+              (ref.watch(roomProvider(roomId)).value?.room.archived ?? false)
+          ? null
+          : closeLink,
       child: RoomLoader(
         roomId: widget.roomId,
         onRooms: widget.onRooms,
         back: _back(AppLocalizations.of(context)),
-        builder: (view) => _build(context, view),
+        builder: (view) => view.room.archived
+            ? ArchivedRoom(
+                view: view,
+                onRooms: widget.onRooms,
+                onCorrections: widget.onCorrections,
+              )
+            : _build(context, view),
       ),
     );
   }

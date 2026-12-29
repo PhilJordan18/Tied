@@ -335,6 +335,8 @@ GoRouter createAppRouter({
                               onMembers: () =>
                                   context.go(AppPaths.members(roomId)),
                               onPropose: () => context.go(AppPaths.discover),
+                              onCorrections: (id) =>
+                                  context.go(AppPaths.corrections(roomId, id)),
                             ),
                           ),
                         ),
@@ -474,6 +476,9 @@ GoRouter createAppRouter({
                                 roomId: roomId,
                                 onRooms: () => context.go(AppPaths.rooms),
                                 onRoom: () => context.go(AppPaths.room(roomId)),
+                                onCorrections: (id) => context.go(
+                                  AppPaths.corrections(roomId, id),
+                                ),
                               ),
                             ),
                           ),

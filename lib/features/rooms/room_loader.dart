@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,6 +11,7 @@ import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../auth/sign_in_layout.dart';
 import 'join_request_screen.dart' show DoorPage;
+import 'room_archive.dart' show archiveDay;
 import 'room_motion.dart';
 import '../sessions/pending_session_widgets.dart' show UnconfirmedSessionCard;
 import '../sessions/pending_sessions.dart';
@@ -37,6 +39,16 @@ class RoomLoader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final labels = AppLocalizations.of(context);
+    // Archived while it is read (#61): the page changes under the reader.
+    ref.listen(roomProvider(roomId), (before, now) {
+      final at = now.value?.room.archivedAt;
+      if (at == null || (before?.value?.room.archived ?? true)) return;
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        labels.archivedReadOnly(archiveDay(context, at)),
+        Directionality.of(context),
+      ).ignore();
+    });
     final room = ref.watch(roomProvider(roomId));
     // A room on screen stays there while it is read again, and when that fails
     // for a reason that trying again can solve.
