@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/config/data_source.dart';
+import 'package:tied/data/corrections_repository.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/deletions_repository.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
@@ -32,6 +34,49 @@ final _delete = find.byKey(const ValueKey('correct-delete'));
 final _confirm = find.byKey(const ValueKey('delete-confirm'));
 final _keep = find.byKey(const ValueKey('delete-keep'));
 Finder _cell(int n) => find.byKey(ValueKey('correct-episode-$n'));
+
+/// Holds each correction until [hold] completes.
+class _HeldCorrections implements CorrectionsRepository {
+  _HeldCorrections(this.inner, this.hold);
+
+  final CorrectionsRepository inner;
+  final Completer<void> hold;
+
+  @override
+  Future<CorrectedSession> correct({
+    required String sessionId,
+    required Set<String> episodeIds,
+    required Set<String> attendeeMembershipIds,
+    required int expectedRevision,
+    required String key,
+  }) async {
+    await hold.future;
+    return inner.correct(
+      sessionId: sessionId,
+      episodeIds: episodeIds,
+      attendeeMembershipIds: attendeeMembershipIds,
+      expectedRevision: expectedRevision,
+      key: key,
+    );
+  }
+
+  @override
+  Future<CorrectionPreview> preview({
+    required String sessionId,
+    required Set<String> episodeIds,
+    required Set<String> attendeeMembershipIds,
+    required int expectedRevision,
+  }) => inner.preview(
+    sessionId: sessionId,
+    episodeIds: episodeIds,
+    attendeeMembershipIds: attendeeMembershipIds,
+    expectedRevision: expectedRevision,
+  );
+
+  @override
+  Future<List<SessionCorrection>> corrections(String sessionId) =>
+      inner.corrections(sessionId);
+}
 
 /// The fixtures, with a way to hold, fail or replace each call.
 class _Deletions implements DeletionsRepository {
@@ -402,6 +447,159 @@ void main() {
     await _tap(tester, _delete);
     final said = _words(tester);
     expect(said, contains('Plus vus\u202f: épisodes 1 à 5'));
-    expect(said, contains('Épisode 5 à rattraper'));
+    expect(said, contains('Épisodes 5 à 6 à rattraper 6'));
+  });
+
+  testWidgets('corrected meanwhile: the page says who, with the session as '
+      'it is now', (tester) async {
+    final (_, store, _) = await _open(tester);
+    await _tap(tester, _delete);
+    store.correctSession(
+      sessionId: _session,
+      episodes: {1, 2, 3, 4},
+      admissions: {
+        _admission(Fx.lina),
+        _admission(Fx.noah),
+        _admission(Fx.phil),
+      },
+      expectedRevision: 1,
+      key: 'noah',
+      by: Fx.noah,
+    );
+    await _tap(tester, _confirm);
+    expect(find.text(_title), findsNothing);
+    expect(
+      find.text('Noah a corrigé cette séance entre-temps'),
+      findsOneWidget,
+    );
+    expect(store.deletedSessions, isEmpty);
+  });
+
+  testWidgets('archived meanwhile: the page says it, no button left', (
+    tester,
+  ) async {
+    final (_, store, _) = await _open(tester);
+    await _tap(tester, _delete);
+    final i = store.rooms.indexWhere((r) => r.room.id == _room);
+    final entry = store.rooms[i];
+    store.rooms[i] = (
+      room: Room(
+        id: _room,
+        name: entry.room.name,
+        archivedAt: DateTime.utc(2026, 12, 29),
+      ),
+      memberIds: entry.memberIds,
+      since: entry.since,
+    );
+    await _tap(tester, _confirm);
+    expect(find.text('Ce salon est archivé'), findsOneWidget);
+    expect(_delete, findsNothing);
+  });
+
+  testWidgets(
+    'the viewing closed meanwhile: the page says it, no button left',
+    (tester) async {
+      final (_, _, deletions) = await _open(tester);
+      deletions.deleteFails = const DeletionRefused(
+        DeletionRefusal.cycleClosed,
+      );
+      await _tap(tester, _delete);
+      await _tap(tester, _confirm);
+      expect(find.text('Ce visionnage est terminé'), findsOneWidget);
+      expect(_delete, findsNothing);
+    },
+  );
+
+  testWidgets('without the right to correct: no "Supprimer la séance"', (
+    tester,
+  ) async {
+    final (container, store, _) = await _open(tester, page: '');
+    // Lina takes Phil out: he may no longer change it.
+    store.correctSession(
+      sessionId: _session,
+      episodes: {1, 2, 3, 4, 5},
+      admissions: {_admission(Fx.lina), _admission(Fx.noah)},
+      expectedRevision: 1,
+      key: 'lina',
+      by: Fx.lina,
+    );
+    container.invalidate(roomHistoryProvider(_room));
+    await tester.pumpAndSettle();
+    GoRouter.of(tester.element(find.byType(Scaffold).first))
+        .go('$_history/correct/$_session');
+    await tester.pumpAndSettle();
+    expect(find.text('CORRIGER LA SÉANCE'), findsOneWidget);
+    expect(_delete, findsNothing);
+  });
+
+  testWidgets('once the page is stopped: no "Supprimer la séance"', (
+    tester,
+  ) async {
+    final (_, store, _) = await _open(tester);
+    store.deleteSession(sessionId: _session, expectedRevision: 1, by: Fx.lina);
+    await _tap(tester, _delete);
+    expect(find.text('Cette séance a été supprimée'), findsOneWidget);
+    expect(_delete, findsNothing);
+  });
+
+  testWidgets('while the correction saves: "Supprimer la séance" is disabled', (
+    tester,
+  ) async {
+    final hold = Completer<void>();
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: '$_history/correct/$_session',
+      dataSource: DataSource.fixtures,
+      session: MemorySessionGate(Fx.phil),
+      size: const Size(390, 1400),
+      overrides: [
+        playlistShownProvider.overrideWithValue(true),
+        correctionsRepositoryProvider.overrideWith(
+          (ref) => _HeldCorrections(
+            FixtureCorrectionsRepository(ref.watch(fixtureStoreProvider)),
+            hold,
+          ),
+        ),
+      ],
+    );
+    await _tap(tester, _cell(5));
+    await tester.ensureVisible(find.byKey(const ValueKey('correct-save')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('correct-save')));
+    await tester.pump();
+    expect(tester.widget<TextButton>(_delete).onPressed, isNull);
+    hold.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a catch-up that shrinks says what remains, never "Rien à '
+      'rattraper" while some is left', (tester) async {
+    final (container, store, _) = await _open(tester, page: '');
+    // Noah misses 6 and 7, then 8 and 9.
+    final first = store
+        .confirmSession(
+          roomId: _room,
+          titleId: Fx.haikyu,
+          episodes: {6, 7},
+          attendeeIds: {Fx.lina, Fx.phil},
+          idempotencyKey: 'six',
+        )
+        .session
+        .id;
+    store.confirmSession(
+      roomId: _room,
+      titleId: Fx.haikyu,
+      episodes: {8, 9},
+      attendeeIds: {Fx.lina, Fx.phil},
+      idempotencyKey: 'eight',
+    );
+    container.invalidate(roomHistoryProvider(_room));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(ValueKey('history-correct-$first')));
+    await _tap(tester, _delete);
+    final said = _words(tester);
+    expect(said, contains('Épisodes 8 à 9 à rattraper 6 à 9'));
+    expect(said, isNot(contains('Rien à rattraper')));
   });
 }

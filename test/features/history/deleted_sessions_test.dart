@@ -250,4 +250,33 @@ void main() {
       expect(find.textContaining('Corriger'), findsNothing);
     });
   });
+
+  testWidgets('the day of the deletion, when it is not today', (tester) async {
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: AppPaths.history(_room),
+      dataSource: DataSource.fixtures,
+      session: MemorySessionGate(Fx.phil),
+      size: const Size(390, 1200),
+      overrides: [
+        playlistShownProvider.overrideWithValue(true),
+        fixtureStoreProvider.overrideWith(
+          (ref) => FixtureStore(
+            viewerName: 'Phil',
+            clock: () => DateTime(2026, 11, 22, 21),
+          ),
+        ),
+      ],
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(Scaffold).first),
+    );
+    _deleteFirst(container.read(fixtureStoreProvider));
+    container.invalidate(deletedSessionsProvider(_room));
+    GoRouter.of(tester.element(find.byType(Scaffold).first))
+        .go(AppPaths.deleted(_room));
+    await tester.pumpAndSettle();
+    expect(find.text('Supprimée par Lina, 22 nov.'), findsOneWidget);
+  });
 }

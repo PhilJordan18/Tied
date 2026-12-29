@@ -75,6 +75,10 @@ class _DeleteSheet extends ConsumerStatefulWidget {
 
 class _DeleteSheetState extends ConsumerState<_DeleteSheet> {
   DeletionPreview? _preview;
+
+  /// What each person has to catch up now, by admission: the preview only
+  /// says what enters and leaves it.
+  Map<String, Set<int>> _gaps = const {};
   bool _previewFailed = false;
   bool _deleting = false;
   bool _deleteFailed = false;
@@ -105,18 +109,42 @@ class _DeleteSheetState extends ConsumerState<_DeleteSheet> {
   Future<void> _ask() async {
     setState(() => _previewFailed = false);
     try {
+      final session = widget.session;
+      // The preview first: its refusals end the sheet.
       final preview = await ref
           .read(deletionsRepositoryProvider)
-          .preview(
-            sessionId: widget.session.id,
-            expectedRevision: widget.session.revision,
-          );
-      if (mounted) setState(() => _preview = preview);
+          .preview(sessionId: session.id, expectedRevision: session.revision);
+      final progress = await ref
+          .read(sessionsRepositoryProvider)
+          .cycleProgress(session.cycleId);
+      final episodes = await ref
+          .read(workRepositoryProvider)
+          .episodes(session.workId);
+      final ordinal = {for (final e in episodes) e.id: e.ordinal};
+      Set<int> ordinals(Iterable<String> ids) => {
+        for (final id in ids) ?ordinal[id],
+      };
+      final seen = ordinals(progress.roomSeen);
+      if (mounted) {
+        setState(() {
+          _preview = preview;
+          _gaps = {
+            for (final change in preview.people)
+              change.membershipId: seen.difference(
+                ordinals(progress.coveredBy[change.membershipId] ?? const {}),
+              ),
+          };
+        });
+      }
     } on Object catch (failure) {
-      if (!mounted) return;
-      if (_outcomeOf(failure) case final outcome?) return _close(outcome);
-      setState(() => _previewFailed = true);
+      _failed(failure);
     }
+  }
+
+  void _failed(Object failure) {
+    if (!mounted) return;
+    if (_outcomeOf(failure) case final outcome?) return _close(outcome);
+    setState(() => _previewFailed = true);
   }
 
   Future<void> _delete() async {
@@ -394,32 +422,33 @@ class _DeleteSheetState extends ConsumerState<_DeleteSheet> {
             labels.episodeNumbersSpoken(change.removed),
           ),
         ),
-      if (change.entering.isNotEmpty)
-        _said(
-          labels.deleteToCatchUp(
-            change.entering.length,
-            labels.episodeNumbers(change.entering),
-          ),
-          labels.deleteToCatchUp(
-            change.entering.length,
-            labels.episodeNumbersSpoken(change.entering),
-          ),
-        ),
-      if (change.leaving.isNotEmpty)
-        (
-          '${labels.correctNothingLeft} ${labels.episodeNumbers(change.leaving)}',
-          StruckLine(
-            now: labels.correctNothingLeft,
-            before: labels.episodeNumbers(change.leaving),
-            saidBefore: labels.episodeNumbersSpoken(change.leaving),
-          ),
-        ),
+      // What remains to catch up, with what it replaces struck through.
+      if (change.entering.isNotEmpty || change.leaving.isNotEmpty)
+        _catchUp(labels, change),
     ];
     return (
       lines.map((l) => l.$1).join('|'),
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [for (final l in lines) l.$2],
+      ),
+    );
+  }
+
+  (String, Widget) _catchUp(AppLocalizations labels, DeletionChange change) {
+    final before = _gaps[change.membershipId] ?? const <int>{};
+    final after = {...before, ...change.entering}..removeAll(change.leaving);
+    String now(String Function(Iterable<int>) format) => after.isEmpty
+        ? labels.correctNothingLeft
+        : labels.deleteToCatchUp(after.length, format(after));
+    final struck = before.isEmpty ? null : labels.episodeNumbers(before);
+    return (
+      '${now(labels.episodeNumbers)} ${struck ?? ''}',
+      StruckLine(
+        now: now(labels.episodeNumbers),
+        said: now(labels.episodeNumbersSpoken),
+        before: struck,
+        saidBefore: before.isEmpty ? null : labels.episodeNumbersSpoken(before),
       ),
     );
   }
