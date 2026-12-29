@@ -9,6 +9,7 @@ import '../session/auth_session_gate.dart';
 import '../session/session_gate.dart';
 import 'auth_client.dart';
 import 'catalog_repository.dart';
+import 'corrections_repository.dart';
 import 'data_errors.dart';
 import 'fixtures/fixture_auth_client.dart';
 import 'fixtures/fixture_data.dart';
@@ -19,6 +20,7 @@ import 'invitations_repository.dart';
 import 'join_requests_repository.dart';
 import 'library_repository.dart';
 import 'my_list_repository.dart';
+import 'notifications_repository.dart';
 import 'playlist_repository.dart';
 import 'profile_repository.dart';
 import 'resumes_repository.dart';
@@ -26,10 +28,12 @@ import 'rooms_repository.dart';
 import 'sessions_repository.dart';
 import 'solo_repository.dart';
 import 'supabase/supabase_auth_client.dart';
+import 'supabase/supabase_corrections_repository.dart';
 import 'supabase/supabase_history_repository.dart';
 import 'supabase/supabase_invitations_repository.dart';
 import 'supabase/supabase_join_requests_repository.dart';
 import 'supabase/supabase_my_list_repository.dart';
+import 'supabase/supabase_notifications_repository.dart';
 import 'supabase/supabase_playlist_repository.dart';
 import 'supabase/supabase_profile_repository.dart';
 import 'supabase/supabase_resumes_repository.dart';
@@ -217,6 +221,19 @@ final sessionsRepositoryProvider = Provider<SessionsRepository>(
   },
 );
 
+/// Correcting a confirmed session (#51).
+final correctionsRepositoryProvider = Provider<CorrectionsRepository>(
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureCorrectionsRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
+    DataSource.supabase => SupabaseCorrectionsRepository(
+      Supabase.instance.client,
+    ),
+  },
+);
+
 /// The past sessions of a room (#48).
 final historyRepositoryProvider = Provider<HistoryRepository>(
   (ref) => switch (ref.watch(dataSourceProvider)) {
@@ -247,6 +264,19 @@ final myListRepositoryProvider = Provider<MyListRepository>(
           ? FixtureMyListRepository(ref.watch(fixtureStoreProvider))
           : noFixtures(),
     DataSource.supabase => SupabaseMyListRepository(Supabase.instance.client),
+  },
+);
+
+/// What happened to the person in their rooms (#62).
+final notificationsRepositoryProvider = Provider<NotificationsRepository>(
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureNotificationsRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
+    DataSource.supabase => SupabaseNotificationsRepository(
+      Supabase.instance.client,
+    ),
   },
 );
 

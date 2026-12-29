@@ -17,7 +17,7 @@ import 'shell_strings.dart';
 import 'width_class.dart';
 
 /// The frame around every page: a bottom bar under 840, a labelled rail from
-/// 840, and the avatar that opens the profile. The layout follows the width
+/// 840, the bell and the avatar that opens the profile. The layout follows the width
 /// class alone; the page shown and its state are owned by the router.
 class AdaptiveShell extends StatefulWidget {
   const AdaptiveShell({
@@ -27,16 +27,20 @@ class AdaptiveShell extends StatefulWidget {
     required this.current,
     required this.profileCurrent,
     this.profileInitial = '',
+    this.notificationsCurrent = false,
+    this.unread = 0,
     this.address = '',
     required this.onDestination,
     required this.onProfile,
+    required this.onNotifications,
     required this.child,
   });
 
   final AppLocalizations labels;
   final List<AppDestination> destinations;
 
-  /// The destination being shown, or null on the profile pages.
+  /// The destination being shown, or null on the profile pages and on the
+  /// notifications.
   final AppDestination? current;
 
   /// Whether the profile, or one of its pages, is being shown.
@@ -45,10 +49,17 @@ class AdaptiveShell extends StatefulWidget {
   /// First letter of the person's name; empty while it is not known.
   final String profileInitial;
 
+  /// Whether the notifications are being shown (#62).
+  final bool notificationsCurrent;
+
+  /// How many are unread.
+  final int unread;
+
   /// The address of the page: another one is another page.
   final String address;
   final ValueChanged<AppDestination> onDestination;
   final VoidCallback onProfile;
+  final VoidCallback onNotifications;
   final Widget child;
 
   /// Width of the rail.
@@ -65,6 +76,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     for (final destination in widget.destinations)
       destination: FocusNode(debugLabel: 'nav-${destination.name}'),
   };
+  final FocusNode _bellNode = FocusNode(debugLabel: 'nav-notifications');
   final FocusNode _profileNode = FocusNode(debugLabel: 'nav-profile');
 
   // Marks the page area, to list what can take focus inside it.
@@ -164,6 +176,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     final current = FocusManager.instance.primaryFocus;
     final ours = [
       ..._destinationNodes.values,
+      _bellNode,
       _profileNode,
       ..._contentNode.descendants,
     ];
@@ -180,6 +193,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     for (final node in _destinationNodes.values) {
       node.dispose();
     }
+    _bellNode.dispose();
     _profileNode.dispose();
     _contentNode.dispose();
     super.dispose();
@@ -218,7 +232,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   }
 
   /// Tab order of the whole frame, in reading order: the rail, then the
-  /// page; or the avatar, the page, then the bottom bar.
+  /// page; or the bell, the avatar, the page, then the bottom bar.
   ///
   /// Each page lives in the focus scope of its own navigator, and Tab does
   /// not leave a scope by itself: without this, the keyboard would never
@@ -231,8 +245,8 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     final destinations = _destinationNodes.values;
     final page = _contentStops();
     final order = _usedRail ?? false
-        ? [...destinations, _profileNode, ...page]
-        : [_profileNode, ...page, ...destinations];
+        ? [...destinations, _bellNode, _profileNode, ...page]
+        : [_bellNode, _profileNode, ...page, ...destinations];
     final current = FocusManager.instance.primaryFocus!;
     var at = order.indexOf(current);
     if (at < 0 && _keyboardUsed) {
@@ -265,7 +279,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     final before = _usedRail;
     _usedRail = usesRail;
     if (before == null || before == usesRail) return;
-    for (final node in [..._destinationNodes.values, _profileNode]) {
+    for (final node in [..._destinationNodes.values, _bellNode, _profileNode]) {
       if (node.hasPrimaryFocus) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) node.requestFocus();
@@ -317,6 +331,16 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
       onTap: () => _activate(_profileNode, widget.onProfile),
     );
 
+    final bell = _BellButton(
+      labels: widget.labels,
+      selected: widget.notificationsCurrent,
+      // The page says it itself.
+      unread: widget.notificationsCurrent ? 0 : widget.unread,
+      rail: widthClass.usesRail,
+      focusNode: _bellNode,
+      onTap: () => _activate(_bellNode, widget.onNotifications),
+    );
+
     final page = Focus(focusNode: _contentNode, child: widget.child);
 
     final Widget body;
@@ -336,6 +360,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                 current: widget.current,
                 nodes: _destinationNodes,
                 onDestination: _openDestination,
+                bell: bell,
                 avatar: avatar,
               ),
               Expanded(child: page),
@@ -346,7 +371,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     } else {
       body = Column(
         children: [
-          _TopBar(labels: widget.labels, avatar: avatar),
+          _TopBar(labels: widget.labels, bell: bell, avatar: avatar),
           Expanded(
             child: widthClass == WidthClass.medium
                 ? Align(
@@ -394,9 +419,14 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.labels, required this.avatar});
+  const _TopBar({
+    required this.labels,
+    required this.bell,
+    required this.avatar,
+  });
 
   final AppLocalizations labels;
+  final Widget bell;
   final Widget avatar;
 
   @override
@@ -411,6 +441,7 @@ class _TopBar extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: _Wordmark(labels: labels)),
+          bell,
           avatar,
         ],
       ),
@@ -571,6 +602,7 @@ class _Rail extends StatelessWidget {
     required this.current,
     required this.nodes,
     required this.onDestination,
+    required this.bell,
     required this.avatar,
   });
 
@@ -578,6 +610,7 @@ class _Rail extends StatelessWidget {
   final AppDestination? current;
   final Map<AppDestination, FocusNode> nodes;
   final ValueChanged<AppDestination> onDestination;
+  final Widget bell;
   final Widget avatar;
 
   @override
@@ -592,10 +625,11 @@ class _Rail extends StatelessWidget {
         key: const ValueKey('shell-rail'),
         color: scheme.surfaceContainer,
         child: SizedBox(
-          // Beyond twice the default text size the rail grows with it.
+          // The rail grows with the text before "Notifications" and its count
+          // would be cut in two.
           width:
               AdaptiveShell.railWidth *
-              math.max(1, MediaQuery.textScalerOf(context).scale(100) / 200),
+              math.max(1, MediaQuery.textScalerOf(context).scale(100) / 110),
           child: LayoutBuilder(
             builder: (context, constraints) => SingleChildScrollView(
               padding: const EdgeInsets.all(TiedSpacing.md),
@@ -625,6 +659,8 @@ class _Rail extends StatelessWidget {
                       ],
                       const Spacer(),
                       const SizedBox(height: TiedSpacing.lg),
+                      bell,
+                      const SizedBox(height: TiedSpacing.sm),
                       Align(alignment: Alignment.centerLeft, child: avatar),
                     ],
                   ),
@@ -819,6 +855,160 @@ class _AvatarButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The bell opens the notifications (#62). On their page it is told as the
+/// others are: a ring beside the avatar, a filled row in the rail.
+class _BellButton extends StatelessWidget {
+  const _BellButton({
+    required this.labels,
+    required this.selected,
+    required this.unread,
+    required this.rail,
+    required this.focusNode,
+    required this.onTap,
+  });
+
+  final AppLocalizations labels;
+  final bool selected;
+  final int unread;
+  final bool rail;
+  final FocusNode focusNode;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final ink = rail && selected ? scheme.onPrimary : scheme.onSurface;
+    final icon = CustomPaint(
+      size: const Size.square(22),
+      painter: _BellPainter(ink),
+    );
+    final count = unread == 0
+        ? null
+        : Container(
+            key: const ValueKey('nav-notifications-count'),
+            constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            decoration: ShapeDecoration(
+              color: scheme.primary,
+              shape: const StadiumBorder(),
+            ),
+            child: Text(
+              unread > 9 ? '9+' : '$unread',
+              // It has its place beside the bell; the label says the rest.
+              textScaler: TextScaler.noScaling,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: scheme.onPrimary,
+                fontSize: 13,
+                height: 20 / 13,
+              ),
+            ),
+          );
+    final radius = rail ? TiedRadii.control : TiedSizes.button / 2;
+
+    return _NavControl(
+      focusNode: focusNode,
+      label: unread == 0
+          ? labels.notificationsTitle
+          : labels.notificationsBell(unread),
+      selected: selected,
+      radius: radius,
+      onTap: onTap,
+      child: Material(
+        key: const ValueKey('nav-notifications'),
+        color: rail && selected ? scheme.primary : TiedColors.none,
+        borderRadius: BorderRadius.circular(radius),
+        // Not cut to the circle: the count sits on its edge.
+        child: InkWell(
+          borderRadius: BorderRadius.circular(radius),
+          focusNode: focusNode,
+          onTap: onTap,
+          child: rail
+              ? Container(
+                  constraints: const BoxConstraints(
+                    minHeight: TiedSizes.button,
+                  ),
+                  padding: const EdgeInsets.fromLTRB(
+                    TiedSpacing.xs,
+                    TiedSpacing.sm,
+                    TiedSpacing.md,
+                    TiedSpacing.sm,
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(width: 38, child: Center(child: icon)),
+                      const SizedBox(width: TiedSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          labels.notificationsTitle,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: ink,
+                            fontSize: TiedTypeScale.body,
+                          ),
+                        ),
+                      ),
+                      ?count,
+                    ],
+                  ),
+                )
+              : SizedBox.square(
+                  dimension: TiedSizes.button,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: _AvatarButton._disc + 4,
+                        height: _AvatarButton._disc + 4,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: selected ? ink : TiedColors.none,
+                            width: TiedSizes.stateOutline,
+                          ),
+                        ),
+                        child: icon,
+                      ),
+                      if (count != null)
+                        Positioned(top: 0, right: 0, child: count),
+                    ],
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The bell of the mock-up, on 22 by 22.
+class _BellPainter extends CustomPainter {
+  const _BellPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawPath(
+    Path()
+      ..moveTo(4, 15.5)
+      ..cubicTo(5.5, 14, 5.5, 12, 5.5, 9.5)
+      ..arcToPoint(const Offset(16.5, 9.5), radius: const Radius.circular(5.5))
+      ..cubicTo(16.5, 12, 16.5, 14, 18, 15.5)
+      ..close()
+      ..moveTo(9, 18.5)
+      ..lineTo(13, 18.5),
+    Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round,
+  );
+
+  @override
+  bool shouldRepaint(_BellPainter old) => color != old.color;
 }
 
 /// One navigation control: a single semantic node (a button with its name,

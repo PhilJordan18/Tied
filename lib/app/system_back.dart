@@ -24,6 +24,7 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
   String? _from;
   Object? _arrival;
   AppDestination _titleFrom = AppDestination.discover;
+  String? _noticed;
 
   static bool get applies =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -34,6 +35,7 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
       : _from ??
             switch (parseAppLink(_current)?.kind) {
               AppLinkKind.title => _titleFrom.path,
+              AppLinkKind.room when _noticed != null => AppPaths.notifications,
               AppLinkKind.invitation || null => AppPaths.home,
               // Opened from Home, as its link says (#24); else the room.
               AppLinkKind.catchUp
@@ -55,6 +57,15 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
   void openTitle(String location, {required AppDestination from}) {
     _titleFrom = from;
     _router.go(location);
+  }
+
+  /// Whether the room on screen was opened from the notifications (#62): its
+  /// back link leads there, as for a title.
+  bool get roomNoticed => _noticed != null;
+
+  void openRoom(String roomId) {
+    _noticed = roomId;
+    _router.go(AppPaths.room(roomId));
   }
 
   Uri get _current => _router.routerDelegate.currentConfiguration.uri;
@@ -138,12 +149,15 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
     if (!around.contains(parseAppLink(_current)?.kind)) {
       _titleFrom = AppDestination.discover;
     }
+    // Kept on the pages of that room.
+    if (parseAppLink(_current)?.id != _noticed) _noticed = null;
     notifyListeners();
   }
 
   void _onSession() {
     _from = _arrival = null;
     _titleFrom = AppDestination.discover;
+    _noticed = null;
     notifyListeners();
   }
 

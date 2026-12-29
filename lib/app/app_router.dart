@@ -13,6 +13,8 @@ import '../features/history/room_history_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/language/language_screen.dart';
 import '../features/my_list/my_list_screen.dart';
+import '../features/notifications/notifications_provider.dart';
+import '../features/notifications/notifications_screen.dart';
 import '../features/name/rename_screen.dart';
 import '../features/rooms/new_room_screen.dart' show leaveNewRoom;
 import '../features/rooms/room_members_screen.dart';
@@ -37,7 +39,7 @@ import 'system_back.dart';
 /// the navigation state would be lost: the theme, the language and the
 /// window width reach the pages through the widget tree instead.
 ///
-/// One branch per destination, then the profile branch, so each keeps its
+/// One branch per destination, then the profile and the notifications, so each keeps its
 /// own stack while the bar or the rail stays on screen.
 ///
 /// [session] says who is signed in. When it changes the redirect runs again:
@@ -152,23 +154,32 @@ GoRouter createAppRouter({
             color: Theme.of(context).colorScheme.surface,
             child: ListenableBuilder(
               listenable: person,
-              builder: (context, child) => AdaptiveShell(
-                labels: labels,
-                destinations: destinations,
-                current: current,
-                profileCurrent: index == profileBranchIndex,
-                profileInitial: initialOf(name.name),
-                address: state.uri.path,
-                // Choosing the current destination again returns to its root.
-                onDestination: (destination) => navigationShell.goBranch(
-                  destination.index,
-                  initialLocation: destination == current,
+              builder: (context, child) => Consumer(
+                builder: (context, ref, _) => AdaptiveShell(
+                  labels: labels,
+                  destinations: destinations,
+                  current: current,
+                  profileCurrent: index == profileBranchIndex,
+                  profileInitial: initialOf(name.name),
+                  notificationsCurrent: index == notificationsBranchIndex,
+                  // Watched on every page: it is what reads them.
+                  unread: ref.watch(
+                    notificationsProvider.select((now) => now.unread.length),
+                  ),
+                  address: state.uri.path,
+                  // Choosing the current destination again returns to its root.
+                  onDestination: (destination) => navigationShell.goBranch(
+                    destination.index,
+                    initialLocation: destination == current,
+                  ),
+                  onProfile: () => navigationShell.goBranch(
+                    profileBranchIndex,
+                    initialLocation: index == profileBranchIndex,
+                  ),
+                  onNotifications: () =>
+                      navigationShell.goBranch(notificationsBranchIndex),
+                  child: child!,
                 ),
-                onProfile: () => navigationShell.goBranch(
-                  profileBranchIndex,
-                  initialLocation: index == profileBranchIndex,
-                ),
-                child: child!,
               ),
               child: navigationShell,
             ),
@@ -307,15 +318,22 @@ GoRouter createAppRouter({
                         builder: (context, state) => checked(
                           context,
                           state,
-                          (roomId) => RoomScreen(
-                            // Another room is another page: go_router
-                            // would keep the state, and its link.
-                            key: ValueKey(roomId),
-                            roomId: roomId,
-                            onRooms: () => context.go(AppPaths.rooms),
-                            onMembers: () =>
-                                context.go(AppPaths.members(roomId)),
-                            onPropose: () => context.go(AppPaths.discover),
+                          (roomId) => ListenableBuilder(
+                            // As for a title: the page can stay in its tab.
+                            listenable: back,
+                            builder: (context, _) => RoomScreen(
+                              // Another room is another page: go_router
+                              // would keep the state, and its link.
+                              key: ValueKey(roomId),
+                              roomId: roomId,
+                              onRooms: () => context.go(AppPaths.rooms),
+                              onNotifications: back.roomNoticed
+                                  ? () => context.go(AppPaths.notifications)
+                                  : null,
+                              onMembers: () =>
+                                  context.go(AppPaths.members(roomId)),
+                              onPropose: () => context.go(AppPaths.discover),
+                            ),
                           ),
                         ),
                         routes: [
@@ -532,6 +550,19 @@ GoRouter createAppRouter({
               ),
             ],
           ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppPaths.notifications,
+                builder: (context, state) => scoped(
+                  NotificationsScreen(
+                    onRoom: back.openRoom,
+                    onSignIn: () => signOut(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     ],
@@ -555,6 +586,7 @@ String pageName(AppLocalizations labels, String path) =>
       AppLinkKind.watched => labels.soloWatched,
       AppLinkKind.myList => labels.shellMyList,
       AppLinkKind.profile => labels.shellProfile,
+      AppLinkKind.notifications => labels.notificationsTitle,
       AppLinkKind.appearance => labels.shellAppearance,
       AppLinkKind.language => labels.shellLanguage,
       AppLinkKind.rename => labels.nameLabel,

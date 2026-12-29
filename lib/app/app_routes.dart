@@ -6,6 +6,7 @@ abstract final class AppPaths {
   static const String discover = '/discover';
   static const String myList = '/my-list';
   static const String profile = '/me';
+  static const String notifications = '/notifications';
   static const String appearanceSegment = 'appearance';
   static const String appearance = '$profile/$appearanceSegment';
   static const String languageSegment = 'language';
@@ -134,3 +135,6 @@ const List<AppDestination> destinationsWithHome = [
 
 /// Index of the profile branch in the shell, after the four destinations.
 const int profileBranchIndex = 4;
+
+/// Index of the branch of the notifications (#62), which open from the bell.
+const int notificationsBranchIndex = 5;

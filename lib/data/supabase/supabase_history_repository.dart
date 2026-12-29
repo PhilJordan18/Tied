@@ -49,6 +49,28 @@ class SupabaseHistoryRepository implements HistoryRepository {
             episodes: [...episodes.cast<int>()],
             attended: attended,
             others: [...others.cast<String>()],
+            // Since #51; a server without them reads as never corrected.
+            revision: switch (row['revision']) {
+              final int n when n >= 1 => n,
+              _ => 1,
+            },
+            correctedBy: switch (row['corrected_by_name']) {
+              final String name => name,
+              _ => null,
+            },
+            correctedAt: switch (row['corrected_at']) {
+              final String at => DateTime.parse(at),
+              _ => null,
+            },
+            attendeeIds: _strings(row['attendee_membership_ids']) ?? const [],
+            canCorrect: row['can_correct'] == true,
+            former: _strings(row['former_attendee_names']) ?? const [],
+            previousEpisodes: _ints(row['previous_episode_ordinals']),
+            previousAttended: switch (row['previous_attended']) {
+              final bool was => was,
+              _ => null,
+            },
+            previousOthers: _strings(row['previous_other_attendee_names']),
           ),
         _ => null,
       },
@@ -156,4 +178,14 @@ class SupabaseHistoryRepository implements HistoryRepository {
             ),
         ]);
       }, idempotent: true);
+
+  static List<String>? _strings(Object? value) => switch (value) {
+    final List<dynamic> all => [...all.whereType<String>()],
+    _ => null,
+  };
+
+  static List<int>? _ints(Object? value) => switch (value) {
+    final List<dynamic> all => [...all.whereType<int>()],
+    _ => null,
+  };
 }

@@ -23,11 +23,15 @@ class RoomLoader extends ConsumerWidget {
     super.key,
     required this.roomId,
     required this.onRooms,
+    this.back,
     required this.builder,
   });
 
   final String roomId;
   final VoidCallback onRooms;
+
+  /// The way back when the room could not be read; to the rooms when null.
+  final Widget? back;
   final Widget Function(RoomView view) builder;
 
   @override
@@ -49,11 +53,13 @@ class RoomLoader extends ConsumerWidget {
       ),
       // The error itself is for developers; the page says it in words.
       error: (error, _) => PlaceholderScreen(
-        back: BackLink(
-          label: labels.shellBackLink(labels.shellRooms),
-          semanticsLabel: labels.shellBackToRooms,
-          onTap: onRooms,
-        ),
+        back:
+            back ??
+            BackLink(
+              label: labels.shellBackLink(labels.shellRooms),
+              semanticsLabel: labels.shellBackToRooms,
+              onTap: onRooms,
+            ),
         title: labels.loadErrorTitle,
         body: failureText(labels, error),
         children: [

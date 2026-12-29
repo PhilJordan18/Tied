@@ -1,9 +1,11 @@
 import '../catalog_repository.dart';
+import '../corrections_repository.dart';
 import '../history_repository.dart';
 import '../invitations_repository.dart';
 import '../join_requests_repository.dart';
 import '../library_repository.dart';
 import '../my_list_repository.dart';
+import '../notifications_repository.dart';
 import '../playlist_repository.dart';
 import '../profile_repository.dart';
 import '../resumes_repository.dart';
@@ -286,6 +288,20 @@ class FixtureMyListRepository implements MyListRepository {
   @override
   Future<void> remove(String workId) =>
       _store.answer(() => _store.myList.remove(workId));
+}
+
+class FixtureNotificationsRepository implements NotificationsRepository {
+  const FixtureNotificationsRepository(this._store);
+
+  final FixtureStore _store;
+
+  @override
+  Future<List<RoomNotification>> list() =>
+      _store.answer(() => [..._store.notifications]);
+
+  @override
+  Future<void> markRead(Set<String> ids) =>
+      _store.answer(() => _store.markRead(ids));
 }
 
 class FixtureProfileRepository implements ProfileRepository {
@@ -669,12 +685,9 @@ class FixtureHistoryRepository implements HistoryRepository {
     if (before != null && from == 0) throw DataNotFoundError('session', before);
     return [
       for (final session in all.skip(from).take(HistoryRepository.pageSize))
-        PastSession(
-          id: session.id,
-          workId: session.titleId,
-          cycleId: fixtureCycleId(roomId, session.titleId),
-          cycleNumber: 1,
-          confirmedAt: session.confirmedAt,
+        _corrected(
+          roomId,
+          session,
           episodes: session.episodes.toList()..sort(),
           attended: session.attendeeIds.contains(Fx.phil),
           others: [
@@ -684,6 +697,46 @@ class FixtureHistoryRepository implements HistoryRepository {
         ),
     ];
   });
+
+  /// A past session, with what #51 adds to it.
+  PastSession _corrected(
+    String roomId,
+    WatchSession session, {
+    required List<int> episodes,
+    required bool attended,
+    required List<String> others,
+  }) {
+    final members = _store.members(roomId);
+    final last = _store.corrections[session.id]?.firstOrNull;
+    final here = {for (final m in members) m.id: m.membershipId};
+    return PastSession(
+      id: session.id,
+      workId: session.titleId,
+      cycleId: fixtureCycleId(roomId, session.titleId),
+      cycleNumber: 1,
+      confirmedAt: session.confirmedAt,
+      episodes: episodes,
+      attended: attended,
+      others: others,
+      revision: _store.revisionOf(session.id),
+      correctedBy: last?.correctedBy,
+      correctedAt: last?.correctedAt,
+      attendeeIds: [for (final id in session.attendeeIds) ?here[id]],
+      canCorrect:
+          !_store.room(roomId).archived &&
+          (session.attendeeIds.contains(Fx.phil) ||
+              members.any(
+                (m) => m.id == Fx.phil && m.role == MemberRole.creator,
+              )),
+      former: [
+        for (final id in session.attendeeIds)
+          if (!here.containsKey(id)) _store.nameOf(id),
+      ]..sort(),
+      previousEpisodes: last?.episodesBefore,
+      previousAttended: last?.attendedBefore,
+      previousOthers: last?.othersBefore,
+    );
+  }
 
   @override
   Future<int?> resume(String cycleId) => _store.answer(() {
@@ -726,4 +779,125 @@ class FixtureHistoryRepository implements HistoryRepository {
     final [room, work] = cycleId.substring('fx-cycle-'.length).split('__');
     return (room, work);
   }
+}
+
+/// Corrections on the sample data (#51), done by the sample viewer.
+class FixtureCorrectionsRepository implements CorrectionsRepository {
+  const FixtureCorrectionsRepository(this._store);
+
+  final FixtureStore _store;
+
+  WatchSession _session(String id) =>
+      _store.sessions.where((s) => s.id == id).firstOrNull ??
+      (throw DataNotFoundError('session', id));
+
+  Set<int> _episodes(WatchSession session, Set<String> episodeIds) => {
+    for (final id in episodeIds)
+      if (id.split('#') case [final work, final n]
+          when work == session.titleId && int.tryParse(n) != null)
+        int.parse(n)
+      else
+        throw const InvalidDataRequestError('Unknown episode.'),
+  };
+
+  int? _resume(WatchSession session) => rules.resumeEpisode(
+    sessions: _store.sessionsOf(session.roomId, session.titleId),
+    episodeCount: _store.title(session.titleId).episodeCount,
+  );
+
+  /// Each person's gap in the viewing of [session], by member.
+  Map<String, Set<int>> _gaps(WatchSession session) => {
+    for (final member in _store.members(session.roomId))
+      member.id: rules.catchUpEpisodes(
+        sessions: _store.sessionsOf(session.roomId, session.titleId),
+        memberId: member.id,
+        watched:
+            _store
+                .roomViewing(member.id, session.roomId, session.titleId)
+                ?.watched ??
+            const {},
+      ),
+  };
+
+  @override
+  Future<CorrectedSession> correct({
+    required String sessionId,
+    required Set<String> episodeIds,
+    required Set<String> attendeeMembershipIds,
+    required int expectedRevision,
+    required String key,
+  }) => _store.answer(() {
+    final session = _session(sessionId);
+    final episodes = _episodes(session, episodeIds);
+    final (session: corrected, :replay) = _store.correctSession(
+      sessionId: sessionId,
+      episodes: episodes,
+      admissions: attendeeMembershipIds,
+      expectedRevision: expectedRevision,
+      key: key,
+      by: Fx.phil,
+    );
+    return CorrectedSession(
+      id: corrected.id,
+      revision: _store.revisionOf(sessionId),
+      episodeIds: [
+        for (final n in corrected.episodes.toList()..sort())
+          fixtureEpisodeId(corrected.titleId, n),
+      ],
+      attendeeNames: [for (final id in corrected.attendeeIds) _store.nameOf(id)]
+        ..sort(),
+      resumeOrdinal: _resume(corrected),
+      alreadyRecorded: replay,
+    );
+  });
+
+  @override
+  Future<CorrectionPreview> preview({
+    required String sessionId,
+    required Set<String> episodeIds,
+    required Set<String> attendeeMembershipIds,
+    required int expectedRevision,
+  }) => _store.answer(() {
+    final session = _session(sessionId);
+    final episodes = _episodes(session, episodeIds);
+    final before = _gaps(session);
+    return _store.dryRun(() {
+      _store.correctSession(
+        sessionId: sessionId,
+        episodes: episodes,
+        admissions: attendeeMembershipIds,
+        expectedRevision: expectedRevision,
+        key: 'preview-${_store.sessions.length}-$expectedRevision',
+        by: Fx.phil,
+      );
+      final after = _gaps(session);
+      return CorrectionPreview(
+        resumeOrdinal: _resume(session),
+        gaps: [
+          for (final member in _store.members(session.roomId))
+            if (GapChange(
+                  membershipId: member.membershipId,
+                  name: member.displayName,
+                  entering:
+                      after[member.id]!.difference(before[member.id]!).toList()
+                        ..sort(),
+                  leaving:
+                      before[member.id]!.difference(after[member.id]!).toList()
+                        ..sort(),
+                )
+                case final change
+                when change.entering.isNotEmpty || change.leaving.isNotEmpty)
+              change,
+        ],
+      );
+    });
+  });
+
+  @override
+  Future<List<SessionCorrection>> corrections(String sessionId) =>
+      _store.answer(() {
+        final session = _session(sessionId);
+        _store.room(session.roomId);
+        return [...?_store.corrections[sessionId]];
+      });
 }

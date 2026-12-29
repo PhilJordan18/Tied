@@ -1,14 +1,16 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show mergeSort;
+import 'package:flutter/foundation.dart' show mergeSort, setEquals;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../catalog_repository.dart';
+import '../corrections_repository.dart';
 import '../data_errors.dart';
 import '../invitations_repository.dart';
 import '../join_requests_repository.dart';
 import '../library_repository.dart';
 import '../my_list_repository.dart';
+import '../notifications_repository.dart';
 import '../playlist_repository.dart';
 import '../resumes_repository.dart';
 import '../rooms_repository.dart';
@@ -60,6 +62,35 @@ class FixtureStore {
   final List<WatchSession> sessions = [...Fx.sessions];
   final List<Viewing> viewings = [...Fx.viewings];
   final Map<String, ListStatus> myList = {...Fx.myList};
+
+  /// The sample viewer's notifications (#62), newest first.
+  late final List<RoomNotification> notifications = [
+    (
+      id: 'fx-notification-lead',
+      kind: NotificationKind.becameCreator,
+      roomName: 'Nous deux',
+      roomId: Fx.nousDeux,
+      at: _clock(),
+      read: false,
+    ),
+    (
+      id: 'fx-notification-out',
+      kind: NotificationKind.removedFromRoom,
+      roomName: 'Ciné-club',
+      roomId: null,
+      at: _clock().subtract(const Duration(days: 1)),
+      read: false,
+    ),
+    (
+      id: 'fx-notification-old',
+      kind: NotificationKind.removedFromRoom,
+      roomName: 'Ciné du dimanche',
+      roomId: null,
+      at: _clock().subtract(const Duration(days: 16)),
+      read: true,
+    ),
+  ];
+
   final Map<String, WatchSession> _sessionsByKey = {};
   final Map<String, String> _soloViewingsByKey = {};
   // As on the server, a key holds its episodes and its cycle: either changed is
@@ -82,6 +113,21 @@ class FixtureStore {
       return compute();
     } on Object catch (error, stackTrace) {
       Error.throwWithStackTrace(failureFrom(error), stackTrace);
+    }
+  }
+
+  void markRead(Set<String> ids) {
+    for (final (i, one) in notifications.indexed) {
+      if (ids.contains(one.id)) {
+        notifications[i] = (
+          id: one.id,
+          kind: one.kind,
+          roomName: one.roomName,
+          roomId: one.roomId,
+          at: one.at,
+          read: true,
+        );
+      }
     }
   }
 
@@ -542,6 +588,185 @@ class FixtureStore {
   }
 
   bool hasSessionKey(String key) => _sessionsByKey.containsKey(key);
+
+  final Map<String, int> _revisions = {};
+
+  /// The corrections of each session, latest first (#51).
+  final Map<String, List<SessionCorrection>> corrections = {};
+  // By session, like the server's unique (session, key).
+  final Map<
+    (String, String),
+    ({int revision, Set<int> episodes, Set<String> admissions})
+  >
+  _correctionKeys = {};
+
+  int revisionOf(String sessionId) => _revisions[sessionId] ?? 1;
+
+  /// Replaces the episodes and the people of [sessionId] (#51), and recomputes
+  /// the viewings of everyone concerned. [admissions] are of members still in
+  /// the room; those who left stay by themselves. A replayed [key] returns the
+  /// session as it is now. Checks in the server's order: key, right, archive,
+  /// revision, then the lists.
+  ({WatchSession session, bool replay}) correctSession({
+    required String sessionId,
+    required Set<int> episodes,
+    required Set<String> admissions,
+    required int expectedRevision,
+    required String key,
+    required String by,
+  }) {
+    final index = sessions.indexWhere((s) => s.id == sessionId);
+    if (index < 0) throw DataNotFoundError('session', sessionId);
+    final current = sessions[index];
+    final recorded = _correctionKeys[(sessionId, key)];
+    if (recorded != null) {
+      final same =
+          recorded.revision == expectedRevision &&
+          setEquals(recorded.episodes, episodes) &&
+          setEquals(recorded.admissions, admissions);
+      if (!same) throw const CorrectionRefused(CorrectionRefusal.keyConflict);
+      return (session: current, replay: true);
+    }
+    // The right: attended, or created the room; anyone else is not told more.
+    final creator = this
+        .members(current.roomId)
+        .where((m) => m.role == MemberRole.creator)
+        .firstOrNull;
+    if (!current.attendeeIds.contains(by) && creator?.id != by) {
+      throw DataNotFoundError('session', sessionId);
+    }
+    final room = this.room(current.roomId);
+    if (room.archived) {
+      throw const CorrectionRefused(CorrectionRefusal.archived);
+    }
+    if (revisionOf(sessionId) != expectedRevision) {
+      throw const CorrectionRefused(CorrectionRefusal.changed);
+    }
+    _checkEpisodes(current.titleId, episodes);
+    // shortcut: the fixtures have no join date per member, so someone who
+    // joined after the session is not refused here; the server refuses it.
+    final people = {
+      for (final id in admissions)
+        memberOf(current.roomId, id) ??
+            (throw const CorrectionRefused(
+              CorrectionRefusal.attendeeNotAllowed,
+            )),
+    };
+    final members = memberIds(current.roomId);
+    final gone = current.attendeeIds.where((id) => !members.contains(id));
+    final attendees = {...people, ...gone};
+    if (episodes.isEmpty || attendees.isEmpty) {
+      throw const InvalidDataRequestError(
+        'A session keeps an episode and a person.',
+      );
+    }
+    final peopleChanged = !setEquals(attendees, current.attendeeIds);
+    final episodesChanged = !setEquals(episodes, current.episodes);
+    // Nothing changed: no revision, no trace, the key is not kept.
+    if (!peopleChanged && !episodesChanged) {
+      return (session: current, replay: false);
+    }
+    final corrected = WatchSession(
+      id: current.id,
+      roomId: current.roomId,
+      titleId: current.titleId,
+      episodes: Set.unmodifiable(episodes),
+      attendeeIds: Set.unmodifiable(attendees),
+      confirmedAt: current.confirmedAt,
+    );
+    sessions[index] = corrected;
+    final revision = revisionOf(sessionId) + 1;
+    _revisions[sessionId] = revision;
+    List<String> others(Set<String> ids) => [
+      for (final id in ids)
+        if (id != Fx.phil) nameOf(id),
+    ]..sort();
+    (corrections[sessionId] ??= []).insert(
+      0,
+      SessionCorrection(
+        revision: revision,
+        correctedBy: nameOf(by),
+        correctedAt: _clock(),
+        episodesAfter: episodes.toList()..sort(),
+        attendedAfter: attendees.contains(Fx.phil),
+        othersAfter: others(attendees),
+        episodesBefore: episodesChanged
+            ? (current.episodes.toList()..sort())
+            : null,
+        attendedBefore: peopleChanged
+            ? current.attendeeIds.contains(Fx.phil)
+            : null,
+        othersBefore: peopleChanged ? others(current.attendeeIds) : null,
+      ),
+    );
+    _correctionKeys[(sessionId, key)] = (
+      revision: expectedRevision,
+      episodes: episodes,
+      admissions: admissions,
+    );
+    // Those who left keep their viewing as it was.
+    for (final member in {...current.attendeeIds, ...attendees}) {
+      if (members.contains(member)) {
+        _recomputeRoomViewing(member, current.roomId, current.titleId);
+      }
+    }
+    return (session: corrected, replay: false);
+  }
+
+  /// A room viewing as its sessions and the episodes added alone make it.
+  void _recomputeRoomViewing(String memberId, String roomId, String titleId) {
+    final current = roomViewing(memberId, roomId, titleId);
+    final watched = {
+      ...?current?.watchedSolo,
+      for (final session in sessionsOf(roomId, titleId))
+        if (session.attendeeIds.contains(memberId)) ...session.episodes,
+    };
+    final updated = Viewing(
+      id: current?.id ?? 'fx-viewing-${viewings.length + 1}',
+      memberId: memberId,
+      titleId: titleId,
+      context: RoomContext(roomId),
+      startedOn: current?.startedOn ?? _clock(),
+      watched: Set.unmodifiable(watched),
+      watchedSolo: current?.watchedSolo ?? const {},
+      rating: current?.rating,
+    );
+    if (current == null) {
+      viewings.add(updated);
+    } else {
+      viewings[viewings.indexOf(current)] = updated;
+    }
+  }
+
+  /// Runs [change] and takes everything back: a preview keeps nothing.
+  T dryRun<T>(T Function() change) {
+    final savedSessions = [...sessions];
+    final savedViewings = [...viewings];
+    final savedRevisions = {..._revisions};
+    final savedCorrections = {
+      for (final MapEntry(:key, :value) in corrections.entries) key: [...value],
+    };
+    final savedKeys = {..._correctionKeys};
+    try {
+      return change();
+    } finally {
+      sessions
+        ..clear()
+        ..addAll(savedSessions);
+      viewings
+        ..clear()
+        ..addAll(savedViewings);
+      _revisions
+        ..clear()
+        ..addAll(savedRevisions);
+      corrections
+        ..clear()
+        ..addAll(savedCorrections);
+      _correctionKeys
+        ..clear()
+        ..addAll(savedKeys);
+    }
+  }
 
   /// The id of the session of [roomId] recorded under [key], or null.
   String? sessionIdByKey(String roomId, String key) =>
