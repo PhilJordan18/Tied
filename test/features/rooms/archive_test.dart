@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:tied/app/system_back.dart';
 import 'package:tied/data/archive_repository.dart';
 import 'package:tied/data/history_repository.dart';
 import 'package:tied/data/data_errors.dart';
@@ -195,6 +196,14 @@ Set<String> _controls(WidgetTester tester) => {
       (text.widget as Text).data!,
 };
 
+final _back = find.byType(BackCloses);
+
+Future<void> _readAgain(WidgetTester tester) async {
+  ProviderScope.containerOf(tester.element(find.byType(Scaffold).first))
+      .read(readRoomAgainProvider)('r1');
+  await tester.pumpAndSettle();
+}
+
 bool _focusOn(WidgetTester tester, String label) =>
     Focus.of(tester.element(find.text(label))).hasFocus;
 
@@ -224,6 +233,14 @@ void main() {
       _server(others: 0),
       archives: _Archives(null)..failure = _offline,
     );
+    expect(find.text(fr.archivedReadOnly('28 déc. 2026')), findsOneWidget);
+    expect(find.text(fr.archivedByYou), findsNothing);
+  });
+
+  testWidgets('no request read as accepted, and others in it: names nobody', (
+    tester,
+  ) async {
+    await _open(tester, _server(), archives: _Archives(null));
     expect(find.text(fr.archivedReadOnly('28 déc. 2026')), findsOneWidget);
     expect(find.text(fr.archivedByYou), findsNothing);
   });
@@ -335,6 +352,20 @@ void main() {
     expect(find.text(fr.archiveNever), findsNothing);
   });
 
+  testWidgets('older sessions are left to read: a title is not said '
+      'unwatched', (tester) async {
+    await _open(
+      tester,
+      _server(),
+      playlists: FakePlaylists()..add('r1', 'c'),
+      history: FakeHistory([
+        for (var i = 0; i <= HistoryRepository.pageSize; i++) past('s$i'),
+      ]),
+    );
+    expect(find.text('Film c'), findsOneWidget);
+    expect(find.text(fr.archiveNever), findsNothing);
+  });
+
   testWidgets('an empty playlist says so, with no button', (tester) async {
     await _open(tester, _server());
     expect(find.text(fr.playlistEmpty), findsOneWidget);
@@ -391,11 +422,60 @@ void main() {
     await _open(tester, server);
     expect(find.text(fr.archiveTag), findsNothing);
     server.archive('r1', _day);
-    ProviderScope.containerOf(tester.element(find.byType(Scaffold).first))
-        .read(readRoomAgainProvider)('r1');
-    await tester.pumpAndSettle();
+    await _readAgain(tester);
     expect(find.text(fr.archiveTag), findsOneWidget);
   });
+
+  testWidgets('a screen reader is told once when it happens, never when an '
+      'archive is opened', (tester) async {
+    int told() => tester
+        .takeAnnouncements()
+        .where((one) => one.message == fr.archivedReadOnly('28 déc. 2026'))
+        .length;
+    final server = FakeServer()
+      ..addRoom('r1', 'Les Corbeaux', role: MemberRole.member, others: 2);
+    await _open(tester, server);
+    expect(told(), 0);
+    server.archive('r1', _day);
+    await _readAgain(tester);
+    expect(told(), 1);
+    await _readAgain(tester);
+    expect(told(), 0);
+    await tester.pumpWidget(const SizedBox());
+    await _open(tester, server);
+    expect(told(), 0);
+  });
+
+  testWidgets('a change of the playlist is refused: the archive takes the '
+      'place of the room', (tester) async {
+    final server = FakeServer()
+      ..addRoom('r1', 'Les Corbeaux', role: MemberRole.member, others: 2);
+    final playlists = FakePlaylists()..add('r1', 'b', mine: true);
+    await _open(tester, server, playlists: playlists);
+    server.archive('r1', _day);
+    playlists.failures['withdraw'] = const PlaylistRefused(
+      PlaylistRefusal.unavailable,
+    );
+    await _press(tester, find.byKey(const ValueKey('playlist-options-b')));
+    await _press(tester, find.byKey(const ValueKey('playlist-withdraw')));
+    expect(find.text(fr.archiveTag), findsOneWidget);
+  });
+
+  for (final location in ['/rooms/r1', '/rooms/r1/members']) {
+    testWidgets('$location: an invitation link was open when it happened: '
+        'the first way back leaves the page', (tester) async {
+      final server = FakeServer()
+        ..addRoom('r1', 'Les Corbeaux', role: MemberRole.creator, others: 2);
+      await _open(tester, server, location: location);
+      await _press(tester, find.byKey(const ValueKey('link-create')));
+      expect(find.byKey(const ValueKey('link-copy')), findsOneWidget);
+      expect(tester.widget<BackCloses>(_back).onBack, isNotNull);
+      server.archive('r1', _day);
+      await _readAgain(tester);
+      expect(find.text(fr.archiveTag), findsOneWidget);
+      expect(tester.widget<BackCloses>(_back).onBack, isNull);
+    });
+  }
 
   testWidgets('someone who is not in it gets the page of a room they cannot '
       'open', (tester) async {

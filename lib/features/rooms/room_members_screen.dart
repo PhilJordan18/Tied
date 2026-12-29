@@ -59,7 +59,12 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
     watchLink();
     watchRemoval();
     return BackCloses(
-      onBack: link == null ? null : closeLink,
+      // An archive has no link to close (#61).
+      onBack:
+          link == null ||
+              (ref.watch(roomProvider(roomId)).value?.room.archived ?? false)
+          ? null
+          : closeLink,
       child: RoomLoader(
         roomId: widget.roomId,
         onRooms: widget.onRooms,
