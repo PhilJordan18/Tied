@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/history_repository.dart';
+import 'package:tied/data/invitations_repository.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/rooms_repository.dart';
 import 'package:tied/data/work_repository.dart';
@@ -80,7 +81,15 @@ class _Two {
       ..add('r2', 'z', by: 'Zoé');
   }
 
-  final server = FakeServer();
+  /// Its creator let people in with a link in the first room only.
+  final server = FakeServer()
+    ..links['r1'] = [
+      Invitation(
+        id: 'link0',
+        expiresAt: DateTime.utc(2026, 12, 29, 12),
+        state: InvitationState.live,
+      ),
+    ];
   final lists = FakePlaylists();
   final pasts = {
     'r1': FakeHistory([
@@ -158,6 +167,7 @@ final _ofTheFirst = RegExp(
 
 void _onlyTheSecond(WidgetTester tester) {
   expect(_all(tester), isNot(contains(_ofTheFirst)));
+  expect(find.text(fr.linkEndLong), findsNothing);
   expect(find.text(fr.loadErrorTitle), findsNothing);
   expect(find.text(fr.loadErrorRetry), findsNothing);
 }
@@ -206,6 +216,7 @@ void main() {
           _go(tester, '/rooms/r1$page');
           await tester.pumpAndSettle();
           expect(_all(tester), contains(_ofTheFirst));
+          if (page.isEmpty) expect(find.text(fr.linkEndLong), findsOneWidget);
           expect(_all(tester), isNot(contains(RegExp('Dimanche|Zoé'))));
           expect(find.text(fr.loadErrorRetry), findsNothing);
         });
@@ -236,6 +247,29 @@ void main() {
         expect(find.text(fr.orderNotChanged), findsNothing);
         expect(_announced(tester), isEmpty);
         expect(two.lists.lists['r2']!.map((e) => e.workId), ['y', 'z']);
+      });
+
+      testWidgets('a link, ${fails ? 'not made' : 'made'}', (tester) async {
+        final two = _Two();
+        // Otherwise the page asks first whether to replace the one there.
+        two.server.links.clear();
+        await two.open(tester, '/rooms/r1');
+        await tester.pumpAndSettle();
+        final late = two.hold('create');
+        await tester.tap(find.byKey(const ValueKey('link-create')));
+        await tester.pump(const Duration(seconds: 1));
+        expect(two.server.calls, contains('create'));
+        _go(tester, '/rooms/r2');
+        await tester.pumpAndSettle();
+        tester.takeAnnouncements();
+
+        fails ? late.completeError(_offline) : late.complete();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        _onlyTheSecond(tester);
+        expect(heading(tester), 'Dimanche');
+        expect(find.byKey(const ValueKey('link-create')), findsOneWidget);
+        expect(_announced(tester), isEmpty);
       });
 
       testWidgets('an evening, ${fails ? 'not saved' : 'saved'}', (
