@@ -241,7 +241,11 @@ class _DeleteSheetState extends ConsumerState<_DeleteSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        PageHeading(title: labels.deleteTitle),
+                        // Beyond 1.5, "SUPPRIMER" would be cut in two at 320 px.
+                        MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: 1.5,
+                          child: PageHeading(title: labels.deleteTitle),
+                        ),
                         const SizedBox(height: TiedSpacing.md),
                         status,
                         const SizedBox(height: TiedSpacing.xl),
