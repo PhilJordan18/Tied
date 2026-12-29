@@ -347,26 +347,20 @@ class _Row extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
+                  BandWords(
                     (film
                             ? labels.sessionFilm
                             : labels.episodeNumbersKept(episodes))
                         .toUpperCase(),
-                    textAlign: TextAlign.center,
-                    textScaler: MediaQuery.textScalerOf(context)
-                        .clamp(maxScaleFactor: 1.3),
-                    style: theme.textTheme.headlineMedium?.copyWith(
+                    style: theme.textTheme.headlineMedium!.copyWith(
                       color: palette.onAccent,
                       height: 1,
                     ),
                   ),
                   if (before != null)
-                    Text(
+                    BandWords(
                       labels.episodeNumbersKept(before).toUpperCase(),
-                      textAlign: TextAlign.center,
-                      textScaler: MediaQuery.textScalerOf(context)
-                          .clamp(maxScaleFactor: 1.3),
-                      style: theme.textTheme.titleSmall?.copyWith(
+                      style: theme.textTheme.titleSmall!.copyWith(
                         color: palette.onAccent,
                         decoration: TextDecoration.lineThrough,
                         decorationColor: palette.onAccent,

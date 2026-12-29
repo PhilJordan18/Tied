@@ -561,7 +561,7 @@
   "correctEffectsUnavailable": "Effets indisponibles",
   "correctChangedMeanwhile": "{name} a corrigé cette séance entre-temps",
   "correctFormer": "A quitté le salon depuis",
-  "correctNoEpisode": "Choisis au moins un épisode.",
+  "correctNoEpisode": "Choisis au moins un épisode",
   "correctThere": "Là",
   "correctNotThere": "Pas là",
   "correctResumes": "Le salon reprendra à l’épisode {episode}",

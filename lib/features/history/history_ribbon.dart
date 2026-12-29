@@ -221,3 +221,39 @@ class RibbonRow extends StatelessWidget {
     );
   }
 }
+
+/// Words on the ribbon: centred, at most 1.3 times larger, and smaller still
+/// when their widest unbreakable run would not fit ("101 À 103").
+class BandWords extends StatelessWidget {
+  const BandWords(this.words, {super.key, required this.style, this.said});
+
+  final String words;
+  final TextStyle style;
+
+  /// What a screen reader says when it is not [words].
+  final String? said;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final scaler = MediaQuery.textScalerOf(context)
+          .clamp(maxScaleFactor: 1.3);
+      final painter = TextPainter(
+        text: TextSpan(text: words, style: style),
+        textScaler: scaler,
+        textDirection: Directionality.of(context),
+      )..layout();
+      final widest = painter.minIntrinsicWidth + 1;
+      painter.dispose();
+      final fit = math.min(1.0, constraints.maxWidth / widest);
+      final size = style.fontSize!;
+      return Text(
+        words,
+        semanticsLabel: said,
+        textAlign: TextAlign.center,
+        textScaler: TextScaler.linear(scaler.scale(size) / size * fit),
+        style: style,
+      );
+    },
+  );
+}

@@ -375,6 +375,10 @@ class _CorrectState extends ConsumerState<_Correct> {
     final now = (_episodes.toList()..sort());
     final was = base.episodes;
     final episodesChanged = !setEquals(now.toSet(), was.toSet());
+    // "épisodes 1 à 4", as the history says it.
+    String spokenEpisodes(List<int> episodes) => labels
+        .sessionEpisodes(episodes.length, labels.episodeNumbersSpoken(episodes))
+        .toLowerCase();
     final mark = film
         ? labels.sessionFilm
         // No episode: the block stays empty, the line below says why.
@@ -433,34 +437,29 @@ class _CorrectState extends ConsumerState<_Correct> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
+                    BandWords(
                       mark.toUpperCase(),
-                      textAlign: TextAlign.center,
-                      textScaler: MediaQuery.textScalerOf(context)
-                          .clamp(maxScaleFactor: 1.3),
-                      semanticsLabel: film
+                      // No episode: nothing to say here, the bar says why.
+                      said: film
                           ? labels.sessionFilm
                           : now.isEmpty
-                          ? labels.correctNoEpisode
+                          ? null
                           : episodesChanged
                           ? labels.correctInsteadOf(
-                              labels.episodeNumbersSpoken(now),
-                              labels.episodeNumbersSpoken(was),
+                              spokenEpisodes(now),
+                              spokenEpisodes(was),
                             )
-                          : labels.episodeNumbersSpoken(now),
-                      style: theme.textTheme.headlineMedium?.copyWith(
+                          : spokenEpisodes(now),
+                      style: theme.textTheme.headlineMedium!.copyWith(
                         color: palette.onAccent,
                         height: 1,
                       ),
                     ),
                     if (episodesChanged && !film)
                       ExcludeSemantics(
-                        child: Text(
+                        child: BandWords(
                           labels.episodeNumbersKept(was).toUpperCase(),
-                          textAlign: TextAlign.center,
-                          textScaler: MediaQuery.textScalerOf(context)
-                              .clamp(maxScaleFactor: 1.3),
-                          style: theme.textTheme.titleSmall?.copyWith(
+                          style: theme.textTheme.titleSmall!.copyWith(
                             color: palette.onAccent,
                             decoration: TextDecoration.lineThrough,
                             decorationColor: palette.onAccent,

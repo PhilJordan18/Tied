@@ -3039,7 +3039,7 @@
   "@correctEffectsUnavailable": {
     "description": "The effects could not be computed; saving still works."
   },
-  "correctChangedMeanwhile": "{name} corrected this session meanwhile",
+  "correctChangedMeanwhile": "{name} corrected this session in the meantime",
   "@correctChangedMeanwhile": {
     "description": "Someone else saved a correction first; the page now shows theirs.",
     "placeholders": {
@@ -3048,11 +3048,11 @@
       }
     }
   },
-  "correctFormer": "Has left the room since",
+  "correctFormer": "Has since left the room",
   "@correctFormer": {
     "description": "Under someone who attended and has left the room; they stay in the session."
   },
-  "correctNoEpisode": "Choose at least one episode.",
+  "correctNoEpisode": "Choose at least one episode",
   "@correctNoEpisode": {
     "description": "A session keeps at least one episode."
   },

@@ -10,6 +10,7 @@ import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/fixtures/fixture_providers.dart';
 import 'package:tied/data/fixtures/fixture_repositories.dart';
 import 'package:tied/features/history/history_provider.dart';
+import 'package:tied/features/history/history_ribbon.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/session/session_gate.dart';
@@ -211,6 +212,11 @@ void main() {
     await tester.tap(_save);
     await tester.pump();
     expect(find.text('Enregistrement…'), findsOneWidget);
+    // The episodes are locked, and said so.
+    expect(
+      tester.getSemantics(_cell(1)),
+      isSemantics(isEnabled: false, hasTapAction: false),
+    );
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(find.text('CORRIGER LA SÉANCE'), findsOneWidget);
@@ -251,7 +257,7 @@ void main() {
     for (final n in [1, 2, 3, 4, 5]) {
       await _tap(tester, _cell(n));
     }
-    expect(find.text('Choisis au moins un épisode.'), findsOneWidget);
+    expect(find.text('Choisis au moins un épisode'), findsOneWidget);
     expect(_enabled(tester), isFalse);
   });
 
@@ -330,6 +336,35 @@ void main() {
     expect(find.text('Au départ'), findsOneWidget);
     // The first correction replaced it, and the origin was it.
     expect(find.text('1\u00A0\u2060À\u2060\u00A05'), findsNWidgets(2));
+    // What keeps a range whole is never said.
+    expect(find.bySemanticsLabel(RegExp('[\u2060\u00A0]')), findsNothing);
+  });
+
+  testWidgets('a range wider than the ribbon gets smaller, never cut inside a '
+      'number', (tester) async {
+    const words = '101\u00A0\u2060À\u2060\u00A0103';
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: SizedBox(
+              width: 84,
+              child: BandWords(words, style: const TextStyle(fontSize: 28)),
+            ),
+          ),
+        ),
+      ),
+    );
+    final paragraph = tester.renderObject<RenderParagraph>(find.text(words));
+    final lines = paragraph
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 0, extentOffset: words.length),
+        )
+        .map((b) => b.top)
+        .toSet();
+    expect(lines, hasLength(1));
   });
 
   testWidgets('320 wide at 200 %: the room\'s name is whole beside "Annuler"', (
