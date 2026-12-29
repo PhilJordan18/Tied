@@ -11,6 +11,7 @@ import '../../data/playlist_repository.dart';
 import '../../data/repository_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/tied_focus_ring.dart';
+import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 import '../history/history_provider.dart';
 import '../history/room_history_screen.dart';
@@ -208,6 +209,8 @@ class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
 
   /// One stop for the keyboard; the arrows go from one to the next.
   Widget _tabRow(AppLocalizations labels, ArchiveTab tab) {
+    final theme = Theme.of(context);
+    final palette = TiedTheme.of(context).palette;
     void move(int step) {
       const all = ArchiveTab.values;
       final next = all[(tab.index + step) % all.length];
@@ -238,11 +241,19 @@ class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
                       horizontal: TiedSpacing.sm,
                       vertical: 10,
                     ),
-                    label: Text(switch (one) {
-                      ArchiveTab.playlist => labels.archivePlaylist,
-                      ArchiveTab.sessions => labels.archiveSessions,
-                      ArchiveTab.members => labels.membersTitle,
-                    }, style: const TextStyle(fontSize: 14)),
+                    label: Text(
+                      switch (one) {
+                        ArchiveTab.playlist => labels.archivePlaylist,
+                        ArchiveTab.sessions => labels.archiveSessions,
+                        ArchiveTab.members => labels.membersTitle,
+                      },
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: one == tab
+                            ? palette.onAccent
+                            : palette.onSurface,
+                      ),
+                    ),
                     selected: one == tab,
                     onSelected: (_) => setState(() => _tab = one),
                   ),
