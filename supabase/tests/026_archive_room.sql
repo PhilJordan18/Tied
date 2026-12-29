@@ -305,14 +305,23 @@ SELECT is(
   ARRAY['1', 'room_unavailable', 'room_archived', '0'], 'she keeps reading it and adds nothing; nobody is told'
 );
 
--- Names of that day, not of the day they came in. An old notification of Noah's goes too.
-SELECT pg_temp.open_room('13', 'a2') AS x \gset
-INSERT INTO public.notifications (membership_id, kind, room_name, created_at) VALUES (pg_temp.seat('13', 'a2')::uuid, 'became_creator', 'Room 13', now() - interval '91 days');
+-- Names of that day, not of the day they came in. Noah and Phil each have an old
+-- notification, Max had left, and another room of Lina's waits for an answer too.
+SELECT pg_temp.open_room('13', 'a2 a3 a4'), pg_temp.open_room('14', 'a2') \g /dev/null
+UPDATE public.memberships SET ended_at = now(), end_reason = 'left' WHERE id = pg_temp.seat('13', 'a4')::uuid;
+INSERT INTO public.notifications (membership_id, kind, room_name, created_at) SELECT pg_temp.seat('13', who)::uuid, 'became_creator', 'Room 13', now() - interval '91 days' FROM unnest(ARRAY['a2', 'a3']) who;
 SELECT pg_temp.as_('a1', 'SELECT * FROM public.set_my_display_name(%L)', 'L.'), pg_temp.as_('a2', 'SELECT * FROM public.set_my_display_name(%L)', 'N.') \g /dev/null
+SELECT pg_temp.ask('a1', '14', 'p') AS x \gset
 SELECT pg_temp.ask('a1', '13', 'o') AS x \gset
-SELECT is((SELECT string_agg(kind, ' ') FROM public.notifications WHERE room_name = 'Room 13'), 'archive_requested', 'being told erases what is older than 90 days');
+SELECT is(
+  (SELECT string_agg(right(membership_id::text, 2) || ' ' || kind, ', ' ORDER BY membership_id) FROM public.notifications WHERE room_name = 'Room 13'),
+  'a2 archive_requested, a3 archive_requested', 'the people in the room now are told, and that erases what is older than 90 days'
+);
 SELECT pg_temp.answer('a2', pg_temp.req('13'), 'true') AS x \gset
-SELECT is(pg_temp.shown('a1', '13'), 'agreed L. me / N.', 'the archive keeps the names they had when they asked and agreed');
+SELECT is(
+  ARRAY[pg_temp.shown('a1', '13'), pg_temp.news('a2', '14')], ARRAY['agreed L. me / N.', 'archive_requested'],
+  'the archive keeps the names they had when they asked and agreed; the request of the other room is still announced'
+);
 
 -- ---------------------------------------------------------------------------
 -- 7. A failure midway, and what the table refuses
