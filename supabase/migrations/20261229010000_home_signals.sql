@@ -135,7 +135,7 @@ BEGIN
   ) f
   CROSS JOIN LATERAL (
     SELECT CASE
-      WHEN c.resume_ordinal IS NULL OR c.title_activity_at IS NULL OR l.status = 'dropped' THEN NULL
+      WHEN c.resume_ordinal IS NULL OR l.status = 'dropped' THEN NULL
       WHEN f.resume_is_new AND f.latest + 21 > v_today THEN 'new_episodes'
       WHEN l.status = 'on_hold' THEN NULL
       WHEN c.title_activity_at <= pg_catalog.now() - interval '21 days' THEN 'inactive'
@@ -168,7 +168,7 @@ AS $$
       OR EXISTS (SELECT 1 FROM public.viewings v WHERE v.work_id = m.work_id)
       OR EXISTS (
         SELECT 1 FROM public.playlist_entries e
-        WHERE e.work_id = m.work_id AND e.started_at IS NOT NULL AND e.ended_at IS NULL
+        WHERE e.work_id = m.work_id AND e.started_at IS NOT NULL
       )
     )
   )

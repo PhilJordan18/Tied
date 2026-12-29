@@ -6,7 +6,7 @@ BEGIN;
 -- Not UTC on purpose: the days of the rules must not follow the session's zone.
 SET LOCAL timezone = 'America/Toronto';
 
-SELECT plan(43);
+SELECT plan(45);
 
 -- Lina created room A, with Noah and Phil. Phil created room B, joined later, alone.
 -- Zoe is in no room. Ann signed in anonymously, and is a member of room A on purpose.
@@ -140,34 +140,38 @@ CREATE FUNCTION pg_temp.why(p_who text, p_work text) RETURNS text LANGUAGE sql A
 $$;
 
 -- Room A follows a3 (3 episodes, airing). Phil watches it alone too.
-SELECT pg_temp.propose('e1', 'a0', 'a3'), pg_temp.start('e1', 'a0', 'a3');
+SELECT pg_temp.propose('e1', 'a0', 'a3'), pg_temp.start('e1', 'a0', 'a3') \gset
 SELECT is(pg_temp.why('e1', 'a3'), 'A -', 'a title never started there: nothing, whatever is out');
-SELECT pg_temp.evening('a0', 'a3', '1 2 3', 'e1 e2', 1), pg_temp.alone('e3', 'a3', '1 2 3');
+SELECT pg_temp.evening('a0', 'a3', '1 2 3', 'e1 e2', 1), pg_temp.alone('e3', 'a3', '1 2 3') \gset
 SELECT is(ARRAY[pg_temp.why('e1', 'a3'), pg_temp.why('e3', 'a3')], ARRAY['A -', 'A -'], 'up to date: nothing is waiting');
+SELECT pg_temp.watched('a0', 'a3', 30) \gset
+SELECT is(pg_temp.why('e1', 'a3'), 'A -', 'nor a month later: nobody left it aside');
 
 -- ---------------------------------------------------------------------------
 -- 1. New episodes: the day before, the same day, the day after
 -- ---------------------------------------------------------------------------
 
-SELECT pg_temp.add('a3', '4 5'), pg_temp.watched('a0', 'a3', 5), pg_temp.watched('e3', 'a3', 5);
-SELECT pg_temp.out('a3', '4=6 5=5');
+SELECT pg_temp.add('a3', '4 5'), pg_temp.watched('a0', 'a3', 5), pg_temp.watched('e3', 'a3', 5) \gset
+SELECT pg_temp.out('a3', '4=6 5=5') \gset
 SELECT is(pg_temp.why('e3', 'a3'), 'A - | alone -', 'out the day before the last session, or on that day: not new');
-SELECT pg_temp.out('a3', '4=5 5=4');
+SELECT pg_temp.out('a3', '4=5 5=4') \gset
 SELECT is(pg_temp.why('e3', 'a3'), 'A - | alone -', 'the next one came out on that day: nothing, though a later one is new');
-SELECT pg_temp.out('a3', '4=4 5=4');
+SELECT pg_temp.out('a3', '4=4 5=4') \gset
 SELECT is(pg_temp.why('e3', 'a3'), 'A new 2 | alone new 2', 'the day after: both, in the room and alone');
-SELECT pg_temp.out('a3', '4=4 5=0');
+SELECT pg_temp.out('a3', '3=3') \gset
+SELECT is(pg_temp.why('e3', 'a3'), 'A new 2 | alone new 2', 'an episode already seen, whose date moved, is not counted');
+SELECT pg_temp.out('a3', '3=? 4=4 5=0') \gset
 SELECT is(pg_temp.why('e3', 'a3'), 'A new 2 | alone new 2', 'an episode of today counts');
-SELECT pg_temp.out('a3', '4=4 5=-1');
+SELECT pg_temp.out('a3', '4=4 5=-1') \gset
 SELECT is(pg_temp.why('e3', 'a3'), 'A new 1 | alone new 1', 'one put off until tomorrow does not');
-SELECT pg_temp.out('a3', '4=-1 5=-2');
+SELECT pg_temp.out('a3', '4=-1 5=-2') \gset
 SELECT is(pg_temp.why('e3', 'a3'), 'A - | alone -', 'nor does the next one, put off');
-SELECT pg_temp.out('a3', '4=4 5=?');
+SELECT pg_temp.out('a3', '4=4 5=?') \gset
 SELECT is(pg_temp.why('e3', 'a3'), 'A new 1 | alone new 1', 'an episode without a date is not counted');
-SELECT pg_temp.out('a3', '4=? 5=4');
+SELECT pg_temp.out('a3', '4=? 5=4') \gset
 SELECT is(pg_temp.why('e3', 'a3'), 'A - | alone -', 'and when it is the next one, nothing is said');
 -- 23:30 in Quebec is already the next day in UTC.
-SELECT pg_temp.out('a3', '4=4 5=3'), pg_temp.watched('e3', 'a3', (pg_temp.day(4) + time '04:30') AT TIME ZONE 'UTC');
+SELECT pg_temp.out('a3', '4=4 5=3'), pg_temp.watched('e3', 'a3', (pg_temp.day(4) + time '04:30') AT TIME ZONE 'UTC') \gset
 SELECT is(pg_temp.why('e3', 'a3'), 'A new 2 | alone -', 'the day is counted in UTC');
 SELECT is(
   (SELECT jsonb_agg(c -> 'title_activity_at' ORDER BY c ->> 'room_name' NULLS LAST) FROM jsonb_array_elements(pg_temp.as_('e3', 'SELECT * FROM public.list_resumes()')) c WHERE right(c ->> 'work_id', 2) = 'a3'),
@@ -175,25 +179,25 @@ SELECT is(
 );
 
 -- They stay new for 21 days after the latest one, then the title is only left aside.
-SELECT pg_temp.watched('a0', 'a3', 30), pg_temp.out('a3', '4=29 5=20');
+SELECT pg_temp.watched('a0', 'a3', 30), pg_temp.out('a3', '4=29 5=20') \gset
 SELECT is(pg_temp.why('e1', 'a3'), 'A new 2', 'the latest came out 20 days ago: still new');
-SELECT pg_temp.out('a3', '5=21');
+SELECT pg_temp.out('a3', '5=21') \gset
 SELECT is(pg_temp.why('e1', 'a3'), 'A inactive', '21 days ago: the other signal takes over, without a number');
 
 -- ---------------------------------------------------------------------------
 -- 2. No activity: 20 and 21 days
 -- ---------------------------------------------------------------------------
 
-SELECT pg_temp.out('a3', '4=40 5=40'), pg_temp.watched('a0', 'a3', now() - interval '20 days 23 hours'), pg_temp.watched('e3', 'a3', now() - interval '21 days');
+SELECT pg_temp.out('a3', '4=40 5=40'), pg_temp.watched('a0', 'a3', now() - interval '20 days 23 hours'), pg_temp.watched('e3', 'a3', now() - interval '21 days') \gset
 SELECT is(pg_temp.why('e3', 'a3'), 'A - | alone inactive', 'less than 21 days in the room, 21 days alone');
-SELECT pg_temp.watched('a0', 'a3', now() - interval '21 days'), pg_temp.watched('e3', 'a3', now() - interval '20 days 23 hours');
+SELECT pg_temp.watched('a0', 'a3', now() - interval '21 days'), pg_temp.watched('e3', 'a3', now() - interval '20 days 23 hours') \gset
 SELECT is(pg_temp.why('e3', 'a3'), 'A inactive | alone -', 'and the reverse');
-SELECT pg_temp.out('a3', '4=? 5=?');
+SELECT pg_temp.out('a3', '4=? 5=?') \gset
 SELECT is(pg_temp.why('e1', 'a3'), 'A inactive', 'no date is needed: something waits, and nobody watched it');
 
 -- Two rooms and alone, on the same title. Room B waits for episode 3, which has no date.
-SELECT pg_temp.propose('e3', 'b0', 'a3'), pg_temp.start('e3', 'b0', 'a3'), pg_temp.evening('b0', 'a3', '1 2', 'e3', 1);
-SELECT pg_temp.out('a3', '4=9 5=8'), pg_temp.watched('b0', 'a3', 25), pg_temp.watched('e3', 'a3', 3);
+SELECT pg_temp.propose('e3', 'b0', 'a3'), pg_temp.start('e3', 'b0', 'a3'), pg_temp.evening('b0', 'a3', '1 2', 'e3', 1) \gset
+SELECT pg_temp.out('a3', '4=9 5=8'), pg_temp.watched('b0', 'a3', 25), pg_temp.watched('e3', 'a3', 3) \gset
 SELECT is(pg_temp.why('e3', 'a3'), 'A new 2 | B inactive | alone -', 'two rooms and alone: three answers');
 -- Room B watched a1 last night, before it went back to a3.
 WITH y AS (
@@ -210,23 +214,23 @@ SELECT is(
 -- 3. The caller's own list wins, for them only
 -- ---------------------------------------------------------------------------
 
-SELECT pg_temp.watched('a0', 'a3', 10), pg_temp.watched('e3', 'a3', 25);
+SELECT pg_temp.watched('a0', 'a3', 10), pg_temp.watched('e3', 'a3', 25) \gset
 SELECT is(pg_temp.why('e3', 'a3'), 'A new 2 | B inactive | alone new 2', 'before any status');
 SELECT is(
   ARRAY[pg_temp.alone('e3', 'a3', '1 2', pg_temp.cycle('a0', 'a3')), pg_temp.why('e3', 'a3')], ARRAY['ok', 'A new 2 | B inactive | alone new 2'], 'a catch-up tonight moves neither date'
 );
-SELECT pg_temp.as_('e1', 'SELECT * FROM public.remove_member(%L, %L)', '40000000-0000-4000-8000-0000000000a0', '50000000-0000-4000-8000-00000000a0e3');
+SELECT pg_temp.as_('e1', 'SELECT * FROM public.remove_member(%L, %L)', '40000000-0000-4000-8000-0000000000a0', '50000000-0000-4000-8000-00000000a0e3') \gset
 SELECT is(pg_temp.why('e3', 'a3'), 'B inactive | alone new 2', 'removed from a room: nothing of it');
 INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES ('40000000-0000-4000-8000-0000000000a0', '00000000-0000-4000-8000-0000000000e3', 'Phil');
 SELECT is(pg_temp.why('e3', 'a3'), 'A new 2 | B inactive | alone new 2', 'let in again: the room says it again, once');
-SELECT pg_temp.list('e3', 'a3', 'on_hold');
+SELECT pg_temp.list('e3', 'a3', 'on_hold') \gset
 SELECT is(pg_temp.why('e3', 'a3'), 'A new 2 | B - | alone new 2', 'on hold: new episodes only');
-SELECT pg_temp.list('e3', 'a3', 'dropped');
+SELECT pg_temp.list('e3', 'a3', 'dropped') \gset
 SELECT is(
   ARRAY[pg_temp.why('e3', 'a3'), pg_temp.why('e1', 'a3'), pg_temp.why('e2', 'a3')], ARRAY['A - | B - | alone -', 'A new 2', 'A new 2'],
   'dropped: nothing, the cards stay, and the others in the room see no difference'
 );
-SELECT pg_temp.list('e2', 'a3', 'dropped'), pg_temp.list('e3', 'a3', 'watching');
+SELECT pg_temp.list('e2', 'a3', 'dropped'), pg_temp.list('e3', 'a3', 'watching') \gset
 SELECT is(ARRAY[pg_temp.why('e3', 'a3'), pg_temp.why('e2', 'a3')], ARRAY['A new 2 | B inactive | alone new 2', 'A -'], 'the opposite: each one has their own answer');
 SELECT is(
   (SELECT string_agg(s || ': ' || w, ', ' ORDER BY s) FROM (SELECT s, (SELECT pg_temp.why('e3', 'a3') FROM pg_temp.list('e3', 'a3', s)) w FROM unnest(ARRAY['completed', 'planned']) s) x),
@@ -237,7 +241,7 @@ SELECT is(
 -- 4. A session, a correction, a new viewing, a purge, a film
 -- ---------------------------------------------------------------------------
 
-SELECT pg_temp.evening('a0', 'a3', '4', 'e1', 4);
+SELECT pg_temp.evening('a0', 'a3', '4', 'e1', 4) \gset
 SELECT is(pg_temp.why('e1', 'a3'), 'A -', 'a session today: the signal ends, the last episode still waits');
 SELECT id::text AS last FROM public.watch_sessions WHERE room_id = '40000000-0000-4000-8000-0000000000a0' ORDER BY confirmed_at DESC LIMIT 1 \gset
 UPDATE public.watch_sessions SET confirmed_at = (pg_temp.day(9) + time '12:00') AT TIME ZONE 'UTC' WHERE id = :'last';
@@ -255,7 +259,7 @@ SELECT is(
 
 -- The room starts the title again: the sessions of the earlier viewing no longer count.
 UPDATE public.collective_cycles SET started_at = now() - interval '300 days', closed_at = now() WHERE id = pg_temp.cycle('a0', 'a3')::uuid;
-SELECT pg_temp.watched('a0', 'a3', 240);
+SELECT pg_temp.watched('a0', 'a3', 240) \gset
 INSERT INTO public.collective_cycles (room_id, work_id, cycle_number) VALUES ('40000000-0000-4000-8000-0000000000a0', '10000000-0000-4000-8000-0000000000a3', 2);
 SELECT is(
   (SELECT concat_ws(' ', c ->> 'resume_ordinal', COALESCE(c ->> 'signal', '-'), COALESCE(c ->> 'title_activity_at', 'no date')) FROM jsonb_array_elements(pg_temp.as_('e1', 'SELECT * FROM public.list_resumes()')) c WHERE c ->> 'room_name' = 'A'),
@@ -266,7 +270,7 @@ UPDATE public.watch_sessions SET confirmed_at = now() - interval '22 days' WHERE
 SELECT is(pg_temp.why('e1', 'a3'), 'A inactive', '22 days later, it does');
 
 -- Alone, the same: the latest viewing, as #53 will open.
-SELECT pg_temp.watched('e3', 'a3', 240);
+SELECT pg_temp.watched('e3', 'a3', 240) \gset
 WITH v AS (
   INSERT INTO public.viewings (kind, member_id, work_id) VALUES ('solo', '00000000-0000-4000-8000-0000000000e3', '10000000-0000-4000-8000-0000000000a3') RETURNING id, work_id
 )
@@ -280,13 +284,13 @@ UPDATE public.viewing_episode_coverage c SET recorded_at = now() - CASE WHEN v.i
 FROM public.viewings v WHERE v.id = c.viewing_id AND v.kind = 'solo' AND v.catch_up_target_viewing_id IS NULL AND v.member_id = '00000000-0000-4000-8000-0000000000e3' AND v.work_id = '10000000-0000-4000-8000-0000000000a3';
 SELECT is(pg_temp.why('e3', 'a3'), 'A inactive | B inactive | alone inactive', 'only the latest viewing has a say');
 
-SELECT pg_temp.watched('b0', 'a3', 10), pg_temp.out('a3', '3=9');
+SELECT pg_temp.watched('b0', 'a3', 10), pg_temp.out('a3', '3=9') \gset
 SELECT is(pg_temp.why('e3', 'a3'), 'A inactive | B new 3 | alone inactive', 'before the purge');
 UPDATE public.works SET title = '?', airing = NULL WHERE id = '10000000-0000-4000-8000-0000000000a3';
 UPDATE public.episodes SET air_date = NULL WHERE work_id = '10000000-0000-4000-8000-0000000000a3';
 SELECT is(pg_temp.why('e3', 'a3'), 'A inactive | B - | alone inactive', 'a title purged from the catalog has no date: no new episode, and nothing false');
 
-SELECT pg_temp.alone('e3', 'a2', '1'), pg_temp.watched('e3', 'a2', 60);
+SELECT pg_temp.alone('e3', 'a2', '1'), pg_temp.watched('e3', 'a2', 60) \gset
 SELECT is(pg_temp.why('e3', 'a2'), 'no card', 'a film has nothing left to come back to');
 
 SELECT is(
@@ -314,12 +318,12 @@ SELECT 'solo', '00000000-0000-4000-8000-0000000000e4', ('10000000-0000-4000-8000
 INSERT INTO public.collective_cycles (room_id, work_id, cycle_number) VALUES ('40000000-0000-4000-8000-0000000000b0', '10000000-0000-4000-8000-0000000000b3', 1);
 INSERT INTO public.episodes (work_id, kind, season_number, episode_number, ordinal)
 SELECT ('10000000-0000-4000-8000-0000000000' || w)::uuid, 'regular', 1, 1, 1 FROM unnest(ARRAY['b4', 'b6']) w;
-SELECT pg_temp.stop('e1', 'a0', 'a3'), pg_temp.propose('e1', 'a0', 'b4'), pg_temp.propose('e1', 'a0', 'b6'), pg_temp.start('e1', 'a0', 'b4');
+SELECT pg_temp.stop('e1', 'a0', 'a3'), pg_temp.propose('e1', 'a0', 'b4'), pg_temp.propose('e1', 'a0', 'b6'), pg_temp.start('e1', 'a0', 'b4') \gset
 INSERT INTO public.catalog_refresh_issues (work_id, reason, refresh_due_at, purge_at)
 SELECT m.work_id, 'renumbered', m.refresh_due_at, now() + interval '1 month' FROM public.external_mappings m WHERE m.external_id IN ('b7', 'b8');
 SELECT is(pg_temp.due(), 'b7 b4 b3 b1 b8', 'past 5 months first, even with an open issue; then those somebody watches, the oldest read first, 20 hours after; an open issue last');
 SELECT is(pg_temp.due(1), 'b7', 'airing titles never take the place of the 6-month limit');
-SELECT pg_temp.stop('e1', 'a0', 'b4');
+SELECT pg_temp.stop('e1', 'a0', 'b4') \gset
 SELECT is(pg_temp.due(), 'b7 b3 b1 b8', 'started and taken out without a session: no longer read');
 
 SELECT * FROM finish();
