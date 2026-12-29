@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -329,6 +330,52 @@ void main() {
     expect(find.text('Au départ'), findsOneWidget);
     // The first correction replaced it, and the origin was it.
     expect(find.text('1\u00A0\u2060À\u2060\u00A05'), findsNWidgets(2));
+  });
+
+  testWidgets('320 wide at 200 %: "aujourd’hui" is never cut in two on the '
+      'corrections', (tester) async {
+    final container = await _open(
+      tester,
+      page: '',
+      size: const Size(320, 1600),
+      textScale: 2,
+    );
+    final store = container.read(fixtureStoreProvider);
+    for (final revision in [1, 2]) {
+      store.correctSession(
+        sessionId: _session,
+        episodes: {1, 2, 3, 4},
+        admissions: {
+          _admission(Fx.lina),
+          if (revision == 1) _admission(Fx.noah),
+          _admission(Fx.phil),
+        },
+        expectedRevision: revision,
+        key: 'w$revision',
+        by: Fx.noah,
+      );
+    }
+    container.invalidate(roomHistoryProvider(_room));
+    await tester.pumpAndSettle();
+    await _tap(
+      tester,
+      find.byKey(const ValueKey('history-corrections-$_session')),
+    );
+    final today = find.text('aujourd’hui');
+    expect(today, findsWidgets);
+    for (final element in today.evaluate()) {
+      final paragraph = element.renderObject! as RenderParagraph;
+      expect(
+        paragraph
+            .getBoxesForSelection(
+              const TextSelection(baseOffset: 0, extentOffset: 11),
+            )
+            .map((b) => b.top)
+            .toSet(),
+        hasLength(1),
+        reason: 'one line',
+      );
+    }
   });
 
   for (final language in AppLanguage.values) {

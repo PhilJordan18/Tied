@@ -116,7 +116,12 @@ class AttendeeRow extends StatelessWidget {
     required this.subtitle,
     required this.onChanged,
     this.was,
+    this.fixed = false,
   });
+
+  /// Shown but not changeable, as someone who left: only the box is dimmed,
+  /// the words stay readable.
+  final bool fixed;
 
   final String name;
   final bool you;
@@ -150,6 +155,10 @@ class AttendeeRow extends StatelessWidget {
                 labels.historyBefore(was!.toLowerCase()),
               ].join(labels.listSeparator),
         TextSpan(
+          style: fixed
+              ? Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(color: palette.onSurface)
+              : null,
           text: you
               ? [name, labels.sessionYou].join(labels.sessionSeparator)
               : name,
@@ -168,7 +177,13 @@ class AttendeeRow extends StatelessWidget {
           ],
         ),
       ),
-      subtitle: subtitle,
+      subtitle: fixed && subtitle != null
+          ? DefaultTextStyle.merge(
+              style: Theme.of(context).textTheme.bodySmall!
+                  .copyWith(color: palette.onSurfaceMuted),
+              child: subtitle!,
+            )
+          : subtitle,
     );
     return TiedFocusRing(
       radius: TiedRadii.card,

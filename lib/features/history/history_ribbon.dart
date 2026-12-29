@@ -164,6 +164,9 @@ double ribbonBand(BuildContext context, double width) {
       : 92;
 }
 
+/// The room between the ribbon and the words beside it.
+double ribbonGap(double band) => band >= 150 ? 28 : 18;
+
 /// A [child] on a length of ribbon already tied, its strands running to the
 /// edges of the page, as on the history (#51). Decoration only.
 class RibbonRow extends StatelessWidget {
@@ -188,8 +191,6 @@ class RibbonRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = TiedTheme.of(context).palette;
     final screen = MediaQuery.sizeOf(context).width;
-    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-    final wide = WidthClass.of(screen, textScale: scale).usesRail;
     return LayoutBuilder(
       builder: (context, constraints) {
         final aside = math.max(0.0, (screen - constraints.maxWidth) / 2);
@@ -204,8 +205,9 @@ class RibbonRow extends StatelessWidget {
             ends: ends,
             people: people,
             bottom: bottom,
-            left: wide ? math.min(60, aside) : aside,
-            right: wide ? 0 : aside,
+            // Edge to edge: the page's scroll view cuts them at its sides.
+            left: aside,
+            right: aside,
             time: const AlwaysStoppedAnimation(HistoryRibbon.end),
           ),
           child: Padding(

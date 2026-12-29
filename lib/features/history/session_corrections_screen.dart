@@ -103,10 +103,20 @@ class _Corrections extends ConsumerWidget {
                   // Its words start at 16, as the title's: not its padding.
                   child: Transform.translate(
                     offset: const Offset(-TiedSpacing.md, 0),
-                    child: BackLink(
-                      label: labels.shellBackLink(title),
-                      semanticsLabel: title,
-                      onTap: onBack,
+                    // 12 px of padding at any text size.
+                    child: TextButtonTheme(
+                      data: TextButtonThemeData(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: TiedSpacing.md,
+                          ),
+                        ),
+                      ),
+                      child: BackLink(
+                        label: labels.shellBackLink(title),
+                        semanticsLabel: title,
+                        onTap: onBack,
+                      ),
                     ),
                   ),
                 ),
@@ -365,7 +375,7 @@ class _Row extends StatelessWidget {
                 ],
               ),
             ),
-            SizedBox(width: band > 92 ? 28 : 18),
+            SizedBox(width: ribbonGap(band)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

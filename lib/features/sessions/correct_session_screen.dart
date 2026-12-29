@@ -470,7 +470,7 @@ class _CorrectState extends ConsumerState<_Correct> {
                   ],
                 ),
               ),
-              SizedBox(width: band > 92 ? 28 : 18),
+              SizedBox(width: ribbonGap(band)),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -541,6 +541,7 @@ class _CorrectState extends ConsumerState<_Correct> {
           checked: true,
           subtitle: Text(labels.correctFormer),
           onChanged: null,
+          fixed: true,
         ),
         const SizedBox(height: TiedSpacing.sm),
       ],
@@ -559,33 +560,37 @@ class _CorrectState extends ConsumerState<_Correct> {
     final from = (low - 1) ~/ 10 * 10 + 1;
     final to = math.max((high - 1) ~/ 10 * 10 + 10, high + 3);
     final palette = TiedTheme.of(context).palette;
-    return FocusTraversalGroup(
-      policy: ReadingOrderTraversalPolicy(),
-      child: Wrap(
-        spacing: TiedSpacing.sm,
-        runSpacing: TiedSpacing.sm,
-        children: [
-          for (final e in setup.episodes)
-            if (e.ordinal >= from && e.ordinal <= to)
-              EpisodeCell(
-                key: ValueKey('correct-episode-${e.ordinal}'),
-                // The overall number, as the line above says it.
-                number: e.ordinal,
-                state: _episodes.contains(e.ordinal)
-                    ? CellState.selected
-                    : others.contains(e.ordinal)
-                    ? CellState.roomSeen
-                    : CellState.notSeen,
-                palette: palette,
-                onTap: _locked
-                    ? null
-                    : () => _change(
-                        () => _episodes.contains(e.ordinal)
-                            ? _episodes.remove(e.ordinal)
-                            : _episodes.add(e.ordinal),
-                      ),
-              ),
-        ],
+    // Locked while it saves or waits for a retry: dimmed, as the people are.
+    return Opacity(
+      opacity: _locked ? 0.38 : 1,
+      child: FocusTraversalGroup(
+        policy: ReadingOrderTraversalPolicy(),
+        child: Wrap(
+          spacing: TiedSpacing.sm,
+          runSpacing: TiedSpacing.sm,
+          children: [
+            for (final e in setup.episodes)
+              if (e.ordinal >= from && e.ordinal <= to)
+                EpisodeCell(
+                  key: ValueKey('correct-episode-${e.ordinal}'),
+                  // The overall number, as the line above says it.
+                  number: e.ordinal,
+                  state: _episodes.contains(e.ordinal)
+                      ? CellState.selected
+                      : others.contains(e.ordinal)
+                      ? CellState.roomSeen
+                      : CellState.notSeen,
+                  palette: palette,
+                  onTap: _locked
+                      ? null
+                      : () => _change(
+                          () => _episodes.contains(e.ordinal)
+                              ? _episodes.remove(e.ordinal)
+                              : _episodes.add(e.ordinal),
+                        ),
+                ),
+          ],
+        ),
       ),
     );
   }
@@ -795,29 +800,37 @@ class _CorrectState extends ConsumerState<_Correct> {
         ),
       );
     }
+    // The ground runs the whole width, the words keep to the column.
     return ColoredBox(
       color: theme.colorScheme.surfaceContainer,
       child: Padding(
         padding: const EdgeInsets.all(TiedSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: TiedSpacing.sm,
-          children: [
-            Semantics(
-              liveRegion: true,
-              container: true,
-              child: DefaultTextStyle.merge(
-                style: Theme.of(context).textTheme.bodyMedium!
-                    .copyWith(color: palette.onSurface),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: TiedSpacing.xs,
-                  children: lines,
-                ),
-              ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TiedSpacing.sm,
+              children: [
+                // Not saved: the title says it, the effects wait for the retry.
+                if (_failure == null)
+                  Semantics(
+                    liveRegion: true,
+                    container: true,
+                    child: DefaultTextStyle.merge(
+                      style: Theme.of(context).textTheme.bodyMedium!
+                          .copyWith(color: palette.onSurface),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: TiedSpacing.xs,
+                        children: lines,
+                      ),
+                    ),
+                  ),
+                actions,
+              ],
             ),
-            actions,
-          ],
+          ),
         ),
       ),
     );
@@ -891,34 +904,47 @@ class _Page extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            // "Annuler" keeps its 12 px inside: its words start at 16.
-            padding: const EdgeInsets.symmetric(horizontal: TiedSpacing.xs)
-                .copyWith(right: TiedSpacing.lg),
-            child: Row(
-              children: [
-                TiedFocusRing(
-                  child: TextButton(
-                    key: const ValueKey('correct-cancel'),
-                    onPressed: cancelling ? onCancel : null,
-                    child: Text(labels.sheetCancel),
-                  ),
-                ),
-                const SizedBox(width: TiedSpacing.md),
-                Expanded(
-                  child: ExcludeSemantics(
-                    child: Text(
-                      view.room.name.toUpperCase(),
-                      textAlign: TextAlign.end,
-                      overflow: TextOverflow.ellipsis,
-                      // The title face, at the size of a row's title.
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontSize: TiedTypeScale.rowTitle,
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: 720 + 2 * TiedSpacing.lg,
+              ),
+              child: Padding(
+                // "Annuler" keeps its 12 px inside: its words start at 16.
+                padding: const EdgeInsets.symmetric(horizontal: TiedSpacing.xs)
+                    .copyWith(right: TiedSpacing.lg),
+                child: Row(
+                  children: [
+                    TiedFocusRing(
+                      child: TextButton(
+                        key: const ValueKey('correct-cancel'),
+                        // 12 px at any text size, so that its words line up.
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: TiedSpacing.md,
+                          ),
+                        ),
+                        onPressed: cancelling ? onCancel : null,
+                        child: Text(labels.sheetCancel),
                       ),
                     ),
-                  ),
+                    const SizedBox(width: TiedSpacing.md),
+                    Expanded(
+                      child: ExcludeSemantics(
+                        child: Text(
+                          view.room.name.toUpperCase(),
+                          textAlign: TextAlign.end,
+                          overflow: TextOverflow.ellipsis,
+                          // The title face, at the size of a row's title.
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontSize: TiedTypeScale.rowTitle,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
           Expanded(
