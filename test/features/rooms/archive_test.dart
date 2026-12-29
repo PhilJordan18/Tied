@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:tied/data/archive_repository.dart';
+import 'package:tied/data/history_repository.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:tied/data/playlist_repository.dart';
 import 'package:tied/data/repository_providers.dart';
@@ -264,7 +265,27 @@ void main() {
       final playlists = FakePlaylists()
         ..add('r1', 'b', mine: true, canStop: true)
         ..play('r1', 'a', resume: 10);
-      await _open(tester, _server(role: role), playlists: playlists);
+      // One that could be corrected if the room were open.
+      final session = PastSession(
+        id: 's1',
+        workId: 'a',
+        cycleId: 'a1',
+        cycleNumber: 1,
+        confirmedAt: DateTime.utc(2026, 12, 19, 12),
+        episodes: const [6, 7, 8, 9],
+        attended: true,
+        others: const ['Noah'],
+        revision: 3,
+        correctedBy: 'Noah',
+        correctedAt: DateTime.utc(2026, 12, 20, 12),
+        canCorrect: true,
+      );
+      await _open(
+        tester,
+        _server(role: role),
+        playlists: playlists,
+        history: FakeHistory([session]),
+      );
       for (final tab in ['playlist', 'sessions', 'members']) {
         await _press(tester, _tab(tab));
         expect(_controls(tester), {
@@ -272,6 +293,7 @@ void main() {
           fr.archivePlaylist,
           fr.archiveSessions,
           fr.membersTitle,
+          if (tab == 'sessions') fr.historySeeCorrections(2),
           if (tab == 'members') fr.leaveRoom,
         }, reason: tab);
         expect(find.byType(ReorderableListView), findsNothing);
