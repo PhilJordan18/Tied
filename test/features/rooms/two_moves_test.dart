@@ -17,7 +17,8 @@ import '../../support/l10n.dart';
 import 'playlist_support.dart';
 import 'support.dart';
 
-final _changed = find.text(l10nOf(AppLanguage.fr).orderListChanged);
+final _fr = l10nOf(AppLanguage.fr);
+final _changed = find.text(_fr.orderListChanged);
 const _offline = DataFailure(FailureKind.offline);
 Finder _handle(String work) => find.byKey(ValueKey('playlist-options-$work'));
 Finder _button(String name) => find.byKey(ValueKey('playlist-$name'));
@@ -108,6 +109,14 @@ void main() {
     ]..sort((a, b) => top(a).compareTo(top(b)))).join();
   }
 
+  bool focused(WidgetTester tester, String work) => Focus.of(
+    tester.element(
+      find.descendant(of: _handle(work), matching: find.byType(Icon)),
+    ),
+  ).hasPrimaryFocus;
+
+  String? label() => FocusManager.instance.primaryFocus?.debugLabel;
+
   List<String> said(WidgetTester tester) => [
     for (final said in tester.takeAnnouncements()) said.message,
   ];
@@ -187,7 +196,7 @@ void main() {
       server.place('r1', 'e3', null);
       await comeBack(tester);
       expect(reads(), before);
-      await press(tester, find.text(l10nOf(AppLanguage.fr).sheetClose));
+      await press(tester, find.text(_fr.sheetClose));
       expect(reads(), before + 1);
       expect(shown(tester), 'dabc');
     });
@@ -227,11 +236,18 @@ void main() {
         await comeBack(tester);
         expect(shown(tester), 'dcab');
         expect(find.text(words), findsOneWidget);
-        expect(said(tester), [words]);
+        // Read out by the line itself, not a second time.
+        expect(
+          tester.getSemantics(find.text(words)),
+          isSemantics(label: words, isLiveRegion: true),
+        );
+        expect(said(tester), isEmpty);
         server.place('r1', 'e0', null);
         await comeBack(tester);
         expect(shown(tester), 'adcb');
-        expect(said(tester), isEmpty);
+        // The line stays until the next move; the order was forgotten.
+        await move(tester, 'b', 'first');
+        expect(find.text(words), findsNothing);
       });
     }
 
@@ -249,13 +265,16 @@ void main() {
       // Mine came second: it is first, and theirs is behind it.
       expect(shown(tester), 'cdab');
       expect(_changed, findsOneWidget);
-      said(tester);
-      await comeBack(tester);
-      expect(said(tester), isEmpty);
+      // My own result is told first, and keeps the focus.
+      expect(said(tester), contains(_fr.orderPosition('Film c', 1, 4)));
+      expect(focused(tester, 'c'), isTrue);
       // The order of that answer is the one remembered.
+      await press(tester, find.byKey(const ValueKey('current-start')));
+      expect(_changed, findsNothing);
       server.place('r1', 'e1', null);
       await comeBack(tester);
-      expect(said(tester), [l10nOf(AppLanguage.fr).orderListChanged]);
+      expect(shown(tester), 'bda');
+      expect(_changed, findsOneWidget);
     });
 
     testWidgets('the same title as mine', (tester) async {
@@ -363,18 +382,55 @@ void main() {
     server.failures['move'] = const PlaylistRefused(PlaylistRefusal.changed);
     await press(tester, _button('up'));
     expect(_changed, findsOneWidget);
-    said(tester);
-    await comeBack(tester);
-    expect(said(tester), isEmpty);
+    // Told: what I start next takes the line away, and it does not come back.
+    server.failures.clear();
+    await press(tester, find.byKey(const ValueKey('current-start')));
+    expect(_changed, findsNothing);
+  });
+
+  group('while the sheet of a title is open', () {
+    /// Opens the sheet of "c" after a move, then the read that was on its way
+    /// arrives.
+    Future<void> late(WidgetTester tester, VoidCallback change) async {
+      await open(tester);
+      await move(tester, 'd', 'first');
+      change();
+      final hold = server.holds['playlist'] = Completer();
+      await comeBack(tester);
+      await press(tester, _handle('c'));
+      server.holds.remove('playlist');
+      hold.complete();
+      await tester.pumpAndSettle();
+    }
+
+    void gone() => server.lists['r1']!.removeWhere((e) => e.id == 'e2');
+
+    testWidgets('it leaves: a move says so', (tester) async {
+      await late(tester, gone);
+      final before = server.moves.length;
+      await press(tester, _button('up'));
+      expect(server.moves, hasLength(before));
+      expect(find.text(_fr.playlistNotPossible), findsOneWidget);
+      expect(label(), 'playlist-note');
+    });
+
+    testWidgets('it leaves: closed, the focus goes to the heading', (
+      tester,
+    ) async {
+      await late(tester, gone);
+      await press(tester, find.text(_fr.sheetClose));
+      expect(label(), 'playlist');
+    });
+
+    testWidgets('the order changes: said with my move', (tester) async {
+      await late(tester, () => server.place('r1', 'e1', null));
+      await press(tester, _button('last'));
+      expect(shown(tester), 'bdac');
+      expect(_changed, findsOneWidget);
+    });
   });
 
   group('the keyboard focus', () {
-    bool focused(WidgetTester tester, String work) => Focus.of(
-      tester.element(
-        find.descendant(of: _handle(work), matching: find.byType(Icon)),
-      ),
-    ).hasPrimaryFocus;
-
     testWidgets('stays on its title when the order changes', (tester) async {
       await open(tester);
       await move(tester, 'c', 'first');
@@ -395,7 +451,98 @@ void main() {
       expect(focused(tester, 'c'), isTrue);
       server.lists['r1']!.removeWhere((e) => e.id == 'e2');
       await comeBack(tester);
-      expect(FocusManager.instance.primaryFocus?.debugLabel, 'playlist');
+      expect(label(), 'playlist');
+    });
+
+    testWidgets('stays on the title in progress when I start one', (
+      tester,
+    ) async {
+      await open(tester);
+      await move(tester, 'c', 'first');
+      server.place('r1', 'e3', 'e0');
+      await press(tester, find.byKey(const ValueKey('current-start')));
+      expect(_changed, findsOneWidget);
+      expect(label(), 'current-title');
+      // Under the list, not under the title in progress.
+      expect(
+        tester.getTopLeft(_changed).dy,
+        greaterThan(tester.getTopLeft(find.text('Film b')).dy),
+      );
+    });
+
+    for (final (what, key, before, after)
+        in <
+          (
+            String,
+            String,
+            void Function(FakePlaylists),
+            void Function(FakePlaylists),
+          )
+        >[
+          (
+            '"Start", when someone else starts it',
+            'current-start',
+            (_) {},
+            (s) => s.begin('r1', 'e0'),
+          ),
+          (
+            'the options of the title in progress, when it stops',
+            'current-options',
+            (s) => s.play('r1', 'x'),
+            (s) => s.playing.clear(),
+          ),
+          (
+            'the options of a single title, when another one comes',
+            'playlist-options-a',
+            (s) => s.lists['r1']!.removeRange(1, 4),
+            (s) => s.add('r1', 'e'),
+          ),
+          (
+            '"Retry", when the read works again',
+            'playlist-note-action',
+            (_) {},
+            (s) => s.failures.clear(),
+          ),
+        ]) {
+      testWidgets('is not lost on $what', (tester) async {
+        before(server);
+        await open(tester);
+        if (key == 'playlist-note-action') {
+          server.failures['playlist'] = _offline;
+          await comeBack(tester);
+        }
+        final inside = find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.byWidgetPredicate((w) => w is Text || w is Icon),
+        );
+        Focus.of(tester.element(inside.first)).requestFocus();
+        await tester.pumpAndSettle();
+        expect(label(), isNot('playlist'));
+        after(server);
+        await comeBack(tester);
+        expect(label(), 'playlist');
+      });
+    }
+
+    testWidgets('does not go to what another title offers', (tester) async {
+      await open(tester);
+      await press(tester, _handle('b'));
+      await press(tester, _button('withdraw'));
+      await move(tester, 'c', 'first');
+      await press(tester, _handle('d'));
+      await press(tester, _button('withdraw'));
+      final offer = find.byKey(const ValueKey('playlist-note-action'));
+      expect(offer, findsOneWidget);
+      Focus.of(
+        tester.element(
+          find.descendant(of: _handle('c'), matching: find.byType(Icon)),
+        ),
+      ).requestFocus();
+      await tester.pumpAndSettle();
+      server.lists['r1']!.removeWhere((e) => e.id == 'e2');
+      await comeBack(tester);
+      expect(offer, findsOneWidget);
+      expect(label(), 'playlist');
     });
   });
 }

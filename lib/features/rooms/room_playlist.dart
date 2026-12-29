@@ -214,7 +214,10 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     _busy = false;
     if (!mounted) return null;
     // Otherwise the change that follows reads the list.
-    if (chosen == null) _idle();
+    if (chosen == null) {
+      _idle();
+      _keepFocus();
+    }
     return chosen;
   }
 
@@ -248,7 +251,15 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   Future<void> _step(String id, _Action move) async {
     final ids = [for (final one in _entries ?? const []) one.id as String];
     final at = ids.indexOf(id);
-    if (at < 0) return;
+    if (at < 0) {
+      // It left while its sheet was open.
+      setState(() {
+        _note = _refused;
+        _noteOnTop = false;
+      });
+      _focus();
+      return _idle();
+    }
     ids.removeAt(at);
     final to = switch (move) {
       _Action.up => at - 1,
@@ -262,6 +273,12 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   /// The order shows at once; it is the server's again after the answer.
   Future<void> _move(String id, String? afterId) async {
     if (!_canMove()) return;
+    // Someone may have changed the order while the sheet was open: the move
+    // starts from theirs, and is compared with the one before.
+    final left = _left;
+    final late = _overtaken();
+    _left = left;
+    var moved = false;
     List<String>? asked;
     await _change(
       start: () {
@@ -286,11 +303,8 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
         final placed =
             at >= 0 && (at == 0 ? null : entries[at - 1].id) == afterId;
         if (error == null || placed) {
-          _left = asked ?? _left;
-          if (_overtaken()) {
-            _left = [for (final entry in entries) entry.id];
-            return _listChanged;
-          }
+          moved = true;
+          if (!late) _left = asked ?? _left;
           // Not from an old list: the page then says that it is one.
           if (at >= 0 && !ref.read(playlistProvider(widget.roomId)).hasError) {
             _say(
@@ -310,6 +324,10 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
         );
       },
     );
+    // Told or not, the order of that answer is the one to compare with next.
+    if (mounted && moved) {
+      _left ??= [for (final entry in _entries ?? const []) entry.id as String];
+    }
   }
 
   /// One change at a time.
@@ -476,7 +494,8 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     return !same;
   }
 
-  /// After a read that no change of the person's asked for: the focus stays.
+  /// After a read that no change of the person's asked for. The line is read out
+  /// where it is: the focus stays.
   void _compare() {
     // What it offers to do is not taken away; the next read tells.
     if (_busy || _note?.action != null || !_overtaken()) return;
@@ -484,8 +503,18 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
       _note = _listChanged;
       _noteOnTop = false;
     });
-    _say(_labels.orderListChanged);
   }
+
+  /// A list read again may take away what has the focus, or move it.
+  void _keepFocus() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || !onTop(context)) return;
+    final now = FocusManager.instance.primaryFocus;
+    if (now == null || now is FocusScopeNode) {
+      _focus(null, false);
+    } else if (_handles.containsValue(now)) {
+      revealIfHidden(now.context);
+    }
+  });
 
   void _comeBack() {
     if (!mounted || _visible == false) return;
@@ -563,15 +592,18 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     await _settled();
     if (!mounted) return;
     _busy = false;
+    _Note? result;
     setState(() {
       _working = null;
       _wanted = null;
       _puttingBack = false;
-      _note = after(failure) ?? (_overtaken() ? _listChanged : null);
-      _noteOnTop = onTop;
+      result = after(failure);
+      _note = result ?? (_overtaken() ? _listChanged : null);
+      _noteOnTop = onTop && result != null;
       _then = then;
     });
-    _focus(then);
+    // Another person's change does not take the place of one's own.
+    _focus(then, result != null);
     if (_late) _comeBack();
   }
 
@@ -597,11 +629,11 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   }
 
   /// The button that was pressed is gone, or could not keep the focus.
-  void _focus([FocusNode? then]) =>
+  void _focus([FocusNode? then, bool toNote = true]) =>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !onTop(context)) return;
         final node = switch ((_note, _loadError)) {
-          (final note?, _) => _noteFocus.of(note),
+          (final note?, _) when toNote => _noteFocus.of(note),
           (_, final error?) => _errorFocus.of(error),
           // One of the two headings may not be on the page.
           _ => [?then, _heading, _current].firstWhere((n) => n.parent != null),
@@ -641,12 +673,10 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
         ref.invalidate(roomProvider(widget.roomId));
       }
       if (now.isLoading || now.hasError || _busy) return;
-      // The title that has the focus may have left with this read.
-      final ids = {for (final entry in now.requireValue.entries) entry.id};
-      if (_handles.entries.any(
-        (e) => e.value.hasFocus && (ids.length < 2 || !ids.contains(e.key)),
-      )) {
-        _focus();
+      final at = FocusManager.instance.primaryFocus;
+      if (at is! FocusScopeNode &&
+          at?.context?.findAncestorStateOfType<_RoomPlaylistState>() == this) {
+        _keepFocus();
       }
       _compare();
     });
