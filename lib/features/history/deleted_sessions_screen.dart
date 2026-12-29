@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/screens/placeholder_screen.dart' show BackLink, PageHeading;
 import '../../components/big_form.dart' show ButtonStatus, bigButtonStyle;
+import '../../data/catalog_repository.dart' show TitleKind;
 import '../../data/deletions_repository.dart';
 import '../../data/repository_providers.dart';
 import '../../l10n/app_localizations.dart';
@@ -12,6 +13,7 @@ import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 import '../rooms/room_link.dart' show shortDay;
 import '../rooms/room_loader.dart';
+import '../title/work_provider.dart';
 import 'history_provider.dart';
 import 'history_ribbon.dart';
 import 'room_history_screen.dart' show peopleOf;
@@ -109,16 +111,34 @@ class _Deleted extends ConsumerWidget {
                   )
                 else
                   for (final (i, s) in list.indexed)
-                    _Row(
-                      key: ValueKey('deleted-${s.id}'),
-                      band: band,
-                      first: i == 0,
-                      session: s,
-                      title:
-                          history?.works[s.workId]?.titles.shown(language) ??
-                          labels.titleUnknown,
-                      film: history?.works[s.workId]?.film ?? false,
-                    ),
+                    if (history?.works[s.workId] case final known?)
+                      _Row(
+                        key: ValueKey('deleted-${s.id}'),
+                        band: band,
+                        first: i == 0,
+                        session: s,
+                        title:
+                            known.titles.shown(language) ?? labels.titleUnknown,
+                        film: known.film,
+                      )
+                    else
+                      // No session of the room is left for it: the catalog says it.
+                      _Row(
+                        key: ValueKey('deleted-${s.id}'),
+                        band: band,
+                        first: i == 0,
+                        session: s,
+                        title:
+                            ref
+                                .watch(workProvider(s.workId))
+                                .value
+                                ?.titles
+                                .shown(language) ??
+                            labels.titleUnknown,
+                        film:
+                            ref.watch(workProvider(s.workId)).value?.kind ==
+                            TitleKind.film,
+                      ),
                 if (list != null && list.isEmpty)
                   Text(
                     labels.deletedCount(0),
@@ -208,7 +228,7 @@ class _Row extends StatelessWidget {
     final day = DateUtils.isSameDay(at, DateTime.now())
         ? labels.historyToday.toLowerCase()
         : shortDay(context, session.deletedAt);
-    final by = labels.deletedBy(session.deletedBy, day);
+    final by = labels.deletedBy(day, session.deletedBy);
     final people = peopleOf(labels, session.others, session.attended);
     final former = session.former.isEmpty
         ? null
