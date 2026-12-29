@@ -137,15 +137,23 @@ void main() {
     },
   );
 
-  test('refused for good: said, then the evening goes', () async {
-    server.answers.add(const SessionRefused(SessionRefusal.archived));
-    expect(await send(), PendingSendState.refused);
-    expect(
-      container.read(pendingSendProvider('r1').notifier).refusal,
-      SessionRefusal.archived,
-    );
-    expect(store.read('me'), isEmpty);
-  });
+  for (final (refusal, kept) in [
+    (SessionRefusal.cycleClosed, false),
+    (SessionRefusal.attendeeLeft, false),
+    // Its page says that it is lost, until the person erases it (#61).
+    (SessionRefusal.archived, true),
+  ]) {
+    test('refused for good, ${refusal.name}: said, the evening '
+        '${kept ? 'stays' : 'goes'}', () async {
+      server.answers.add(SessionRefused(refusal));
+      expect(await send(), PendingSendState.refused);
+      expect(
+        container.read(pendingSendProvider('r1').notifier).refusal,
+        refusal,
+      );
+      expect(store.read('me').containsKey('r1'), kept);
+    });
+  }
 
   for (final kind in [
     FailureKind.notFound,

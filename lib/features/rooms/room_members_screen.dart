@@ -29,11 +29,15 @@ class RoomMembersScreen extends ConsumerStatefulWidget {
     required this.roomId,
     required this.onRooms,
     required this.onRoom,
+    this.onCorrections,
   });
 
   final String roomId;
   final VoidCallback onRooms;
   final VoidCallback onRoom;
+
+  /// Opens every correction of a session, from an archive (#61).
+  final ValueChanged<String>? onCorrections;
 
   @override
   ConsumerState<RoomMembersScreen> createState() => _RoomMembersScreenState();
@@ -63,19 +67,13 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
             ? ArchivedRoom(
                 view: view,
                 tab: ArchiveTab.members,
-                back: _toRooms(AppLocalizations.of(context)),
                 onRooms: widget.onRooms,
+                onCorrections: widget.onCorrections,
               )
             : _build(context, view),
       ),
     );
   }
-
-  Widget _toRooms(AppLocalizations labels) => BackLink(
-    label: labels.shellBackLink(labels.shellRooms),
-    semanticsLabel: labels.shellBackToRooms,
-    onTap: widget.onRooms,
-  );
 
   Widget _build(BuildContext context, RoomView view) {
     final labels = AppLocalizations.of(context);

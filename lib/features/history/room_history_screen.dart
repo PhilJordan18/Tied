@@ -18,6 +18,7 @@ import '../../l10n/episode_format.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
+import '../rooms/room_archive.dart';
 import '../rooms/room_link.dart' show onTop, shortDay;
 import '../rooms/room_loader.dart';
 import '../rooms/room_playlist.dart' show NoteBox;
@@ -52,24 +53,58 @@ class RoomHistoryScreen extends StatelessWidget {
   Widget build(BuildContext context) => RoomLoader(
     roomId: roomId,
     onRooms: onRooms,
-    builder: (view) => _History(
-      view: view,
-      onRoom: onRoom,
-      onCorrect: onCorrect,
-      onCorrections: onCorrections,
-    ),
+    builder: (view) => view.room.archived
+        ? ArchivedRoom(
+            view: view,
+            tab: ArchiveTab.sessions,
+            onRooms: onRooms,
+            onCorrections: onCorrections,
+          )
+        : _History(
+            view: view,
+            onRoom: onRoom,
+            onCorrect: onCorrect,
+            onCorrections: onCorrections,
+          ),
+  );
+}
+
+/// The same past inside another page (#61): each viewing under its title, with
+/// nothing to confirm nor to correct.
+class RoomHistoryList extends StatelessWidget {
+  const RoomHistoryList({
+    super.key,
+    required this.view,
+    required this.onRoom,
+    this.onCorrections,
+  });
+
+  final RoomView view;
+  final VoidCallback onRoom;
+  final ValueChanged<String>? onCorrections;
+
+  @override
+  Widget build(BuildContext context) => _History(
+    view: view,
+    inside: true,
+    onRoom: onRoom,
+    onCorrections: onCorrections,
   );
 }
 
 class _History extends ConsumerStatefulWidget {
   const _History({
     required this.view,
+    this.inside = false,
     required this.onRoom,
     this.onCorrect,
     this.onCorrections,
   });
 
   final RoomView view;
+
+  /// In another page, which has the title and scrolls.
+  final bool inside;
   final VoidCallback onRoom;
   final ValueChanged<String>? onCorrect;
   final ValueChanged<String>? onCorrections;
@@ -250,6 +285,25 @@ class _HistoryState extends ConsumerState<_History>
         ? null
         : state.value;
     if (history != null) _tieIn();
+    if (widget.inside) {
+      return LayoutBuilder(
+        builder: (context, constraints) => Focus(
+          focusNode: _heading,
+          skipTraversal: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _body(context, state, history, (
+              column: constraints.maxWidth,
+              band: ribbonBand(context, constraints.maxWidth),
+              gap: 18,
+              left: 0,
+              right: 0,
+              wide: false,
+            )),
+          ),
+        ),
+      );
+    }
     return RefreshIndicator(
       onRefresh: _again,
       child: LayoutBuilder(
@@ -307,6 +361,15 @@ class _HistoryState extends ConsumerState<_History>
               alignment: AlignmentDirectional.centerStart,
               child: ButtonStatus(labels.loadingLabel),
             ),
+      ];
+    }
+    if (history.sessions.isEmpty && widget.inside) {
+      return [
+        ?failed,
+        _Words(
+          labels.historyNone,
+          style: Theme.of(context).textTheme.titleMedium!,
+        ),
       ];
     }
     if (history.sessions.isEmpty) {
@@ -388,7 +451,7 @@ class _HistoryState extends ConsumerState<_History>
         ),
       for (final MapEntry(key: cycle, value: sessions)
           in history.viewings.entries) ...[
-        if (cycle != history.current?.cycleId)
+        if (widget.inside || cycle != history.current?.cycleId)
           _groupHead(context, history, sessions.first, sizes),
         for (final (i, people) in strandsOf(sessions).indexed)
           _sessionRow(
@@ -655,7 +718,9 @@ class _HistoryState extends ConsumerState<_History>
     // Stopped partway: nothing is said.
     final line = [
       if (session.cycleNumber > 1) labels.historyViewing(session.cycleNumber),
-      ...switch (history.stateOf(session)) {
+      ...switch (session.cycleId == history.current?.cycleId
+          ? history.current!.state
+          : history.stateOf(session)) {
         TitleState.finished => [labels.historyFinished],
         TitleState.upToDate => [labels.currentUpToDate],
         TitleState.toWatch || TitleState.unknown => const <String>[],

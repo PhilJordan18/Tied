@@ -32,6 +32,7 @@ class RoomScreen extends ConsumerStatefulWidget {
     this.onNotifications,
     required this.onMembers,
     required this.onPropose,
+    this.onCorrections,
   });
 
   final String roomId;
@@ -41,6 +42,9 @@ class RoomScreen extends ConsumerStatefulWidget {
   final VoidCallback? onNotifications;
   final VoidCallback onMembers;
   final VoidCallback onPropose;
+
+  /// Opens every correction of a session, from an archive (#61).
+  final ValueChanged<String>? onCorrections;
 
   @override
   ConsumerState<RoomScreen> createState() => _RoomScreenState();
@@ -104,8 +108,8 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
         builder: (view) => view.room.archived
             ? ArchivedRoom(
                 view: view,
-                back: _back(AppLocalizations.of(context)),
                 onRooms: widget.onRooms,
+                onCorrections: widget.onCorrections,
               )
             : _build(context, view),
       ),

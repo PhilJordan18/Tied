@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/screens/placeholder_screen.dart' show BackLink;
 import '../../components/state_views.dart';
 import '../../components/title_row.dart';
 import '../../data/archive_repository.dart';
@@ -10,6 +11,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
 import '../history/history_provider.dart';
+import '../history/room_history_screen.dart';
 import 'archive_band.dart';
 import 'archived_session.dart';
 import 'member_row.dart';
@@ -33,14 +35,16 @@ class ArchivedRoom extends ConsumerStatefulWidget {
   const ArchivedRoom({
     super.key,
     required this.view,
-    required this.back,
     required this.onRooms,
+    this.onCorrections,
     this.tab = ArchiveTab.playlist,
   });
 
   final RoomView view;
-  final Widget back;
   final VoidCallback onRooms;
+
+  /// Opens every correction of a session (#51).
+  final ValueChanged<String>? onCorrections;
 
   /// The one the address of the page opens.
   final ArchiveTab tab;
@@ -101,7 +105,11 @@ class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      widget.back,
+                      BackLink(
+                        label: labels.shellBackLink(labels.shellRooms),
+                        semanticsLabel: labels.shellBackToRooms,
+                        onTap: widget.onRooms,
+                      ),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
@@ -191,7 +199,11 @@ class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
                 const SizedBox(height: TiedSpacing.md),
                 switch (tab) {
                   ArchiveTab.playlist => _playlist(labels),
-                  ArchiveTab.sessions => const SizedBox.shrink(),
+                  ArchiveTab.sessions => RoomHistoryList(
+                    view: widget.view,
+                    onRoom: () => ref.invalidate(roomProvider(_roomId)),
+                    onCorrections: widget.onCorrections,
+                  ),
                   ArchiveTab.members => Column(
                     spacing: TiedSpacing.sm,
                     children: [
