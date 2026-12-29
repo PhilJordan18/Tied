@@ -18,7 +18,10 @@ import '../history/history_provider.dart';
 import '../history/room_history_screen.dart';
 import 'archive_band.dart';
 import 'archived_session.dart';
+import 'member_removal.dart';
 import 'member_row.dart';
+import 'room_departure.dart';
+import 'room_link.dart' show RoomLinkActions;
 import 'room_provider.dart';
 
 /// Who asked for the archive and who agreed (#60).
@@ -42,6 +45,7 @@ class ArchivedRoom extends ConsumerStatefulWidget {
     required this.onRooms,
     this.onCorrections,
     this.tab = ArchiveTab.playlist,
+    this.leave,
   });
 
   final RoomView view;
@@ -52,6 +56,10 @@ class ArchivedRoom extends ConsumerStatefulWidget {
 
   /// The one the address of the page opens.
   final ArchiveTab tab;
+
+  /// The way out held by the page this one replaced: a question opened there
+  /// must find its button and its error here.
+  final Widget? leave;
 
   @override
   ConsumerState<ArchivedRoom> createState() => _ArchivedRoomState();
@@ -198,6 +206,11 @@ class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
                           // Nobody runs an archive.
                           role: false,
                         ),
+                      widget.leave ??
+                          _LeaveArchive(
+                            view: widget.view,
+                            onRooms: widget.onRooms,
+                          ),
                     ],
                   ),
                 },
@@ -359,4 +372,31 @@ class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
         ? null
         : labels.archiveNever;
   }
+}
+
+/// The only thing to do in an archive.
+class _LeaveArchive extends ConsumerStatefulWidget {
+  const _LeaveArchive({required this.view, required this.onRooms});
+
+  final RoomView view;
+  final VoidCallback onRooms;
+
+  @override
+  ConsumerState<_LeaveArchive> createState() => _LeaveArchiveState();
+}
+
+class _LeaveArchiveState extends ConsumerState<_LeaveArchive>
+    with RoomLinkActions, MemberRemoval, RoomDeparture {
+  @override
+  String get roomId => widget.view.room.id;
+
+  @override
+  VoidCallback get onRooms => widget.onRooms;
+
+  @override
+  VoidCallback get onRoom =>
+      () => ref.invalidate(roomProvider(roomId));
+
+  @override
+  Widget build(BuildContext context) => buildLeave(widget.view);
 }

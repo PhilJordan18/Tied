@@ -590,6 +590,8 @@
   "sessionLost": "Séance pas enregistrée",
   "sessionLostWhy": "Le salon a été archivé avant l’envoi.",
   "sessionLostErased": "Séance effacée",
+  "leaveArchiveBody": "Tu ne pourras plus lire cette archive. Tu gardes ton historique.",
+  "archiveFinal": "C’est définitif.",
   "sessionDeletedFromRoom": "Cette séance a été supprimée du salon",
   "deleteAction": "Supprimer la séance",
   "deleteTitle": "Supprimer la séance ?",

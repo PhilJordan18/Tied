@@ -169,6 +169,13 @@ void main() {
     expect(works.calls, ['titles'], reason: 'one call for every title');
   });
 
+  test('an archive: its members are not read (#61)', () async {
+    server.archive('r2', DateTime.utc(2026, 12, 28));
+    final rooms = await load(_Resumes([]));
+    expect(of(rooms, 'r2').archivedAt, isNotNull);
+    expect(server.calls.where((call) => call == 'members'), hasLength(2));
+  });
+
   test('list_resumes fails: the list still shows, without titles', () async {
     final resumes = _Resumes([])
       ..failure = const DataFailure(FailureKind.offline);
