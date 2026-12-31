@@ -187,8 +187,10 @@ void main() {
         await run.read((l) => l.soloSaved);
         await run.signOut();
         await run.signIn(_zoe);
-        await run.open('/my-list');
-        await run.see(run.key('list-row-$pancreas'));
+        // Its band says it, from what the server kept.
+        await run.open('/titles/$pancreas');
+        await run.read((l) => l.soloSeen);
+        await run.stillAbsent(run.key('watched-alone'));
         await run.signOut();
       });
 
