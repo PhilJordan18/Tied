@@ -46,6 +46,10 @@ abstract final class AppPaths {
 
   static const String correctSegment = 'correct';
   static const String correctionsSegment = 'corrections';
+  static const String deletedSegment = 'deleted';
+
+  /// The sessions deleted from a room (#256).
+  static String deleted(String roomId) => '${history(roomId)}/$deletedSegment';
 
   /// Correcting a confirmed session (#51).
   static String correct(String roomId, String sessionId) =>

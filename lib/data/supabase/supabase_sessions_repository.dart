@@ -127,6 +127,7 @@ class SupabaseSessionsRepository implements SessionsRepository {
         'room_archived' => SessionRefusal.archived,
         'cycle_closed' => SessionRefusal.cycleClosed,
         'invalid_attendee_admission' => SessionRefusal.attendeeLeft,
+        'session_deleted' => SessionRefusal.deleted,
         _ => null,
       };
       if (refusal == null) rethrow;
@@ -148,12 +149,19 @@ class SupabaseSessionsRepository implements SessionsRepository {
   Future<String?> confirmation({required String roomId, required String key}) =>
       withRetry(() async {
         // Owned by Infrastructure (#50): one uuid, or null.
-        final id = await _client
-            .rpc<Object?>(
-              'get_confirmation',
-              params: {'p_room_id': checkedUuid(roomId), 'p_key': key},
-            )
-            .retry(enabled: false);
+        final Object? id;
+        try {
+          id = await _client
+              .rpc<Object?>(
+                'get_confirmation',
+                params: {'p_room_id': checkedUuid(roomId), 'p_key': key},
+              )
+              .retry(enabled: false);
+        } on PostgrestException catch (error) {
+          // Its session was deleted since (#256), told only to who saved it.
+          if (error.message != 'session_deleted') rethrow;
+          throw SessionRefused(SessionRefusal.deleted, cause: error);
+        }
         return id is String && id.isNotEmpty ? id : null;
       }, idempotent: true);
 

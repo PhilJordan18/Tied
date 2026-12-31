@@ -730,6 +730,18 @@ void main() {
       expect(world.store.read('me'), hasLength(1));
     });
 
+    testWidgets('it had arrived, and was deleted since: nothing is asked', (
+      tester,
+    ) async {
+      final world = _World()
+        ..sessions.found = const SessionRefused(SessionRefusal.deleted);
+      await world.store.write('me', world.evening('k1'));
+      await world.open(tester, at: _members);
+      await _press(tester, _archive);
+      expect(find.text(fr.archiveNeedsOther), findsOneWidget);
+      expect(world.store.read('me'), isEmpty);
+    });
+
     testWidgets('it had arrived: nothing is asked about it', (tester) async {
       final world = _World()..sessions.found = 's1';
       await world.store.write('me', world.evening('k1'));

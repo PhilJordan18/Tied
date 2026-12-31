@@ -202,3 +202,48 @@ class AttendeeRow extends StatelessWidget {
     );
   }
 }
+
+/// [now], then [before] struck through, said as "now, instead of before".
+class StruckLine extends StatelessWidget {
+  const StruckLine({
+    super.key,
+    required this.now,
+    this.before,
+    this.said,
+    this.saidBefore,
+  });
+
+  final String now;
+  final String? before;
+
+  /// What a screen reader says for [now] and [before], when not the same.
+  final String? said;
+  final String? saidBefore;
+
+  @override
+  Widget build(BuildContext context) {
+    final before = this.before;
+    if (before == null) return Text(now, semanticsLabel: said);
+    final labels = AppLocalizations.of(context);
+    return Text.rich(
+      TextSpan(
+        text: now,
+        children: [
+          // The space is not struck through.
+          const TextSpan(text: ' '),
+          TextSpan(
+            text: before,
+            style: DefaultTextStyle.of(context).style.copyWith(
+              decoration: TextDecoration.lineThrough,
+              color: TiedTheme.of(context).palette.onSurfaceMuted,
+            ),
+          ),
+        ],
+      ),
+      semanticsLabel: labels.correctInsteadOf(
+        said ?? now,
+        saidBefore ?? before,
+      ),
+    );
+  }
+}

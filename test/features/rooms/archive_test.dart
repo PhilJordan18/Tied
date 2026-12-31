@@ -534,6 +534,21 @@ void main() {
       expect(store.read('me'), isEmpty);
     });
 
+    testWidgets('the same, as the repository says it: forgotten', (
+      tester,
+    ) async {
+      final server = _server();
+      final store = await _evening(server);
+      await _open(
+        tester,
+        server,
+        pending: store,
+        sessions: _Sessions(const SessionRefused(SessionRefusal.deleted)),
+      );
+      expect(_heading(fr.sessionLost), findsNothing);
+      expect(store.read('me'), isEmpty);
+    });
+
     for (final (name, failure) in [
       (
         'another refusal',

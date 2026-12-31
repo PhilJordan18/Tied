@@ -134,27 +134,31 @@ Future<bool> _ask(
 }
 
 /// A sheet over the whole app, tabs included.
-Future<T?> showTiedSheet<T>(BuildContext context, Widget sheet) =>
-    showModalBottomSheet<T>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      sheetAnimationStyle:
-          MediaQuery.disableAnimationsOf(context) ||
-              MediaQuery.reduceMotionOf(context)
-          ? AnimationStyle.noAnimation
-          : null,
-      useSafeArea: true,
-      clipBehavior: Clip.antiAlias,
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-      constraints: const BoxConstraints(maxWidth: 560),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(TiedRadii.hero),
-        ),
-      ),
-      builder: (_) => sheet,
-    );
+/// [drag] false keeps it open while a [PopScope] holds it: dragging it down
+/// would pop it past the scope.
+Future<T?> showTiedSheet<T>(
+  BuildContext context,
+  Widget sheet, {
+  bool drag = true,
+}) => showModalBottomSheet<T>(
+  context: context,
+  enableDrag: drag,
+  useRootNavigator: true,
+  isScrollControlled: true,
+  sheetAnimationStyle:
+      MediaQuery.disableAnimationsOf(context) ||
+          MediaQuery.reduceMotionOf(context)
+      ? AnimationStyle.noAnimation
+      : null,
+  useSafeArea: true,
+  clipBehavior: Clip.antiAlias,
+  backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+  constraints: const BoxConstraints(maxWidth: 560),
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(TiedRadii.hero)),
+  ),
+  builder: (_) => sheet,
+);
 
 /// A title and buttons, for a sheet that only offers a choice.
 class ChoiceSheet extends StatelessWidget {

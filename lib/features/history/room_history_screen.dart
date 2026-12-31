@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/screens/placeholder_screen.dart' show BackLink;
@@ -14,6 +15,7 @@ import '../../data/data_errors.dart';
 import '../../data/history_repository.dart';
 import '../../data/playlist_repository.dart';
 import '../../data/repository_providers.dart';
+import '../../app/app_routes.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/episode_format.dart';
 import '../../theme/tied_focus_ring.dart';
@@ -25,6 +27,7 @@ import '../rooms/room_loader.dart';
 import '../rooms/room_playlist.dart' show NoteBox;
 import '../rooms/room_provider.dart';
 import '../sessions/confirm_session_button.dart';
+import 'deleted_sessions_screen.dart' show deletedSessionsProvider;
 import 'history_provider.dart';
 import 'history_ribbon.dart';
 
@@ -191,7 +194,9 @@ class _HistoryState extends ConsumerState<_History>
       _changed = false;
       _olderFailure = null;
     });
-    ref.invalidate(roomHistoryProvider(_roomId));
+    ref
+      ..invalidate(roomHistoryProvider(_roomId))
+      ..invalidate(deletedSessionsProvider(_roomId));
     try {
       await ref.read(roomHistoryProvider(_roomId).future);
     } on Object {
@@ -295,14 +300,17 @@ class _HistoryState extends ConsumerState<_History>
       return LayoutBuilder(
         builder: (context, constraints) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: _body(context, state, history, (
-            column: constraints.maxWidth,
-            band: ribbonBand(context, constraints.maxWidth),
-            gap: 18,
-            left: 0,
-            right: 0,
-            wide: false,
-          )),
+          children: [
+            ..._body(context, state, history, (
+              column: constraints.maxWidth,
+              band: ribbonBand(context, constraints.maxWidth),
+              gap: 18,
+              left: 0,
+              right: 0,
+              wide: false,
+            )),
+            _DeletedLink(roomId: _roomId, left: 0),
+          ],
         ),
       );
     }
@@ -323,7 +331,10 @@ class _HistoryState extends ConsumerState<_History>
                     width: sizes.column,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: _body(context, state, history, sizes),
+                      children: [
+                        ..._body(context, state, history, sizes),
+                        _DeletedLink(roomId: _roomId, left: sizes.left),
+                      ],
                     ),
                   ),
                 ),
@@ -1035,6 +1046,32 @@ String peopleOf(AppLocalizations labels, List<String> others, bool you) =>
     others.isEmpty && you
     ? labels.historyYouAlone
     : labels.listOf([...others, if (you) labels.sessionYou]);
+
+/// "2 séances supprimées", to their page (#256), archive included. Nothing
+/// while none is known: the past stays readable when the list is not.
+class _DeletedLink extends ConsumerWidget {
+  const _DeletedLink({required this.roomId, required this.left});
+
+  final String roomId;
+  final double left;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(deletedSessionsProvider(roomId)).value?.length ?? 0;
+    if (count == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsetsDirectional.only(start: left, top: TiedSpacing.md),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: _LinkButton(
+          key: const ValueKey('history-deleted'),
+          label: AppLocalizations.of(context).deletedCount(count),
+          onPressed: () => context.go(AppPaths.deleted(roomId)),
+        ),
+      ),
+    );
+  }
+}
 
 /// An underlined action in a line, with a 48 px target.
 class _LinkButton extends StatelessWidget {

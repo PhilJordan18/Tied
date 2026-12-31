@@ -638,6 +638,16 @@ void main() {
       expect(store.read('me'), isEmpty);
     });
 
+    testWidgets('its session deleted since (#256): nothing is said, the '
+        'evening goes', (tester) async {
+      await start(tester);
+      sessions.found = const SessionRefused(SessionRefusal.deleted);
+      await _press(tester, _leave);
+      expect(_heading(fr.leaveUnsentTitle), findsNothing);
+      expect(_heading(fr.leaveTitle('Les Corbeaux')), findsOneWidget);
+      expect(store.read('me'), isEmpty);
+    });
+
     testWidgets('nobody knows whether it arrived: nobody leaves', (
       tester,
     ) async {

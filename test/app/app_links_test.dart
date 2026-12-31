@@ -41,6 +41,10 @@ void main() {
         kind: AppLinkKind.corrections,
         id: 'r1',
       ));
+      expect(parse(AppPaths.deleted('r1')), (
+        kind: AppLinkKind.deleted,
+        id: 'r1',
+      ));
       expect(parse('/rooms/fx-room-nous-deux'), (
         kind: AppLinkKind.room,
         id: 'fx-room-nous-deux',
