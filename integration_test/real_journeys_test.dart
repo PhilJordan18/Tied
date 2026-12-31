@@ -150,7 +150,7 @@ void main() {
 
       await run.step('5. Lina catches up episode 3 alone', () async {
         await run.tap(run.gap);
-        await run.tap(run.key('catch-up-all'));
+        await run.tap(run.keyFrom('catch-up-3-'));
         await run.tap(run.key('catch-up-confirm'));
         await run.read((l) => l.catchUpUpToDate);
         await run.tap(run.key('catch-up-done'));
