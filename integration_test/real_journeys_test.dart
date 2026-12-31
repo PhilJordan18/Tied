@@ -56,7 +56,7 @@ void main() {
         await run.read((l) => l.resumeEpisode(6));
         await run.tap(run.key('session-confirm'));
         await run.read((l) => l.sessionHowFar);
-        await run.tap(run.key('number-1-7'));
+        await run.tap(find.text('7'));
         await run.press((l) => l.sessionContinue);
         await run.read((l) => l.sessionPeopleCount(3));
         await run.press((l) => l.sessionConfirm);
