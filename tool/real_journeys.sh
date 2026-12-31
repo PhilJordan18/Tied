@@ -84,13 +84,34 @@ if [ "$group" = catalog ]; then
     < tool/real_journeys_catalog.sql > "$log" 2>&1 || failed "the long title"
   mkdir -p "$work/supabase/functions"
   cp -R supabase/functions/catalog supabase/functions/_catalog "$work/supabase/functions/"
+  # In this copy only, one log line for each TMDB call, to count them: the
+  # function of the repository stays as deployed.
+  python3 - "$work/supabase/functions/catalog/index.ts" > "$log" 2>&1 <<'PY' || failed "the copy of the function"
+import sys
+path = sys.argv[1]
+text = open(path).read()
+old = "Deno.serve(createHandler({\n  fetch,\n"
+new = ("Deno.serve(createHandler({\n"
+       "  fetch: (input, init) => {\n"
+       "    console.log(\"catalog tmdb call\");\n"
+       "    return fetch(input, init);\n"
+       "  },\n")
+if text.count(old) != 1:
+    sys.exit("catalog/index.ts changed: the counting line has no place.")
+open(path, "w").write(text.replace(old, new))
+PY
   (umask 077; { printf 'TMDB_READ_TOKEN='; cat "$token_file"; } > "$work/env")
   npx --yes "$cli" --workdir "$work" functions serve --env-file "$work/env" > "$work/serve.log" 2>&1 &
   serve=$!
+  answered=''
   for _ in $(seq 60); do
-    curl -s -o /dev/null -w '%{http_code}' "$api/functions/v1/catalog" | grep -qE '400|401' && break
+    if curl -s -o /dev/null -w '%{http_code}' "$api/functions/v1/catalog" | grep -qE '400|401'; then
+      answered=yes
+      break
+    fi
     sleep 1
   done
+  [ -n "$answered" ] || failed "the start of the function"
 fi
 
 key=$(docker exec "supabase_kong_$project" cat /home/kong/kong.yml | grep -oE 'sb_publishable_[A-Za-z0-9_-]+' | head -1)
