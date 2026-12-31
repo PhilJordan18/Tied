@@ -153,7 +153,7 @@ void main() {
         await run.tap(run.keyFrom('catch-up-3-'));
         await run.tap(run.key('catch-up-confirm'));
         await run.read((l) => l.catchUpUpToDate);
-        await run.tap(run.key('catch-up-done'));
+        await run.tap(find.text(run.labels.sessionDone));
         await run.signOut();
       });
 
