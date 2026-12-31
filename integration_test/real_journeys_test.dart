@@ -135,8 +135,17 @@ void main() {
       await run.step(
         '8. Zoé: a very long title, without a poster, on 360 px',
         () async {
+          // The width of a small phone, whatever the browser window: Chrome
+          // without a screen keeps its own size.
           final view = tester.view;
-          expect(view.physicalSize.width / view.devicePixelRatio, 360);
+          view.physicalSize = Size(360, 780) * view.devicePixelRatio;
+          addTearDown(view.resetPhysicalSize);
+          await tester.pump();
+          expect(
+            MediaQuery.sizeOf(tester.element(find.byType(Scaffold).first))
+                .width,
+            360,
+          );
           await run.signIn(_zoe);
           await run.see(run.key('home-open'));
           await run.read((_) => longEn);
