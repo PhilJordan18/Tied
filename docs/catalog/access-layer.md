@@ -148,7 +148,7 @@ The same image runs `fmt --check .`, `lint .` and `check catalog/index.ts catalo
 - **Any signed-in user can trigger an import**, which costs one to a few TMDB requests. Accepted for the test group (#32 plan); a per-user limit is required before sign-up opens.
 - **A renumbered work** opens as stored, and its new episodes stop arriving until Philippe resolves the issue. If it is airing, each opening reads TMDB again meanwhile (accepted; to take with the per-user limit).
 
-**Not deployed.** Slices 1 and 2 are local only. `import` and `catalog-maintenance` work only once the slice 2 migration is in place: both are deployed together, migration first.
+**Deployed on `tied-dev`** with #175, migration first, then both functions and the daily call of `catalog-maintenance` (04:17 UTC); later updates of `catalog` follow #183. The comments of those issues say which version is online. `import` and `catalog-maintenance` still go together, and only once the slice 2 migration is in place.
 
 **Conditions to deploy `import` on `tied-dev`** (permissions review of #170):
 - **a schedule calls `catalog-maintenance` at least daily**, set up at the same time, not later: the 3-day margin before 6 months assumes it;
