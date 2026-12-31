@@ -180,7 +180,13 @@ void main() {
         () async {
           await run.open('/discover');
           await run.type(run.key('search-field'), 'haikyu');
-          await run.read((_) => 'Haikyu');
+          // In a result row: an empty answer also writes the words searched.
+          await run.see(
+            find.ancestor(
+              of: find.textContaining('Haikyu'),
+              matching: find.byType(InkWell),
+            ),
+          );
           await run.tap(run.key('search-clear'));
           await run.type(run.key('search-field'), 'pancreas');
           // Imported from TMDB by the catalog function, then shown.
