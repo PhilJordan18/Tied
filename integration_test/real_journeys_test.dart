@@ -88,8 +88,10 @@ void main() {
 
       await run.step('2b. Noah reads it: 6–7 to catch up', () async {
         await run.signIn(_noah);
-        await run.see(run.keyFrom('home-gap-'));
-        await run.read((l) => l.episodeNumbers([6, 7]));
+        await run.readIn(
+          run.keyFrom('home-gap-'),
+          (l) => l.episodeNumbers([6, 7]),
+        );
         await run.openHistory(_corbeaux);
         await run.read((l) => l.historyCorrectedBy('Lina', '').split(',')[0]);
         await run.signOut();
@@ -117,7 +119,7 @@ void main() {
           await run.signIn(_noah);
           await run.see(run.key('home-open'));
           await run.read((l) => l.resumeEpisode(6));
-          await run.gone(run.keyFrom('home-gap-'));
+          await run.stillAbsent(run.keyFrom('home-gap-'));
           await run.openHistory(_corbeaux);
           await run.count(run.keyFrom('history-session-'), 1);
           await run.tap(run.key('history-deleted'));
@@ -153,10 +155,21 @@ void main() {
           // What she watched alone is hers: Phil's screens do not show it.
           await run.signIn(_lina);
           await run.see(run.key('home-open'));
-          await run.gone(run.keyFrom('home-gap-'));
+          await run.read((_) => _nousDeux);
+          await run.stillAbsent(run.keyFrom('home-gap-'));
           await run.signOut();
         },
       );
+
+      await run.step('5c. Phil reads Nous deux: nothing changed', () async {
+        await run.signIn(_phil);
+        await run.openRoom(_nousDeux);
+        await run.read((l) => l.resumeEpisode(4));
+        await run.tap(run.key('room-history'));
+        await run.count(run.keyFrom('history-session-'), 2);
+        await run.count(run.keyFrom('history-corrections-'), 0);
+        await run.signOut();
+      });
 
       await run.step('6. Zoé, in no room, watched a film alone', () async {
         await run.signIn(_zoe);
@@ -193,8 +206,7 @@ void main() {
         await run.signIn(_lina);
         await run.see(run.key('nav-notifications-count'));
         await run.open('/notifications');
-        await run.see(run.keyFrom('notification-'));
-        await run.read((_) => _nousDeux);
+        await run.readIn(run.keyFrom('notification-'), (_) => _nousDeux);
         await run.open('/rooms');
         await run.read((_) => _corbeaux);
         await run.gone(find.text(_nousDeux));
@@ -280,6 +292,34 @@ class _Run {
 
   Future<void> count(Finder finder, int count) =>
       _until(() => finder.evaluate().length == count, '$count × $finder');
+
+  /// Absent, and still absent [hold] later: a page that is still loading
+  /// does not pass for an empty one.
+  Future<void> stillAbsent(
+    Finder finder, {
+    Duration hold = const Duration(seconds: 4),
+  }) async {
+    final end = DateTime.now().add(hold);
+    while (DateTime.now().isBefore(end)) {
+      if (finder.evaluate().isNotEmpty) fail('$finder came back');
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  /// Waits for words of the app inside [scope], whatever their capitals.
+  Future<void> readIn(Finder scope, String Function(AppLocalizations) words) =>
+      _until(() {
+        final wanted = words(_labels).toLowerCase();
+        return find
+            .descendant(of: scope, matching: find.byType(RichText))
+            .evaluate()
+            .any(
+              (e) => (e.widget as RichText).text
+                  .toPlainText()
+                  .toLowerCase()
+                  .contains(wanted),
+            );
+      }, '${words(_labels)} in $scope');
 
   /// Waits for words of the app, whatever their capitals.
   Future<void> read(String Function(AppLocalizations) words) => _until(() {
