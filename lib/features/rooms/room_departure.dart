@@ -7,6 +7,8 @@ import '../../components/state_views.dart';
 import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
 import '../../data/rooms_repository.dart';
+import '../../data/sessions_repository.dart'
+    show SessionRefusal, SessionRefused;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/failure_text.dart';
 import '../../theme/tied_focus_ring.dart';
@@ -109,8 +111,13 @@ mixin RoomDeparture<T extends ConsumerStatefulWidget> on MemberRemoval<T> {
           .read(sessionsRepositoryProvider)
           .confirmation(roomId: roomId, key: pending.key);
     } on DataFailure catch (failure) {
-      if (!isSessionDeleted(failure)) rethrow;
       // It had arrived, and someone deleted it since (#256): nothing to send.
+      // The fixtures say it without the server's cause.
+      final deleted =
+          isSessionDeleted(failure) ||
+          failure is SessionRefused &&
+              failure.refusal == SessionRefusal.deleted;
+      if (!deleted) rethrow;
       await waiting.forget(roomId, key: pending.key);
       return mounted;
     }

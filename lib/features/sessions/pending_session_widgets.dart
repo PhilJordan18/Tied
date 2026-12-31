@@ -12,7 +12,8 @@ import '../../l10n/failure_text.dart';
 import '../../data/data_errors.dart';
 import '../../data/repository_providers.dart';
 import '../../data/rooms_repository.dart' show Member;
-import '../../data/sessions_repository.dart' show SessionRefusal;
+import '../../data/sessions_repository.dart'
+    show SessionRefusal, SessionRefused;
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_tokens.dart';
 import '../rooms/confirm_sheet.dart';
@@ -109,9 +110,13 @@ class _UnconfirmedSessionCardState
       _answered = id != null;
       if (id != null && mounted) setState(() => _saved = true);
     } on DataFailure catch (failure) {
-      // The database's refusal is an answer: this person is out of the room.
-      // Any other failure, a passing 404 included, keeps the evening.
-      _answered = isRoomUnavailable(failure);
+      // The database's refusal is an answer: this person is out of the room,
+      // or its session was deleted (#256). Any other failure, a passing 404
+      // included, keeps the evening.
+      _answered =
+          isRoomUnavailable(failure) ||
+          failure is SessionRefused &&
+              failure.refusal == SessionRefusal.deleted;
     } on Object {
       // Not an answer.
     }
@@ -196,6 +201,7 @@ class PendingSessionCard extends ConsumerWidget {
           .refusal) {
         SessionRefusal.archived => labels.sessionArchived,
         SessionRefusal.cycleClosed => labels.sessionCycleClosed,
+        SessionRefusal.deleted => labels.sessionDeletedFromRoom,
         _ => labels.sessionAttendeeLeft,
       },
       _ => null,
@@ -215,6 +221,55 @@ class PendingSessionCard extends ConsumerWidget {
       return status == null
           ? const SizedBox.shrink()
           : Text(status, style: theme.textTheme.bodyMedium);
+    }
+    final members =
+        ref.watch(roomProvider(roomId)).value?.members ?? const <Member>[];
+    final detail = pendingLine(labels, pending, members);
+    final spokenDetail = pendingLine(labels, pending, members, spoken: true);
+    // Its session was deleted since (#256): said on a card of its own, and the
+    // evening leaves the device only when the person closes it.
+    if (send == PendingSendState.refused &&
+        ref.read(pendingSendProvider(roomId).notifier).refusal ==
+            SessionRefusal.deleted) {
+      return Container(
+        key: ValueKey('pending-deleted-$roomId'),
+        padding: const EdgeInsets.all(TiedSpacing.md),
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: theme.colorScheme.outline,
+            width: TiedSizes.stateOutline,
+          ),
+          borderRadius: BorderRadius.circular(TiedRadii.card),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: TiedSpacing.xs,
+          children: [
+            Text(
+              labels.sessionDeletedFromRoom,
+              style: theme.textTheme.titleSmall,
+            ),
+            Text(
+              detail,
+              semanticsLabel: spokenDetail,
+              style: theme.textTheme.bodyMedium,
+            ),
+            Builder(
+              builder: (context) => TiedFocusRing(
+                child: TextButton(
+                  key: ValueKey('pending-deleted-close-$roomId'),
+                  onPressed: () {
+                    // The card leaves with the button: the focus goes on.
+                    FocusScope.of(context).nextFocus();
+                    ref.read(pendingSendProvider(roomId).notifier).dismiss();
+                  },
+                  child: Text(labels.sheetClose),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     }
     return DashedBorder(
       color: theme.colorScheme.outline,
@@ -241,19 +296,8 @@ class PendingSessionCard extends ConsumerWidget {
                       style: theme.textTheme.titleSmall,
                     ),
                     Text(
-                      pendingLine(
-                        labels,
-                        pending,
-                        ref.watch(roomProvider(roomId)).value?.members ??
-                            const [],
-                      ),
-                      semanticsLabel: pendingLine(
-                        labels,
-                        pending,
-                        ref.watch(roomProvider(roomId)).value?.members ??
-                            const [],
-                        spoken: true,
-                      ),
+                      detail,
+                      semanticsLabel: spokenDetail,
                       style: theme.textTheme.bodyMedium,
                     ),
                     if (send == PendingSendState.sending)

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +9,7 @@ import '../../app/screens/placeholder_screen.dart' show PageHeading;
 import '../../components/big_form.dart' show ButtonStatus, bigButtonStyle;
 import '../../data/corrections_repository.dart';
 import '../../data/data_errors.dart';
+import '../../data/deletions_repository.dart';
 import '../../data/history_repository.dart';
 import '../../data/repository_providers.dart';
 import '../../data/request_key.dart';
@@ -19,6 +21,7 @@ import '../../l10n/episode_format.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
+import '../history/deleted_sessions_screen.dart' show deletedSessionsProvider;
 import '../history/history_provider.dart';
 import '../history/history_ribbon.dart';
 import '../rooms/room_link.dart' show shortDay;
@@ -26,6 +29,7 @@ import '../rooms/room_loader.dart';
 import '../rooms/room_playlist.dart' show NoteBox;
 import '../rooms/room_provider.dart';
 import '../solo/catch_up_provider.dart';
+import 'delete_session_sheet.dart';
 import 'session_cells.dart';
 import 'session_provider.dart';
 
@@ -113,6 +117,7 @@ class _CorrectState extends ConsumerState<_Correct> {
   final _changedNode = FocusNode();
   final _refusedNode = FocusNode();
   final _stopNode = FocusNode();
+  final _deleteNode = FocusNode();
 
   @override
   void dispose() {
@@ -122,6 +127,7 @@ class _CorrectState extends ConsumerState<_Correct> {
       _changedNode,
       _refusedNode,
       _stopNode,
+      _deleteNode,
     ]) {
       node.dispose();
     }
@@ -339,9 +345,73 @@ class _CorrectState extends ConsumerState<_Correct> {
     );
   }
 
+  /// Asks before deleting the session as it is saved (#256), then says what
+  /// came of it. The ticks in progress stay as they are when it is kept.
+  Future<void> _delete(RoomHistory history, PastSession base) async {
+    final labels = AppLocalizations.of(context);
+    final title =
+        history.works[base.workId]?.titles.shown(
+          Localizations.localeOf(context).languageCode,
+        ) ??
+        labels.titleUnknown;
+    final viewer = widget.view.viewer;
+    final outcome = await askToDeleteSession(
+      context,
+      session: base,
+      title: title,
+      film: _film(history, base),
+      you: widget.view.members
+          .where((m) => m.id == viewer)
+          .firstOrNull
+          ?.membershipId,
+    );
+    if (!mounted) return;
+    switch (outcome) {
+      case null:
+        _focus(_deleteNode);
+      case DeletionOutcome.deleted:
+        _readAgain();
+        // Said once: the line only leaves the history.
+        SemanticsService.sendAnnouncement(
+          View.of(context),
+          labels.deletedCount(1),
+          Directionality.of(context),
+        ).ignore();
+        widget.onDone();
+      case DeletionOutcome.unknown:
+        // It may have gone through: the history says it (condition 4).
+        _readAgain();
+        final PastSession? now;
+        try {
+          now = await _readSession();
+        } on Object {
+          return;
+        }
+        if (now == null && mounted) widget.onDone();
+      case DeletionOutcome.gone:
+        ref.invalidate(roomHistoryProvider(_roomId));
+        setState(() => _stop = _Stop.deleted);
+        _focus(_stopNode);
+      case DeletionOutcome.changed:
+        await _settle(const DeletionRefused(DeletionRefusal.changed));
+      case DeletionOutcome.archived:
+        setState(() => _stop = _Stop.archived);
+        _focus(_stopNode);
+      case DeletionOutcome.cycleClosed:
+        setState(() => _stop = _Stop.cycleClosed);
+        _focus(_stopNode);
+      case DeletionOutcome.notAllowed:
+        // Closed to them, the room's page says it; otherwise the session as
+        // it is now says they can no longer change it.
+        ref.invalidate(roomProvider(_roomId));
+        await _settle(const DataFailure(FailureKind.notFound));
+    }
+  }
+
   void _readAgain() {
     ref
       ..invalidate(roomHistoryProvider(_roomId))
+      ..invalidate(deletedSessionsProvider(_roomId))
       ..invalidate(titleInProgressProvider(_roomId))
       ..invalidate(catchUpsProvider);
   }
@@ -688,7 +758,7 @@ class _CorrectState extends ConsumerState<_Correct> {
             : labels.sessionAbsentCatchUp(after.length, format(after));
         final struck =
             !wasThere && !setEquals(before, after) && before.isNotEmpty;
-        subtitle = _Struck(
+        subtitle = StruckLine(
           now: words(labels.episodeNumbers),
           said: words(labels.episodeNumbersSpoken),
           before: struck ? labels.episodeNumbers(before) : null,
@@ -696,7 +766,7 @@ class _CorrectState extends ConsumerState<_Correct> {
         );
       }
     } else if (!wasThere && after != null && before.isNotEmpty) {
-      subtitle = _Struck(
+      subtitle = StruckLine(
         now: labels.correctNothingLeft,
         before: labels.episodeNumbers(before),
         saidBefore: labels.episodeNumbersSpoken(before),
@@ -775,7 +845,7 @@ class _CorrectState extends ConsumerState<_Correct> {
         if (_previewFailed)
           Text(labels.correctEffectsUnavailable)
         else if (_preview case final preview?)
-          _Struck(
+          StruckLine(
             now: preview.resumeOrdinal == null
                 ? labels.correctWillFinish
                 : labels.correctResumes(preview.resumeOrdinal!),
@@ -879,50 +949,20 @@ class _CorrectState extends ConsumerState<_Correct> {
                     ),
                   ),
                 actions,
+                // The same right as correcting (#256); never once stopped.
+                if (base.canCorrect && _stop == null && _failure == null)
+                  TiedFocusRing(
+                    child: TextButton(
+                      key: const ValueKey('correct-delete'),
+                      focusNode: _deleteNode,
+                      onPressed: _saving ? null : () => _delete(history, base),
+                      child: Text(labels.deleteAction),
+                    ),
+                  ),
               ],
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// A new value with the old one struck through after it; a screen reader says
-/// "…, au lieu de …".
-class _Struck extends StatelessWidget {
-  const _Struck({required this.now, this.before, this.said, this.saidBefore});
-
-  final String now;
-  final String? before;
-
-  /// What a screen reader says for [now] and [before], when not the same.
-  final String? said;
-  final String? saidBefore;
-
-  @override
-  Widget build(BuildContext context) {
-    final before = this.before;
-    if (before == null) return Text(now, semanticsLabel: said);
-    final labels = AppLocalizations.of(context);
-    return Text.rich(
-      TextSpan(
-        text: now,
-        children: [
-          // The space is not struck through.
-          const TextSpan(text: ' '),
-          TextSpan(
-            text: before,
-            style: DefaultTextStyle.of(context).style.copyWith(
-              decoration: TextDecoration.lineThrough,
-              color: TiedTheme.of(context).palette.onSurfaceMuted,
-            ),
-          ),
-        ],
-      ),
-      semanticsLabel: labels.correctInsteadOf(
-        said ?? now,
-        saidBefore ?? before,
       ),
     );
   }

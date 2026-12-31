@@ -7,6 +7,8 @@ import '../../components/dashed_border.dart';
 import '../../components/state_views.dart';
 import '../../components/whole_words.dart';
 import '../../data/data_errors.dart';
+import '../../data/sessions_repository.dart'
+    show SessionRefusal, SessionRefused;
 import '../../data/repository_providers.dart';
 import '../../data/rooms_repository.dart' show Member;
 import '../../l10n/app_localizations.dart';
@@ -35,7 +37,11 @@ final archivedSessionLostProvider = FutureProvider.autoDispose
         if (saved == null) return true;
       } on DataFailure catch (failure) {
         // It had arrived too, before someone deleted it (#256).
-        if (!isSessionDeleted(failure)) rethrow;
+        final deleted =
+            isSessionDeleted(failure) ||
+            failure is SessionRefused &&
+                failure.refusal == SessionRefusal.deleted;
+        if (!deleted) rethrow;
       }
       await waiting.forget(roomId, key: key);
       return false;

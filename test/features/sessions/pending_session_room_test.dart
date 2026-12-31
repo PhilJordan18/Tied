@@ -149,6 +149,35 @@ void main() {
     expect(find.byKey(const ValueKey('session-confirm')), findsOneWidget);
   });
 
+  testWidgets('its session deleted since (#256): the drawn card, and the '
+      'evening goes only once the card is closed', (tester) async {
+    final (store, sessions) = await _open(tester);
+    sessions.answer = const SessionRefused(SessionRefusal.deleted);
+    await tester.tap(_sendButton);
+    await tester.pumpAndSettle();
+    final deleted = find.byKey(const ValueKey('pending-deleted-r1'));
+    expect(
+      find.descendant(
+        of: deleted,
+        matching: find.text(fr.sessionDeletedFromRoom),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: deleted,
+        matching: find.textContaining('Épisodes 6 à 7 · '),
+      ),
+      findsOneWidget,
+    );
+    expect(store.read(FakeServer().viewer), contains('r1'));
+    await tester.tap(find.byKey(const ValueKey('pending-deleted-close-r1')));
+    await tester.pumpAndSettle();
+    expect(deleted, findsNothing);
+    expect(store.read(FakeServer().viewer), isEmpty);
+    expect(find.byKey(const ValueKey('session-confirm')), findsOneWidget);
+  });
+
   testWidgets('the card opens Send, Erase and Close; erasing an evening the '
       'server never got removes it', (tester) async {
     final (store, _) = await _open(tester);

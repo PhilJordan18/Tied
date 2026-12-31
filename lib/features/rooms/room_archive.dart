@@ -13,6 +13,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
+import '../history/deleted_sessions_screen.dart' show deletedSessionsProvider;
 import '../history/history_provider.dart';
 import '../history/room_history_screen.dart';
 import 'archive_band.dart';
@@ -84,6 +85,7 @@ class _ArchivedRoomState extends ConsumerState<ArchivedRoom> {
       ..invalidate(archivedSessionLostProvider(_roomId))
       ..invalidate(playlistProvider(_roomId))
       ..invalidate(roomHistoryProvider(_roomId))
+      ..invalidate(deletedSessionsProvider(_roomId))
       ..invalidate(roomProvider(_roomId));
     try {
       await ref.read(roomProvider(_roomId).future);

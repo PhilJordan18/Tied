@@ -634,6 +634,12 @@ void main() {
       ),
       (_offline, fr.pendingUnconfirmed, true, 'no answer: it stays'),
       (
+        const SessionRefused(SessionRefusal.deleted),
+        fr.pendingUnconfirmed,
+        false,
+        'its session deleted since (#256): it goes',
+      ),
+      (
         const DataFailure(
           FailureKind.notFound,
           PostgrestException(message: 'room_unavailable', code: '42501'),

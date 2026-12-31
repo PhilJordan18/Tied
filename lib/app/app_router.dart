@@ -10,6 +10,7 @@ import 'app_links.dart';
 import 'app_routes.dart';
 import '../features/appearance/appearance_screen.dart';
 import '../features/history/room_history_screen.dart';
+import '../features/history/deleted_sessions_screen.dart';
 import '../features/history/session_corrections_screen.dart';
 import '../features/sessions/correct_session_screen.dart';
 import '../features/home/home_screen.dart';
@@ -408,6 +409,25 @@ GoRouter createAppRouter({
                                 ),
                               ),
                               GoRoute(
+                                path: AppPaths.deletedSegment,
+                                builder: (context, state) => checked(
+                                  context,
+                                  state,
+                                  (roomId) =>
+                                      ProviderScope.containerOf(context)
+                                          .read(playlistShownProvider)
+                                      ? DeletedSessionsScreen(
+                                          roomId: roomId,
+                                          onRooms: () =>
+                                              context.go(AppPaths.rooms),
+                                          onBack: () => context.go(
+                                            AppPaths.history(roomId),
+                                          ),
+                                        )
+                                      : notFound(context),
+                                ),
+                              ),
+                              GoRoute(
                                 path:
                                     '${AppPaths.correctionsSegment}/:sessionId',
                                 builder: (context, state) => checked(
@@ -645,6 +665,7 @@ String pageName(AppLocalizations labels, String path) =>
       AppLinkKind.catchUp => labels.catchUpAction,
       AppLinkKind.correct => labels.correctTitle,
       AppLinkKind.corrections => labels.correctionsTitle,
+      AppLinkKind.deleted => labels.deletedTitle,
       AppLinkKind.watched => labels.soloWatched,
       AppLinkKind.myList => labels.shellMyList,
       AppLinkKind.profile => labels.shellProfile,

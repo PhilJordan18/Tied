@@ -13,6 +13,7 @@ enum AppLinkKind {
   catchUp,
   correct,
   corrections,
+  deleted,
   request,
   discover,
   searchResult,
@@ -83,6 +84,9 @@ AppLink? parseAppLink(Uri uri) {
     ]
         when _identifier.hasMatch(session) =>
       withId(AppLinkKind.corrections),
+    ['rooms', _, AppPaths.historySegment, AppPaths.deletedSegment] => withId(
+      AppLinkKind.deleted,
+    ),
     ['discover'] => page(AppLinkKind.discover),
     ['discover', AppPaths.searchResultSegment] => page(
       AppLinkKind.searchResult,

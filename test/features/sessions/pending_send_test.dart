@@ -155,6 +155,62 @@ void main() {
     });
   }
 
+  group('its session deleted since (#256): said, and the evening stays until '
+      'the card is closed (QA condition 7)', () {
+    const deleted = SessionRefused(SessionRefusal.deleted);
+    PendingSend notifier() =>
+        container.read(pendingSendProvider('r1').notifier);
+
+    test('sent again', () async {
+      server.answers.add(deleted);
+      expect(await send(), PendingSendState.refused);
+      expect(notifier().refusal, SessionRefusal.deleted);
+      expect(store.read('me'), contains('r1'));
+      await notifier().dismiss();
+      expect(store.read('me'), isEmpty);
+      expect(container.read(pendingSendProvider('r1')), PendingSendState.idle);
+    });
+
+    test('erased', () async {
+      server.found = deleted;
+      await notifier().erase();
+      expect(
+        container.read(pendingSendProvider('r1')),
+        PendingSendState.refused,
+      );
+      expect(notifier().refusal, SessionRefusal.deleted);
+      expect(store.read('me'), contains('r1'));
+    });
+
+    test('"Modifier": nothing opens', () async {
+      server.found = deleted;
+      expect(await notifier().mayEdit(), isFalse);
+      expect(notifier().refusal, SessionRefusal.deleted);
+      expect(store.read('me'), contains('r1'));
+    });
+
+    test('another content: a new key, as another evening', () async {
+      server.found = deleted;
+      final key = await container
+          .read(pendingSessionsProvider.notifier)
+          .keyFor(
+            PendingSession(
+              roomId: 'r1',
+              roomName: 'Les Corbeaux',
+              workId: 'w1',
+              cycleId: 'c1',
+              resumeOrdinal: 6,
+              episodeIds: const {'e6', 'e7'},
+              episodeNumbers: const [6, 7],
+              film: false,
+              attendeeMembershipIds: const {'m1'},
+              key: '',
+            ),
+          );
+      expect((key as PendingKeySend).key, isNot('k1'));
+    });
+  });
+
   for (final kind in [
     FailureKind.notFound,
     FailureKind.tooManyRequests,

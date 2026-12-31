@@ -7,6 +7,7 @@ import '../archive_repository.dart';
 import '../catalog_repository.dart';
 import '../corrections_repository.dart';
 import '../data_errors.dart';
+import '../deletions_repository.dart';
 import '../invitations_repository.dart';
 import '../join_requests_repository.dart';
 import '../library_repository.dart';
@@ -434,6 +435,11 @@ class FixtureStore {
     episodeCount: title(titleId).episodeCount,
   );
 
+  /// Where the room resumes [titleId], and where it is with it.
+  int? resumeOf(String roomId, String titleId) => _resumeOf(roomId, titleId);
+  TitleState stateOf(String roomId, String titleId) =>
+      _stateOf(roomId, titleId);
+
   TitleState _stateOf(String roomId, String titleId) =>
       _resumeOf(roomId, titleId) == null
       ? TitleState.finished
@@ -701,6 +707,9 @@ class FixtureStore {
           savedSessionId: recorded.id,
         );
       }
+      if (deletedSessions.containsKey(recorded.id)) {
+        throw const SessionRefused(SessionRefusal.deleted);
+      }
       return (session: recorded, replay: true);
     }
     final members = memberIds(roomId);
@@ -756,6 +765,9 @@ class FixtureStore {
     required String key,
     required String by,
   }) {
+    if (deletedSessions.containsKey(sessionId)) {
+      throw const CorrectionRefused(CorrectionRefusal.deleted);
+    }
     final index = sessions.indexWhere((s) => s.id == sessionId);
     if (index < 0) throw DataNotFoundError('session', sessionId);
     final current = sessions[index];
@@ -854,6 +866,50 @@ class FixtureStore {
     return (session: corrected, replay: false);
   }
 
+  /// The deleted sessions (#256), as they were, with who deleted them.
+  final Map<String, ({WatchSession session, String by, DateTime at})>
+  deletedSessions = {};
+
+  /// Deletes [sessionId] for good (#256): no read counts it any more, its key
+  /// stays taken, and the viewings of everyone still in the room follow. Those
+  /// who left keep theirs. Checks in the server's order: already deleted, the
+  /// right, archive, revision. Returns whether it was deleted already.
+  bool deleteSession({
+    required String sessionId,
+    required int expectedRevision,
+    required String by,
+  }) {
+    if (deletedSessions[sessionId] case final gone?) {
+      room(gone.session.roomId);
+      return true;
+    }
+    final index = sessions.indexWhere((s) => s.id == sessionId);
+    if (index < 0) throw DataNotFoundError('session', sessionId);
+    final current = sessions[index];
+    final creator = members(current.roomId)
+        .where((m) => m.role == MemberRole.creator)
+        .firstOrNull;
+    if (!current.attendeeIds.contains(by) && creator?.id != by) {
+      throw DataNotFoundError('session', sessionId);
+    }
+    if (room(current.roomId).archived) {
+      throw const DeletionRefused(DeletionRefusal.archived);
+    }
+    if (revisionOf(sessionId) != expectedRevision) {
+      throw const DeletionRefused(DeletionRefusal.changed);
+    }
+    sessions.removeAt(index);
+    deletedSessions[sessionId] = (session: current, by: by, at: _clock());
+    _revisions[sessionId] = expectedRevision + 1;
+    final here = memberIds(current.roomId);
+    for (final member in current.attendeeIds) {
+      if (here.contains(member)) {
+        _recomputeRoomViewing(member, current.roomId, current.titleId);
+      }
+    }
+    return false;
+  }
+
   /// A room viewing as its sessions and the episodes added alone make it.
   void _recomputeRoomViewing(String memberId, String roomId, String titleId) {
     final current = roomViewing(memberId, roomId, titleId);
@@ -888,6 +944,7 @@ class FixtureStore {
       for (final MapEntry(:key, :value) in corrections.entries) key: [...value],
     };
     final savedKeys = {..._correctionKeys};
+    final savedDeleted = {...deletedSessions};
     try {
       return change();
     } finally {
@@ -906,13 +963,19 @@ class FixtureStore {
       _correctionKeys
         ..clear()
         ..addAll(savedKeys);
+      deletedSessions
+        ..clear()
+        ..addAll(savedDeleted);
     }
   }
 
   /// The id of the session of [roomId] recorded under [key], or null.
   String? sessionIdByKey(String roomId, String key) =>
       switch (_sessionsByKey[key]) {
-        final session? when session.roomId == roomId => session.id,
+        final session? when session.roomId == roomId =>
+          deletedSessions.containsKey(session.id)
+              ? throw const SessionRefused(SessionRefusal.deleted)
+              : session.id,
         _ => null,
       };
 

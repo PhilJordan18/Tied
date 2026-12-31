@@ -1252,7 +1252,8 @@
   "roomClosedBody": "You keep your history.",
   "@roomClosedBody": {
     "description": "Under roomClosedTitle."
-  },  "leaveRoom": "Leave room",
+  },
+  "leaveRoom": "Leave room",
   "@leaveRoom": {
     "description": "Button at the end of the members page."
   },
@@ -1359,7 +1360,6 @@
       }
     }
   },
-
   "linkInviteBody": "Invitation starting with {token}. You will soon be able to join a room.",
   "@linkInviteBody": {
     "description": "Body of the provisional invitation page. {token} is the start of the invitation code, never the whole code. Informal address in French (tu).",
@@ -3239,5 +3239,124 @@
   "archiveFinal": "This can’t be undone.",
   "@archiveFinal": {
     "description": "Before leaving an archive, in bold."
+  },
+  "sessionDeletedFromRoom": "This session was deleted from the room",
+  "@sessionDeletedFromRoom": {
+    "description": "An evening waiting on the phone, or sent again, whose session was deleted from the room since (#256): it is not saved again."
+  },
+  "deleteAction": "Delete session",
+  "@deleteAction": {
+    "description": "Correcting a session (#256): the way to delete it, under the save button."
+  },
+  "deleteTitle": "Delete the session?",
+  "@deleteTitle": {
+    "description": "Title of the sheet that confirms a deletion."
+  },
+  "deleteResumesStill": "The room still resumes at episode {episode}",
+  "@deleteResumesStill": {
+    "description": "The deletion does not move the room's resume point.",
+    "placeholders": {
+      "episode": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteNoLongerFinished": "The title is no longer finished",
+  "@deleteNoLongerFinished": {
+    "description": "The deletion reopens a title the room had finished."
+  },
+  "deleteOnlySession": "It is the title’s only session",
+  "@deleteOnlySession": {
+    "description": "No other session is left in this viewing: the title is back at episode 1."
+  },
+  "deleteProposeAgain": "To resume {title}, it will have to be proposed again",
+  "@deleteProposeAgain": {
+    "description": "The title is not the room's title in progress: nothing reopens by itself.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteNoLongerSeen": "{count, plural, =1{No longer seen: episode {episodes}} other{No longer seen: episodes {episodes}}}",
+  "@deleteNoLongerSeen": {
+    "description": "Episodes a person no longer has seen with the room once the session is deleted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "episodes": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteToCatchUp": "{count, plural, =1{Episode {episodes} to catch up} other{Episodes {episodes} to catch up}}",
+  "@deleteToCatchUp": {
+    "description": "Episodes a person will have to catch up once the session is deleted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "episodes": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteForGood": "This is final.",
+  "@deleteForGood": {
+    "description": "Nothing brings a deleted session back (Philippe's decision 2)."
+  },
+  "deleteKeep": "Keep the session",
+  "@deleteKeep": {
+    "description": "Closes the sheet and changes nothing."
+  },
+  "deleteConfirm": "Delete",
+  "@deleteConfirm": {
+    "description": "Deletes the session for good."
+  },
+  "deleteDeleting": "Deleting…",
+  "@deleteDeleting": {
+    "description": "While the deletion is sent."
+  },
+  "deleteNotConfirmed": "Deletion not confirmed",
+  "@deleteNotConfirmed": {
+    "description": "The server did not answer: the deletion may or may not have gone through."
+  },
+  "deletedCount": "{count, plural, =0{No deleted sessions} =1{1 deleted session} other{{count} deleted sessions}}",
+  "@deletedCount": {
+    "description": "Link under the past sessions to the deleted ones.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletedTitle": "Deleted sessions",
+  "@deletedTitle": {
+    "description": "Title of the page of deleted sessions."
+  },
+  "deletedBy": "Deleted by {name}, {day}",
+  "@deletedBy": {
+    "description": "Who deleted a session and when; {day} is a date or 'today' in lower case.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "deletedFormer": "{count, plural, =1{{names} has left the room since} other{{names} have left the room since}}",
+  "@deletedFormer": {
+    "description": "People of a deleted session who have left the room since.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
   }
 }

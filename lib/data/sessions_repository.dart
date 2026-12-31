@@ -87,7 +87,9 @@ abstract interface class SessionsRepository {
   /// The session recorded under [key] in [roomId] when the viewer confirmed
   /// it, else null (#50, `get_confirmation`). Null means "not there now": a
   /// request still on its way may arrive later. Throws a [DataFailure] of
-  /// [FailureKind.notFound] when the viewer is no longer in the room.
+  /// [FailureKind.notFound] when the viewer is no longer in the room, and
+  /// [SessionRefused] with [SessionRefusal.deleted] when that session was
+  /// deleted since (#256).
   Future<String?> confirmation({required String roomId, required String key});
 
   /// The admissions, open now, of the people of the room's latest session,
@@ -155,6 +157,10 @@ enum SessionRefusal {
 
   /// An attendee left the room meanwhile.
   attendeeLeft,
+
+  /// The session this key saved was deleted since (#256): it is not saved
+  /// again.
+  deleted,
 }
 
 class SessionRefused extends DataFailure {
