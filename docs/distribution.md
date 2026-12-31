@@ -144,6 +144,29 @@ Prepared from [Google's definitions](https://support.google.com/googleplay/andro
 | Icon and launch image | The knot ([#206](https://github.com/PhilJordan18/Tied/issues/206)): light, dark and tinted icon, one launch image on black. Seen on simulators, **not yet on an iPhone** |
 | Phone backups | The session is in the Keychain, readable on this phone only ([#128](https://github.com/PhilJordan18/Tied/issues/128)): on another phone the person signs in again. Language and appearance follow the backup. Not tried with a real restore |
 
+### The file to upload
+
+```bash
+python3 tool/ci/ios_publication.py config/supabase.<name>.json
+```
+
+Made and checked by this one command, on a Mac ([#279](https://github.com/PhilJordan18/Tied/issues/279)). It refuses what the Android one refuses, and also a file that is not signed for the App Store by the right team. It uploads nothing. **Only the `.ipa` it has just made may be uploaded**: not an archive opened in Xcode.
+
+**Today it refuses to start**, and signs nothing: it waits for `ios/ExportOptions.plist`, which Git ignores. Write that file only once the paid account exists:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>method</key><string>app-store-connect</string>
+  <key>teamID</key><string>the paid team</string>
+</dict></plist>
+```
+
+The Xcode project must name the same team. **Never write the free team there**: signing with it could tie `dev.nexusvault.tied` to that team ([#85](https://github.com/PhilJordan18/Tied/issues/85#issuecomment-8053962556)).
+
+**Never tried on a file signed for the App Store**, since none can exist yet. At the first upload, read what the command says before believing it.
+
 ### Without paying
 
 A free Apple account installs the app on [3 devices of one's own; the permission lasts 7 days](https://developer.apple.com/support/compare-memberships/), then the app must be installed again by cable. No TestFlight.
@@ -162,7 +185,6 @@ For a friend, *external tester* fits: no role in Philippe's account.
 
 Left to do in Tied before TestFlight:
 
-- a publication command for iOS, with the same refusals as Android's: **none exists**, and no build may be uploaded without it;
 - the reasons for using certain system functions, which [Apple has asked for since 2024](https://developer.apple.com/news/upcoming-requirements/): the archive holds the privacy files of Flutter and of four libraries, and none for the app itself. Whether that is enough is **not checked**;
 - the question on encryption, asked in App Store Connect. Tied only uses `https`; the page read does not say what to answer in that case.
 
