@@ -187,6 +187,9 @@ void main() {
         await run.signIn(_lina);
         await run.openRoom(_nousDeux);
         await run.tap(run.key('archive-accept'));
+        // Accepting shows what the archive ends, then asks again.
+        await run.read((l) => l.archiveReadOnly);
+        await run.tap(run.key('leave-other'));
         await run.read((l) => l.archivedBy('Phil', 'Lina'));
         await run.signOut();
       });
