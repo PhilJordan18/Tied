@@ -15,6 +15,7 @@ import '../../theme/tied_tokens.dart';
 import '../auth/sign_in_layout.dart' show SignInLayout;
 import 'member_removal.dart';
 import 'member_row.dart';
+import 'archive_request.dart';
 import 'room_archive.dart';
 import 'room_departure.dart';
 import 'room_link.dart';
@@ -44,7 +45,7 @@ class RoomMembersScreen extends ConsumerStatefulWidget {
 }
 
 class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
-    with RoomLinkActions, MemberRemoval, RoomDeparture {
+    with RoomLinkActions, MemberRemoval, RoomDeparture, ArchiveActions {
   @override
   String get roomId => widget.roomId;
 
@@ -53,6 +54,15 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
 
   @override
   VoidCallback get onRoom => widget.onRoom;
+
+  @override
+  void archiveAsked() => widget.onRoom();
+
+  @override
+  bool get archiveBlocked => super.otherwiseBusy || linkBusy;
+
+  @override
+  bool get otherwiseBusy => archiving || super.otherwiseBusy;
 
   @override
   Widget build(BuildContext context) {
@@ -123,6 +133,7 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
                       : null,
                 ),
               ),
+            if (view.creator) buildArchive(),
             buildLeave(view),
           ],
         ],
@@ -204,7 +215,8 @@ class _RoomMembersScreenState extends ConsumerState<RoomMembersScreen>
                 if (live ||
                     failure != null &&
                         !(linkProblem?.retry ?? false) &&
-                        !removalRetries)
+                        !removalRetries &&
+                        !archiveRetries)
                   TiedFocusRing(
                     child: OutlinedButton(
                       focusNode: endLinkFocus,

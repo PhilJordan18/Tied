@@ -63,6 +63,18 @@ void main() {
     expect(await archived(Fx.nousDeux), isFalse);
   });
 
+  test('a member who does not run the room cannot ask', () async {
+    await expectLater(
+      archive.ask(
+        Fx.lesCorbeaux,
+        await admission(Fx.lesCorbeaux, Fx.phil),
+        requestKey: 'k',
+      ),
+      throwsA(isA<DataNotFoundError>()),
+    );
+    expect(await archive.latest(Fx.lesCorbeaux), isNull);
+  });
+
   test('a member agrees: the room is archived, with both names', () async {
     final store = container.read(fixtureStoreProvider);
     final lina = await admission(Fx.lesCorbeaux, Fx.lina);

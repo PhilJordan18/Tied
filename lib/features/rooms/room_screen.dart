@@ -14,6 +14,7 @@ import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 import '../auth/sign_in_layout.dart';
+import 'archive_request.dart';
 import 'room_archive.dart';
 import 'room_link.dart';
 import 'room_loader.dart';
@@ -55,6 +56,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
   // Keeps what is on screen when the window goes from one pane to two.
   final _form = GlobalKey();
   late final _motion = RoomMotion(this);
+  final _members = FocusNode(debugLabel: 'room-members');
   bool _justArrived = false;
 
   @override
@@ -88,6 +90,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
   @override
   void dispose() {
     _motion.dispose();
+    _members.dispose();
     super.dispose();
   }
 
@@ -134,6 +137,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
     checkLink().ignore();
     readRequests();
     ref
+      ..invalidate(archiveRequestProvider(roomId))
       ..invalidate(playlistProvider(roomId))
       ..invalidate(roomProvider(roomId));
     try {
@@ -248,6 +252,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
                                   ),
                                 ),
                                 key: const ValueKey('room-members'),
+                                focusNode: _members,
                                 onPressed: widget.onMembers,
                                 child: Wrap(
                                   spacing: TiedSpacing.sm,
@@ -286,6 +291,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen>
                             message: labels.roomWelcomeBody,
                           ),
                         ],
+                        ArchiveRequestCard(view: view, next: _members),
                         if (view.creator)
                           RoomRequests(
                             roomId: widget.roomId,

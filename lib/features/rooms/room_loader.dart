@@ -39,10 +39,13 @@ class RoomLoader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final labels = AppLocalizations.of(context);
-    // Archived while it is read (#61): the page changes under the reader.
+    // Archived while it is read (#61): the page changes under the reader. Said by
+    // the page in front only: the room stays built under its members.
+    final shown = TickerMode.valuesOf(context).enabled;
     ref.listen(roomProvider(roomId), (before, now) {
       final at = now.value?.room.archivedAt;
-      if (at == null || (before?.value?.room.archived ?? true)) return;
+      if (!shown || at == null) return;
+      if (before?.value?.room.archived ?? true) return;
       SemanticsService.sendAnnouncement(
         View.of(context),
         labels.archivedReadOnly(archiveDay(context, at)),

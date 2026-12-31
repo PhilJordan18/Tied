@@ -9,6 +9,8 @@ import 'package:supabase_flutter/supabase_flutter.dart'
         FunctionsFetchException,
         PostgrestException;
 
+import 'sessions_repository.dart' show SessionRefusal, SessionRefused;
+
 /// What went wrong, as far as a person is concerned. Each kind has its text
 /// in `lib/l10n/failure_text.dart`.
 enum FailureKind {
@@ -105,8 +107,10 @@ bool isRoomUnavailable(DataFailure failure) => switch (failure.cause) {
 
 /// The database's own refusal `session_deleted` (#256): the session this key
 /// saved had arrived, and someone deleted it since. Told only to who saved it.
-bool isSessionDeleted(DataFailure failure) => switch (failure.cause) {
-  PostgrestException(message: 'session_deleted') => true,
+/// The fixtures say it without the server's cause.
+bool isSessionDeleted(DataFailure failure) => switch (failure) {
+  SessionRefused(refusal: SessionRefusal.deleted) => true,
+  DataFailure(cause: PostgrestException(message: 'session_deleted')) => true,
   _ => false,
 };
 
