@@ -135,6 +135,8 @@ void main() {
       await run.step(
         '8. Zoé: a very long title, without a poster, on 360 px',
         () async {
+          final view = tester.view;
+          expect(view.physicalSize.width / view.devicePixelRatio, 360);
           await run.signIn(_zoe);
           await run.see(run.key('home-open'));
           await run.read((_) => longEn);
