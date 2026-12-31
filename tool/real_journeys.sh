@@ -24,6 +24,10 @@ usage="Usage: tool/real_journeys.sh web sessions|home|catalog"
 [ "$target" = web ] || { echo "$usage" >&2; exit 2; }
 case "$group" in sessions | home | catalog) ;; *) echo "$usage" >&2; exit 2 ;; esac
 token_file=~/.config/tied/tmdb-read-token
+if [ "$group" = catalog ] && [ -z "${CHROME:-}" ]; then
+  echo "The catalog group needs CHROME, to set the window size. Nothing was started." >&2
+  exit 2
+fi
 if [ "$group" = catalog ] && [ ! -s "$token_file" ]; then
   echo "No TMDB token in $token_file. Nothing was started." >&2
   exit 2
@@ -136,12 +140,14 @@ JSON
 driver=$!
 options=(-d web-server --web-port="$web_port" --browser-name=chrome --headless
   --driver-port="$driver_port" --web-browser-flag="--user-data-dir=$work/browser")
-# The catalog group on the width of a small phone.
-[ "$group" != catalog ] || options+=(--web-browser-flag=--window-size=360,780)
 if [ -n "${CHROME:-}" ]; then
   # Given a profile, chromedriver asks for no first page, and headless Chromium then
   # opens none: the session would never start.
-  printf '#!/bin/sh\nexec "%s" "$@" about:blank\n' "$CHROME" > "$work/chrome"
+  # The catalog group on the width of a small phone. Here, not with --web-browser-flag,
+  # which cuts its value at the comma.
+  size=''
+  [ "$group" != catalog ] || size=--window-size=360,780
+  printf '#!/bin/sh\nexec "%s" "$@" %s about:blank\n' "$CHROME" "$size" > "$work/chrome"
   chmod +x "$work/chrome"
   options+=(--chrome-binary="$work/chrome")
 fi
