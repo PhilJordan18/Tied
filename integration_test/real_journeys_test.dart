@@ -129,6 +129,26 @@ void main() {
     } else if (_group == 'endings') {
       final card = run.key('archive-request');
       await run.step(
+        '10b. Phil asks to archive Nous deux, then cancels',
+        () async {
+          await run.signIn(_phil);
+          await run.openRoom(_nousDeux);
+          await run.tap(run.key('room-members'));
+          await run.tap(run.key('room-archive'));
+          await run.tap(run.key('leave-other'));
+          await run.read((l) => l.archiveAsked);
+          await run.openRoom(_nousDeux);
+          await run.tap(run.key('archive-cancel'));
+          await run.gone(card);
+          await run.signOut();
+          await run.signIn(_lina);
+          await run.openRoom(_nousDeux);
+          await run.see(run.key('room-members'));
+          await run.stillAbsent(card);
+          await run.signOut();
+        },
+      );
+      await run.step(
         '11. Phil asks to archive Nous deux, Lina declines',
         () async {
           await run.signIn(_phil);
@@ -196,12 +216,21 @@ void main() {
         () async {
           await run.signIn(_lina);
           await run.open('/rooms');
-          await run.tap(run.keyFrom('archive-card-'));
+          final archive = run.keyFrom('archive-card-');
+          await run.see(archive);
+          final address =
+              (archive.evaluate().first.widget.key! as ValueKey<String>).value
+                  .replaceFirst('archive-card-', '/rooms/');
+          await run.tap(archive);
           await run.tap(run.key('room-leave'));
           await run.read((l) => l.leaveArchiveBody);
           await run.tap(run.key('leave-other'));
           await run.see(run.key('rooms-create'));
           await run.stillAbsent(run.keyFrom('archive-card-'));
+          // The old address shows nothing of the archive any more.
+          await run.open(address);
+          await run.stillAbsent(find.textContaining('accepted by'));
+          await run.stillAbsent(run.key('archive-sessions'));
           await run.signOut();
           await run.signIn(_phil);
           await run.open('/rooms');
@@ -258,6 +287,31 @@ void main() {
         await run.stillAbsent(find.text(_corbeaux));
         await run.signOut();
       });
+
+      await run.step(
+        '15b. Noah again: no room, no archive, his episodes kept',
+        () async {
+          final haikyu = _titles.split(',').first;
+          await run.signIn(_noah);
+          await run.open('/rooms');
+          await run.see(run.key('rooms-create'));
+          await run.stillAbsent(find.text(_corbeaux));
+          await run.open('/titles/$haikyu');
+          // Leaving takes the access away, not what he watched (AGENTS.md).
+          final seen = run.labels.soloSeenSpoken('');
+          await run.see(
+            find.ancestor(
+              of: run.key('number-1-5'),
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is Semantics &&
+                    (widget.properties.label ?? '').endsWith(seen),
+              ),
+            ),
+          );
+          await run.signOut();
+        },
+      );
     } else {
       await run.step(
         '4. Lina on Home: both rooms, episode 3 to catch up',
