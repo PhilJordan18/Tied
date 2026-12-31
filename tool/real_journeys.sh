@@ -4,11 +4,12 @@
 #   tool/real_journeys.sh web sessions   confirm, correct, delete an evening
 #   tool/real_journeys.sh web home       Home, À rattraper, watched alone, a notification
 #
-# Each group starts `tied-test`, adds the demo data (#74), drives a release web build in
+# Each group starts `tied-test`, adds the demo data (#74), drives a debug web build in
 # headless Chromium through chromedriver, and removes everything it made, also after a
 # failure. It stops at once if `tied-test` is already there, and knows no other stack.
 # CHROMEDRIVER and CHROME give the two programs, as for tool/first_evening.sh.
-# The build carries TIED_PLAYLIST: it is not the published build, which
+# A debug build: in a release build the test cannot type in a field (tried at 5181a25).
+# It carries TIED_PLAYLIST too: it is not the published build, which
 # tool/ci/web_publication.py checks apart.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -116,8 +117,8 @@ if [ -n "${CHROME:-}" ]; then
   options+=(--chrome-binary="$work/chrome")
 fi
 
-echo "Driving the release build: $group."
-flutter drive --release --driver=test_driver/real_journeys.dart \
+echo "Driving the debug build: $group."
+flutter drive --driver=test_driver/real_journeys.dart \
   --target=integration_test/real_journeys_test.dart \
   --dart-define-from-file="$work/defines.json" "${options[@]}" > "$log" 2>&1 \
   || failed "the journeys"
