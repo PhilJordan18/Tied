@@ -247,6 +247,14 @@ class _Run extends Driver {
     try {
       await body();
     } on Object catch (error, stack) {
+      // A release build sends no failure details: the driver prints these.
+      IntegrationTestWidgetsFlutterBinding.instance.reportData = {
+        'journeys': [
+          ...passed,
+          'FAILED, step $name: $error',
+          'On screen: $screen',
+        ],
+      };
       Error.throwWithStackTrace(
         TestFailure('Real journeys, step $name: $error\nOn screen: $screen'),
         stack,
