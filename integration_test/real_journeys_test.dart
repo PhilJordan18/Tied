@@ -29,7 +29,7 @@ const _helper = String.fromEnvironment('EVENING_HELPER');
 /// The IDs of Haikyu!!, 86 EIGHTY-SIX and I Want to Eat Your Pancreas.
 const _titles = String.fromEnvironment('JOURNEY_TITLES');
 
-/// `sessions` or `home`.
+/// `sessions`, `home` or `endings`.
 const _group = String.fromEnvironment('JOURNEY_GROUP');
 
 const _lina = 'lina@example.test';
@@ -126,6 +126,138 @@ void main() {
           await run.signOut();
         },
       );
+    } else if (_group == 'endings') {
+      final card = run.key('archive-request');
+      await run.step(
+        '11. Phil asks to archive Nous deux, Lina declines',
+        () async {
+          await run.signIn(_phil);
+          await run.openRoom(_nousDeux);
+          await run.tap(run.key('room-members'));
+          await run.tap(run.key('room-archive'));
+          await run.read((l) => l.archiveNeedsOther);
+          await run.tap(run.key('leave-other'));
+          await run.read((l) => l.archiveAsked);
+          await run.signOut();
+          await run.signIn(_lina);
+          await run.openRoom(_nousDeux);
+          await run.readIn(card, (l) => l.archiveOffer('Phil'));
+          await run.tap(run.key('archive-refuse'));
+          await run.gone(card);
+          await run.signOut();
+        },
+      );
+
+      await run.step('11b. Phil reads the refusal: the room goes on', () async {
+        await run.signIn(_phil);
+        await run.see(run.key('nav-notifications-count'));
+        await run.open('/notifications');
+        await run.read((l) => l.notificationsArchiveRefused);
+        await run.openRoom(_nousDeux);
+        await run.tap(run.key('room-members'));
+        await run.readIn(run.key('room-archive'), (l) => l.archiveRoom);
+      });
+
+      await run.step('12. Phil asks again, Lina accepts', () async {
+        await run.tap(run.key('room-archive'));
+        await run.tap(run.key('leave-other'));
+        await run.read((l) => l.archiveAsked);
+        await run.signOut();
+        await run.signIn(_lina);
+        await run.openRoom(_nousDeux);
+        await run.tap(run.key('archive-accept'));
+        await run.read((l) => l.archivedBy('Phil', 'Lina'));
+        await run.signOut();
+      });
+
+      await run.step(
+        '12b. Phil reads the archive, with nothing to change',
+        () async {
+          await run.signIn(_phil);
+          await run.open('/rooms');
+          await run.readIn(run.keyFrom('archive-card-'), (_) => _nousDeux);
+          await run.stillAbsent(
+            find.ancestor(
+              of: find.text(_nousDeux),
+              matching: run.keyFrom('room-card-'),
+            ),
+          );
+          await run.tap(run.keyFrom('archive-card-'));
+          await run.read((l) => l.archivedBy('Phil', 'Lina'));
+          await run.tap(run.key('archive-sessions'));
+          await run.read((l) => l.episodeNumbers([3]));
+          await run.stillAbsent(run.key('session-confirm'));
+          await run.signOut();
+        },
+      );
+
+      await run.step(
+        '13. Lina leaves the archive; Phil still reads it',
+        () async {
+          await run.signIn(_lina);
+          await run.open('/rooms');
+          await run.tap(run.keyFrom('archive-card-'));
+          await run.tap(run.key('room-leave'));
+          await run.read((l) => l.leaveArchiveBody);
+          await run.tap(run.key('leave-other'));
+          await run.see(run.key('rooms-create'));
+          await run.stillAbsent(run.keyFrom('archive-card-'));
+          await run.signOut();
+          await run.signIn(_phil);
+          await run.open('/rooms');
+          await run.tap(run.keyFrom('archive-card-'));
+          await run.read((l) => l.archivedBy('Phil', 'Lina'));
+          await run.signOut();
+        },
+      );
+
+      await run.step('14. Lina hands Les Corbeaux over to Noah', () async {
+        await run.signIn(_lina);
+        await run.openRoom(_corbeaux);
+        await run.tap(run.key('room-members'));
+        await run.tap(run.key('room-leave'));
+        await run.read((l) => l.takeOverTitle);
+        await run.tap(
+          find.ancestor(of: find.text('Noah'), matching: run.keyFrom('heir-')),
+        );
+        await run.press((l) => l.takeOverNext);
+        await run.read((l) => l.takeOverBody('Noah'));
+        await run.tap(run.key('leave-other'));
+        await run.see(run.key('rooms-create'));
+        await run.stillAbsent(find.text(_corbeaux));
+        await run.signOut();
+      });
+
+      await run.step('14b. Noah runs the room now; Phil leaves it', () async {
+        await run.signIn(_noah);
+        await run.openRoom(_corbeaux);
+        await run.tap(run.key('room-members'));
+        await run.see(run.key('room-archive'));
+        await run.stillAbsent(find.text('Lina'));
+        await run.signOut();
+        await run.signIn(_phil);
+        await run.openRoom(_corbeaux);
+        await run.tap(run.key('room-members'));
+        await run.stillAbsent(run.key('room-archive'));
+        await run.tap(run.key('room-leave'));
+        await run.read((l) => l.leaveBody);
+        await run.tap(run.key('leave-other'));
+        await run.see(run.key('rooms-create'));
+        await run.stillAbsent(find.text(_corbeaux));
+        await run.signOut();
+      });
+
+      await run.step('15. Noah, alone, leaves and closes the room', () async {
+        await run.signIn(_noah);
+        await run.openRoom(_corbeaux);
+        await run.tap(run.key('room-members'));
+        await run.tap(run.key('room-leave'));
+        await run.read((l) => l.closeBody);
+        await run.press((l) => l.closeConfirm);
+        await run.see(run.key('rooms-create'));
+        await run.stillAbsent(find.text(_corbeaux));
+        await run.signOut();
+      });
     } else {
       await run.step(
         '4. Lina on Home: both rooms, episode 3 to catch up',

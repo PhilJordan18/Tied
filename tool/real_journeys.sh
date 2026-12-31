@@ -3,6 +3,7 @@
 #
 #   tool/real_journeys.sh web sessions   confirm, correct, delete an evening
 #   tool/real_journeys.sh web home       Home, À rattraper, watched alone, a notification
+#   tool/real_journeys.sh web endings    archive asked, declined, accepted; leave, hand over, close
 #
 # Each group starts `tied-test`, adds the demo data (#74), drives a debug web build in
 # headless Chromium through chromedriver, and removes everything it made, also after a
@@ -16,8 +17,9 @@ cd "$(dirname "$0")/.."
 
 target=${1:-}
 group=${2:-}
-[ "$target" = web ] || { echo "Usage: tool/real_journeys.sh web sessions|home" >&2; exit 2; }
-case "$group" in sessions | home) ;; *) echo "Usage: tool/real_journeys.sh web sessions|home" >&2; exit 2 ;; esac
+usage="Usage: tool/real_journeys.sh web sessions|home|endings"
+[ "$target" = web ] || { echo "$usage" >&2; exit 2; }
+case "$group" in sessions | home | endings) ;; *) echo "$usage" >&2; exit 2 ;; esac
 project=tied-test
 api=http://127.0.0.1:55321
 mail=http://127.0.0.1:55324
