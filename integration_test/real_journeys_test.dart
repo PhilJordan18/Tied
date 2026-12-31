@@ -26,10 +26,11 @@ import 'support/drive.dart';
 /// `tool/first_evening_codes.py`, beside the stack.
 const _helper = String.fromEnvironment('EVENING_HELPER');
 
-/// The IDs of Haikyu!!, 86 EIGHTY-SIX and I Want to Eat Your Pancreas.
+/// The IDs of Haikyu!!, 86 EIGHTY-SIX and I Want to Eat Your Pancreas, and in
+/// the catalog group the long title of `tool/real_journeys_catalog.sql`.
 const _titles = String.fromEnvironment('JOURNEY_TITLES');
 
-/// `sessions` or `home`.
+/// `sessions`, `home` or `catalog`.
 const _group = String.fromEnvironment('JOURNEY_GROUP');
 
 const _lina = 'lina@example.test';
@@ -45,7 +46,7 @@ void main() {
 
   testWidgets('journeys on a real server: $_group', (tester) async {
     final run = _Run(tester);
-    final [_, _, pancreas] = _titles.split(',');
+    final pancreas = _titles.split(',')[2];
     await (await openInterfaceLanguageStore()).write(AppLanguage.en);
     await app.main();
 
@@ -123,6 +124,80 @@ void main() {
           await run.count(run.keyFrom('history-session-'), 1);
           await run.tap(run.key('history-deleted'));
           await run.read((l) => l.deletedBy('Lina', '').split(',')[0]);
+          await run.signOut();
+        },
+      );
+    } else if (_group == 'catalog') {
+      final long = _titles.split(',')[3];
+      const longEn = 'The Extraordinarily Long and Entirely Made-Up Chronicle';
+      const longFr = 'La chronique extraordinairement longue';
+      // A drawing that overflows fails the test by itself: Flutter reports it.
+      await run.step(
+        '8. Zoé: a very long title, without a poster, on 360 px',
+        () async {
+          // The width of a small phone, whatever the browser window: Chrome
+          // without a screen keeps its own size.
+          final view = tester.view;
+          view.physicalSize = Size(360, 780) * view.devicePixelRatio;
+          addTearDown(view.resetPhysicalSize);
+          await tester.pump();
+          expect(
+            MediaQuery.sizeOf(tester.element(find.byType(Scaffold).first))
+                .width,
+            360,
+          );
+          await run.signIn(_zoe);
+          await run.see(run.key('home-open'));
+          await run.read((_) => longEn);
+          await run.open('/titles/$long');
+          await run.read((_) => longEn);
+          await run.openRoom('Soirée longue');
+          await run.read((_) => longEn);
+          await run.read((_) => 'Pancreas');
+          await run.tap(run.key('room-history'));
+          await run.see(run.keyFrom('history-session-'));
+          await run.read((_) => longEn);
+          await run.open('/my-list');
+          await run.readIn(run.key('list-row-$long'), (_) => longEn);
+        },
+      );
+
+      await run.step('9. The same in French', () async {
+        await run.open('/me/language');
+        await run.tap(run.key('language-row-fr'));
+        await run.open('/');
+        await run.read((_) => longFr);
+        await run.open('/titles/$long');
+        await run.read((_) => longFr);
+        await run.open('/my-list');
+        await run.readIn(run.key('list-row-$long'), (_) => longFr);
+        await run.open('/me/language');
+        await run.tap(run.key('language-row-en'));
+      });
+
+      await run.step(
+        '10. Search on the real source, then open a film',
+        () async {
+          await run.open('/discover');
+          await run.type(run.key('search-field'), 'haikyu');
+          // In a result row: an empty answer also writes the words searched.
+          await run.see(
+            find.ancestor(
+              of: find.textContaining('Haikyu'),
+              matching: find.byType(InkWell),
+            ),
+          );
+          await run.tap(run.key('search-clear'));
+          await run.type(run.key('search-field'), 'pancreas');
+          // Imported from TMDB by the catalog function, then shown.
+          await run.tap(
+            find.ancestor(
+              of: find.textContaining('Pancreas'),
+              matching: find.byType(InkWell),
+            ),
+          );
+          await run.read((l) => l.searchFilm);
+          await run.see(run.key('watched-alone'));
           await run.signOut();
         },
       );
