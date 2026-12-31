@@ -89,10 +89,8 @@ void main() {
 
       await run.step('2b. Noah reads it: 6–7 to catch up', () async {
         await run.signIn(_noah);
-        await run.readIn(
-          run.keyFrom('home-gap-'),
-          (l) => l.episodeNumbers([6, 7]),
-        );
+        await run.see(run.gap);
+        await run.read((l) => l.forYouCatchUp('6–7'));
         await run.openHistory(_corbeaux);
         await run.read((l) => l.historyCorrectedBy('Lina', '').split(',')[0]);
         await run.signOut();
@@ -120,7 +118,7 @@ void main() {
           await run.signIn(_noah);
           await run.see(run.key('home-open'));
           await run.read((l) => l.resumeEpisode(6));
-          await run.stillAbsent(run.keyFrom('home-gap-'));
+          await run.stillAbsent(run.gap);
           await run.openHistory(_corbeaux);
           await run.count(run.keyFrom('history-session-'), 1);
           await run.tap(run.key('history-deleted'));
@@ -137,12 +135,12 @@ void main() {
           await run.read((_) => _corbeaux);
           await run.read((_) => _nousDeux);
           await run.read((l) => l.resumeEpisode(6));
-          await run.see(run.keyFrom('home-gap-'));
+          await run.see(run.gap);
         },
       );
 
       await run.step('5. Lina catches up episode 3 alone', () async {
-        await run.tap(run.keyFrom('home-gap-'));
+        await run.tap(run.gap);
         await run.tap(run.key('catch-up-all'));
         await run.tap(run.key('catch-up-confirm'));
         await run.read((l) => l.catchUpUpToDate);
@@ -157,7 +155,7 @@ void main() {
           await run.signIn(_lina);
           await run.see(run.key('home-open'));
           await run.read((_) => _nousDeux);
-          await run.stillAbsent(run.keyFrom('home-gap-'));
+          await run.stillAbsent(run.gap);
           await run.signOut();
         },
       );
@@ -238,6 +236,17 @@ class _Run extends Driver {
       return element == all.firstOrNull;
     }, description: 'topmost $start…');
   }
+
+  /// Something to catch up on Home: the button of the first room, or the row
+  /// of another one.
+  Finder get gap => find.byWidgetPredicate(
+    (widget) => switch (widget.key) {
+      ValueKey<String>(:final value) =>
+        value == 'home-catch-up' || value.startsWith('home-gap-'),
+      _ => false,
+    },
+    description: 'something to catch up',
+  );
 
   /// The row of a person on the correction page.
   Finder person(String name) =>
