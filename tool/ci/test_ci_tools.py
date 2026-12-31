@@ -1,12 +1,12 @@
 """Unit tests for the CI scripts. Run: python3 -m unittest discover tool/ci"""
-import base64, contextlib, io, json, os, pathlib, struct, subprocess, sys, tempfile, unittest, zipfile
+import base64, contextlib, datetime, io, json, os, pathlib, plistlib, struct, subprocess, sys, tempfile, unittest, zipfile
 from unittest import mock
 from xml.etree import ElementTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-import android_publication, check_flutter_version, check_l10n, check_links, check_migrations, ci_ok, classify_changes, plugin_sets, redact, replay_failure, web_publication  # noqa: E402
+import android_publication, check_flutter_version, check_l10n, check_links, check_migrations, ci_ok, classify_changes, ios_publication, plugin_sets, redact, replay_failure, web_publication  # noqa: E402
 
 
 def on(found):
@@ -513,6 +513,135 @@ class AndroidPublication(unittest.TestCase):
         self.assertEqual(self.run_command(good, key=False), (1, False, False))
         self.assertEqual(self.run_command(good, owner='CN=Android Debug'), (1, True, False))
         self.assertEqual(self.run_command(good, late_failure=True), ('raised', True, False), 'nothing unchecked is left')
+
+
+class IosPublication(unittest.TestCase):
+    """The Apple tools are false here: no signed file of Tied exists yet (#279)."""
+    URL, TEAM, ID = WebPublication.URL, 'ABCDE12345', 'ABCDE12345.dev.nexusvault.tied'
+    token, values = WebPublication.token, WebPublication.values
+    OPTIONS = {'method': 'app-store-connect', 'teamID': TEAM}
+
+    def app(self, folder, files=None, identifier='dev.nexusvault.tied'):
+        good = {ios_publication.APP: self.URL.encode(), 'Info.plist': plistlib.dumps({'CFBundleIdentifier': identifier})}
+        for name, content in {**good, **(files or {})}.items():
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (folder / name).write_bytes(content)
+        return folder
+
+    def content(self, *args, **kwargs):
+        return ios_publication.content_problems(self.app(pathlib.Path(tempfile.mkdtemp()), *args, **kwargs), self.URL)
+
+    def test_content(self):
+        self.assertEqual(self.content(), [])
+        for files in ({ios_publication.APP: b'nothing'}, {'x': ('sb_' + 'secret_' + 'y' * 20).encode()},
+                      {'x': self.token(role='service_role').encode()}, {'x': web_publication.SAMPLES[0].encode()}):
+            with self.subTest(files=list(files)):
+                self.assertEqual(len(self.content(files)), 1)
+        self.assertEqual(len(self.content(identifier='com.other')), 1)
+
+    def signature(self, verified=True, rights=None, **profile):
+        whole = {'ExpirationDate': datetime.datetime(2100, 1, 1), 'TeamIdentifier': [self.TEAM],
+                 'Entitlements': {'application-identifier': self.ID, 'get-task-allow': False}, **profile}
+        rights = {'application-identifier': self.ID} if rights is None else rights
+
+        def tool(command, **_):
+            if '--verify' in command:
+                self.assertTrue({'--deep', '--strict'} <= set(command) and any(self.TEAM in part for part in command))
+                return mock.Mock(returncode=0 if verified else 1)
+            shown = whole if command[0] == 'security' else rights
+            return mock.Mock(returncode=0 if shown else 1, stdout=plistlib.dumps(shown))
+
+        with mock.patch.object(subprocess, 'run', side_effect=tool):
+            return ios_publication.signature_problems(pathlib.Path('x.app'), self.TEAM)
+
+    def test_signature(self):
+        self.assertEqual(self.signature(), [])
+        for case in ({'verified': False}, {'ProvisionedDevices': ['x']}, {'ProvisionsAllDevices': True},
+                     {'ExpirationDate': datetime.datetime(2020, 1, 1)}, {'TeamIdentifier': ['OTHER12345']},
+                     {'Entitlements': {'application-identifier': self.TEAM + '.*'}},
+                     {'Entitlements': {'application-identifier': self.ID, 'get-task-allow': True}},
+                     {'rights': {'application-identifier': 'OTHER12345.dev.nexusvault.tied'}}, {'rights': {}},
+                     {'rights': {'application-identifier': self.ID, 'get-task-allow': True}}):
+            with self.subTest(case=case):
+                self.assertEqual(len(self.signature(**case)), 1)
+
+    def test_a_missing_profile_is_refused(self):
+        with mock.patch.object(subprocess, 'run', return_value=mock.Mock(returncode=1, stdout=b'')):
+            self.assertEqual(len(ios_publication.signature_problems(pathlib.Path('x.app'), self.TEAM)), 2)
+
+    def run_command(self, values=None, options=OPTIONS, team=TEAM, platform='darwin', ipas=1, files=None, fails=None,
+                    signature=()):
+        """Runs the command with a false `flutter`; an earlier .ipa, archive and other files are already there."""
+        root = pathlib.Path(tempfile.mkdtemp())
+        ipa, archive = root / 'build/ios/ipa', root / 'build/ios/archive/Runner.xcarchive'
+        for path in (ipa / 'earlier.ipa', archive / 'x', root / 'build/ios/other/x', root / 'build/ios/archive/other'):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('x', encoding='utf-8')
+        project = root / 'ios/Runner.xcodeproj/project.pbxproj'
+        project.parent.mkdir(parents=True)
+        project.write_text('DEVELOPMENT_TEAM = %s;\n' % self.TEAM + 'DEVELOPMENT_TEAM = %s;\n' % team, encoding='utf-8')
+        if options is not None:
+            (root / 'ios/ExportOptions.plist').write_bytes(plistlib.dumps(options))
+        path = root / 'values.json'
+        path.write_text(json.dumps(values or self.values(TIED_PUBLIC_ADDRESS='https://tied.example')), encoding='utf-8')
+        called = []
+
+        def tool(command, env=None, **_):
+            if command[0] == 'flutter':
+                called.append(command)
+                self.assertFalse(ipa.exists() or archive.exists(), 'the earlier build is gone first')
+                self.assertFalse([name for name in env if name.startswith('FLUTTER_XCODE_')])
+                self.assertIn('PATH', env)
+                archive.mkdir(parents=True)
+                ipa.mkdir()
+                for i in range(ipas):
+                    (ipa / ('%d.ipa' % i)).write_text('x', encoding='utf-8')
+            if command[0] == 'ditto':
+                self.app(pathlib.Path(command[-1], 'Payload', 'Runner.app'), files)
+            if command[0] == fails:
+                raise KeyboardInterrupt if fails == 'flutter' else subprocess.CalledProcessError(1, fails)
+
+        with mock.patch.object(ios_publication, 'ROOT', root), mock.patch.object(sys, 'platform', platform), \
+                mock.patch.dict(os.environ, FLUTTER_XCODE_DEVELOPMENT_TEAM='OTHER12345'), \
+                mock.patch.object(ios_publication, 'signature_problems', return_value=list(signature)), \
+                mock.patch.object(subprocess, 'run', side_effect=tool), \
+                contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            try:
+                code = ios_publication.main([str(path)])
+            except (subprocess.CalledProcessError, KeyboardInterrupt):
+                code = 'raised'
+        self.assertTrue((root / 'build/ios/other/x').exists() and (root / 'build/ios/archive/other').exists())
+        self.assertEqual(ipa.exists(), archive.exists(), 'both stay, or neither')
+        return code, bool(called), ipa.exists()
+
+    def test_a_good_build_is_kept(self):
+        self.assertEqual(self.run_command(), (0, True, True))
+        self.assertEqual(self.run_command(options={**self.OPTIONS, 'destination': 'export'}), (0, True, True))
+
+    def test_nothing_is_built_nor_signed(self):
+        for case in ({'values': self.values()}, {'options': None}, {'options': []}, {'options': {'method': 'app-store-connect'}},
+                     {'options': {'teamID': self.TEAM}}, {'options': {**self.OPTIONS, 'method': 'development'}},
+                     {'options': {**self.OPTIONS, 'destination': 'upload'}}, {'team': 'OTHER12345'}, {'team': '""'}):
+            with self.subTest(case=case):
+                self.assertEqual(self.run_command(**case), (1, False, False))
+
+    def test_no_team_on_either_side_is_refused(self):
+        root = pathlib.Path(tempfile.mkdtemp())
+        (root / 'ios/Runner.xcodeproj').mkdir(parents=True)
+        (root / 'ios/Runner.xcodeproj/project.pbxproj').write_text('DEVELOPMENT_TEAM = "";\n', encoding='utf-8')
+        (root / 'ios/ExportOptions.plist').write_bytes(plistlib.dumps({'method': 'app-store-connect', 'teamID': ''}))
+        self.assertEqual(len(ios_publication.export_problems(root)[1]), 1)
+
+    def test_a_refused_or_unfinished_build_is_deleted(self):
+        for case in ({'ipas': 0}, {'ipas': 2}, {'files': {'x': web_publication.SAMPLES[0].encode()}}, {'signature': ['x']}):
+            with self.subTest(case=case):
+                self.assertEqual(self.run_command(**case), (1, True, False))
+        for tool in ('flutter', 'ditto'):
+            with self.subTest(fails=tool):
+                self.assertEqual(self.run_command(fails=tool), ('raised', True, False))
+
+    def test_another_system_removes_nothing(self):
+        self.assertEqual(self.run_command(platform='linux'), (1, False, True))
 
     def test_the_session_stays_out_of_phone_backups(self):
         # The session is encrypted (#128), with a key that stays in the phone:
