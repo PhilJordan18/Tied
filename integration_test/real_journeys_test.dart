@@ -189,8 +189,9 @@ void main() {
         await run.signIn(_zoe);
         // Its band says it, from what the server kept.
         await run.open('/titles/$pancreas');
-        await run.read((l) => l.soloSeen);
-        await run.stillAbsent(run.key('watched-alone'));
+        // The word alone: "I watched it" holds it too, and stays to record
+        // another viewing.
+        await run.see(find.text(run.labels.soloSeen));
         await run.signOut();
       });
 
