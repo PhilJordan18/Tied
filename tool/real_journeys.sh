@@ -4,6 +4,10 @@
 #   tool/real_journeys.sh web sessions   confirm, correct, delete an evening
 #   tool/real_journeys.sh web home       Home, À rattraper, watched alone, a notification
 #   tool/real_journeys.sh web endings    archive asked, declined, accepted; leave, hand over, close
+#   tool/real_journeys.sh web catalog    a very long title 360 px wide, then a real search
+#
+# The catalog group reads TMDB, with the token of ~/.config/tied/tmdb-read-token, and
+# fails past 12 calls. The token goes to a mode-600 file of the work directory only.
 #
 # Each group starts `tied-test`, adds the demo data (#74), drives a debug web build in
 # headless Chromium through chromedriver, and removes everything it made, also after a
@@ -17,9 +21,14 @@ cd "$(dirname "$0")/.."
 
 target=${1:-}
 group=${2:-}
-usage="Usage: tool/real_journeys.sh web sessions|home|endings"
+usage="Usage: tool/real_journeys.sh web sessions|home|catalog|endings"
 [ "$target" = web ] || { echo "$usage" >&2; exit 2; }
-case "$group" in sessions | home | endings) ;; *) echo "$usage" >&2; exit 2 ;; esac
+case "$group" in sessions | home | catalog | endings) ;; *) echo "$usage" >&2; exit 2 ;; esac
+token_file=~/.config/tied/tmdb-read-token
+if [ "$group" = catalog ] && [ ! -s "$token_file" ]; then
+  echo "No TMDB token in $token_file. Nothing was started." >&2
+  exit 2
+fi
 project=tied-test
 api=http://127.0.0.1:55321
 mail=http://127.0.0.1:55324
@@ -37,10 +46,10 @@ cli=$(grep -o 'supabase@[0-9][0-9.]*' README.md | sort -u)
 
 work=$(mktemp -d)
 log="$work/run.log"
-stack='' codes='' driver=''
+stack='' codes='' driver='' serve=''
 started=$(date +%s)
 cleanup() {
-  for helper in $codes $driver; do
+  for helper in $codes $driver $serve; do
     kill "$helper" 2> /dev/null || true
     wait "$helper" 2> /dev/null || true
   done
@@ -51,6 +60,8 @@ cleanup() {
     [ -z "$(docker ps -a -q --filter "name=$project")" ] || echo "Containers of $project are left." >&2
     [ -z "$(docker volume ls -q --filter "name=_$project")" ] || echo "Volumes of $project are left." >&2
   fi
+  # Counted also after a failure.
+  [ ! -f "$work/serve.log" ] || echo "Real journeys ($group): $(grep -c 'catalog tmdb call' "$work/serve.log") TMDB calls."
   rm -rf "$work"
   echo "Real journeys ($group): $(($(date +%s) - started)) s in all."
 }
@@ -69,12 +80,48 @@ cp supabase/config.test.jsonc "$work/supabase/config.jsonc"
 stack=started
 npx --yes "$cli" --workdir "$work" start > "$log" 2>&1 || failed "the start of the stack"
 tool/demo_seed.sh "$project" > "$log" 2>&1 || failed "the demo data"
+if [ "$group" = catalog ]; then
+  docker exec -i "supabase_db_$project" psql -U postgres -X -q -v ON_ERROR_STOP=1 \
+    < tool/real_journeys_catalog.sql > "$log" 2>&1 || failed "the long title"
+  mkdir -p "$work/supabase/functions"
+  cp -R supabase/functions/catalog supabase/functions/_catalog "$work/supabase/functions/"
+  # In this copy only, one log line for each TMDB call, to count them: the
+  # function of the repository stays as deployed.
+  python3 - "$work/supabase/functions/catalog/index.ts" > "$log" 2>&1 <<'PY' || failed "the copy of the function"
+import sys
+path = sys.argv[1]
+text = open(path).read()
+old = "Deno.serve(createHandler({\n  fetch,\n"
+new = ("Deno.serve(createHandler({\n"
+       "  fetch: (input, init) => {\n"
+       "    console.log(\"catalog tmdb call\");\n"
+       "    return fetch(input, init);\n"
+       "  },\n")
+if text.count(old) != 1:
+    sys.exit("catalog/index.ts changed: the counting line has no place.")
+open(path, "w").write(text.replace(old, new))
+PY
+  (umask 077; { printf 'TMDB_READ_TOKEN='; cat "$token_file"; } > "$work/env")
+  npx --yes "$cli" --workdir "$work" functions serve --env-file "$work/env" > "$work/serve.log" 2>&1 &
+  serve=$!
+  answered=''
+  for _ in $(seq 60); do
+    if curl -s -o /dev/null -w '%{http_code}' "$api/functions/v1/catalog" | grep -qE '400|401'; then
+      answered=yes
+      break
+    fi
+    sleep 1
+  done
+  [ -n "$answered" ] || failed "the start of the function"
+fi
 
 key=$(docker exec "supabase_kong_$project" cat /home/kong/kong.yml | grep -oE 'sb_publishable_[A-Za-z0-9_-]+' | head -1)
 titles=$(docker exec "supabase_db_$project" psql -U postgres -X -At -c "
   SELECT string_agg(w.id::text, ',' ORDER BY t.place)
   FROM (VALUES ('Haikyu!!', 1), ('86 EIGHTY-SIX', 2), ('I Want to Eat Your Pancreas', 3)) t (title, place)
   JOIN public.works w USING (title)")
+[ "$group" != catalog ] || titles="$titles,$(docker exec "supabase_db_$project" psql -U postgres -X -At -c "
+  SELECT w.id FROM public.works w WHERE w.title LIKE 'The Extraordinarily Long%'")"
 
 # One launch: the helper of #79 answers 1 to /launch.
 echo 1 > "$work/launch"
@@ -127,3 +174,7 @@ flutter drive --driver=test_driver/real_journeys.dart \
 # An exit code of 0 is not enough: the output has to say that the group ended.
 grep -q "Real journeys: $group passed" "$log" || failed "the journeys"
 grep -o 'Real journeys: .*' "$log"
+if [ "$group" = catalog ]; then
+  calls=$(grep -c 'catalog tmdb call' "$work/serve.log" || true)
+  [ "$calls" -le 12 ] || { echo "More than 12 TMDB calls." >&2; exit 1; }
+fi
