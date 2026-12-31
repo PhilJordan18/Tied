@@ -302,18 +302,9 @@ void main() {
           await run.read((l) => l.roomsEmptyTitle);
           await run.stillAbsent(find.text(_corbeaux));
           await run.open('/titles/$haikyu');
-          // Leaving takes the access away, not what he watched (AGENTS.md).
-          final seen = run.labels.soloSeenSpoken('');
-          await run.see(
-            find.ancestor(
-              of: run.key('number-1-5'),
-              matching: find.byWidgetPredicate(
-                (widget) =>
-                    widget is Semantics &&
-                    (widget.properties.label ?? '').endsWith(seen),
-              ),
-            ),
-          );
+          // Leaving takes the access away, not what he watched (AGENTS.md): season 1
+          // still says 5 of its 25 episodes.
+          await run.read((l) => l.countOfTotal(5, 25));
           await run.signOut();
         },
       );
