@@ -199,15 +199,8 @@ void main() {
         await run.signIn(_phil);
         await run.openRoom(_nousDeux);
         await run.tap(run.key('room-members'));
-        await run.tap(
-          find.descendant(
-            of: find.ancestor(
-              of: find.text('Lina'),
-              matching: find.byType(ListTile),
-            ),
-            matching: run.keyFrom('member-remove-'),
-          ),
-        );
+        // Lina is the only other member: the only Remove button.
+        await run.tap(run.keyFrom('member-remove-'));
         await run.tap(run.key('sheet-confirm'));
         await run.gone(find.text('Lina'));
         await run.signOut();
