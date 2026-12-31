@@ -15,6 +15,8 @@ Icon?
 profile
 xcuserdata
 **/.generated/
+# Names the paid Apple team (docs/distribution.md).
+ExportOptions.plist
 Flutter/App.framework
 Flutter/Flutter.framework
 Flutter/Flutter.podspec
