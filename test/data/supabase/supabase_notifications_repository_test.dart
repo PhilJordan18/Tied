@@ -86,10 +86,30 @@ void main() {
     expect(sent.single.url.path, endsWith('/rpc/list_notifications'));
   });
 
+  test('the three kinds of an archive are read (#60)', () async {
+    final (notices, _) = _on(
+      () => _rows([
+        for (final kind in [
+          'archive_requested',
+          'room_archived',
+          'archive_refused',
+        ])
+          _row(kind, kind: kind, room: 'r1'),
+      ]),
+    );
+    expect(
+      [for (final one in await notices.list()) (one.kind, one.roomId)],
+      [
+        (NotificationKind.archiveRequested, 'r1'),
+        (NotificationKind.roomArchived, 'r1'),
+        (NotificationKind.archiveRefused, 'r1'),
+      ],
+    );
+  });
+
   test('a kind this version does not know is left out', () async {
     final (notices, _) = _on(
-      () =>
-          _rows([_row('a', kind: 'archive_requested', room: 'r1'), _row('b')]),
+      () => _rows([_row('a', kind: 'something_newer', room: 'r1'), _row('b')]),
     );
     expect([for (final one in await notices.list()) one.id], ['b']);
   });

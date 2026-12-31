@@ -3358,5 +3358,200 @@
         "type": "String"
       }
     }
+  },
+  "archiveRoom": "Archive room",
+  "@archiveRoom": {
+    "description": "Button of the person who runs the room, on the page of its members (#60)."
+  },
+  "archiveTitle": "Archive {room}?",
+  "@archiveTitle": {
+    "description": "Title of the question before a room is archived.",
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "archiveNeedsOther": "Another member has to accept.",
+  "@archiveNeedsOther": {
+    "description": "Before asking."
+  },
+  "archiveAtOnce": "Nobody else is here: it happens at once.",
+  "@archiveAtOnce": {
+    "description": "Before archiving a room where the person is alone."
+  },
+  "archiveReadOnly": "The room can still be read, not changed.",
+  "@archiveReadOnly": {
+    "description": "What an archive is."
+  },
+  "archiveGap": "{count, plural, one{Your episode {episodes} leaves “Catch up”.} other{Your episodes {episodes} leave “Catch up”.}}",
+  "@archiveGap": {
+    "description": "What the person loses, on one title. episodes is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "episodes": {
+        "type": "String"
+      }
+    }
+  },
+  "archiveGaps": "These episodes leave “Catch up”:",
+  "@archiveGaps": {
+    "description": "Above one line for each title."
+  },
+  "archiveGapEpisodes": "{count, plural, one{episode {episodes}} other{episodes {episodes}}}",
+  "@archiveGapEpisodes": {
+    "description": "After the name of a title.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "episodes": {
+        "type": "String"
+      }
+    }
+  },
+  "archiveNotNow": "Not now",
+  "@archiveNotNow": {
+    "description": "Button that archives nothing."
+  },
+  "archiveAsk": "Ask",
+  "@archiveAsk": {
+    "description": "Button that sends the request."
+  },
+  "archiveConfirm": "Archive",
+  "@archiveConfirm": {
+    "description": "Button that archives the room at once."
+  },
+  "archiveUnsentBody": "Once the room is archived, it will be lost.",
+  "@archiveUnsentBody": {
+    "description": "Under leaveUnsentTitle, before archiving."
+  },
+  "archiveUnsentDrop": "Continue without sending",
+  "@archiveUnsentDrop": {
+    "description": "Button beside pendingSend, before archiving."
+  },
+  "archiveAsked": "Archive request sent",
+  "@archiveAsked": {
+    "description": "Title of the card while the request waits, and button that leads to it."
+  },
+  "archiveWhoOne": "{name} can answer.",
+  "@archiveWhoOne": {
+    "description": "Who can answer, in a room of two.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "archiveWhoTwo": "{one} or {other} can answer.",
+  "@archiveWhoTwo": {
+    "description": "Who can answer, in a room of three.",
+    "placeholders": {
+      "one": {
+        "type": "String"
+      },
+      "other": {
+        "type": "String"
+      }
+    }
+  },
+  "archiveWhoMany": "Another member can answer.",
+  "@archiveWhoMany": {
+    "description": "Who can answer, in a larger room."
+  },
+  "archiveCancel": "Cancel request",
+  "@archiveCancel": {
+    "description": "Button of the person who asked."
+  },
+  "archiveCancelled": "Request cancelled",
+  "@archiveCancelled": {
+    "description": "Said by a screen reader."
+  },
+  "archiveOffer": "{name} suggests archiving this room",
+  "@archiveOffer": {
+    "description": "Title of the card for the others.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "archiveRefuse": "Decline",
+  "@archiveRefuse": {
+    "description": "Button that refuses to archive."
+  },
+  "archiveRefused": "Archiving declined",
+  "@archiveRefused": {
+    "description": "Said by a screen reader to the person who refused."
+  },
+  "archiveOver": "This request is over",
+  "@archiveOver": {
+    "description": "Someone answered or cancelled first."
+  },
+  "archiveGoesOn": "The room goes on.",
+  "@archiveGoesOn": {
+    "description": "Under archiveOver."
+  },
+  "archiveNobody": "Nobody can answer for now",
+  "@archiveNobody": {
+    "description": "It never says why."
+  },
+  "archiveBlocked": "Archiving isn’t possible for now",
+  "@archiveBlocked": {
+    "description": "It never says why."
+  },
+  "archiveAskFailed": "Request not sent yet",
+  "@archiveAskFailed": {
+    "description": "After a failure."
+  },
+  "archiveAskUnknown": "Request not confirmed",
+  "@archiveAskUnknown": {
+    "description": "Nobody knows whether it was sent."
+  },
+  "archiveCancelFailed": "Request not cancelled yet",
+  "@archiveCancelFailed": {
+    "description": "After a failure."
+  },
+  "archiveCancelUnknown": "Cancellation not confirmed",
+  "@archiveCancelUnknown": {
+    "description": "Nobody knows whether it was cancelled."
+  },
+  "archiveAnswerFailed": "Answer not sent yet",
+  "@archiveAnswerFailed": {
+    "description": "After a failure."
+  },
+  "archiveAnswerUnknown": "Answer not confirmed",
+  "@archiveAnswerUnknown": {
+    "description": "Nobody knows whether it was sent."
+  },
+  "archiveFailed": "Room not archived yet",
+  "@archiveFailed": {
+    "description": "After a failure, for someone alone."
+  },
+  "archiveUnknown": "Archiving not confirmed",
+  "@archiveUnknown": {
+    "description": "Nobody knows whether it was archived."
+  },
+  "notificationsArchiveAsked": "Archive this room?",
+  "@notificationsArchiveAsked": {
+    "description": "Someone asks to archive the room named above."
+  },
+  "notificationsArchived": "Room archived",
+  "@notificationsArchived": {
+    "description": "The room named above is archived."
+  },
+  "notificationsArchiveRefused": "Archiving declined",
+  "@notificationsArchiveRefused": {
+    "description": "For the person who asked. It never says who refused."
+  },
+  "archiveAcceptSpoken": "Accept archiving",
+  "@archiveAcceptSpoken": {
+    "description": "Read by a screen reader instead of requestAccept, on the card of an archive request."
+  },
+  "archiveRefuseSpoken": "Decline archiving",
+  "@archiveRefuseSpoken": {
+    "description": "Read by a screen reader instead of archiveRefuse."
   }
 }

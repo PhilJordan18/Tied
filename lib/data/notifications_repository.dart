@@ -2,7 +2,17 @@
 /// Nobody else reads it.
 library;
 
-enum NotificationKind { becameCreator, removedFromRoom }
+enum NotificationKind {
+  becameCreator,
+  removedFromRoom,
+
+  /// Someone asks to archive the room (#60).
+  archiveRequested,
+  roomArchived,
+
+  /// For whoever asked. It never says who refused.
+  archiveRefused,
+}
 
 typedef RoomNotification = ({
   String id,
