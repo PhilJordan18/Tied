@@ -257,7 +257,7 @@ void main() {
         await run.press((l) => l.takeOverNext);
         await run.read((l) => l.takeOverBody('Noah'));
         await run.tap(run.key('leave-other'));
-        await run.see(run.key('rooms-create'));
+        await run.read((l) => l.leftTitle(_corbeaux));
         await run.stillAbsent(find.text(_corbeaux));
         await run.signOut();
       });
@@ -276,7 +276,7 @@ void main() {
         await run.tap(run.key('room-leave'));
         await run.read((l) => l.leaveBody);
         await run.tap(run.key('leave-other'));
-        await run.see(run.key('rooms-create'));
+        await run.read((l) => l.leftTitle(_corbeaux));
         await run.stillAbsent(find.text(_corbeaux));
         await run.signOut();
       });
@@ -288,7 +288,7 @@ void main() {
         await run.tap(run.key('room-leave'));
         await run.read((l) => l.closeBody);
         await run.press((l) => l.closeConfirm);
-        await run.see(run.key('rooms-create'));
+        await run.read((l) => l.leftTitle(_corbeaux));
         await run.stillAbsent(find.text(_corbeaux));
         await run.signOut();
       });
@@ -299,7 +299,7 @@ void main() {
           final haikyu = _titles.split(',').first;
           await run.signIn(_noah);
           await run.open('/rooms');
-          await run.see(run.key('rooms-create'));
+          await run.read((l) => l.roomsEmptyTitle);
           await run.stillAbsent(find.text(_corbeaux));
           await run.open('/titles/$haikyu');
           // Leaving takes the access away, not what he watched (AGENTS.md).
