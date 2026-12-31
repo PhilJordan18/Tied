@@ -82,7 +82,7 @@ void main() {
         await run.tap(run.topmost('history-correct-'));
         await run.tap(run.person('Noah'));
         await run.tap(run.key('correct-save'));
-        await run.see(run.keyFrom('history-corrections-'));
+        await run.read((l) => l.historyBefore('').trim());
         await run.read((l) => l.historyCorrectedBy('Lina', '').split(',')[0]);
         await run.signOut();
       });
@@ -168,7 +168,7 @@ void main() {
         await run.read((l) => l.resumeEpisode(4));
         await run.tap(run.key('room-history'));
         await run.count(run.keyFrom('history-session-'), 2);
-        await run.count(run.keyFrom('history-corrections-'), 0);
+        await run.stillAbsent(find.textContaining('Corrected by'));
         await run.signOut();
       });
 
