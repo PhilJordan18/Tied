@@ -287,7 +287,7 @@ void main() {
         await run.tap(run.key('room-members'));
         await run.tap(run.key('room-leave'));
         await run.read((l) => l.closeBody);
-        await run.press((l) => l.closeConfirm);
+        await run.tap(run.key('leave-other'));
         await run.read((l) => l.leftTitle(_corbeaux));
         await run.stillAbsent(find.text(_corbeaux));
         await run.signOut();
