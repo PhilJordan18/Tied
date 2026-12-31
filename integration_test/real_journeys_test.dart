@@ -134,8 +134,17 @@ void main() {
           await run.see(run.key('home-open'));
           await run.read((_) => _corbeaux);
           await run.read((_) => _nousDeux);
-          await run.read((l) => l.resumeEpisode(6));
+          // Nous deux first, at 4; Les Corbeaux in the rows below, at 6.
+          await run.read((l) => l.resumeEpisode(4));
+          await run.read((l) => l.forYouCatchUp('3'));
           await run.see(run.gap);
+          await run.readIn(
+            find.ancestor(
+              of: find.text(_corbeaux),
+              matching: run.keyFrom('home-row-'),
+            ),
+            (_) => '6',
+          );
         },
       );
 
