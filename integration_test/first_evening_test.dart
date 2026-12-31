@@ -8,9 +8,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/features/language/interface_language_store.dart';
-import 'package:tied/l10n/app_localizations.dart';
 import 'package:tied/l10n/episode_format.dart';
 import 'package:tied/main.dart' as app;
+
+import 'support/drive.dart';
 
 /// #79: a first complete evening for two, in the real app on a disposable
 /// Supabase stack. Run it with `tool/first_evening.sh`, which starts the stack,
@@ -152,12 +153,10 @@ void main() {
 }
 
 /// What the two people do, in the words of the app.
-class _Evening {
-  _Evening(this.tester) {
+class _Evening extends Driver {
+  _Evening(super.tester) {
     tester.binding.addPersistentFrameCallback((_) => _look());
   }
-
-  final WidgetTester tester;
 
   /// The names of the steps that ended.
   final List<String> passed = [];
@@ -166,39 +165,18 @@ class _Evening {
   List<String> _private = const [];
   String? _leak;
 
-  static const _limit = Duration(seconds: 20);
-
-  AppLocalizations get _labels =>
-      AppLocalizations.of(tester.element(find.byType(Scaffold).first));
-
-  Finder key(String key) => find.byKey(ValueKey(key));
-
-  /// By the start of a key that ends with an ID.
-  Finder keyFrom(String start) => find.byWidgetPredicate(
-    (widget) => switch (widget.key) {
-      ValueKey<String>(:final value) => value.startsWith(start),
-      _ => false,
-    },
-    description: 'key $start…',
-  );
-
   Future<void> step(String name, Future<void> Function() body) async {
     try {
       await body();
       _noLeak();
     } on Object catch (error, stack) {
       Error.throwWithStackTrace(
-        TestFailure('First evening, step $name: $error\nOn screen: $_screen'),
+        TestFailure('First evening, step $name: $error\nOn screen: $screen'),
         stack,
       );
     }
     passed.add(name);
   }
-
-  List<String> get _screen => [
-    for (final element in find.byType(RichText).evaluate())
-      (element.widget as RichText).text.toPlainText(),
-  ];
 
   /// Not part of what a failure prints: a code may be there.
   List<String> get _fields => [
@@ -209,7 +187,7 @@ class _Evening {
   void _look() {
     // The page of the person who leaves is theirs until it is gone.
     if (_private.isEmpty || _leak != null || _leaving) return;
-    for (final text in [..._screen, ..._fields]) {
+    for (final text in [...screen, ..._fields]) {
       for (final private in _private) {
         if (text.toLowerCase().contains(private.toLowerCase())) {
           _leak = private;
@@ -220,70 +198,13 @@ class _Evening {
 
   bool get _leaving => key('auth-sign-out').evaluate().isNotEmpty;
 
+  @override
+  void onWait() => _noLeak();
+
   void _noLeak() {
     if (_leak case final leak?) {
       fail('the previous person is still there: $leak');
     }
-  }
-
-  Future<void> _until(bool Function() done, String what) async {
-    final end = DateTime.now().add(_limit);
-    while (!done()) {
-      if (DateTime.now().isAfter(end)) fail('nothing after $_limit: $what');
-      await tester.pump(const Duration(milliseconds: 50));
-      _noLeak();
-    }
-  }
-
-  Future<void> see(Finder finder) =>
-      _until(() => finder.evaluate().isNotEmpty, '$finder');
-
-  Future<void> gone(Finder finder) =>
-      _until(() => finder.evaluate().isEmpty, '$finder gone');
-
-  /// Waits for words of the app, whatever their capitals.
-  Future<void> read(String Function(AppLocalizations) words) => _until(() {
-    final wanted = words(_labels).toLowerCase();
-    return _screen.any((text) => text.toLowerCase().contains(wanted));
-  }, words(_labels));
-
-  Future<void> tap(Finder finder) async {
-    await _until(
-      () =>
-          finder.evaluate().isNotEmpty &&
-          switch (finder.evaluate().first.widget) {
-            final ButtonStyleButton button => button.enabled,
-            final IconButton button => button.onPressed != null,
-            _ => true,
-          },
-      '$finder, enabled',
-    );
-    await tester.ensureVisible(finder.first);
-    // The page may still be moving to its place.
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(finder.first);
-    await tester.pump(const Duration(milliseconds: 100));
-  }
-
-  Future<void> press(String Function(AppLocalizations) words) =>
-      tap(find.widgetWithText(FilledButton, words(_labels)));
-
-  Future<void> type(Finder field, String text) async {
-    await see(field);
-    await tester.enterText(field, text);
-    await tester.pump(const Duration(milliseconds: 100));
-  }
-
-  /// A page by its address, as a link opened from outside.
-  Future<void> open(String address) async {
-    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      SystemChannels.navigation.name,
-      SystemChannels.navigation.codec.encodeMethodCall(
-        MethodCall('pushRouteInformation', {'location': address}),
-      ),
-      (_) {},
-    );
-    await tester.pump(const Duration(milliseconds: 100));
   }
 
   Future<Map<String, Object?>> ask(String path) async {
@@ -320,7 +241,7 @@ class _Evening {
   Future<void> createRoom(String name) async {
     await open('/rooms');
     // Its button has a key only once there is a room.
-    await tap(find.text(_labels.roomCreate));
+    await tap(find.text(labels.roomCreate));
     await type(key('room-name-field'), name);
     await tap(key('room-create'));
     await see(key('link-create'));
@@ -340,7 +261,7 @@ class _Evening {
       return null;
     });
     await tap(key('link-copy'));
-    await _until(() => copied != null, 'the link copied');
+    await until(() => copied != null, 'the link copied');
     messenger.setMockMethodCallHandler(SystemChannels.platform, null);
     final link = Uri.parse(copied!);
     expect(link.path, '/invite');
@@ -379,7 +300,7 @@ class _Evening {
       return [for (final (title, _) in rows) title];
     }
 
-    return _until(
+    return until(
       () => shown().join(',') == titles.join(','),
       'the order $titles',
     );
