@@ -226,6 +226,7 @@ void main() {
               (archive.evaluate().first.widget.key! as ValueKey<String>).value
                   .replaceFirst('archive-card-', '/rooms/');
           await run.tap(archive);
+          await run.tap(run.key('archive-members'));
           await run.tap(run.key('room-leave'));
           await run.read((l) => l.leaveArchiveBody);
           await run.tap(run.key('leave-other'));
