@@ -46,7 +46,7 @@ void main() {
 
   testWidgets('journeys on a real server: $_group', (tester) async {
     final run = _Run(tester);
-    final [_, _, pancreas] = _titles.split(',');
+    final pancreas = _titles.split(',')[2];
     await (await openInterfaceLanguageStore()).write(AppLanguage.en);
     await app.main();
 
