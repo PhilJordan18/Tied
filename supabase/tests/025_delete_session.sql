@@ -468,7 +468,7 @@ SELECT is(
 );
 DROP TRIGGER block_here ON public.watch_sessions;
 SELECT is(pg_temp.everything(), :'rows', 'and the session is as it was');
-SELECT pg_temp.as_('83', 'SELECT public.start_next_cycle(%L, %L)', '40000000-0000-4000-8000-000000000081', '10000000-0000-4000-8000-000000000081') AS x \gset
+SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000081', '10000000-0000-4000-8000-000000000081', '00000000-0000-4000-8000-000000000083') AS x \gset
 SELECT is(
   ARRAY[pg_temp.del('82', :'s12', '1'), pg_temp.told('82', :'s12', '1'), pg_temp.del('82', :'s12', '9'), pg_temp.del('82', :'s9', '1')],
   ARRAY['cycle_closed', 'cycle_closed', 'cycle_closed', '7 again'], 'the room started the title again: refused, but one already deleted still says so'
