@@ -203,25 +203,31 @@ Canvas board `HF-Historique` — « L2 · Historique, rewatch et notes ».
 
 | Frame | Caption on the board | Image |
 |---|---|---|
-| 1 | Mes visionnages · Haikyu!! · vue de Phil | [history-1.png](screens/history-1.png) |
+| 1 | Mes visionnages · Haikyu!! · vue de Phil. For the ratings only: the list is now frame 6 | [history-1.png](screens/history-1.png) |
 | 2 | Noter un visionnage · 86, plus tard, après l'avoir revu à deux | [history-2.png](screens/history-2.png) |
 | 3 | Notes du salon · moyenne avec son nombre de votants | [history-3.png](screens/history-3.png) |
-| 4 | Revoir · un nouveau visionnage, rien n'est écrasé | [history-4.png](screens/history-4.png) |
+| 4 | Recommencer · la fiche, seul avant la fin, en salon. Replaces the frame of the board (rule 10) | [history-4.png](screens/history-4.png) |
 | 5 | Épingle « À revoir » · la page du titre et la liste. Replaces the frame of the board (rule 7) | [history-5.png](screens/history-5.png) |
+| 6 | Mes visionnages · la liste, puis la fiche pendant un second visionnage (rule 10) | [history-6.png](screens/history-6.png) |
 
 1. **Frame 1 closes the Haikyu!! scenario:** Phil's complete 2021 solo viewing and its 9/10 stay untouched beside his room viewing, which shows 10 seen and 6–9 still missing. Two viewings of one title, each with its own coverage and rating (#53, #55).
-2. **Frames 2 to 4 happen later than the title page board:** there 86 is only proposed to « Nous deux »; here the two have finished it.
+2. **Frames 2 and 3 happen later than the title page board:** there 86 is only proposed to « Nous deux »; here the two have finished it.
 3. **Rating.** Ten labelled 48 px buttons in a radio group, no star dragging. Always skippable, editable later. The header names the viewing being rated.
 4. **Room average** is never shown without its voter count, and says "x sur y" when someone has not voted. With one voter the label is "1 vote", not an average. Solo ratings are not mixed in (#56).
 5. **The comparison line** is descriptive only: it never says "better" and computes no trend (#57).
 6. **Decimal mark** follows the interface language: 8,5 in French, 8.5 in English.
-7. **Rewatch** creates a new viewing with empty coverage and no rating. **"À revoir"** is a private pin on a title, never on an episode, and creates no viewing (#25). Frame 5 of the board is replaced by the "épingler un titre « À revoir »" row of the canvas (Philippe, 2026-12-31):
+7. **Starting a title again** creates a new viewing with empty coverage and no rating (rule 10). **"À revoir"** is a private pin on a title, never on an episode, and creates no viewing (#25). Frame 5 of the board is replaced by the "épingler un titre « À revoir »" row of the canvas (Philippe, 2026-12-31):
    - **Pinned on the page of the title only**: a bookmark hanging at the top right, with its name, empty or filled. Any title can be pinned, in "Ma liste" or not.
    - **Its own tab in "Ma liste"**, a ribbon with the bookmark and the count, under the five statuses: it is not a sixth one, and the shape keeps it apart from "À voir".
    - **A row** is the poster, the title and "Retirer", then "Annuler". By name, with no date, progress or status.
    - Pins that cannot be read leave the rest of the list usable. With pins and no title in the list, the page opens on "À revoir".
 8. **Open decision.** Whether a departed member's rating still counts in the room average: #67.
-9. **FR · EN.** Mes visionnages · My viewings — Ta note · Your rating — Plus tard · Later — Moyenne du salon · Room average — 2 votants sur 3 · 2 of 3 voters — Revoir · Start a rewatch — À revoir · To rewatch — Retirer · Remove — Rien à revoir · Nothing to rewatch — Pas encore épinglé · Not pinned yet — Toujours épinglé · Still pinned.
+9. **FR · EN.** Mes visionnages · My viewings — Ta note · Your rating — Plus tard · Later — Moyenne du salon · Room average — 2 votants sur 3 · 2 of 3 voters — Recommencer · Start again — Visionnage 2 · Viewing 2 — En solo · On your own — Un salon que tu as quitté · A room you left — À revoir · To rewatch — Retirer · Remove — Rien à revoir · Nothing to rewatch — Pas encore épinglé · Not pinned yet — Toujours épinglé · Still pinned.
+10. **"Recommencer"** (#53), the "recommencer un titre" row of the canvas (Philippe, 2027-01-01). It replaces "Revoir", one word away from "À revoir":
+    - **Alone.** On the page of the title, "J'ai regardé" becomes "Recommencer" when nothing is left to record. It opens the same page at episode 1, and nothing is recorded before the confirmation. Before the end, a sheet says first that the viewing stays where it is and can no longer be continued; its main button resumes it.
+    - **In a room.** For the person who runs it, when the title is finished, or airing with the room up to date. The sheet says what is lost: the episodes to catch up for this title disappear for everyone, and the earlier sessions can no longer be corrected or deleted. There is no way back; the main button is "Pas maintenant".
+    - **"Mes visionnages"** opens from "Visionnage N" on the page of the title. Latest on top, each with its count, its place, its dates, and the person's own gap while the room viewing is open. A room the person has left is never named, and nobody else is.
+    - **The pin** is never removed by itself: after the start, "Garder « À revoir » ?" offers "Retirer", and no answer keeps it.
 
 ## Members and archives
 
