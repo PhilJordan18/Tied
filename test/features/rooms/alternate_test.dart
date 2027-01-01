@@ -186,6 +186,23 @@ void main() {
     expect(find.byKey(_apply), findsOneWidget);
   });
 
+  testWidgets('a title proposed during the read: no sheet, it says so', (
+    tester,
+  ) async {
+    final playlists = _uneven();
+    await _open(tester, playlists);
+    final hold = playlists.holds['groups'] = Completer<void>();
+    await tester.ensureVisible(find.byKey(_alternate));
+    await tester.tap(find.byKey(_alternate));
+    await tester.pump();
+    playlists.add('r1', 'i', by: 'Noah');
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(_apply), findsNothing);
+    expect(find.text(fr.orderListChanged), findsOneWidget);
+    expect(find.text('Film i'), findsOneWidget);
+  });
+
   testWidgets('the list moved since the preview: nothing changes, it says so', (
     tester,
   ) async {

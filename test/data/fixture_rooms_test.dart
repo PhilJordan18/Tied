@@ -196,6 +196,42 @@ void main() {
     expect(titles.keys, [Fx.eightySix]);
   });
 
+  test('alternating: groups without the title in progress, an order on a list '
+      'that moved is refused', () async {
+    final container = containerOn(DataSource.fixtures);
+    final playlists = container.read(playlistRepositoryProvider);
+    const room = Fx.lesCorbeaux;
+    Matcher refused(PlaylistRefusal refusal) => throwsA(
+      isA<PlaylistRefused>().having((e) => e.refusal, 'refusal', refusal),
+    );
+    Future<List<String>> ids() async => [
+      for (final entry in await playlists.playlist(room)) entry.id,
+    ];
+    expect(playlists.canReorder, isTrue);
+    await playlists.propose(room, Fx.eightySix);
+    final [a, b, c] = await ids();
+    expect((await playlists.groups(room)).keys, [a, b, c]);
+
+    // Sent on the list as it was, after someone moved a title: refused.
+    await playlists.move(room, c, afterId: null);
+    await expectLater(
+      playlists.reorder(room, base: [a, b, c], order: [b, a, c]),
+      refused(PlaylistRefusal.changed),
+    );
+    expect(await ids(), [c, a, b]);
+    // Not the same titles: not possible.
+    await expectLater(
+      playlists.reorder(room, base: [c, a, b], order: [c, a]),
+      refused(PlaylistRefusal.unavailable),
+    );
+    await playlists.reorder(room, base: [c, a, b], order: [a, b, c]);
+    expect(await ids(), [a, b, c]);
+
+    // The title in progress has no group.
+    await playlists.start(room, a);
+    expect((await playlists.groups(room)).keys, [b, c]);
+  });
+
   test(
     'one title in progress per room: started, finished or stopped',
     () async {

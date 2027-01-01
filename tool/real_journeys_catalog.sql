@@ -52,4 +52,19 @@ BEGIN
 END;
 $$;
 
+-- #42: in Nous deux, Phil's two titles then Lina's, for one alternation.
+-- After: The Dumpster Battle (Phil), Pancreas (Lina), Haikyu!! (Phil).
+DO $$
+DECLARE
+  v_room text := (SELECT id::text FROM public.rooms WHERE name = 'Nous deux');
+  v_entry text;
+BEGIN
+  v_entry := pg_temp.as_('phil', 'propose_title(%L, %L)', v_room,
+    (SELECT id::text FROM public.works WHERE title = 'Haikyu!!')) ->> 'entry_id';
+  PERFORM pg_temp.as_('phil', 'move_title(%L, %L, %L)', v_room,
+    (SELECT e.id::text FROM public.playlist_entries e JOIN public.works w ON w.id = e.work_id
+     WHERE e.room_id = v_room::uuid AND w.title = 'I Want to Eat Your Pancreas'), v_entry);
+END;
+$$;
+
 COMMIT;
