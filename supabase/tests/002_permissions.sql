@@ -147,6 +147,9 @@ SELECT set_eq(
     'call start_title(uuid,uuid) -> TABLE(entry_id uuid, started_at timestamp with time zone, already_started boolean)',
     'call stop_title(uuid,uuid,boolean) -> boolean',
     'call move_title(uuid,uuid,uuid) -> void',
+    'call freeze_playlist(uuid,uuid[]) -> void',
+    'call unfreeze_playlist(uuid,uuid) -> boolean',
+    'call get_playlist_freeze(uuid) -> TABLE(freeze_id uuid, frozen_entry_ids uuid[], frozen_by_name text, frozen_at timestamp with time zone, unfrozen_by_name text, unfrozen_at timestamp with time zone)',
     'call list_playlist_groups(uuid) -> TABLE(entry_id uuid, group_number integer)',
     'call reorder_playlist(uuid,uuid[],uuid[]) -> void',
     'call get_current_title(uuid) -> TABLE(entry_id uuid, work_id uuid, proposer_display_name text, started_at timestamp with time zone, cycle_id uuid, resume_ordinal integer, state text)'
