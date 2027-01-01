@@ -401,6 +401,27 @@ void main() {
       expect(all.first.titleId, _work);
     });
 
+    test(
+      'a title dropped says so; a server from before #26 does not',
+      () async {
+        final (client, _) = _on(
+          (_) => _rows([
+            {
+              ...gap(_room, _cycle, [8]),
+              'dropped': true,
+            },
+            {
+              ...gap(other, otherCycle, [3]),
+              'dropped': false,
+            },
+            gap(other, _cycle, [4]),
+          ]),
+        );
+        final all = await SupabaseSessionsRepository(client).catchUps('me');
+        expect(all.map((c) => c.dropped), [true, false, false]);
+      },
+    );
+
     test('a read lost twice is asked again, then answered', () async {
       var calls = 0;
       final (client, sent) = _on(

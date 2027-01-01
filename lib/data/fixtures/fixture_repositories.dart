@@ -578,6 +578,7 @@ class FixtureSessionsRepository implements SessionsRepository {
                 for (final n in episodes.toList()..sort())
                   n: fixtureEpisodeId(titleId, n),
               }),
+              dropped: _store.dropped(titleId),
             ),
           );
         }

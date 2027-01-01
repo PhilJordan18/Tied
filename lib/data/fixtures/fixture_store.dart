@@ -1277,6 +1277,9 @@ class FixtureStore {
     return answer;
   }
 
+  /// Whether the viewer dropped the title: nothing then reminds them of it.
+  bool dropped(String titleId) => myList[titleId] == ListStatus.dropped;
+
   /// The cards of Home (#22), as `list_resumes` gives them.
   List<Resume> resumes() {
     final cards = <({Resume card, DateTime? at})>[
@@ -1293,7 +1296,7 @@ class FixtureStore {
       for (final title in Fx.titles)
         if (_alone(title.id) case final viewing?)
           if (viewing.watched.reduce(math.max) case final last
-              when last < title.episodeCount)
+              when last < title.episodeCount && !dropped(title.id))
             (
               card: Resume(
                 room: null,
@@ -1328,7 +1331,10 @@ class FixtureStore {
       workId: current?.workId,
       state: current?.state,
       resume: current?.resume,
-      missed: current == null || current.state == TitleState.finished
+      missed:
+          current == null ||
+              current.state == TitleState.finished ||
+              dropped(current.workId)
           ? const []
           : (rules
                 .catchUpEpisodes(

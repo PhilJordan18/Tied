@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/fixtures/fixture_repositories.dart';
 import 'package:tied/data/fixtures/fixture_store.dart';
+import 'package:tied/data/my_list_repository.dart';
 import 'package:tied/data/playlist_repository.dart';
 
 void main() {
@@ -101,4 +102,36 @@ void main() {
       expect(await order(), before);
     },
   );
+
+  test('a title dropped: no card alone, no gap on the room’s, and its history '
+      'as it was; with another status, all is back (#26)', () async {
+    forgetAlone();
+    store.start(Fx.lesCorbeaux, 'fx-entry-1');
+    together({6, 7, 8, 9}, {Fx.lina, Fx.noah}, 'a');
+    alone({1, 2}, 'b');
+    final sessions = FixtureSessionsRepository(store);
+    final seen = [for (final v in store.viewings) (v.id, v.watched, v.rating)];
+    for (final status in ListStatus.values) {
+      store.myList[Fx.haikyu] = status;
+      final dropped = status == ListStatus.dropped;
+      final cards = await resumes.resumes();
+      expect(cards.where((c) => c.room == null), hasLength(dropped ? 0 : 1));
+      final room = cards.singleWhere((c) => c.room?.id == Fx.lesCorbeaux);
+      expect(room.resume, 10);
+      expect(room.missed, dropped ? isEmpty : [6, 7, 8, 9]);
+      // The gap itself stays, for the page of the room.
+      final gap = (await sessions.catchUps(Fx.phil)).single;
+      expect(gap.episodes, {6, 7, 8, 9});
+      expect(gap.dropped, dropped);
+    }
+    expect([for (final v in store.viewings) (v.id, v.watched, v.rating)], seen);
+  });
+
+  test('watched again alone while dropped: still no card (#26)', () async {
+    forgetAlone();
+    store.myList[Fx.haikyu] = ListStatus.dropped;
+    alone({1, 2, 3}, 'a');
+    expect(await order(), isNot(contains(null)));
+    expect(store.myList[Fx.haikyu], ListStatus.dropped);
+  });
 }

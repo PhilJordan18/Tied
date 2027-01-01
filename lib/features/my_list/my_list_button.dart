@@ -54,6 +54,7 @@ class TitleEntry extends AsyncNotifier<ListEntry?> {
   Future<void> change(ListStatus status) async {
     final repository = _repository;
     await sendOnce(
+      ref,
       repository,
       workId,
       () => repository.change(workId, status),
@@ -71,6 +72,7 @@ class TitleEntry extends AsyncNotifier<ListEntry?> {
   Future<void> remove() async {
     final repository = _repository;
     await sendOnce(
+      ref,
       repository,
       workId,
       () => repository.remove(workId),

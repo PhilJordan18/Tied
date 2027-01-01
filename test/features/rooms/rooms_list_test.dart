@@ -12,6 +12,7 @@ import 'package:tied/data/fixtures/fixture_controls.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/rooms/room_provider.dart';
 import 'package:tied/features/rooms/rooms_list_provider.dart';
 import 'package:tied/features/rooms/rooms_list_screen.dart';
 import 'package:tied/features/sessions/pending_session_store.dart';
@@ -61,6 +62,70 @@ void main() {
     }
     expect(find.byType(LoadingSkeleton), findsNothing);
     expect(find.text('Les Corbeaux'), findsOneWidget);
+  });
+
+  testWidgets('read again, the cards stay, and the focus on them (#26)', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: '/rooms',
+      controls: const FixtureControls(delay: Duration(seconds: 1)),
+    );
+    // The answers come one after the other, a second each.
+    Future<void> answers() async {
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+    }
+
+    await answers();
+    Focus.of(tester.element(find.text('Les Corbeaux'))).requestFocus();
+    await tester.pump();
+    final at = FocusManager.instance.primaryFocus;
+    _container(tester).read(readRoomsAgainProvider)();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(_container(tester).read(roomsListProvider).isLoading, isTrue);
+    expect(find.byType(LoadingSkeleton), findsNothing);
+    expect(find.text('Les Corbeaux'), findsOneWidget);
+    await answers();
+    expect(_container(tester).read(roomsListProvider).isLoading, isFalse);
+    expect(at, isNot(isA<FocusScopeNode>()));
+    expect(FocusManager.instance.primaryFocus, same(at));
+  });
+
+  testWidgets('another person signs in: no room of the one before while theirs '
+      'are read (#26)', (tester) async {
+    var person = Fx.phil;
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: '/rooms',
+      controls: const FixtureControls(delay: Duration(seconds: 1)),
+      overrides: [
+        sessionGateProvider.overrideWith((ref) => MemorySessionGate(person)),
+      ],
+    );
+    // The answers come one after the other, a second each.
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Les Corbeaux'), findsOneWidget);
+    person = 'member-without-room';
+    final container = _container(tester)..invalidate(sessionGateProvider);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final read = container.read(roomsListProvider);
+    expect(read.isLoading, isTrue);
+    expect(read.value, isNotEmpty, reason: 'the provider still holds them');
+    expect(find.text('Les Corbeaux'), findsNothing);
+    expect(find.byType(LoadingSkeleton), findsOneWidget);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Aucun salon pour l’instant'), findsOneWidget);
   });
 
   testWidgets('rooms list shows empty', (tester) async {

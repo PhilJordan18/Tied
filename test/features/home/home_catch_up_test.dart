@@ -100,14 +100,20 @@ void main() {
   group('the section', () {
     Finder row(String room, String cycle) => _key('home-gap-$room-$cycle');
 
-    CatchUp of(String room, String work, String cycle, List<int> episodes) =>
-        CatchUp(
-          memberId: 'me',
-          roomId: 'room-$room',
-          titleId: work,
-          cycleId: cycle,
-          episodeIds: {for (final n in episodes) n: '$n'},
-        );
+    CatchUp of(
+      String room,
+      String work,
+      String cycle,
+      List<int> episodes, {
+      bool dropped = false,
+    }) => CatchUp(
+      memberId: 'me',
+      roomId: 'room-$room',
+      titleId: work,
+      cycleId: cycle,
+      episodeIds: {for (final n in episodes) n: '$n'},
+      dropped: dropped,
+    );
 
     setUp(() {
       server
@@ -154,6 +160,28 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('a title dropped: neither its button nor its row (#26)', (
+      tester,
+    ) async {
+      server.cards.first = inRoom('Corbeaux', work: 'haikyu', resume: 8);
+      gaps.gaps = [
+        of('Corbeaux', 'haikyu', 'c-h', [6, 7], dropped: true),
+        of('Autres', 'haikyu', 'a-h', [3], dropped: true),
+        of('Corbeaux', 'vinland', 'c-v', [7, 9]),
+      ];
+      await open(tester);
+      expect(_catchUp, findsNothing);
+      expect(row('room-Corbeaux', 'c-h'), findsNothing);
+      expect(row('room-Autres', 'a-h'), findsNothing);
+      expect(row('room-Corbeaux', 'c-v'), findsOneWidget);
+
+      gaps.gaps.removeLast();
+      ProviderScope.containerOf(tester.element(_key('home-main')))
+          .invalidate(catchUpsProvider);
+      await tester.pumpAndSettle();
+      expect(find.text('À RATTRAPER'), findsNothing);
     });
 
     testWidgets('the title keeps the rest of the row', (tester) async {
