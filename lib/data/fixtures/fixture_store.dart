@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show mergeSort, setEquals;
+import 'package:flutter/foundation.dart' show listEquals, mergeSort, setEquals;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../archive_repository.dart';
@@ -409,6 +409,42 @@ class FixtureStore {
             state: _stateOf(room, titleId),
           ),
     ];
+  }
+
+  /// As `list_playlist_groups` (#42): 1 for the first proposer met, and so on.
+  Map<String, int> groupsOf(String roomId) {
+    final numbers = <String, int>{};
+    return {
+      for (final (:id, roomId: room, titleId: _, :by) in playlist)
+        if (room == roomId && id != _current[roomId]?.entry)
+          id: numbers.putIfAbsent(by, () => numbers.length + 1),
+    };
+  }
+
+  /// As `reorder_playlist` (#42): the room first, then the order, then
+  /// already done, then the base.
+  void reorder(String roomId, List<String> base, List<String> order) {
+    final now = [for (final entry in playlistOf(roomId)) entry.id];
+    if (order.length != base.length ||
+        order.toSet().length != order.length ||
+        !setEquals(order.toSet(), base.toSet())) {
+      throw const PlaylistRefused(PlaylistRefusal.unavailable);
+    }
+    if (listEquals(now, order)) return;
+    if (!listEquals(now, base)) {
+      throw const PlaylistRefused(PlaylistRefusal.changed);
+    }
+    // The room's waiting titles take the same places in the whole list.
+    final places = [
+      for (var i = 0; i < playlist.length; i++)
+        if (now.contains(playlist[i].id)) i,
+    ];
+    final moved = [
+      for (final id in order) playlist.firstWhere((e) => e.id == id),
+    ];
+    for (var i = 0; i < places.length; i++) {
+      playlist[places[i]] = moved[i];
+    }
   }
 
   void move(String roomId, String entryId, String? afterId) {

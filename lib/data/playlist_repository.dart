@@ -116,6 +116,24 @@ abstract interface class PlaylistRepository {
   /// Sent again, it gives the same order. Throws [PlaylistRefused].
   Future<void> move(String roomId, String entryId, {required String? afterId});
 
+  /// Whether [groups] and [reorder] work here (#42). False where the server
+  /// part is not there yet: nothing offers an action that can only fail.
+  bool get canReorder;
+
+  /// Who proposed each waiting title, as a number that means nothing outside
+  /// this answer: titles with the same number have the same proposer (#42).
+  Future<Map<String, int>> groups(String roomId);
+
+  /// Puts the waiting titles in [order], all or nothing. [base] is the order
+  /// they were in when it was chosen: if it has changed, nothing is done and it
+  /// throws [PlaylistRefused] with [PlaylistRefusal.changed]. Already in
+  /// [order], it changes nothing.
+  Future<void> reorder(
+    String roomId, {
+    required List<String> base,
+    required List<String> order,
+  });
+
   /// What the room is watching, or null.
   Future<CurrentTitle?> current(String roomId);
 

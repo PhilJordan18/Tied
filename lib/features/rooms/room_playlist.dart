@@ -17,6 +17,8 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
+import 'alternate_sheet.dart';
+import 'alternation.dart';
 import 'confirm_sheet.dart';
 import 'room_current.dart';
 import 'room_order.dart';
@@ -87,6 +89,7 @@ enum _Action {
 class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   final _heading = FocusNode(debugLabel: 'playlist');
   final _current = FocusNode(debugLabel: 'current-title');
+  final _alternateButton = FocusNode(debugLabel: 'alternate');
   final _noteFocus = _NoteFocus();
   final _errorFocus = _NoteFocus();
 
@@ -140,6 +143,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     _lifecycle.dispose();
     _heading.dispose();
     _current.dispose();
+    _alternateButton.dispose();
     _noteFocus.dispose();
     _errorFocus.dispose();
     for (final node in _handles.values) {
@@ -328,6 +332,80 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     if (mounted && moved) {
       _left ??= [for (final entry in _entries ?? const []) entry.id as String];
     }
+  }
+
+  /// One title per member in turn (#42): read who proposed what, show the
+  /// order before and after, and send it only once the person applies.
+  Future<void> _alternate() async {
+    if (!_canMove()) return;
+    final entries = _entries;
+    if (entries == null || entries.length < 2) return;
+    _busy = true;
+    Map<String, int>? groups;
+    Object? failure;
+    try {
+      groups = await ref.read(playlistRepositoryProvider).groups(widget.roomId);
+    } on Object catch (error) {
+      failure = error;
+    }
+    if (!mounted) return;
+    _busy = false;
+    if (_late) return _comeBack();
+    final now = _entries ?? const <PlaylistEntry>[];
+    final base = [for (final entry in now) entry.id];
+    if (groups == null) {
+      setState(() {
+        _note = _failed(_labels.orderNotChanged, failure!, _alternate);
+        _noteOnTop = false;
+      });
+      return _focus();
+    }
+    if (!setEquals(groups.keys.toSet(), base.toSet())) {
+      // The two reads do not hold the same titles: the list has moved.
+      setState(() {
+        _note = _listChanged;
+        _noteOnTop = false;
+      });
+      ref.invalidate(playlistProvider(widget.roomId));
+      return _focus();
+    }
+    final order = alternate(base, groups);
+    _busy = true;
+    final apply = await askToAlternate(context, [
+      for (final entry in now)
+        (id: entry.id, title: _title(entry.workId), name: entry.proposerName),
+    ], order);
+    _busy = false;
+    if (!mounted) return;
+    if (!apply) {
+      _focus(_alternateButton, false);
+      return _idle();
+    }
+    await _change(
+      start: () {
+        _wanted = order;
+        _note = null;
+      },
+      send: (playlists) =>
+          playlists.reorder(widget.roomId, base: base, order: order),
+      then: _alternateButton,
+      after: (error) {
+        if (error case PlaylistRefused(refusal: PlaylistRefusal.changed)) {
+          _left = null;
+          return _listChanged;
+        }
+        if (error is PlaylistRefused) return _refused;
+        final ids = [for (final entry in _entries ?? const []) entry.id];
+        // After a lost answer, the list tells whether it went through.
+        if (error == null || listEquals(ids, order)) {
+          // The person's own change: nobody tells them of it (#41).
+          _left = ids.cast<String>();
+          _say(_labels.alternateDone);
+          return null;
+        }
+        return _failed(_labels.orderNotChanged, error, _alternate);
+      },
+    );
   }
 
   /// One change at a time.
@@ -736,22 +814,46 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
               padding: EdgeInsets.only(
                 top: current != null || next != null ? TiedSpacing.md : 0,
               ),
-              child: TiedFocusRing(
-                child: Focus(
-                  focusNode: _heading,
-                  skipTraversal: true,
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      (empty ? labels.playlistEmpty : labels.playlistTitle)
-                          .toUpperCase(),
-                      semanticsLabel: empty
-                          ? labels.playlistEmpty
-                          : labels.playlistTitle,
-                      style: theme.textTheme.titleLarge,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TiedFocusRing(
+                      child: Focus(
+                        focusNode: _heading,
+                        skipTraversal: true,
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            (empty
+                                    ? labels.playlistEmpty
+                                    : labels.playlistTitle)
+                                .toUpperCase(),
+                            semanticsLabel: empty
+                                ? labels.playlistEmpty
+                                : labels.playlistTitle,
+                            style: theme.textTheme.titleLarge,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  // Removed, not greyed, where the server cannot do it yet.
+                  if ((entries?.length ?? 0) >= 2 &&
+                      ref.watch(playlistRepositoryProvider).canReorder)
+                    TiedFocusRing(
+                      child: IconButton(
+                        key: const ValueKey('playlist-alternate'),
+                        focusNode: _alternateButton,
+                        tooltip: labels.alternate,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 44,
+                          height: 44,
+                        ),
+                        onPressed: idle ? _alternate : null,
+                        icon: const Icon(Icons.swap_vert),
+                      ),
+                    ),
+                ],
               ),
             ),
           if (entries == null && !state.hasError) const LoadingSkeleton.rows(),
