@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/data/data_errors.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +8,7 @@ import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/rooms_repository.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/features/rooms/room_order.dart';
+import 'package:tied/features/rooms/room_provider.dart';
 import 'package:tied/session/session_gate.dart';
 
 import '../../app/support.dart';
@@ -178,7 +182,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.getSemantics(find.text('Film b')),
-      containsSemantics(
+      isSemantics(
         value: fr.frozen,
         label: '2\nFilm b\n${fr.playlistBy('Noah')}',
       ),
@@ -206,6 +210,66 @@ void main() {
     await _press(tester, find.text(fr.loadErrorRetry));
     expect(find.text(fr.freezeTitle), findsOneWidget);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'freeze');
+  });
+
+  /// Freezes, loses the answer and the read after it, then reads the page
+  /// again behind the note, as a refresh would.
+  Future<void> lostThenRead(
+    WidgetTester tester,
+    FakePlaylists playlists,
+    void Function() meanwhile,
+  ) async {
+    final hold = playlists.holds['freeze'] = Completer<void>();
+    await _press(tester, find.byKey(_lock));
+    meanwhile();
+    playlists.failures['freeze'] = const DataFailure(FailureKind.offline);
+    playlists.failures['freezeState'] = const DataFailure(FailureKind.offline);
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(fr.orderNotChanged), findsOneWidget);
+    playlists.failures.clear();
+    playlists.holds.clear();
+    ProviderScope.containerOf(tester.element(find.byKey(_lock)))
+        .invalidate(playlistProvider('r1'));
+    await tester.pumpAndSettle();
+    expect(find.text(fr.freezeTitle), findsOneWidget);
+    expect(find.text(fr.orderNotChanged), findsOneWidget);
+    await _press(tester, find.text(fr.loadErrorRetry));
+  }
+
+  testWidgets(
+    'a freeze that went, its answer lost: Try again does not unfreeze',
+    (tester) async {
+      final playlists = _list(['Lina', 'Noah']);
+      await _open(tester, playlists);
+      await lostThenRead(
+        tester,
+        playlists,
+        () => playlists.fix('r1', ['e0', 'e1']),
+      );
+      expect(playlists.calls.where((c) => c == 'unfreeze'), isEmpty);
+      expect(playlists.frozenOf('r1'), ['e0', 'e1']);
+      expect(find.text(fr.freezeTitle), findsOneWidget);
+      expect(find.text(fr.orderNotChanged), findsNothing);
+    },
+  );
+
+  testWidgets('frozen by someone else meanwhile: Try again keeps it frozen', (
+    tester,
+  ) async {
+    final playlists = _list(['Lina', 'Noah']);
+    await _open(tester, playlists);
+    // Ours was lost before it arrived; Lina froze in between.
+    await lostThenRead(
+      tester,
+      playlists,
+      () => playlists.fix('r1', ['e0', 'e1'], by: 'Lina'),
+    );
+    expect(playlists.calls.where((c) => c == 'unfreeze'), isEmpty);
+    expect(playlists.calls.where((c) => c == 'freeze'), hasLength(2));
+    expect(playlists.frozenOf('r1'), ['e0', 'e1']);
+    expect(find.textContaining('Par Lina'), findsOneWidget);
+    expect(find.text(fr.orderNotChanged), findsNothing);
   });
 
   testWidgets('no lock without the server part, nor with nothing waiting', (

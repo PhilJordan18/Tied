@@ -450,9 +450,12 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   }
 
   /// Freezes what waits, or ends the freeze the page shows (#44).
-  Future<void> _freezeOrNot() async {
+  Future<void> _freezeOrNot() => _setFreeze(_titles?.freeze.frozen);
+
+  /// [freeze] is the one in force at the first press, null to freeze: Try
+  /// again keeps that way, whatever the page read since.
+  Future<void> _setFreeze(PlaylistFreeze? freeze) async {
     if (!_canMove()) return;
-    final freeze = _titles?.freeze.frozen;
     final base = [for (final entry in _entries ?? const []) entry.id as String];
     await _change(
       start: () => _note = null,
@@ -471,7 +474,11 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
           _say(freeze == null ? _labels.freezeDone : _labels.unfreezeDone);
           return null;
         }
-        return _failed(_labels.orderNotChanged, error, _freezeOrNot);
+        return _failed(
+          _labels.orderNotChanged,
+          error,
+          () => _setFreeze(freeze),
+        );
       },
     );
   }
