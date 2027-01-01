@@ -355,7 +355,7 @@ CREATE FUNCTION pg_temp.reads() RETURNS SETOF text LANGUAGE sql AS $$
       WHEN 'p_cycle_id' THEN quote_literal(pg_temp.cycle('b0', 'f2'))
       WHEN 'p_session_id' THEN quote_literal((SELECT id FROM public.watch_sessions WHERE cycle_id = pg_temp.cycle('b0', 'f2')::uuid))
       WHEN 'p_work_id' THEN quote_literal('10000000-0000-4000-8000-0000000000f2')
-      WHEN 'p_before_session_id' THEN 'NULL' WHEN 'p_token' THEN quote_literal('none')
+      WHEN 'p_before_session_id' THEN 'NULL' WHEN 'p_token' THEN quote_literal(current_setting('test.token'))
       WHEN 'p_key' THEN quote_literal((SELECT confirmation_key FROM public.watch_sessions WHERE cycle_id = pg_temp.cycle('b0', 'f2')::uuid))
       WHEN 'p_expected_revision' THEN '2' WHEN 'p_episode_ids' THEN quote_literal(pg_temp.eps('f2', '1'))
       WHEN 'p_attendee_membership_ids' THEN quote_literal('{50000000-0000-4000-8000-00000000b0e5}')
@@ -374,6 +374,7 @@ $$;
 SELECT pg_temp.as_('e5', 'SELECT * FROM public.propose_title(%L, %L)', '40000000-0000-4000-8000-0000000000b0', '10000000-0000-4000-8000-0000000000f2') -> 0 ->> 'entry_id' AS entry \gset
 SELECT pg_temp.as_('e5', 'SELECT * FROM public.start_title(%L, %L)', '40000000-0000-4000-8000-0000000000b0', :'entry') AS x, pg_temp.as_('e3', 'SELECT * FROM public.propose_title(%L, %L)', '40000000-0000-4000-8000-0000000000b0', '10000000-0000-4000-8000-0000000000f3') AS y,
   pg_temp.as_('e5', 'SELECT * FROM public.create_invitation(%L)', '40000000-0000-4000-8000-0000000000b0') AS z \gset
+SELECT set_config('test.token', :'z'::jsonb -> 0 ->> 'token', true) AS token \gset
 SELECT is(ARRAY[pg_temp.alone('e3', 'seen', 'f2', '1'), pg_temp.mine('e3', 'f2')], ARRAY['1, added 1', '1: alone [1]'], 'Phil has seen the film');
 SELECT pg_temp.latest('e3', 'f2') AS own \gset
 SELECT pg_temp.rows_of(:'own') AS own_rows, pg_temp.evening('b0', 'f2', '1', 'e5') AS film \gset
@@ -386,7 +387,7 @@ SELECT is(
   ARRAY[NULL, NULL]::text[], 'every read was called and accepted, and each one of the room had something to give'
 );
 SELECT is(
-  ARRAY[(pg_temp.rows_of(:'own') = :'own_rows')::text, pg_temp.mine('e3', 'f2'), pg_temp.as_('e5', 'SELECT display_name, covered_episode_ids = outstanding_episode_ids AS x, outstanding_episode_ids AS o FROM public.get_cycle_progress(%L)', pg_temp.cycle('b0', 'f2'))::text],
+  ARRAY[(pg_temp.rows_of(:'own') = :'own_rows')::text, pg_temp.mine('e3', 'f2'), pg_temp.as_('e5', 'SELECT display_name, covered_episode_ids = outstanding_episode_ids AS x, outstanding_episode_ids AS o FROM public.get_cycle_progress(%L) ORDER BY display_name', pg_temp.cycle('b0', 'f2'))::text],
   ARRAY['true', '2: Room B* #1 [1] missed - | 1: alone [1]', '[{"o": [], "x": false, "display_name": "Omar"}, {"o": [], "x": false, "display_name": "Phil"}]'],
   'his earlier viewing is the same, and he has a place in the room like anyone else'
 );

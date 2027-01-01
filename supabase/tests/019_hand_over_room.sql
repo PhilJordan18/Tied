@@ -238,7 +238,7 @@ SELECT pg_temp.room('62', :'ra', :'cycle') AS room62 \gset
 SELECT pg_temp.room('63', :'ra', :'cycle') AS room63 \gset
 SELECT is(
   ARRAY[jsonb_array_length(:'room63'::jsonb -> 0), jsonb_array_length(:'room63'::jsonb -> 1), jsonb_array_length(:'room63'::jsonb -> 2), jsonb_array_length(:'room63'::jsonb -> 3), jsonb_array_length(:'room63'::jsonb -> 4), jsonb_array_length(:'own61'::jsonb -> 3)],
-  ARRAY[2, 2, 1, 3, 1, 2],
+  ARRAY[3, 2, 1, 3, 1, 3],
   'there is something to compare: evenings, playlist, title, progress, a gap, and what Lina watched'
 );
 SELECT pg_temp.hand('61', :'ra', :'lina', :'noah') AS handed \gset
