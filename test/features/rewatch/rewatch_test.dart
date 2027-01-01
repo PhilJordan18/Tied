@@ -184,13 +184,18 @@ void main() {
       await open(tester);
       server.failures['pin'] = _offline;
       final hold = server.holds['pin'] = Completer();
+      final second = server.holds['unpin'] = Completer();
       await tester.tap(_pin);
       await tester.pump();
       await tester.tap(_pin);
       await tester.pump();
       hold.complete();
       await tester.pumpAndSettle();
+      // The second one is under way: the first says nothing.
       expect(server.count('unpin'), 1);
+      expect(find.text(_fr.rewatchNotPinned), findsNothing);
+      second.complete();
+      await tester.pumpAndSettle();
       expect(_on(tester), isFalse);
       expect(find.text(_fr.rewatchNotPinned), findsNothing);
     });
