@@ -350,7 +350,21 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     }
     if (!mounted) return;
     _busy = false;
-    if (_late) return _comeBack();
+    if (_late) {
+      // Back in the app during the read: the list is read again, and the
+      // press is not lost in silence.
+      _comeBack();
+      setState(() {
+        _note = (
+          text: _labels.orderNotChanged,
+          action: _labels.loadErrorRetry,
+          onAction: _alternate,
+          failed: false,
+        );
+        _noteOnTop = false;
+      });
+      return _focus();
+    }
     final now = _entries ?? const <PlaylistEntry>[];
     final base = [for (final entry in now) entry.id];
     if (groups == null) {

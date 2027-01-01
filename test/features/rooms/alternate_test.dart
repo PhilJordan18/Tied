@@ -148,6 +148,44 @@ void main() {
     expect(find.text(fr.sheetClose), findsOneWidget);
   });
 
+  testWidgets('one proposer only: nothing to change', (tester) async {
+    final playlists = FakePlaylists()
+      ..add('r1', 'a', by: 'Lina')
+      ..add('r1', 'b', by: 'Lina');
+    await _open(tester, playlists);
+    await _preview(tester);
+    expect(find.text(fr.alternateSame), findsOneWidget);
+    expect(find.byKey(_apply), findsNothing);
+  });
+
+  testWidgets('back in the app during the read: it says so, with a retry', (
+    tester,
+  ) async {
+    final playlists = _uneven();
+    await _open(tester, playlists);
+    final hold = playlists.holds['groups'] = Completer<void>();
+    await tester.ensureVisible(find.byKey(_alternate));
+    await tester.tap(find.byKey(_alternate));
+    await tester.pump();
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+      await tester.pump();
+    }
+    hold.complete();
+    playlists.holds.remove('groups');
+    await tester.pumpAndSettle();
+    expect(find.byKey(_apply), findsNothing);
+    expect(find.text(fr.orderNotChanged), findsOneWidget);
+    await tester.tap(find.text(fr.loadErrorRetry));
+    await tester.pumpAndSettle();
+    expect(find.byKey(_apply), findsOneWidget);
+  });
+
   testWidgets('the list moved since the preview: nothing changes, it says so', (
     tester,
   ) async {

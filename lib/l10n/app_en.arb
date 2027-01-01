@@ -3588,7 +3588,7 @@
       }
     }
   },
-  "alternateSame": "Already one each, taking turns",
+  "alternateSame": "Nothing to change",
   "@alternateSame": {
     "description": "The preview of #42 when nothing would change."
   },

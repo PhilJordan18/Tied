@@ -1,7 +1,6 @@
 /// #42: one title per member in turn, whatever the stocks.
 ///
-/// Two answers still wait for Philippe (issue #42). Both live here, and each is
-/// a small change:
+/// Philippe's two answers (issue #42, 2026-12-31):
 /// 1. The turn starts with the member whose title comes first in the list now,
 ///    then goes in the order in which the members' first titles appear.
 /// 2. The titles of someone who has left the room keep their turn like anyone
