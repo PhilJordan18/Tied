@@ -207,7 +207,7 @@ Canvas board `HF-Historique` — « L2 · Historique, rewatch et notes ».
 | 2 | Noter un visionnage · 86, plus tard, après l'avoir revu à deux | [history-2.png](screens/history-2.png) |
 | 3 | Notes du salon · moyenne avec son nombre de votants | [history-3.png](screens/history-3.png) |
 | 4 | Revoir · un nouveau visionnage, rien n'est écrasé | [history-4.png](screens/history-4.png) |
-| 5 | Épingle « À revoir » · un rappel sur un épisode | [history-5.png](screens/history-5.png) |
+| 5 | Épingle « À revoir » · la page du titre et la liste. Replaces the frame of the board (rule 7) | [history-5.png](screens/history-5.png) |
 
 1. **Frame 1 closes the Haikyu!! scenario:** Phil's complete 2021 solo viewing and its 9/10 stay untouched beside his room viewing, which shows 10 seen and 6–9 still missing. Two viewings of one title, each with its own coverage and rating (#53, #55).
 2. **Frames 2 to 4 happen later than the title page board:** there 86 is only proposed to « Nous deux »; here the two have finished it.
@@ -215,9 +215,13 @@ Canvas board `HF-Historique` — « L2 · Historique, rewatch et notes ».
 4. **Room average** is never shown without its voter count, and says "x sur y" when someone has not voted. With one voter the label is "1 vote", not an average. Solo ratings are not mixed in (#56).
 5. **The comparison line** is descriptive only: it never says "better" and computes no trend (#57).
 6. **Decimal mark** follows the interface language: 8,5 in French, 8.5 in English.
-7. **Rewatch** creates a new viewing with empty coverage and no rating. **"À revoir"** is a private pin on one episode and creates no viewing (#25). The last card of frame 5 is explanatory for this board, not a product element.
+7. **Rewatch** creates a new viewing with empty coverage and no rating. **"À revoir"** is a private pin on a title, never on an episode, and creates no viewing (#25). Frame 5 of the board is replaced by the "épingler un titre « À revoir »" row of the canvas (Philippe, 2026-12-31):
+   - **Pinned on the page of the title only**: a bookmark hanging at the top right, with its name, empty or filled. Any title can be pinned, in "Ma liste" or not.
+   - **Its own tab in "Ma liste"**, a ribbon with the bookmark and the count, under the five statuses: it is not a sixth one, and the shape keeps it apart from "À voir".
+   - **A row** is the poster, the title and "Retirer", then "Annuler". By name, with no date, progress or status.
+   - Pins that cannot be read leave the rest of the list usable. With pins and no title in the list, the page opens on "À revoir".
 8. **Open decision.** Whether a departed member's rating still counts in the room average: #67.
-9. **FR · EN.** Mes visionnages · My viewings — Ta note · Your rating — Plus tard · Later — Moyenne du salon · Room average — 2 votants sur 3 · 2 of 3 voters — Revoir · Start a rewatch — À revoir · Rewatch reminder — Épingler · Pin — Revu · Rewatched.
+9. **FR · EN.** Mes visionnages · My viewings — Ta note · Your rating — Plus tard · Later — Moyenne du salon · Room average — 2 votants sur 3 · 2 of 3 voters — Revoir · Start a rewatch — À revoir · To rewatch — Retirer · Remove — Rien à revoir · Nothing to rewatch — Pas encore épinglé · Not pinned yet.
 
 ## Members and archives
 
