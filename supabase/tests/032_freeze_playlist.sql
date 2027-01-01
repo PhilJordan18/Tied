@@ -120,13 +120,19 @@ CREATE FUNCTION pg_temp.freeze_id(p_room text) RETURNS text LANGUAGE sql VOLATIL
   SELECT id::text FROM public.playlist_freezes WHERE room_id = p_room::uuid
 $$;
 
--- 1 to 6 are films. 7 is a series still airing, with one episode. 8 and 9 have no known
--- episode yet: they are up to date as soon as they start.
+-- The room sees the only episode of a title.
+CREATE FUNCTION pg_temp.watch(p_room text, p_n integer) RETURNS text LANGUAGE sql AS $$
+  SELECT COALESCE(r ->> 'message', 'seen') FROM pg_temp.as_('a1', 'SELECT 1 FROM public.confirm_watch_session(%L, %L, NULL, %L, ARRAY[%L]::uuid[], ARRAY(SELECT membership_id FROM public.list_room_members(%L) LIMIT 1), 1)',
+    p_room, pg_temp.work(p_n), 's' || p_n, pg_temp.episode(p_n), p_room) r
+$$;
+
+-- 1 to 6 are films. 7 to 9 are series still airing, with one episode: once the room has seen it,
+-- they are up to date as soon as they start.
 INSERT INTO public.works (id, kind, title, airing)
 SELECT pg_temp.work(n)::uuid, CASE WHEN n < 7 THEN 'film' ELSE 'series' END, 'Title ' || n, n >= 7 FROM generate_series(1, 9) n;
 INSERT INTO public.episodes (id, work_id, kind, ordinal) SELECT pg_temp.episode(n)::uuid, pg_temp.work(n)::uuid, 'film', 1 FROM generate_series(1, 6) n;
-INSERT INTO public.segments (work_id, season_number) VALUES (pg_temp.work(7)::uuid, 1);
-INSERT INTO public.episodes (id, work_id, kind, season_number, episode_number, ordinal) VALUES (pg_temp.episode(7)::uuid, pg_temp.work(7)::uuid, 'regular', 1, 1, 1);
+INSERT INTO public.segments (work_id, season_number) SELECT pg_temp.work(n)::uuid, 1 FROM generate_series(7, 9) n;
+INSERT INTO public.episodes (id, work_id, kind, season_number, episode_number, ordinal) SELECT pg_temp.episode(n)::uuid, pg_temp.work(n)::uuid, 'regular', 1, 1, 1 FROM generate_series(7, 9) n;
 SELECT pg_temp.room('a1', 'Room A') AS ra \gset
 SELECT pg_temp.room('a5', 'Room B') AS rb \gset
 DELETE FROM public.memberships WHERE room_id = :'rb' AND role <> 'creator';
@@ -191,8 +197,9 @@ SELECT is(
 );
 SELECT is(
   ARRAY[pg_temp.order_('a2', :'ra', '1234567', '2134567'), pg_temp.order_('a1', :'ra', '1234567', '1234657'), pg_temp.order_('a1', :'ra', '1234567', '6123457'), pg_temp.order_('a1', :'ra', '1234576', '2134576'),
+    pg_temp.then_(:'ra', pg_temp.as_('a1', 'SELECT public.reorder_playlist(%L, %L, %L)', :'ra', pg_temp.entries(:'ra', '1234567'), '[0:6]=' || pg_temp.entries(:'ra', '6123457'))),
     pg_temp.order_('a1', :'ra', '1234567', '1234577'), pg_temp.order_('a3', :'ra', '1234567', '1234576'), pg_temp.order_('a3', :'ra', '1234567', '1234576'), pg_temp.order_('a3', :'ra', '1234576', '1234567')],
-  ARRAY['playlist_frozen', 'playlist_frozen', 'playlist_frozen', 'playlist_changed',
+  ARRAY['playlist_frozen', 'playlist_frozen', 'playlist_frozen', 'playlist_changed', 'playlist_frozen',
     'invalid_playlist_order', '1* 2* 3* 4* 5* 7 6', '1* 2* 3* 4* 5* 7 6', '1* 2* 3* 4* 5* 6 7'],
   'a whole order keeps the sequence first, as it is, and arranges the rest; the other refusals come before'
 );
@@ -226,8 +233,7 @@ SELECT is(
 -- ---------------------------------------------------------------------------
 
 -- The room watches the series 7, proposed by Noah, without starting it: a waiting title that has begun.
-SELECT pg_temp.as_('a1', 'SELECT 1 FROM public.confirm_watch_session(%L, %L, NULL, %L, ARRAY[%L]::uuid[], ARRAY(SELECT membership_id FROM public.list_room_members(%L) LIMIT 1), 1)',
-  :'ra', pg_temp.work(7), 's7', pg_temp.episode(7), :'ra') AS s7 \gset
+SELECT pg_temp.watch(:'ra', 7) AS s7 \gset
 -- "can_withdraw can_stop, what each call answers", without keeping the effect.
 CREATE FUNCTION pg_temp.out_(p_who text, p_room text, p_n text) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE v_text text; v_answer text;
@@ -255,11 +261,11 @@ SELECT is(
 );
 SELECT is(
   ARRAY[pg_temp.out_('a1', :'ra', '7'), pg_temp.out_('a2', :'ra', '7'), pg_temp.out_('a3', :'ra', '7')],
-  ARRAY['false true, title_already_started, out', 'false true, title_already_started, out', 'false false, title_already_started, proposal_not_yours'],
+  ARRAY['false true, title_already_started, out', 'false true, title_already_started, out', 'false false, proposal_not_yours, proposal_not_yours'],
   'one the room has begun: the same two people stop it, and can_stop says so'
 );
 SELECT pg_temp.unfreeze('a2', :'ra', pg_temp.freeze_id(:'ra')) AS done \gset
-SELECT is(pg_temp.out_('a3', :'ra', '7'), 'false true, title_already_started, out', 'not frozen, any member stops it, as before');
+SELECT is(pg_temp.out_('a3', :'ra', '7'), 'false true, proposal_not_yours, out', 'not frozen, any member stops it, as before');
 SELECT pg_temp.freeze('a1', :'ra', '1234567') AS frozen \gset
 SELECT is(
   ARRAY[pg_temp.withdraw('a2', :'ra', '2'), pg_temp.stop('a1', :'ra', '7', false), pg_temp.start('a3', :'ra', '4'), pg_temp.read('a2', :'ra')],
@@ -278,6 +284,7 @@ CREATE FUNCTION pg_temp.back(p_was_frozen boolean, p_by text, p_ended boolean) R
 DECLARE
   v_room text := pg_temp.room('a1', concat('back ', p_was_frozen, p_by, p_ended));
 BEGIN
+  PERFORM pg_temp.watch(v_room, 8);
   PERFORM pg_temp.propose('a2', v_room, 8);
   IF NOT p_was_frozen THEN PERFORM pg_temp.start('a2', v_room, '8'); END IF;
   PERFORM pg_temp.propose('a2', v_room, 1);
@@ -324,6 +331,7 @@ DECLARE
   v_done jsonb := '{}'; v_bad text[] := '{}';
 BEGIN
   PERFORM setseed(0.44);
+  PERFORM pg_temp.watch(v_room, 7), pg_temp.watch(v_room, 8), pg_temp.watch(v_room, 9);
   FOR i IN 1..p_steps LOOP
     v_was := pg_temp.state(v_room);
     v_who := (ARRAY['a1', 'a2', 'a3'])[1 + floor(random() * 3)];
@@ -358,9 +366,9 @@ BEGIN
          translate(v_old, translate(v_old, v_new, ''), '') <> translate(v_new, translate(v_new, v_old, ''), '')
          OR length(translate(v_old, v_new, '')) > 1
          OR translate(v_new, v_old, '') NOT IN ('', CASE WHEN v_old <> '' AND v_op IN ('start', 'stop') THEN left(v_new, 1) ELSE '' END))
-       OR (pg_temp.raw('a1', v_room) -> 0 -> 'frozen_entry_ids') IS DISTINCT FROM CASE
+       OR (pg_temp.raw('a1', v_room) -> 0 -> 'frozen_entry_ids') IS DISTINCT FROM (CASE
          WHEN v_new <> '' THEN to_jsonb(pg_temp.entries(v_room, v_new)::uuid[])
-         WHEN pg_temp.raw('a1', v_room) <> '[]' THEN '[]' END THEN
+         WHEN pg_temp.raw('a1', v_room) <> '[]' THEN '[]' END) THEN
       v_bad := v_bad || format('%s: %s > %s', v_op, v_was, v_now);
     END IF;
   END LOOP;

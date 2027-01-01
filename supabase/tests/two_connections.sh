@@ -82,7 +82,7 @@
 #    withdrawal, a title sent back to the front, an unfreeze and an archive, in both orders; two
 #    freezes, two unfreezes, and after a removal. One freeze, no frozen title moves, nobody outside waits.
 # 27. A block (#183) set while a member waits to withdraw someone else's title, or to correct
-#    or delete a session: refused, and nothing changes. One set on the person chosen while a handover waits: refused.
+#    or delete a session, or to freeze or unfreeze a playlist: refused, and nothing changes. One set on the person chosen while a handover waits: refused.
 # A refusal counts only with the message it should have, and a concurrent call
 # only if it really waited for the other one.
 set -euo pipefail
@@ -1602,6 +1602,8 @@ wait "$p1"
 echo "PASS: one rewatch at a time, nothing left behind, and the earlier viewing is closed once."
 
 echo "[26/27] Test: a playlist frozen, nineteen races side by side..."
+# As in group 13: group 22 gave it another form.
+start() { local room="room_$1" entry="$2_$1"; echo "SELECT already_started FROM public.start_title('${!room}', '${!entry}');"; }
 # freeze <race>: for someone who saw the titles that wait in that room before the race.
 freeze() { local room="room_$1" base="base_$1"; echo "SELECT public.freeze_playlist('${!room}', '${!base}');"; }
 unfreeze() { local room="room_$1" id="freeze_$1"; echo "SELECT public.unfreeze_playlist('${!room}', '${!id}');"; }
@@ -1691,15 +1693,33 @@ echo "[27/27] Test: a block set while a call waits..."
 room_block=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('bl-$run_id', 'bl');")
 psql_exec -q -c "INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES ('$room_block', '90000000-0000-4000-8000-000000000002', 'Member');" >/dev/null
 entry_block=$(psql_exec -q -c "$as_creator SELECT entry_id FROM public.propose_title('$room_block', '$series');")
-hold "" "SELECT 1 FROM public.rooms WHERE id IN ('$room_block', '$room_blocked', '$room_barred') FOR UPDATE; UPDATE auth.users SET banned_until = 'infinity' WHERE id = '90000000-0000-4000-8000-000000000002';" 3 &
+# The member would freeze one room, and unfreeze another.
+for race in bl_freeze bl_unfreeze; do
+  declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('$race-$run_id', '$race');")"
+  room_id="room_$race"
+  psql_exec -q -c "INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES ('${!room_id}', '90000000-0000-4000-8000-000000000002', 'Member');" >/dev/null
+  declare "base_$race={$(psql_exec -q -c "$as_creator SELECT entry_id FROM public.propose_title('${!room_id}', '$series');")}"
+done
+psql_exec -q -c "$as_creator $(freeze bl_unfreeze)" >/dev/null
+freeze_bl_unfreeze=$(psql_exec -q -c "SELECT id FROM public.playlist_freezes WHERE room_id = '$room_bl_unfreeze';")
+hold "" "SELECT 1 FROM public.rooms WHERE id IN ('$room_block', '$room_blocked', '$room_barred', '$room_bl_freeze', '$room_bl_unfreeze') FOR UPDATE; UPDATE auth.users SET banned_until = 'infinity' WHERE id = '90000000-0000-4000-8000-000000000002';" 5 &
 p1=$!
 held
 expect_refused "room_unavailable" "$as_member $(fix blocked one)" & p2=$!
 expect_refused "room_unavailable" "$as_member $(drop_it barred)" & p3=$!
+expect_refused "room_unavailable" "$as_member $(freeze bl_freeze)" & p4=$!
+expect_refused "room_unavailable" "$as_member $(unfreeze bl_unfreeze)" & p5=$!
 expect_refused "proposal_not_yours" "$as_member SELECT public.withdraw_title('$room_block', '$entry_block');"
 wait "$p1"
 wait "$p2"
 wait "$p3"
+wait "$p4"
+wait "$p5"
+frozen=$(psql_exec -c "SELECT string_agg(r.name || ':' || e.frozen || COALESCE('/' || f.frozen_by_name, '') || COALESCE('/' || f.unfrozen_by_name, ''), ' ' ORDER BY r.name) FROM public.rooms r JOIN public.playlist_entries e ON e.room_id = r.id LEFT JOIN public.playlist_freezes f ON f.room_id = r.id WHERE r.id IN ('$room_bl_freeze', '$room_bl_unfreeze');")
+if [ "$frozen" != "bl_freeze:false bl_unfreeze:true/Creator" ]; then
+  echo "FAIL: someone blocked froze or unfroze a playlist: $frozen"
+  exit 1
+fi
 if [ "$(psql_exec -c "SELECT revision FROM public.watch_sessions WHERE id = '$session_blocked';") $(psql_exec -c "SELECT revision FROM public.watch_sessions WHERE id = '$session_barred';")" != "1 1" ]; then
   echo "FAIL: someone blocked corrected or deleted a session"
   exit 1

@@ -74,6 +74,10 @@ BEGIN
   FROM public.memberships m
   JOIN public.profiles p ON p.id = m.member_id
   WHERE m.room_id = p_room_id AND m.member_id = public.current_actor_id() AND m.ended_at IS NULL;
+  -- Blocked while this call waited for the room: nothing is kept.
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'room_unavailable' USING ERRCODE = 'insufficient_privilege';
+  END IF;
 END;
 $$;
 
@@ -108,6 +112,10 @@ BEGIN
   JOIN public.profiles p ON p.id = m.member_id
   WHERE f.room_id = p_room_id
     AND m.room_id = p_room_id AND m.member_id = public.current_actor_id() AND m.ended_at IS NULL;
+  -- Blocked while this call waited for the room: nothing is kept.
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'room_unavailable' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   RETURN true;
 END;
 $$;
@@ -433,6 +441,9 @@ BEGIN
     WHERE e.room_id = p_room_id AND e.position IS NOT NULL
     ORDER BY e.position
   );
+
+  -- Numbered from 1: an array can be sent with other bounds, and the sequence is compared by rank.
+  p_order := ARRAY(SELECT o.id FROM pg_catalog.unnest(p_order) WITH ORDINALITY AS o(id, n) ORDER BY o.n);
 
   -- Sent again after a lost answer.
   IF v_current = p_order THEN
