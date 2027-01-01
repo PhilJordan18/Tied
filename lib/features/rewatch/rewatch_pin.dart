@@ -38,11 +38,28 @@ class RewatchPin extends ConsumerStatefulWidget {
 
 class _RewatchPinState extends ConsumerState<RewatchPin>
     with AutomaticKeepAliveClientMixin {
+  /// Pinned on another device meanwhile.
+  late final AppLifecycleListener _lifecycle;
+
   /// What the person last asked for, shown until the pins say it.
   bool? _asked;
   int _asks = 0;
   bool _sending = false;
   bool _signIn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () => ref.invalidate(rewatchProvider),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   /// Scrolled out of sight while it works, it must still say what went wrong.
   @override

@@ -1,4 +1,3 @@
-import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/data_errors.dart';
@@ -20,11 +19,7 @@ class Rewatch extends AsyncNotifier<Set<String>> {
   Future<void> _last = Future.value();
 
   @override
-  Future<Set<String>> build() {
-    final resumed = AppLifecycleListener(onResume: ref.invalidateSelf);
-    ref.onDispose(resumed.dispose);
-    return ref.watch(rewatchRepositoryProvider).pins();
-  }
+  Future<Set<String>> build() => ref.watch(rewatchRepositoryProvider).pins();
 
   /// Throws the [DataFailure] of a change that was not made.
   Future<void> set(String workId, {required bool pinned}) {

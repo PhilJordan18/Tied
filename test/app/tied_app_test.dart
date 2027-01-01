@@ -206,7 +206,10 @@ void main() {
         location: '/me',
         destinations: AppDestination.values,
         // Empty: one button.
-        overrides: [myListRepositoryProvider.overrideWithValue(FakeList())],
+        overrides: [
+          myListRepositoryProvider.overrideWithValue(FakeList()),
+          rewatchRepositoryProvider.overrideWithValue(FakePins(FakeList())),
+        ],
       );
       await tester.tap(nav('myList'));
       await tester.pumpAndSettle();

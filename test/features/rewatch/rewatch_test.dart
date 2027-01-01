@@ -204,7 +204,7 @@ void main() {
     testWidgets('a failure is told after the pin has scrolled away', (
       tester,
     ) async {
-      await open(tester, size: const Size(390, 600));
+      await open(tester, size: const Size(320, 844), textScale: 2);
       server.failures['pin'] = _offline;
       final hold = server.holds['pin'] = Completer();
       await tester.tap(_pin);
@@ -216,10 +216,22 @@ void main() {
       await tester.pumpAndSettle();
       page.position.jumpTo(page.position.maxScrollExtent);
       await tester.pumpAndSettle();
-      expect(page.position.pixels, greaterThan(600));
+      expect(page.position.pixels, greaterThan(900));
       hold.complete();
       await tester.pumpAndSettle();
       expect(find.text(_fr.rewatchNotPinned), findsOneWidget);
+    });
+
+    testWidgets('pinned on another device: seen on the way back to the app', (
+      tester,
+    ) async {
+      await open(tester);
+      pins.held.add(Fx.haikyu);
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(_on(tester), isTrue);
     });
 
     testWidgets('not known yet: neither on nor off', (tester) async {
@@ -510,7 +522,8 @@ void main() {
       await press(tester, nav('rooms'));
       tester.takeAnnouncements();
       await press(tester, nav('myList'));
-      expect(_rows(tester), hasLength(4));
+      // The last one is under the edge of the window.
+      expect(_rows(tester), containsAll(['elite', Fx.haikyu, 'film']));
       expect(said(tester), [_fr.homeStale]);
       expect(_key('list-stale-action'), findsOneWidget);
     });
@@ -588,7 +601,8 @@ void main() {
           tester,
         ) async {
           final l10n = l10nOf(language);
-          final size = Size(width, 844);
+          // The rows near the screen only are built.
+          final size = Size(width, scale == 2 ? 1800 : 844);
           await list(tester, language: language, size: size, textScale: scale);
           await press(tester, _tab);
           await press(tester, _key('pin-remove-film'));
@@ -602,6 +616,9 @@ void main() {
           server.failures['unpin'] = _offline;
           await press(tester, _pin);
           expect(find.text(l10n.rewatchStillPinned), findsOneWidget);
+          // Tall: a season cut by the edge of the list cannot be measured.
+          tester.view.physicalSize = Size(width, 3000);
+          await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           expect(touchProblems(tester), isEmpty);
           expect(await readingProblems(tester), isEmpty);
