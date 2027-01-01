@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -368,9 +369,21 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
     for (final node in [_row, _main, _head]) {
       if (node.parent == null) continue;
       node.requestFocus();
-      Scrollable.ensureVisible(node.context!, alignment: 0.5).ignore();
+      if (!_whollyVisible(node.context!)) {
+        Scrollable.ensureVisible(node.context!, alignment: 0.5).ignore();
+      }
       return;
     }
+  }
+
+  /// The page does not move under the finger for what is already on screen.
+  static bool _whollyVisible(BuildContext context) {
+    final box = context.findRenderObject();
+    final at = Scrollable.maybeOf(context)?.position.pixels;
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (box == null || at == null || viewport == null) return false;
+    return at <= viewport.getOffsetToReveal(box, 0).offset &&
+        at >= viewport.getOffsetToReveal(box, 1).offset;
   }
 
   // Changing it ---------------------------------------------------------------

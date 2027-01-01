@@ -464,6 +464,55 @@ void main() {
       });
     }
 
+    testWidgets('taken out: the page stays still when the next one is already '
+        'on screen, and goes to it when it is not', (tester) async {
+      for (var i = 0; i < 12; i++) {
+        server.names['z$i'] = (
+          titles: WorkTitles(title: 'Z${10 + i}'),
+          film: false,
+          airing: false,
+        );
+        pins.held.add('z$i');
+      }
+      await list(tester);
+      await press(tester, _tab);
+      final page = tester
+          .state<ScrollableState>(
+            find.ancestor(of: _tab, matching: find.byType(Scrollable)).first,
+          )
+          .position;
+      // Something to keep: neither end of the page.
+      page.jumpTo(60);
+      await tester.pumpAndSettle();
+      await tester.tap(_key('pin-remove-elite'));
+      await tester.pumpAndSettle();
+      expect(pins.held, isNot(contains('elite')));
+      expect(_focused(), 'list-row');
+      expect(page.pixels, 60);
+
+      // Under the edge of the list once the bar is there.
+      await tester.tap(_key('list-message-action'));
+      await tester.pumpAndSettle();
+      expect(page.pixels, 60);
+      page.jumpTo(700);
+      await tester.pumpAndSettle();
+      final last = find
+          .byWidgetPredicate(
+            (w) => switch (w.key) {
+              ValueKey<String>(:final value) => value.startsWith('pin-remove-'),
+              _ => false,
+            },
+          )
+          .hitTestable()
+          .last;
+      await tester.tap(last);
+      await tester.pumpAndSettle();
+      final row = FocusManager.instance.primaryFocus!.rect;
+      final bar = tester.getRect(_key('list-message'));
+      expect(row.bottom, lessThanOrEqualTo(bar.top));
+      expect(page.pixels, greaterThan(700));
+    });
+
     testWidgets('what Tied erased can be taken out', (tester) async {
       await list(tester);
       await press(tester, _tab);
