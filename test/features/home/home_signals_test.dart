@@ -173,6 +173,37 @@ void main() {
     ]);
   });
 
+  testWidgets('the first card was of a title now dropped: the next takes its '
+      'place, new episodes stay before the others (#26)', (tester) async {
+    server.cards = [
+      alone('haikyu', resume: 3),
+      for (var i = 0; i < 4; i++) inRoom('R$i', work: 'w$i'),
+      inRoom('N', work: 'dan', newEpisodes: 1),
+    ];
+    await open(tester);
+    expect(find.text('HAIKYU'), findsOneWidget);
+    expect(_key('home-all'), findsOneWidget);
+    Focus.of(tester.element(find.text('HAIKYU'))).requestFocus();
+    await tester.pumpAndSettle();
+
+    server.cards = server.cards.sublist(1);
+    await comeBack(tester);
+    expect(find.text('HAIKYU'), findsNothing);
+    expect(find.text('R0'), findsOneWidget);
+    expect(order(), ['room-N/dan', 'room-R1/w1', 'room-R2/w2']);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'home-main');
+    await tester.tap(_key('home-all'));
+    await tester.pumpAndSettle();
+    expect(order(), hasLength(4));
+
+    // All is dropped: not the words for someone who never watched anything.
+    server.cards = [];
+    await comeBack(tester);
+    expect(find.text('RIEN EN COURS'), findsOneWidget);
+    expect(find.text('QU’EST-CE QU’ON REGARDE ?'), findsNothing);
+    expect(_key('home-main'), findsOneWidget);
+  });
+
   testWidgets('after a session, the reason goes', (tester) async {
     server.cards = [
       inRoom('A', work: 'haikyu', resume: 24, newEpisodes: 2),

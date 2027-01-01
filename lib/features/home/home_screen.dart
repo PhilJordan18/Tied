@@ -766,7 +766,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     };
     final pill = _pill(view, first);
     final missed = first.missed;
-    final gaps = ref.watch(catchUpsProvider).value;
+    final gaps = [
+      for (final gap in ref.watch(catchUpsProvider).value ?? const <CatchUp>[])
+        if (!gap.dropped) gap,
+    ];
     // The first card's gap has its own button; the section lists the others.
     final firstGap = switch ((room, missed.isEmpty ? null : first.workId)) {
       (final room?, final work?) => gapOf(gaps, room.id, work),
@@ -776,7 +779,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       for (final card in view.cards) ?card.room?.id: card.room?.name,
     };
     final others = [
-      for (final gap in gaps ?? const <CatchUp>[])
+      for (final gap in gaps)
         // An archived room has no card, and a catch-up there is refused.
         if (gap != firstGap && names[gap.roomId] != null) gap,
     ];

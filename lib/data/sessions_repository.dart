@@ -31,6 +31,7 @@ class CatchUp {
     required this.titleId,
     required this.cycleId,
     required this.episodeIds,
+    this.dropped = false,
   });
 
   final String memberId;
@@ -43,6 +44,10 @@ class CatchUp {
 
   /// Each missed episode's number, with the id a recording sends.
   final Map<int, String> episodeIds;
+
+  /// The person dropped the title: no reminder on Home or in the list of rooms.
+  /// The page of the room still offers it (#26).
+  final bool dropped;
 
   /// A set, not a range: after 6 and 8, the episodes 7 and 9 remain.
   Set<int> get episodes => episodeIds.keys.toSet();
