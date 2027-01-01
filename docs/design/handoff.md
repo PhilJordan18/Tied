@@ -187,7 +187,7 @@ Board `HF-Historique`. Rules: [notes](notes.md#history-rewatch-and-ratings).
 | 2 | Rate one viewing | [history-2.png](screens/history-2.png) | #55 |
 | 3 | Room ratings: average with its number of voters | [history-3.png](screens/history-3.png) | #56, #57 |
 | 4 | Rewatch: a new viewing, nothing overwritten | [history-4.png](screens/history-4.png) | #53 |
-| 5 | « À revoir » pin on an episode | [history-5.png](screens/history-5.png) | #25 |
+| 5 | « À revoir » pin on a title, and its list in « Ma liste ». Replaces the frame of the board | [history-5.png](screens/history-5.png) | #25 |
 
 Wireframe: [P7](screens/wf-p7-history.png).
 
@@ -261,7 +261,7 @@ Issues: #6 (shared components and states), #5 (tokens), #8 (FR and EN labels, li
 | S1 — three members have watched 1–5 | `HF-Seance` · 1 (1–5 seen); `HF-Seance` · 3 (session line "Ép. 1–5 · Lina, Noah, Phil") | [session-1](screens/session-1.png), [session-3](screens/session-3.png) | Drawn for the room. The three individual progress views are not drawn one by one |
 | S2 — two members confirm 6–9 | `HF-Seance` · 1 to 3 | [session-1](screens/session-1.png), [session-2](screens/session-2.png), [session-3](screens/session-3.png) | Drawn |
 | S3 — the room resumes at 10 | `HF-Seance` · 3 and 4; `HF-Accueil` · 1 | [session-3](screens/session-3.png), [session-4](screens/session-4.png), [home-1](screens/home-1.png) | Drawn |
-| S4 — the absent member has *Catch up* 6–9, not a *Rewatch reminder* | `HF-Seance` · 4; `HF-Accueil` · 1. The « À revoir » pin is a different object: `HF-Historique` · 5 | [session-4](screens/session-4.png), [home-1](screens/home-1.png), [history-5](screens/history-5.png) | Drawn |
+| S4 — the absent member has *Catch up* 6–9, not a *Rewatch reminder* | `HF-Seance` · 4; `HF-Accueil` · 1. The « À revoir » pin, on a title, is a different object: `HF-Historique` · 5 | [session-4](screens/session-4.png), [home-1](screens/home-1.png), [history-5](screens/history-5.png) | Drawn |
 | S5 — the absent member attends 10; the gap 6–9 is preserved | `HF-Rattrapage` · 1 and 2 | [catch-up-1](screens/catch-up-1.png), [catch-up-2](screens/catch-up-2.png) | Drawn |
 | S6 — 6 and 7 watched solo; the reminder becomes 8–9; room history unchanged | `HF-Rattrapage` · 3 and 4 | [catch-up-3](screens/catch-up-3.png), [catch-up-4](screens/catch-up-4.png) | Drawn |
 | S7 — an earlier complete viewing and its rating stay accessible | `HF-Historique` · 1 | [history-1](screens/history-1.png) | Drawn |
@@ -305,7 +305,7 @@ Gaps, with no issue or no screen:
 
 Raised by the accessibility and FR/EN review of this hand-off (read-only, on the text of these files):
 
-7. **"Revoir" and "À revoir" differ by one word**, and [product.md](../product.md) names the first one "Rewatch" in French too. The mock-ups use "Revoir · Start a rewatch" for the new viewing and "À revoir · Rewatch reminder" for the pin. The French label of the action needs a decision.
+7. **"Revoir" and "À revoir" differ by one word**, and [product.md](../product.md) names the first one "Rewatch" in French too. The mock-ups use "Revoir · Start a rewatch" for the new viewing and "À revoir · To rewatch" for the pin. The French label of the action needs a decision.
 8. **Core strings have no English counterpart yet**: "Reprise · épisode 10", "Pour toi · 6 à 9 à rattraper", "Tu es à jour", ranges ("6 à 9"), lists ("4 et 7") and counts ("2 sur 3"). They belong to #8, with a range format per interface language.
 9. **Outlines that carry a state** (episode cells, dashed chips and cards, selected row) use the `outline` role, which may not reach 3:1 against the background. To measure in the app (#5, #10); if it fails, those outlines take `onSurfaceMuted`.
 10. **Dashed outline is used for several meanings**: unknown offer, absent member, missed episode, proposals after a frozen sequence. Each needs its text equivalent (#6, #10).
