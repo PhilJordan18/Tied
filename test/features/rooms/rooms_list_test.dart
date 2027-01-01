@@ -96,6 +96,38 @@ void main() {
     expect(FocusManager.instance.primaryFocus, same(at));
   });
 
+  testWidgets('another person signs in: no room of the one before while theirs '
+      'are read (#26)', (tester) async {
+    var person = Fx.phil;
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: '/rooms',
+      controls: const FixtureControls(delay: Duration(seconds: 1)),
+      overrides: [
+        sessionGateProvider.overrideWith((ref) => MemorySessionGate(person)),
+      ],
+    );
+    // The answers come one after the other, a second each.
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Les Corbeaux'), findsOneWidget);
+    person = 'member-without-room';
+    final container = _container(tester)..invalidate(sessionGateProvider);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final read = container.read(roomsListProvider);
+    expect(read.isLoading, isTrue);
+    expect(read.value, isNotEmpty, reason: 'the provider still holds them');
+    expect(find.text('Les Corbeaux'), findsNothing);
+    expect(find.byType(LoadingSkeleton), findsOneWidget);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Aucun salon pour l’instant'), findsOneWidget);
+  });
+
   testWidgets('rooms list shows empty', (tester) async {
     await pumpApp(
       tester,
