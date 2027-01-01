@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(19);
+SELECT plan(20);
 
 -- Lina created room A; Noah, Phil and another Noah are members. Omar created room B. Zoe is in
 -- no room. Ann signed in anonymously, and is a member of room A on purpose.
@@ -189,6 +189,19 @@ SELECT is(
   ARRAY['4372168', '8', 'playlist_changed', '12345678'],
   'a title taken out leaves a gap that closes; one more title since the list was read refuses the order'
 );
+-- Film 9 goes back to the front, starts again, then ends.
+SELECT pg_temp.as_('a1', 'SELECT public.stop_title(%L, %L, true)', :'ra', :'e9') AS stopped \gset
+SELECT pg_temp.order_('a2', :'ra', '12345678', '87654321') AS after_stop, pg_temp.order_('a2', :'ra', '912345678', '912345678') AS front \gset
+SELECT pg_temp.as_('a1', 'SELECT * FROM public.start_title(%L, %L)', :'ra', :'e9') AS started \gset
+SELECT pg_temp.order_('a2', :'ra', '912345678', '123456789') AS after_start \gset
+UPDATE public.playlist_entries SET ended_at = clock_timestamp(), outcome = 'finished' WHERE id = :'e9';
+SELECT to_jsonb(e) AS over_ FROM public.playlist_entries e WHERE e.id = :'e9' \gset
+SELECT is(
+  ARRAY[:'after_stop', :'front', :'after_start', pg_temp.order_('a2', :'ra', '12345678', '21345678'), pg_temp.order_('a2', :'ra', '21345678', '12345678'),
+    (SELECT (to_jsonb(e) = :'over_'::jsonb)::text FROM public.playlist_entries e WHERE e.id = :'e9')],
+  ARRAY['playlist_changed', '912345678', 'playlist_changed', '21345678', '12345678', 'true'],
+  'a title back in the list, or started, refuses the order; one that is over does not, and keeps its row'
+);
 SELECT is((SELECT string_agg(position::text, ' ' ORDER BY position) FROM public.playlist_entries WHERE room_id = :'ra'), '1 2 3 4 5 6 7 8', 'the positions follow one another from 1');
 
 -- ---------------------------------------------------------------------------
@@ -200,13 +213,14 @@ SELECT is(
   (SELECT array_agg(DISTINCT k ORDER BY k) FROM jsonb_array_elements(pg_temp.as_('a1', 'SELECT * FROM public.list_playlist_groups(%L)', :'ra')) g, jsonb_object_keys(g) k),
   ARRAY['entry_id', 'group_number'], 'a title and a number, nothing about a person'
 );
--- The first Noah leaves. Phil leaves, comes back and proposes again. The other Noah and Phil
+-- The first Noah leaves. Phil leaves, comes back, changes his name and proposes again. The other Noah and Phil
 -- are then erased as #67 does it: the same name for both, and the entries stay.
 UPDATE public.memberships SET ended_at = clock_timestamp(), end_reason = 'removed'
   WHERE room_id = :'ra' AND member_id IN ('00000000-0000-4000-8000-0000000000a2', '00000000-0000-4000-8000-0000000000a3');
 SELECT pg_temp.groups('a1', :'ra') AS left_ \gset
 INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES (:'ra', '00000000-0000-4000-8000-0000000000a3', 'Phil');
 SELECT pg_temp.as_('a1', 'SELECT public.withdraw_title(%L, %L)', :'ra', :'e8') AS out8 \gset
+SELECT pg_temp.as_('a3', 'SELECT * FROM public.set_my_display_name(%L)', 'Philou') AS renamed \gset
 SELECT pg_temp.propose('a3', :'ra', 8) AS again8 \gset
 SELECT pg_temp.groups('a1', :'ra') AS back \gset
 UPDATE public.playlist_entries SET proposer_display_name_snapshot = 'Someone'
@@ -214,7 +228,7 @@ UPDATE public.playlist_entries SET proposer_display_name_snapshot = 'Someone'
 SELECT is(
   ARRAY[:'left_', :'back', pg_temp.groups('a1', :'ra')],
   ARRAY['1:1 2:1 3:1 4:1 5:2 6:3 7:3 8:4', '1:1 2:1 3:1 4:1 5:2 6:3 7:3 8:3', '1:1 2:1 3:1 4:1 5:2 6:3 7:3 8:3'],
-  'someone who left keeps their group, someone back has one, and two people erased are not mixed'
+  'someone who left keeps their group, someone back under another name has one, and two people erased are not mixed'
 );
 
 -- ---------------------------------------------------------------------------
