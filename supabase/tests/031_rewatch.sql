@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(38);
+SELECT plan(40);
 
 -- Lina created room A; Phil and Noah are members. Omar created room B, where Phil is too. Zoe
 -- is in no room. Ann signed in anonymously, and is a member of room A on purpose.
@@ -81,6 +81,9 @@ CREATE FUNCTION pg_temp.latest(p_who text, p_work text) RETURNS text LANGUAGE sq
 $$;
 CREATE FUNCTION pg_temp.cycle(p_room text, p_work text) RETURNS text LANGUAGE sql AS $$
   SELECT id::text FROM public.collective_cycles WHERE right(room_id::text, 2) = p_room AND right(work_id::text, 2) = p_work AND closed_at IS NULL
+$$;
+CREATE FUNCTION pg_temp.cycles(p_room text, p_work text) RETURNS text LANGUAGE sql AS $$
+  SELECT string_agg(cycle_number || CASE WHEN closed_at IS NULL THEN ' open' ELSE ' closed' END, ', ' ORDER BY cycle_number) FROM public.collective_cycles WHERE right(room_id::text, 2) = p_room AND right(work_id::text, 2) = p_work
 $$;
 -- An evening of a room, from where it is. Returns the session, or the refusal.
 CREATE FUNCTION pg_temp.evening(p_room text, p_work text, p_episodes text, p_people text, p_by text DEFAULT NULL) RETURNS text LANGUAGE sql AS $$
@@ -205,7 +208,7 @@ SELECT is(
 SELECT (SELECT md5(string_agg(t::text, chr(10) ORDER BY t::text)) FROM (SELECT s::text FROM public.watch_sessions s UNION ALL SELECT a::text FROM public.watch_session_attendees a UNION ALL SELECT e::text FROM public.watch_session_episodes e
   UNION ALL SELECT v::text FROM public.viewings v UNION ALL SELECT c::text FROM public.viewing_episode_coverage c) t) AS sessions \gset
 SELECT is(
-  ARRAY[pg_temp.rewatch('e1', 'a0', :'c1'), pg_temp.rewatch('e1', 'a0', :'c1'), (SELECT string_agg(cycle_number || CASE WHEN closed_at IS NULL THEN ' open' ELSE ' closed' END, ', ' ORDER BY cycle_number) FROM public.collective_cycles WHERE id = :'c1' OR id::text = pg_temp.cycle('a0', 'f1'))],
+  ARRAY[pg_temp.rewatch('e1', 'a0', :'c1'), pg_temp.rewatch('e1', 'a0', :'c1'), pg_temp.cycles('a0', 'f1')],
   ARRAY['2', '2 again', '1 closed, 2 open'], 'finished: the room watches it again; asked twice, once'
 );
 SELECT is(
@@ -227,7 +230,7 @@ SELECT is(
 );
 SELECT is(
   ARRAY[pg_temp.as_('e1', 'SELECT * FROM public.correct_watch_session(%L, %L, %L, 3, %L)', :'a2', pg_temp.eps('f1', '3'), '{50000000-0000-4000-8000-00000000a0e1}', 'k3') ->> 'message', pg_temp.as_('e1', 'SELECT * FROM public.delete_watch_session(%L, 1)', :'a1') ->> 'message'],
-  ARRAY['cycle_closed: cycle ' || :'c1' || ' is closed', 'cycle_closed: cycle ' || :'c1' || ' is closed'], 'the earlier evenings are neither corrected nor deleted any more'
+  ARRAY['cycle_closed', 'cycle_closed'], 'the earlier evenings are neither corrected nor deleted any more'
 );
 -- Up to date with a series still airing; then an episode comes out.
 SELECT pg_temp.evening('a0', 'f3', '1 2', 'e1 e3') AS a3 \gset
@@ -276,9 +279,9 @@ SELECT is(
   ARRAY['none', '[]', '[]', 'not_authenticated', 'permission denied for function list_viewings'], 'never seen, unknown, none, an anonymous sign-in and nobody'
 );
 SELECT is(
-  (SELECT string_agg(who || ' ' || (SELECT count(*) FROM jsonb_array_elements(pg_temp.as_(who, 'SELECT viewing_id FROM public.list_viewings(%L)', '10000000-0000-4000-8000-0000000000f1')) v
-    WHERE NOT EXISTS (SELECT 1 FROM public.viewings o WHERE o.id = (v ->> 'viewing_id')::uuid AND right(o.member_id::text, 2) = who)), ', ' ORDER BY who) FROM unnest('{e1,e2,e3,e4,e5}'::text[]) who),
-  'e1 0, e2 0, e3 0, e4 0, e5 0', 'nobody reads another person''s viewing'
+  (SELECT string_agg(who || ' ' || (SELECT count(*) || ' read, ' || count(*) FILTER (WHERE right(o.member_id::text, 2) <> who) FROM jsonb_array_elements(pg_temp.as_(who, 'SELECT viewing_id FROM public.list_viewings(%L)', '10000000-0000-4000-8000-0000000000f1')) v
+    JOIN public.viewings o ON o.id = (v ->> 'viewing_id')::uuid), '; ' ORDER BY who) FROM unnest('{e1,e2,e3,e4}'::text[]) who),
+  'e1 2 read, 0; e2 3 read, 0; e3 1 read, 0; e4 3 read, 0', 'nobody reads another person''s viewing'
 );
 SELECT is(
   (SELECT ARRAY[(v ->> 'first_recorded_at')::timestamptz = min(c.recorded_at), (v ->> 'last_recorded_at')::timestamptz = max(c.recorded_at), min(c.recorded_at) < max(c.recorded_at)]
@@ -309,6 +312,17 @@ SELECT is(
   ARRAY['3: Room A* #2 [3] | 2: Room A* #2 [2] | 1: Room A* #1 [1 2 3]', 'room_archived', 'room_archived', 'room_unavailable'], 'archived: the name stays, and it watches nothing again'
 );
 UPDATE public.rooms SET archived_at = NULL WHERE id = '40000000-0000-4000-8000-0000000000a0';
+-- Noah leaves, and Lina hands the room over to Phil, who can then start a rewatch.
+SELECT pg_temp.as_('e2', 'SELECT * FROM public.leave_room(%L, %L)', '40000000-0000-4000-8000-0000000000a0', '50000000-0000-4000-8000-00000000a0e2') AS x,
+  pg_temp.as_('e1', 'SELECT * FROM public.hand_over_room(%L, %L, %L)', '40000000-0000-4000-8000-0000000000a0', '50000000-0000-4000-8000-00000000a0e1', '50000000-0000-4000-8000-00000000a3e3') AS y \gset
+SELECT is(
+  ARRAY[pg_temp.mine('e2', 'f1'), pg_temp.mine('e1', 'f1'), pg_temp.rewatch('e1', 'a0', :'c2'), pg_temp.rewatch('e3', 'a0', :'c2'), pg_temp.rewatch('e3', 'a0', :'c1')],
+  ARRAY['3: alone [1] | 2: left #2 [1] | 1: left #1 [1 2 3 4]', '2: left #2 [1 2 3 4] | 1: left #1 [1 2 3 4]', 'room_unavailable', '3', '2 again'],
+  'gone by leaving or by handing over: no name either. The new creator starts the rewatch; an old viewing named gives the one that followed it'
+);
+UPDATE auth.users SET banned_until = 'infinity' WHERE id = '00000000-0000-4000-8000-0000000000e3';
+SELECT is(ARRAY[pg_temp.mine('e3', 'f1'), pg_temp.rewatch('e3', 'a0', :'c2')], ARRAY['not_authenticated', 'not_authenticated'], 'someone blocked reads and starts nothing');
+UPDATE auth.users SET banned_until = NULL WHERE id = '00000000-0000-4000-8000-0000000000e3';
 
 -- ---------------------------------------------------------------------------
 -- 5. Home, the list, the pin
@@ -332,7 +346,7 @@ SELECT is(
 -- 6. S7 of #1: someone who has seen it all attends the first evening of a room
 -- ---------------------------------------------------------------------------
 
--- Every read that the app has, from the list of functions: a new one is called too, and one
+-- Every function that the app has, but for those that write: a new read is called too, and one
 -- with an argument unknown here fails the test.
 CREATE FUNCTION pg_temp.reads() RETURNS SETOF text LANGUAGE sql AS $$
   SELECT format('SELECT * FROM public.%I(%s)', p.proname, COALESCE((
@@ -341,24 +355,35 @@ CREATE FUNCTION pg_temp.reads() RETURNS SETOF text LANGUAGE sql AS $$
       WHEN 'p_cycle_id' THEN quote_literal(pg_temp.cycle('b0', 'f2'))
       WHEN 'p_session_id' THEN quote_literal((SELECT id FROM public.watch_sessions WHERE cycle_id = pg_temp.cycle('b0', 'f2')::uuid))
       WHEN 'p_work_id' THEN quote_literal('10000000-0000-4000-8000-0000000000f2')
-      WHEN 'p_before_session_id' THEN 'NULL' WHEN 'p_token' THEN quote_literal('none') WHEN 'p_confirmation_key' THEN quote_literal('none')
+      WHEN 'p_before_session_id' THEN 'NULL' WHEN 'p_token' THEN quote_literal('none')
+      WHEN 'p_key' THEN quote_literal((SELECT confirmation_key FROM public.watch_sessions WHERE cycle_id = pg_temp.cycle('b0', 'f2')::uuid))
+      WHEN 'p_expected_revision' THEN '2' WHEN 'p_episode_ids' THEN quote_literal(pg_temp.eps('f2', '1'))
+      WHEN 'p_attendee_membership_ids' THEN quote_literal('{50000000-0000-4000-8000-00000000b0e5}')
     END, 'UNKNOWN_' || a.name), ', ' ORDER BY a.n)
     FROM unnest(p.proargnames[1:p.pronargs]) WITH ORDINALITY a(name, n)), ''))
-  FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.provolatile <> 'v' AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+  FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+    AND p.proname <> ALL ('{set_my_display_name,create_room,create_invitation,revoke_invitation,request_to_join,answer_join_request,remove_member,leave_room,hand_over_room,close_room,request_archive,answer_archive_request,cancel_archive_request,archive_room,mark_notifications_read,start_room_rewatch,confirm_watch_session,correct_watch_session,delete_watch_session,record_solo_viewing,set_library_status,remove_from_library,add_rewatch_reminder,remove_rewatch_reminder,propose_title,withdraw_title,start_title,stop_title,move_title,reorder_playlist}')
   UNION ALL SELECT pg_temp.open_tables()
 $$;
 -- What one person reads. Their own lists apart: they are about the viewing itself.
 CREATE FUNCTION pg_temp.seen(p_who text) RETURNS jsonb LANGUAGE sql AS $$
   SELECT jsonb_object_agg(q, pg_temp.as_(p_who, replace(q, '%', '%%'))) FROM pg_temp.reads() q
 $$;
--- Omar and Phil watch the film in room B. Phil had seen it alone; Omar had not.
+-- Omar and Phil watch the film in room B, where it is the title in progress; another waits, and
+-- there is a link. Phil had seen it alone; Omar had not. Phil was forgotten, then added.
+SELECT pg_temp.as_('e5', 'SELECT * FROM public.propose_title(%L, %L)', '40000000-0000-4000-8000-0000000000b0', '10000000-0000-4000-8000-0000000000f2') -> 0 ->> 'entry_id' AS entry \gset
+SELECT pg_temp.as_('e5', 'SELECT * FROM public.start_title(%L, %L)', '40000000-0000-4000-8000-0000000000b0', :'entry') AS x, pg_temp.as_('e3', 'SELECT * FROM public.propose_title(%L, %L)', '40000000-0000-4000-8000-0000000000b0', '10000000-0000-4000-8000-0000000000f3') AS y,
+  pg_temp.as_('e5', 'SELECT * FROM public.create_invitation(%L)', '40000000-0000-4000-8000-0000000000b0') AS z \gset
 SELECT is(ARRAY[pg_temp.alone('e3', 'seen', 'f2', '1'), pg_temp.mine('e3', 'f2')], ARRAY['1, added 1', '1: alone [1]'], 'Phil has seen the film');
 SELECT pg_temp.latest('e3', 'f2') AS own \gset
-SELECT pg_temp.rows_of(:'own') AS own_rows, pg_temp.evening('b0', 'f2', '1', 'e5 e3') AS film \gset
+SELECT pg_temp.rows_of(:'own') AS own_rows, pg_temp.evening('b0', 'f2', '1', 'e5') AS film \gset
+SELECT pg_temp.as_('e5', 'SELECT * FROM public.correct_watch_session(%L, %L, %L, 1, %L)', :'film', pg_temp.eps('f2', '1'), '{50000000-0000-4000-8000-00000000b0e5,50000000-0000-4000-8000-00000000b0e3}', 'k4') AS x \gset
 SELECT pg_temp.seen('e5') AS omar, pg_temp.seen('e3') AS phil \gset
 SELECT is(
-  ARRAY[(SELECT count(*) FROM jsonb_each(:'omar'::jsonb) r WHERE r.key ~ 'UNKNOWN_' OR r.value ->> 'message' ~ 'does not exist|syntax'), (SELECT count(*) FROM jsonb_each(:'omar'::jsonb) r WHERE r.key ~ 'public\.(get_cycle_progress|get_current_title|list_room_sessions|list_room_members|get_last_attendees|list_playlist|list_deleted_sessions|list_session_corrections|list_viewings)\(')],
-  ARRAY[0, 9]::bigint[], 'every read was called, with the ones of the room among them'
+  ARRAY[(SELECT string_agg(r.key || r.value::text, '; ') FROM jsonb_each(:'omar'::jsonb) r WHERE r.key ~ 'UNKNOWN_' OR r.value ? 'code'),
+    (SELECT string_agg(f, ', ') FROM unnest('{get_cycle_progress,get_cycle_resume,get_current_title,get_last_attendees,get_confirmation,list_room_sessions,list_room_members,list_playlist,list_playlist_groups,list_deleted_sessions,list_session_corrections,list_invitations,list_viewings,preview_session_correction,preview_session_deletion}'::text[]) f
+      WHERE NOT EXISTS (SELECT 1 FROM jsonb_each(:'omar'::jsonb) r WHERE r.key LIKE '%public.' || f || '(%' AND jsonb_typeof(r.value) = 'array' AND r.value <> '[]'))],
+  ARRAY[NULL, NULL]::text[], 'every read was called and accepted, and each one of the room had something to give'
 );
 SELECT is(
   ARRAY[(pg_temp.rows_of(:'own') = :'own_rows')::text, pg_temp.mine('e3', 'f2'), pg_temp.as_('e5', 'SELECT display_name, covered_episode_ids = outstanding_episode_ids AS x, outstanding_episode_ids AS o FROM public.get_cycle_progress(%L)', pg_temp.cycle('b0', 'f2'))::text],
