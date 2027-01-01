@@ -316,7 +316,12 @@ void main() {
         expect(find.byType(ReorderableListView), findsNothing);
         expect(find.byType(PopupMenuButton), findsNothing);
       }
-      expect(playlists.calls.toSet(), {'playlist', 'current', 'titles'});
+      expect(playlists.calls.toSet(), {
+        'playlist',
+        'current',
+        'freezeState',
+        'titles',
+      });
     });
   }
 

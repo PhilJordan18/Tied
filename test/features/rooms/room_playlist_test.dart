@@ -110,7 +110,7 @@ void main() {
         for (final name in names) tester.getTopLeft(find.text(name)).dy,
       ];
       expect(tops, [...tops]..sort());
-      expect(playlists.calls, ['current', 'playlist', 'titles']);
+      expect(playlists.calls, ['current', 'playlist', 'freezeState', 'titles']);
     });
   }
 

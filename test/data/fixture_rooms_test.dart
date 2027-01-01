@@ -196,6 +196,99 @@ void main() {
     expect(titles.keys, [Fx.eightySix]);
   });
 
+  test('freezing: the top of the list, which nothing moves; a late unfreeze '
+      'changes nothing', () async {
+    final container = containerOn(DataSource.fixtures);
+    final playlists = container.read(playlistRepositoryProvider);
+    const room = Fx.lesCorbeaux;
+    Matcher refused(PlaylistRefusal refusal) => throwsA(
+      isA<PlaylistRefused>().having((e) => e.refusal, 'refusal', refusal),
+    );
+    Future<List<String>> ids() async => [
+      for (final entry in await playlists.playlist(room)) entry.id,
+    ];
+    expect(playlists.canFreeze, isTrue);
+    expect((await playlists.freezeState(room)).frozen, isNull);
+    final [haikyu, film] = await ids();
+    // Haikyu has evenings: anyone could stop it, until it is frozen (#65).
+    expect((await playlists.playlist(room)).first.canStop, isTrue);
+
+    await expectLater(
+      playlists.freeze(room, base: [film, haikyu]),
+      refused(PlaylistRefusal.changed),
+    );
+    await expectLater(
+      playlists.freeze(room, base: const []),
+      refused(PlaylistRefusal.unavailable),
+    );
+    await playlists.freeze(room, base: [haikyu, film]);
+    final freeze = (await playlists.freezeState(room)).frozen!;
+    expect(freeze.entries, [haikyu, film]);
+    expect(freeze.byName, 'Phil');
+    // Neither Phil's nor his room: not his to stop now.
+    expect((await playlists.playlist(room)).first.canStop, isFalse);
+    // Again, with a title proposed since: done, and it stays as it was.
+    await playlists.propose(room, Fx.eightySix);
+    final [_, _, late] = await ids();
+    await playlists.freeze(room, base: [haikyu, film, late]);
+    expect((await playlists.freezeState(room)).frozen!.entries, [haikyu, film]);
+
+    // Nothing moves into the sequence or out of it.
+    for (final (entry, after) in [(film, null), (late, null), (late, haikyu)]) {
+      await expectLater(
+        playlists.move(room, entry, afterId: after),
+        refused(PlaylistRefusal.changed),
+      );
+    }
+    await expectLater(
+      playlists.reorder(
+        room,
+        base: [haikyu, film, late],
+        order: [film, haikyu, late],
+      ),
+      refused(PlaylistRefusal.changed),
+    );
+    expect(await ids(), [haikyu, film, late]);
+
+    // A late unfreeze of an older freeze: changed; of this one: done, twice.
+    await expectLater(
+      playlists.unfreeze(room, 'fx-freeze-0'),
+      refused(PlaylistRefusal.changed),
+    );
+    await playlists.unfreeze(room, freeze.id);
+    await playlists.unfreeze(room, freeze.id);
+    final after = await playlists.freezeState(room);
+    expect(after.frozen, isNull);
+    expect(after.unfrozen!.byName, 'Phil');
+  });
+
+  test('a title stopped while a sequence is frozen joins it; once the sequence '
+      'has ended, it comes back not frozen', () async {
+    final container = containerOn(DataSource.fixtures);
+    final playlists = container.read(playlistRepositoryProvider);
+    const room = Fx.nousDeux;
+    Future<List<String>> frozen() async =>
+        (await playlists.freezeState(room)).frozen?.entries ?? const [];
+    await playlists.propose(room, Fx.haikyu);
+    final [first, second] = [
+      for (final entry in await playlists.playlist(room)) entry.id,
+    ];
+    await playlists.freeze(room, base: [first, second]);
+    await playlists.start(room, first);
+    expect(await frozen(), [second]);
+    await playlists.stop(room, first, inProgress: true);
+    expect(await frozen(), [first, second]);
+
+    // The sequence ends by itself when its last title starts.
+    await playlists.start(room, first);
+    await playlists.withdraw(room, second);
+    final ended = await playlists.freezeState(room);
+    expect(ended.frozen, isNull);
+    expect(ended.unfrozen, isNull);
+    await playlists.stop(room, first, inProgress: true);
+    expect(await frozen(), isEmpty);
+  });
+
   test('alternating: groups without the title in progress, an order on a list '
       'that moved is refused', () async {
     final container = containerOn(DataSource.fixtures);

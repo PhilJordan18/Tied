@@ -90,6 +90,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   final _heading = FocusNode(debugLabel: 'playlist');
   final _current = FocusNode(debugLabel: 'current-title');
   final _alternateButton = FocusNode(debugLabel: 'alternate');
+  final _freezeButton = FocusNode(debugLabel: 'freeze');
   final _noteFocus = _NoteFocus();
   final _errorFocus = _NoteFocus();
 
@@ -144,6 +145,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     _heading.dispose();
     _current.dispose();
     _alternateButton.dispose();
+    _freezeButton.dispose();
     _noteFocus.dispose();
     _errorFocus.dispose();
     for (final node in _handles.values) {
@@ -157,6 +159,17 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   RoomTitles? get _titles => ref.read(playlistProvider(widget.roomId)).value;
 
   List<PlaylistEntry>? get _entries => _titles?.entries;
+
+  /// The frozen titles, the top of the list, which nothing moves (#44).
+  List<String> get _frozen => [
+    for (final entry in _titles?.frozen ?? const <PlaylistEntry>[]) entry.id,
+  ];
+
+  /// The titles after the frozen ones: those that move.
+  List<String> get _free => [
+    for (final entry in _entries ?? const <PlaylistEntry>[])
+      if (!_frozen.contains(entry.id)) entry.id,
+  ];
 
   /// As shown: in the order asked for, while it is sent.
   List<PlaylistEntry> _ordered(List<PlaylistEntry> entries) {
@@ -240,7 +253,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
 
   /// Whether each move changes something, or nothing for a title alone.
   Map<_Action, bool> _moves(PlaylistEntry entry) {
-    final ids = [for (final one in _entries ?? const []) one.id];
+    final ids = _free;
     final at = ids.indexOf(entry.id);
     if (ids.length < 2 || at < 0) return const {};
     return {
@@ -253,7 +266,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
 
   /// Names the title above the new place: ranks may be out of date.
   Future<void> _step(String id, _Action move) async {
-    final ids = [for (final one in _entries ?? const []) one.id as String];
+    final ids = _free;
     final at = ids.indexOf(id);
     if (at < 0) {
       // It left while its sheet was open.
@@ -271,7 +284,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
       _Action.last => ids.length,
       _ => 0,
     }.clamp(0, ids.length);
-    await _move(id, to == 0 ? null : ids[to - 1]);
+    await _move(id, to == 0 ? _frozen.lastOrNull : ids[to - 1]);
   }
 
   /// The order shows at once; it is the server's again after the answer.
@@ -338,8 +351,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   /// order before and after, and send it only once the person applies.
   Future<void> _alternate() async {
     if (!_canMove()) return;
-    final entries = _entries;
-    if (entries == null || entries.length < 2) return;
+    if (_free.length < 2) return;
     _busy = true;
     Map<String, int>? groups;
     Object? failure;
@@ -383,7 +395,15 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
       ref.invalidate(playlistProvider(widget.roomId));
       return _focus();
     }
-    final order = alternate(base, groups);
+    // The frozen titles stay first, as they are (#44).
+    final frozen = _frozen;
+    final order = [
+      ...frozen,
+      ...alternate([
+        for (final id in base)
+          if (!frozen.contains(id)) id,
+      ], groups),
+    ];
     _busy = true;
     final apply = await askToAlternate(context, [
       for (final entry in now)
@@ -425,6 +445,40 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
           return null;
         }
         return _failed(_labels.orderNotChanged, error, _alternate);
+      },
+    );
+  }
+
+  /// Freezes what waits, or ends the freeze the page shows (#44).
+  Future<void> _freezeOrNot() => _setFreeze(_titles?.freeze.frozen);
+
+  /// [freeze] is the one in force at the first press, null to freeze: Try
+  /// again keeps that way, whatever the page read since.
+  Future<void> _setFreeze(PlaylistFreeze? freeze) async {
+    if (!_canMove()) return;
+    final base = [for (final entry in _entries ?? const []) entry.id as String];
+    await _change(
+      start: () => _note = null,
+      send: (playlists) => freeze == null
+          ? playlists.freeze(widget.roomId, base: base)
+          : playlists.unfreeze(widget.roomId, freeze.id),
+      then: _freezeButton,
+      after: (error) {
+        if (error case PlaylistRefused(refusal: PlaylistRefusal.changed)) {
+          return _listChanged;
+        }
+        if (error is PlaylistRefused) return _refused;
+        final now = _titles?.freeze.frozen;
+        // After a lost answer, the state read again tells whether it went.
+        if (error == null || (freeze == null) != (now == null)) {
+          _say(freeze == null ? _labels.freezeDone : _labels.unfreezeDone);
+          return null;
+        }
+        return _failed(
+          _labels.orderNotChanged,
+          error,
+          () => _setFreeze(freeze),
+        );
       },
     );
   }
@@ -789,6 +843,12 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     final current = titles?.current;
     final next = titles?.next;
     final idle = _working == null && !_puttingBack && !_reading;
+    final freeze = titles?.freeze.frozen;
+    final frozen = titles?.frozen ?? const <PlaylistEntry>[];
+    final free = [
+      for (final entry in _ordered(entries ?? const []))
+        if (!frozen.contains(entry)) entry,
+    ];
     final empty = entries?.isEmpty ?? false;
     final note = switch (_note) {
       final note? => _NoteCard(
@@ -859,7 +919,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                     ),
                   ),
                   // Removed, not greyed, where the server cannot do it yet.
-                  if ((entries?.length ?? 0) >= 2 &&
+                  if (_free.length >= 2 &&
                       ref.watch(playlistRepositoryProvider).canReorder)
                     TiedFocusRing(
                       // From 840 px, the icon and its word (design, note 5).
@@ -883,17 +943,50 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                               icon: const Icon(Icons.swap_vert),
                             ),
                     ),
+                  if (!empty &&
+                      entries != null &&
+                      ref.watch(playlistRepositoryProvider).canFreeze)
+                    _freezeToggle(theme, idle, frozen: freeze != null),
                 ],
               ),
             ),
+          if (freeze != null)
+            _freezeBanner(
+              theme,
+              labels.freezeTitle,
+              labels.freezeBy(freeze.byName, _day(freeze.at)),
+            )
+          else if (titles?.freeze.unfrozen case (:final byName, :final at)?
+              when !empty)
+            Text(
+              labels.unfrozenBy(byName, _day(at)),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: TiedTheme.of(context).palette.onSurfaceMuted,
+              ),
+            ),
           if (entries == null && !state.hasError) const LoadingSkeleton.rows(),
-          if (entries != null && entries.isNotEmpty)
-            if (entries.length == 1)
-              _row(theme, 1, entries.single)
+          for (final (index, entry) in frozen.indexed)
+            _row(theme, index + 1, entry, frozen: true),
+          if (frozen.isNotEmpty && free.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: TiedSpacing.sm),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  labels.freezeAfter.toUpperCase(),
+                  semanticsLabel: labels.freezeAfter,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+            ),
+          if (free.isNotEmpty)
+            if (free.length == 1)
+              _row(theme, frozen.length + 1, free.single)
             else
               RoomOrder(
+                above: frozen.length,
                 rows: [
-                  for (final entry in _ordered(entries))
+                  for (final entry in free)
                     (
                       entry: entry,
                       title: _title(entry.workId),
@@ -903,7 +996,8 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                 nodeOf: _handle,
                 enabled: _working == null && !_puttingBack,
                 canMove: _canMove,
-                onMove: _move,
+                // First of those that move: just under the sequence.
+                onMove: (id, after) => _move(id, after ?? _frozen.lastOrNull),
                 onPressed: _options,
                 builder: (row, rank, handle, lifted) => _row(
                   theme,
@@ -948,6 +1042,67 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     );
   }
 
+  String _day(DateTime at) =>
+      MaterialLocalizations.of(context).formatShortDate(at.toLocal());
+
+  /// The lock: a toggle, filled in the accent while frozen (design, note 5).
+  Widget _freezeToggle(ThemeData theme, bool idle, {required bool frozen}) {
+    final palette = TiedTheme.of(context).palette;
+    final words = frozen ? _labels.unfreeze : _labels.freeze;
+    final icon = Icon(
+      frozen ? Icons.lock : Icons.lock_open,
+      color: frozen ? palette.accent : null,
+    );
+    const key = ValueKey('playlist-freeze');
+    // Its name says what a press does; the banner says the state.
+    return TiedFocusRing(
+      child: MediaQuery.sizeOf(context).width >= 840
+          ? TextButton.icon(
+              key: key,
+              focusNode: _freezeButton,
+              onPressed: idle ? _freezeOrNot : null,
+              icon: icon,
+              label: Text(words),
+            )
+          : IconButton(
+              key: key,
+              focusNode: _freezeButton,
+              tooltip: words,
+              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+              onPressed: idle ? _freezeOrNot : null,
+              icon: icon,
+            ),
+    );
+  }
+
+  Widget _freezeBanner(ThemeData theme, String title, String by) {
+    final palette = TiedTheme.of(context).palette;
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.all(TiedSpacing.lg),
+        decoration: BoxDecoration(
+          color: palette.surface,
+          borderRadius: BorderRadius.circular(TiedRadii.card),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(title, style: theme.textTheme.titleMedium),
+            ),
+            Text(
+              by,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: palette.onSurfaceMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _row(
     ThemeData theme,
     int rank,
@@ -955,6 +1110,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     String? name,
     Widget? handle,
     bool lifted = false,
+    bool frozen = false,
   }) {
     final palette = TiedTheme.of(context).palette;
     final ink = lifted ? palette.onAccent : null;
@@ -992,6 +1148,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
               Expanded(
                 child: MergeSemantics(
                   child: Semantics(
+                    value: frozen ? _labels.frozen : null,
                     // Without a drag, and without the sheet.
                     customSemanticsActions: handle == null
                         ? null
@@ -1089,17 +1246,24 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
               ),
               if (handle != null)
                 handle
+              else if (frozen && _actions(entry).isEmpty)
+                // In place of the handle: nothing moves it (design, note 7).
+                SizedBox.square(
+                  dimension: 48,
+                  child: Icon(Icons.lock_outline, color: ink),
+                )
               else if (_actions(entry).isNotEmpty)
                 TiedFocusRing(
                   child: IconButton(
                     key: ValueKey('playlist-options-${entry.workId}'),
+                    tooltip: frozen ? _labels.playlistOptions(title) : null,
                     constraints: const BoxConstraints.tightFor(
                       width: 48,
                       height: 48,
                     ),
                     onPressed: onTap,
                     icon: Icon(
-                      Icons.more_horiz,
+                      frozen ? Icons.lock_outline : Icons.more_horiz,
                       semanticLabel: _labels.playlistOptions(title),
                     ),
                   ),

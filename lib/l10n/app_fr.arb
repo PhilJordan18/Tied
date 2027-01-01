@@ -658,5 +658,14 @@
   "alternateSame": "Rien à changer",
   "alternateDone": "Titres alternés",
   "alternateRowSpoken": "{position}. {title}, {by}",
-  "alternateBeforeRow": "{position} · {title}"
+  "alternateBeforeRow": "{position} · {title}",
+  "freeze": "Figer",
+  "unfreeze": "Dégeler",
+  "freezeTitle": "Séquence figée",
+  "freezeBy": "Par {name} · {date}",
+  "unfrozenBy": "Dégelée par {name} · {date}",
+  "freezeAfter": "À la suite",
+  "frozen": "Figé",
+  "freezeDone": "Séquence figée",
+  "unfreezeDone": "Séquence dégelée"
 }
