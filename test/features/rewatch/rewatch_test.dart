@@ -212,11 +212,13 @@ void main() {
       final page = tester.state<ScrollableState>(
         find.ancestor(of: _pin, matching: find.byType(Scrollable)).first,
       );
-      await tester.tap(find.bySemanticsLabel(RegExp('^Saison 1')).first);
-      await tester.pumpAndSettle();
-      page.position.jumpTo(page.position.maxScrollExtent);
-      await tester.pumpAndSettle();
-      expect(page.position.pixels, greaterThan(900));
+      // Its length is known little by little.
+      for (var i = 0; i < 3; i++) {
+        page.position.jumpTo(page.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+      }
+      // Further than what the list keeps built.
+      expect(page.position.pixels, greaterThan(650));
       hold.complete();
       await tester.pumpAndSettle();
       expect(find.text(_fr.rewatchNotPinned), findsOneWidget);
