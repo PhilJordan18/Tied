@@ -215,13 +215,13 @@ INSERT INTO operation VALUES
   ('stop_title(uuid, uuid, boolean)', 'write', '({room}, {entry1}, true)', '{ok!,ok!}', '{room_archived,room_archived}'),
   -- The only write an archive accepts.
   ('leave_room(uuid, uuid)', 'write', '({room}, {me})', '{creator_cannot_leave,ok!}', '{ok!,ok!}');
-INSERT INTO operation (signature, kind) SELECT unnest(ARRAY['create_room(text, text)', 'set_my_display_name(text)', 'set_library_status(uuid, text)', 'remove_from_library(uuid)', 'mark_notifications_read(uuid[])', 'list_notifications()']), 'person';
+INSERT INTO operation (signature, kind) SELECT unnest(ARRAY['create_room(text, text)', 'set_my_display_name(text)', 'set_library_status(uuid, text)', 'remove_from_library(uuid)', 'add_rewatch_reminder(uuid)', 'remove_rewatch_reminder(uuid)', 'mark_notifications_read(uuid[])', 'list_notifications()']), 'person';
 INSERT INTO operation (signature, kind, call, archived)
 SELECT signature, 'read', call, CASE answer WHEN 'creator' THEN '{ok,room_unavailable}' WHEN 'ended' THEN '{invitation_unavailable,invitation_unavailable}' ELSE '{ok,ok}' END::text[]
 FROM (VALUES ('current_actor_id()', '()', ''), ('my_active_room_ids()', '()', ''), ('list_room_members(uuid)', '({room})', ''), ('get_cycle_progress(uuid)', '({cycle})', ''), ('get_cycle_resume(uuid)', '({cycle})', ''),
   ('list_invitations(uuid)', '({room})', 'creator'), ('preview_invitation(text)', '({token})', 'ended'), ('my_join_requests()', '()', ''), ('list_join_requests(uuid)', '({room})', 'creator'),
   ('get_archive_request(uuid)', '({room})', ''), ('get_confirmation(uuid, text)', '({room}, ''f1'')', ''), ('get_last_attendees(uuid)', '({room})', ''), ('list_room_sessions(uuid, uuid)', '({room}, NULL)', ''),
-  ('list_session_corrections(uuid)', '({session})', ''), ('list_deleted_sessions(uuid)', '({room})', ''), ('list_library(uuid)', '(NULL)', ''), ('list_resumes()', '()', ''), ('list_catch_ups()', '()', ''),
+  ('list_session_corrections(uuid)', '({session})', ''), ('list_deleted_sessions(uuid)', '({room})', ''), ('list_library(uuid)', '(NULL)', ''), ('list_rewatch_reminders(uuid)', '(NULL)', ''), ('list_resumes()', '()', ''), ('list_catch_ups()', '()', ''),
   ('list_playlist(uuid)', '({room})', ''), ('list_playlist_groups(uuid)', '({room})', ''), ('get_current_title(uuid)', '({room})', '')) r(signature, call, answer);
 
 -- The functions really open, with their arguments, that the list does not have; and the reverse.

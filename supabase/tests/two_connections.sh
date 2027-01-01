@@ -45,7 +45,7 @@
 #    and one recording sent twice is one; a catch-up against a removal and a new
 #    viewing of the room, in both orders. Nobody outside waits.
 # 16. A person's list (#21), on two devices: a status against a removal, in both orders,
-#    and two first statuses. The last one wins, without an error.
+#    and two first statuses. The last one wins, without an error. So do pins (#25).
 # 17. An evening looked for (#50) while it is being saved: found once it is; not found when the
 #    save is undone; and refused to someone removed meanwhile. Nobody outside waits.
 # 18. A member leaves (#59): twice at once, against a removal, an evening, a proposal and a
@@ -106,6 +106,7 @@ DELETE FROM public.viewings WHERE member_id IN (
   '90000000-0000-4000-8000-000000000004'
 );
 DELETE FROM public.library_entries WHERE member_id::text LIKE '90000000-0000-4000-8000-%';
+DELETE FROM public.rewatch_reminders WHERE member_id::text LIKE '90000000-0000-4000-8000-%';
 DELETE FROM public.watch_session_corrections WHERE room_id IN (
   SELECT id FROM public.rooms WHERE creator_id = '90000000-0000-4000-8000-000000000001'
 );
@@ -867,7 +868,7 @@ if [ "$found" != "0|f 1|t 1:1 2:1 before,kept,same" ]; then
 fi
 echo "PASS: one viewing per person and title, and no catch-up for a room or a cycle already left."
 
-echo "[16/25] Test: a person's list on two devices, three races side by side..."
+echo "[16/25] Test: a person's list and pins on two devices, three races side by side, twice..."
 status() { echo "SELECT public.set_library_status('$series', '$1');"; }
 unlist="SELECT public.remove_from_library('$series');"
 psql_exec -q -c "$as_creator $(status planned)" -c "$as_member $(status planned)" >/dev/null
@@ -883,6 +884,24 @@ for pid in "${pids[@]}"; do wait "$pid"; done
 found="$(cat "$answers") $(psql_exec -c "SELECT string_agg(right(member_id::text, 1) || ':' || status, ' ' ORDER BY member_id) FROM public.library_entries WHERE work_id = '$series';")"
 if [ "$found" != "t 1:watching 3:completed" ]; then
   echo "FAIL: unexpected lists: $found"
+  exit 1
+fi
+# A title pinned to watch again (#25): pinned while it is taken off, or twice; taken off twice.
+pin="SELECT public.add_rewatch_reminder('$series');"
+unpin="SELECT public.remove_rewatch_reminder('$series');"
+psql_exec -q -c "$as_creator $pin" -c "$as_guest $pin" >/dev/null
+pids=()
+hold "$as_creator" "$unpin" & pids+=($!)
+hold "$as_member" "$pin" & pids+=($!)
+hold "$as_guest" "$unpin" & pids+=($!)
+held
+expect_waited "$as_creator $pin" >/dev/null & pids+=($!)
+expect_waited "$as_member $pin" >/dev/null & pids+=($!)
+expect_waited "$as_guest $unpin" >"$answers" & pids+=($!)
+for pid in "${pids[@]}"; do wait "$pid"; done
+found="$(cat "$answers") $(psql_exec -c "SELECT string_agg(right(member_id::text, 1), ' ' ORDER BY member_id) FROM public.rewatch_reminders WHERE work_id = '$series';")"
+if [ "$found" != "f 1 2" ]; then
+  echo "FAIL: unexpected pins: $found"
   exit 1
 fi
 echo "PASS: the last call wins, and none of them fails."
