@@ -227,8 +227,8 @@ SELECT pg_temp.list('e3', 'a3', 'on_hold') \gset
 SELECT is(pg_temp.why('e3', 'a3'), 'A new 2 | B - | alone new 2', 'on hold: new episodes only');
 SELECT pg_temp.list('e3', 'a3', 'dropped') \gset
 SELECT is(
-  ARRAY[pg_temp.why('e3', 'a3'), pg_temp.why('e1', 'a3'), pg_temp.why('e2', 'a3')], ARRAY['A - | B - | alone -', 'A new 2', 'A new 2'],
-  'dropped: nothing, the cards stay, and the others in the room see no difference'
+  ARRAY[pg_temp.why('e3', 'a3'), pg_temp.why('e1', 'a3'), pg_temp.why('e2', 'a3')], ARRAY['A - | B -', 'A new 2', 'A new 2'],
+  'dropped: nothing, only the cards of the rooms stay, and the others in the room see no difference'
 );
 SELECT pg_temp.list('e2', 'a3', 'dropped'), pg_temp.list('e3', 'a3', 'watching') \gset
 SELECT is(ARRAY[pg_temp.why('e3', 'a3'), pg_temp.why('e2', 'a3')], ARRAY['A new 2 | B inactive | alone new 2', 'A -'], 'the opposite: each one has their own answer');
