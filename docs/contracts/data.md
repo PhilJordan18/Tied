@@ -113,11 +113,15 @@ Enable RLS on every table in the exposed schema and deny client table operations
     - **Limits, alone**: what a person watched in a room does not move their solo card, which can say that a title waits when they went on with the room. Anything recorded alone is a session, a special included.
   - All ordinals are positions in the whole work, not numbers within a season.
   - The same title alone and in a room gives two cards.
-  - A title the person has dropped still has its card, solo or room: leaving out what they dropped is #26.
-- **Everything left to catch up** (#52, `20261226190000_list_catch_ups.sql`): `list_catch_ups()`, the caller's own gaps, one row per room and title where something is left: room, work, cycle, `episode_ids` and `episode_ordinals`, in the same order. Nothing is stored, and nobody else's gap is returned. The rule is the one of [Progress and history](#progress-and-history).
+  - **A title the caller dropped** (#26, `20261231230000_dropped_title.sql`) has no solo card, and is left out before the 50 are counted. Its room keeps its card, first if it is the latest, with the room's resume point, no signal and an empty `missed_ordinals`: their gap is no reminder any more. It is still in `list_catch_ups`.
+    - Nothing is erased: with any other status, or out of their list, the card and the gap are back at the next read.
+    - **Only the person's own hand changes the status.** A title watched again while dropped, alone or with a room, stays off Home until they do.
+    - No answer to anybody else changes, in the room or on their Home.
+- **Everything left to catch up** (#52, `20261226190000_list_catch_ups.sql`): `list_catch_ups()`, the caller's own gaps, one row per room and title where something is left: room, work, cycle, `episode_ids` and `episode_ordinals`, in the same order, and `dropped`. Nothing is stored, and nobody else's gap is returned. The rule is the one of [Progress and history](#progress-and-history).
   - **To record a catch-up**, send the work, the cycle and all or part of `episode_ids` to `record_solo_viewing`. What was recorded is gone from the next read.
   - **Order**: the latest session of that viewing first, then room and work.
-  - A title that is finished, ended or taken out of the playlist stays in the list, and so does one purged from the catalog, with its episode numbers. `missed_ordinals` of `list_resumes` is the same gap, for the title in progress only.
+  - A title that is finished, ended or taken out of the playlist stays in the list, and so does one purged from the catalog, with its episode numbers. `missed_ordinals` of `list_resumes` is the same gap, for the title in progress only, and empty for a title they dropped.
+  - **`dropped`** (#26): the caller's own status for the title is `dropped`. The row stays, and it can be caught up. The page of the room offers it for the title in progress; Home and the list of rooms do not remind of it. **Once the room has gone on to another title, nothing on screen leads to that gap** until the status changes: only the address of its page does.
   - **Not in the list**: an archived room, a room left, and a viewing that is closed, since a catch-up is refused there. So **when the room starts watching a title again, the gap of the earlier viewing leaves the list for good**. A screen that offers this has to say it (#24).
   - The API gives 1,000 rows at most per call, and the list is not paged.
   - **Cost**: it grows with the number of open viewings. 105 ms for 200 of them with 50 evenings each, 18 ms for 20, on a Mac (#52). Look at it again above 200 open titles for one person, or if a page calls this read more than once.

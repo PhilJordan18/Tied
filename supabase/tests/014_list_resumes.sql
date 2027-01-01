@@ -152,7 +152,7 @@ SELECT is(
   ARRAY['ok', 'alone a1 watching 2 | alone a3 watching 3 | A a1 watching 10 missed 6,7 | B'], 'the same title alone and in the room: two cards, two progresses'
 );
 SELECT is(
-  ARRAY[pg_temp.alone('e3', 'a3', '1 2'), pg_temp.as_('e3', 'SELECT public.set_library_status(%L, ''dropped'')', '10000000-0000-4000-8000-0000000000a3') ->> 'message',
+  ARRAY[pg_temp.alone('e3', 'a3', '1 2'), pg_temp.as_('e3', 'SELECT public.set_library_status(%L, ''on_hold'')', '10000000-0000-4000-8000-0000000000a3') ->> 'message',
     pg_temp.propose('e3', 'b0', 'a3'), pg_temp.home('e3')],
   ARRAY['ok', NULL, 'ok', 'alone a1 watching 2 | alone a3 watching 3 | A a1 watching 10 missed 6,7 | B next a3'], 'episodes already seen, a list or a playlist move nothing'
 );
