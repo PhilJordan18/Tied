@@ -373,7 +373,14 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     _busy = true;
     final apply = await askToAlternate(context, [
       for (final entry in now)
-        (id: entry.id, title: _title(entry.workId), name: entry.proposerName),
+        (
+          id: entry.id,
+          title: _title(entry.workId),
+          name: entry.proposerName,
+          by: entry.mine
+              ? _labels.playlistByYou
+              : _labels.playlistBy(entry.proposerName),
+        ),
     ], order);
     _busy = false;
     if (!mounted) return;

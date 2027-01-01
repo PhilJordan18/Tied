@@ -3588,7 +3588,7 @@
       }
     }
   },
-  "alternateSame": "Already one each, in turn",
+  "alternateSame": "Already one each, taking turns",
   "@alternateSame": {
     "description": "The preview of #42 when nothing would change."
   },
@@ -3596,7 +3596,7 @@
   "@alternateDone": {
     "description": "Announced once the order of #42 is applied."
   },
-  "alternateRowSpoken": "{position}. {title}, {name}",
+  "alternateRowSpoken": "{position}. {title}, {by}",
   "@alternateRowSpoken": {
     "description": "A row of the preview of #42, for a screen reader.",
     "placeholders": {
@@ -3606,7 +3606,7 @@
       "title": {
         "type": "String"
       },
-      "name": {
+      "by": {
         "type": "String"
       }
     }

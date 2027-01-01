@@ -9,7 +9,9 @@ import '../../theme/tied_tokens.dart';
 import 'confirm_sheet.dart';
 
 /// A waiting title, as the preview of #42 shows it.
-typedef AlternateRow = ({String id, String title, String name});
+/// [by] is said as in the playlist ("par Lina", "par toi"); [name] gives the
+/// initial.
+typedef AlternateRow = ({String id, String title, String name, String by});
 
 /// The order before and after, then Apply (#42). True when the person applies.
 /// Nothing is sent from here, and nobody else sees it.
@@ -69,15 +71,18 @@ class AlternateSheet extends StatelessWidget {
                       semanticsLabel: labels.alternateRowSpoken(
                         i + 1,
                         row.title,
-                        row.name,
+                        row.by,
                       ),
                     ),
                   ),
                   const SizedBox(width: TiedSpacing.sm),
-                  ExcludeSemantics(
-                    child: Text(
-                      row.name,
-                      style: TextStyle(color: palette.onSurfaceMuted),
+                  Flexible(
+                    child: ExcludeSemantics(
+                      child: Text(
+                        row.by,
+                        textAlign: TextAlign.end,
+                        style: TextStyle(color: palette.onSurfaceMuted),
+                      ),
                     ),
                   ),
                 ],
@@ -98,7 +103,6 @@ class AlternateSheet extends StatelessWidget {
           TiedFocusRing(
             child: FilledButton(
               key: const ValueKey('alternate-apply'),
-              autofocus: true,
               style: bigButtonStyle(theme),
               onPressed: () => Navigator.of(context).pop(true),
               child: Text(labels.alternateApply, textAlign: TextAlign.center),
@@ -107,7 +111,8 @@ class AlternateSheet extends StatelessWidget {
         TiedFocusRing(
           child: OutlinedButton(
             key: const ValueKey('alternate-cancel'),
-            autofocus: same,
+            // The safe choice: a second Enter does not change the room's order.
+            autofocus: true,
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(
               same ? labels.sheetClose : labels.sheetCancel,
@@ -167,7 +172,7 @@ class _After extends StatelessWidget {
                     semanticsLabel: labels.alternateRowSpoken(
                       rank,
                       row.title,
-                      row.name,
+                      row.by,
                     ),
                     style: theme.textTheme.titleMedium,
                   ),

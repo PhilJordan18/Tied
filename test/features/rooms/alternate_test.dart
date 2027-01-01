@@ -10,6 +10,7 @@ import 'package:tied/session/session_gate.dart';
 
 import '../../app/support.dart';
 import '../../support/l10n.dart';
+import '../../support/touch.dart';
 import 'playlist_support.dart';
 import 'support.dart';
 
@@ -24,6 +25,7 @@ Future<void> _open(
   FakePlaylists playlists, {
   AppLanguage language = AppLanguage.fr,
   Size size = const Size(390, 844),
+  double textScale = 1,
 }) {
   final server = FakeServer()
     ..addRoom('r1', 'Les Corbeaux', role: MemberRole.member, others: 2);
@@ -33,6 +35,7 @@ Future<void> _open(
     location: '/rooms/r1',
     session: MemorySessionGate(server.viewer),
     size: size,
+    textScale: textScale,
     overrides: [
       roomsRepositoryProvider.overrideWithValue(server),
       invitationsRepositoryProvider.overrideWithValue(server),
@@ -189,6 +192,11 @@ void main() {
     expect(find.text(fr.orderNotChanged), findsOneWidget);
     expect(find.text(fr.loadErrorRetry), findsOneWidget);
     expect(find.byKey(_apply), findsNothing);
+    // On the way to try again.
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      'playlist-note-action',
+    );
   });
 
   testWidgets('no button without the server part, nor for one title', (
@@ -201,6 +209,58 @@ void main() {
     final one = FakePlaylists()..add('r1', 'a');
     await _open(tester, one);
     expect(find.byKey(_alternate), findsNothing);
+  });
+
+  testWidgets('the sheet opens on Cancel, and each row says who proposed it', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final playlists = _uneven();
+    await _open(tester, playlists);
+    await _preview(tester);
+    final at = FocusManager.instance.primaryFocus!.context!;
+    expect(at.findAncestorWidgetOfExactType<OutlinedButton>()?.key, _cancel);
+    expect(
+      find.bySemanticsLabel(
+        RegExp(
+          '^${RegExp.escape(fr.alternateRowSpoken(2, 'Film f', fr.playlistBy('Noah')))}'
+          '.*${RegExp.escape(fr.alternateUp(4))}',
+          dotAll: true,
+        ),
+      ),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
+  testWidgets(
+    '200 % text on 320 px: nothing overflows, every target is whole',
+    (tester) async {
+      final playlists = _uneven();
+      await _open(tester, playlists, size: const Size(320, 700), textScale: 2);
+      await tester.ensureVisible(find.byKey(_alternate));
+      await tester.pumpAndSettle();
+      expect(touchProblems(tester), isEmpty);
+      await tester.tap(find.byKey(_alternate));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.byKey(_cancel));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(touchProblems(tester), isEmpty);
+    },
+  );
+
+  testWidgets('from 840 px the button shows its word', (tester) async {
+    await _open(tester, _uneven(), size: const Size(1280, 800));
+    expect(
+      find.descendant(
+        of: find.byKey(_alternate),
+        matching: find.text(fr.alternate),
+      ),
+      findsOneWidget,
+    );
+    expect(touchProblems(tester), isEmpty);
   });
 
   testWidgets('in English, on a narrow phone', (tester) async {
