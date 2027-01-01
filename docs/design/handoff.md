@@ -48,7 +48,7 @@ The canvas also holds a page of personal exploration that is outside this delive
 | Livraison 2 · haute fidélité | `HF-Invitation` | L2 · Invitation | High fidelity | 4 frames |
 | Livraison 2 · haute fidélité | `HF-Fiche` | L2 · Découverte et fiche 86 | High fidelity | 4 frames |
 | Livraison 2 · haute fidélité | `HF-Pays` | L2 · Pays et langues | High fidelity | 5 frames |
-| Livraison 2 · haute fidélité | `HF-Historique` | L2 · Historique, rewatch et notes | High fidelity | 5 frames |
+| Livraison 2 · haute fidélité | `HF-Historique` | L2 · Historique, rewatch et notes | High fidelity | 6 frames |
 | Livraison 2 · haute fidélité | `HF-Membres` | L2 · Membres et archives | High fidelity | 5 frames |
 | Livraison 2 · haute fidélité | `HF-SeanceEtats` | L2 · Séance : enregistrement, erreur, correction | High fidelity | 5 frames |
 | Livraison 2 · haute fidélité | `HF-Composants` | L2 · Composants | High fidelity | 12 blocks |
@@ -183,11 +183,12 @@ Board `HF-Historique`. Rules: [notes](notes.md#history-rewatch-and-ratings).
 
 | Frame | Shows | Image | Issues |
 |---|---|---|---|
-| 1 | Viewings of one title: the room viewing with its gap beside an earlier complete solo viewing and its rating | [history-1.png](screens/history-1.png) | #53, #55 |
+| 1 | The rating of an earlier solo viewing, beside the room viewing with its gap. The list itself is now frame 6 | [history-1.png](screens/history-1.png) | #55 |
 | 2 | Rate one viewing | [history-2.png](screens/history-2.png) | #55 |
 | 3 | Room ratings: average with its number of voters | [history-3.png](screens/history-3.png) | #56, #57 |
-| 4 | Rewatch: a new viewing, nothing overwritten | [history-4.png](screens/history-4.png) | #53 |
+| 4 | « Recommencer »: the page of the title, alone before the end, and the warning in a room. Replaces the frame of the board | [history-4.png](screens/history-4.png) | #53 |
 | 5 | « À revoir » pin on a title, and its list in « Ma liste ». Replaces the frame of the board | [history-5.png](screens/history-5.png) | #25 |
+| 6 | « Mes visionnages », and the page of the title during a second viewing | [history-6.png](screens/history-6.png) | #53 |
 
 Wireframe: [P7](screens/wf-p7-history.png).
 
@@ -264,7 +265,7 @@ Issues: #6 (shared components and states), #5 (tokens), #8 (FR and EN labels, li
 | S4 — the absent member has *Catch up* 6–9, not a *Rewatch reminder* | `HF-Seance` · 4; `HF-Accueil` · 1. The « À revoir » pin, on a title, is a different object: `HF-Historique` · 5 | [session-4](screens/session-4.png), [home-1](screens/home-1.png), [history-5](screens/history-5.png) | Drawn |
 | S5 — the absent member attends 10; the gap 6–9 is preserved | `HF-Rattrapage` · 1 and 2 | [catch-up-1](screens/catch-up-1.png), [catch-up-2](screens/catch-up-2.png) | Drawn |
 | S6 — 6 and 7 watched solo; the reminder becomes 8–9; room history unchanged | `HF-Rattrapage` · 3 and 4 | [catch-up-3](screens/catch-up-3.png), [catch-up-4](screens/catch-up-4.png) | Drawn |
-| S7 — an earlier complete viewing and its rating stay accessible | `HF-Historique` · 1 | [history-1](screens/history-1.png) | Drawn |
+| S7 — an earlier complete viewing and its rating stay accessible | `HF-Historique` · 1 and 6 | [history-1](screens/history-1.png), [history-6](screens/history-6.png) | Drawn |
 
 Issues: #1 (scenario), #80 (integration test), with #46, #48, #49, #52, #24, #25, #53 and #55 for the steps.
 
@@ -305,7 +306,7 @@ Gaps, with no issue or no screen:
 
 Raised by the accessibility and FR/EN review of this hand-off (read-only, on the text of these files):
 
-7. **"Revoir" and "À revoir" differ by one word**, and [product.md](../product.md) names the first one "Rewatch" in French too. The mock-ups use "Revoir · Start a rewatch" for the new viewing and "À revoir · To rewatch" for the pin. The French label of the action needs a decision.
+7. **Decided on 2027-01-01: the action is "Recommencer · Start again"** (#53), and the pin stays "À revoir · To rewatch". [product.md](../product.md) still names the new viewing "Rewatch" in both languages; its owner aligns it in the code slice.
 8. **Core strings have no English counterpart yet**: "Reprise · épisode 10", "Pour toi · 6 à 9 à rattraper", "Tu es à jour", ranges ("6 à 9"), lists ("4 et 7") and counts ("2 sur 3"). They belong to #8, with a range format per interface language.
 9. **Outlines that carry a state** (episode cells, dashed chips and cards, selected row) use the `outline` role, which may not reach 3:1 against the background. To measure in the app (#5, #10); if it fails, those outlines take `onSurfaceMuted`.
 10. **Dashed outline is used for several meanings**: unknown offer, absent member, missed episode, proposals after a frozen sequence. Each needs its text equivalent (#6, #10).
@@ -361,7 +362,7 @@ Section and frames for each mapped issue. The design-reference comment on each i
 | #50 | [Session confirmation](#session-confirmation) | session-states-3, session-states-4 |
 | #51 | [Session confirmation](#session-confirmation) | session-states-5 |
 | #52 | [Catch-up and solo viewing](#catch-up-and-solo-viewing) | session-4, catch-up-2, catch-up-4 |
-| #53 | [History, rewatch and ratings](#history-rewatch-and-ratings) | history-1, history-4 |
+| #53 | [History, rewatch and ratings](#history-rewatch-and-ratings) | history-4, history-6 |
 | #55 | [History, rewatch and ratings](#history-rewatch-and-ratings) | history-1, history-2 |
 | #56 | [History, rewatch and ratings](#history-rewatch-and-ratings) | history-3 |
 | #57 | [History, rewatch and ratings](#history-rewatch-and-ratings) | history-3 |
