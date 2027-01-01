@@ -1047,29 +1047,24 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
       color: frozen ? palette.accent : null,
     );
     const key = ValueKey('playlist-freeze');
+    // Its name says what a press does; the banner says the state.
     return TiedFocusRing(
-      child: Semantics(
-        toggled: frozen,
-        child: MediaQuery.sizeOf(context).width >= 840
-            ? TextButton.icon(
-                key: key,
-                focusNode: _freezeButton,
-                onPressed: idle ? _freezeOrNot : null,
-                icon: icon,
-                label: Text(words),
-              )
-            : IconButton(
-                key: key,
-                focusNode: _freezeButton,
-                tooltip: words,
-                constraints: const BoxConstraints.tightFor(
-                  width: 44,
-                  height: 44,
-                ),
-                onPressed: idle ? _freezeOrNot : null,
-                icon: icon,
-              ),
-      ),
+      child: MediaQuery.sizeOf(context).width >= 840
+          ? TextButton.icon(
+              key: key,
+              focusNode: _freezeButton,
+              onPressed: idle ? _freezeOrNot : null,
+              icon: icon,
+              label: Text(words),
+            )
+          : IconButton(
+              key: key,
+              focusNode: _freezeButton,
+              tooltip: words,
+              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+              onPressed: idle ? _freezeOrNot : null,
+              icon: icon,
+            ),
     );
   }
 
@@ -1085,7 +1080,10 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: theme.textTheme.titleMedium),
+            Semantics(
+              header: true,
+              child: Text(title, style: theme.textTheme.titleMedium),
+            ),
             Text(
               by,
               style: theme.textTheme.bodyMedium?.copyWith(
@@ -1245,15 +1243,13 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                 // In place of the handle: nothing moves it (design, note 7).
                 SizedBox.square(
                   dimension: 48,
-                  child: Icon(
-                    Icons.lock_outline,
-                    color: ink ?? palette.onSurfaceMuted,
-                  ),
+                  child: Icon(Icons.lock_outline, color: ink),
                 )
               else if (_actions(entry).isNotEmpty)
                 TiedFocusRing(
                   child: IconButton(
                     key: ValueKey('playlist-options-${entry.workId}'),
+                    tooltip: frozen ? _labels.playlistOptions(title) : null,
                     constraints: const BoxConstraints.tightFor(
                       width: 48,
                       height: 48,

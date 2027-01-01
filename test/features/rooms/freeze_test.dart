@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tied/data/data_errors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/rooms_repository.dart';
@@ -168,6 +169,45 @@ void main() {
     expect(_order(playlists), 'abdc');
   });
 
+  testWidgets('a frozen row says so; the banner is a heading', (tester) async {
+    final handle = tester.ensureSemantics();
+    final playlists = _list(['Lina', 'Noah']);
+    playlists.fix('r1', ['e0', 'e1']);
+    await _open(tester, playlists);
+    await tester.ensureVisible(find.text('Film b'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.text('Film b')),
+      containsSemantics(
+        value: fr.frozen,
+        label: '2\nFilm b\n${fr.playlistBy('Noah')}',
+      ),
+    );
+    expect(
+      find.bySemanticsLabel(RegExp('^${RegExp.escape(fr.freezeTitle)}')),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('freezing fails: the note, then Try again, then the lock', (
+    tester,
+  ) async {
+    final playlists = _list(['Lina', 'Noah'])
+      ..failures['freeze'] = const DataFailure(FailureKind.offline);
+    await _open(tester, playlists);
+    await _press(tester, find.byKey(_lock));
+    expect(find.text(fr.orderNotChanged), findsOneWidget);
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      'playlist-note-action',
+    );
+    playlists.failures.remove('freeze');
+    await _press(tester, find.text(fr.loadErrorRetry));
+    expect(find.text(fr.freezeTitle), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'freeze');
+  });
+
   testWidgets('no lock without the server part, nor with nothing waiting', (
     tester,
   ) async {
@@ -177,18 +217,27 @@ void main() {
     expect(find.byKey(_lock), findsNothing);
   });
 
-  testWidgets('200 % text on 320 px, frozen: nothing overflows', (
-    tester,
-  ) async {
-    final playlists = _list(['Lina', 'Noah', 'Lina']);
-    playlists.fix('r1', ['e0', 'e1', 'e2']);
-    playlists.add('r1', 'd', by: 'Noah');
-    await _open(tester, playlists, size: const Size(320, 700), textScale: 2);
-    await tester.ensureVisible(find.byKey(_lock));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(touchProblems(tester), isEmpty);
-  });
+  for (final language in AppLanguage.values) {
+    testWidgets(
+      '${language.name}: 200 % text on 320 px, frozen: nothing overflows',
+      (tester) async {
+        final playlists = _list(['Lina', 'Noah', 'Lina']);
+        playlists.fix('r1', ['e0', 'e1', 'e2']);
+        playlists.add('r1', 'd', by: 'Noah');
+        await _open(
+          tester,
+          playlists,
+          language: language,
+          size: const Size(320, 700),
+          textScale: 2,
+        );
+        await tester.ensureVisible(find.byKey(_lock));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(touchProblems(tester), isEmpty);
+      },
+    );
+  }
 
   testWidgets('in English, from 840 px: the lock with its word', (
     tester,
