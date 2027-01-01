@@ -102,6 +102,50 @@ class SupabasePlaylistRepository implements PlaylistRepository {
         .retry(enabled: false),
   );
 
+  /// shortcut: false until `list_playlist_groups` and `reorder_playlist` are in
+  /// dev (Infrastructure, #42); then true, with a real-server journey.
+  @override
+  bool get canReorder => false;
+
+  @override
+  Future<Map<String, int>> groups(String roomId) =>
+      withRetry(idempotent: true, () async {
+        final rows = rowsOf(
+          await _client
+              .rpc<List<dynamic>>(
+                'list_playlist_groups',
+                params: {'p_room_id': checkedUuid(roomId)},
+              )
+              .retry(enabled: false),
+          (row) => switch (row) {
+            {'entry_id': final String id, 'group_number': final int group} => (
+              id,
+              group,
+            ),
+            _ => null,
+          },
+        );
+        return {for (final (id, group) in rows) id: group};
+      });
+
+  @override
+  Future<void> reorder(
+    String roomId, {
+    required List<String> base,
+    required List<String> order,
+  }) => _change(
+    () => _client
+        .rpc<void>(
+          'reorder_playlist',
+          params: {
+            'p_room_id': checkedUuid(roomId),
+            'p_base': [for (final id in base) checkedUuid(id)],
+            'p_order': [for (final id in order) checkedUuid(id)],
+          },
+        )
+        .retry(enabled: false),
+  );
+
   @override
   Future<CurrentTitle?> current(String roomId) =>
       withRetry<CurrentTitle?>(() async {
@@ -206,7 +250,8 @@ class SupabasePlaylistRepository implements PlaylistRepository {
         'proposal_unavailable' ||
         'title_in_progress' ||
         'title_already_finished' ||
-        'title_not_started' => PlaylistRefusal.unavailable,
+        'title_not_started' ||
+        'invalid_playlist_order' => PlaylistRefusal.unavailable,
         _ => null,
       };
       if (refusal == null) rethrow;
