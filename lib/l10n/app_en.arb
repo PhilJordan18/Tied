@@ -3610,5 +3610,17 @@
         "type": "String"
       }
     }
+  },
+  "alternateBeforeRow": "{position} · {title}",
+  "@alternateBeforeRow": {
+    "description": "A row of the order before, in the preview of #42.",
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
   }
 }

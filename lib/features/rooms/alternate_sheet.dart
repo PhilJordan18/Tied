@@ -67,7 +67,7 @@ class AlternateSheet extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      '${i + 1} · ${row.title}',
+                      labels.alternateBeforeRow(i + 1, row.title),
                       semanticsLabel: labels.alternateRowSpoken(
                         i + 1,
                         row.title,
@@ -81,7 +81,9 @@ class AlternateSheet extends StatelessWidget {
                       child: Text(
                         row.by,
                         textAlign: TextAlign.end,
-                        style: TextStyle(color: palette.onSurfaceMuted),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: palette.onSurfaceMuted,
+                        ),
                       ),
                     ),
                   ),
@@ -177,7 +179,12 @@ class _After extends StatelessWidget {
                     style: theme.textTheme.titleMedium,
                   ),
                   if (how != null)
-                    Text(how, style: TextStyle(color: palette.onSurfaceMuted)),
+                    Text(
+                      how,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: palette.onSurfaceMuted,
+                      ),
+                    ),
                 ],
               ),
             ),

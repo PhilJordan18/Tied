@@ -18,7 +18,7 @@ List<String> alternate(List<String> waiting, Map<String, int> groups) {
   final stocks = <int, List<String>>{};
   for (final id in waiting) {
     final group = groups[id];
-    if (group == null) throw ArgumentError.value(id, 'waiting', 'no group');
+    if (group == null) throw ArgumentError.value(id, 'waiting');
     (stocks[group] ??= []).add(id);
   }
   final queues = [for (final stock in stocks.values) stock.iterator];

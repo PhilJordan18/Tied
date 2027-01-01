@@ -657,5 +657,6 @@
   "alternateDown": "{count, plural, =1{Descend d’un rang} other{Descend de {count} rangs}}",
   "alternateSame": "Déjà un chacun, à tour de rôle",
   "alternateDone": "Titres alternés",
-  "alternateRowSpoken": "{position}. {title}, {by}"
+  "alternateRowSpoken": "{position}. {title}, {by}",
+  "alternateBeforeRow": "{position} · {title}"
 }
