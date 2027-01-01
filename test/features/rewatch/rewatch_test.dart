@@ -178,6 +178,23 @@ void main() {
       expect(_on(tester), isFalse);
     });
 
+    testWidgets('pressed twice, the first fails: only the last one counts', (
+      tester,
+    ) async {
+      await open(tester);
+      server.failures['pin'] = _offline;
+      final hold = server.holds['pin'] = Completer();
+      await tester.tap(_pin);
+      await tester.pump();
+      await tester.tap(_pin);
+      await tester.pump();
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(server.count('unpin'), 1);
+      expect(_on(tester), isFalse);
+      expect(find.text(_fr.rewatchNotPinned), findsNothing);
+    });
+
     testWidgets('the pins cannot be read: the page is there, a press pins', (
       tester,
     ) async {

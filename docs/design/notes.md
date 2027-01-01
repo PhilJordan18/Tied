@@ -221,7 +221,7 @@ Canvas board `HF-Historique` — « L2 · Historique, rewatch et notes ».
    - **A row** is the poster, the title and "Retirer", then "Annuler". By name, with no date, progress or status.
    - Pins that cannot be read leave the rest of the list usable. With pins and no title in the list, the page opens on "À revoir".
 8. **Open decision.** Whether a departed member's rating still counts in the room average: #67.
-9. **FR · EN.** Mes visionnages · My viewings — Ta note · Your rating — Plus tard · Later — Moyenne du salon · Room average — 2 votants sur 3 · 2 of 3 voters — Revoir · Start a rewatch — À revoir · To rewatch — Retirer · Remove — Rien à revoir · Nothing to rewatch — Pas encore épinglé · Not pinned yet.
+9. **FR · EN.** Mes visionnages · My viewings — Ta note · Your rating — Plus tard · Later — Moyenne du salon · Room average — 2 votants sur 3 · 2 of 3 voters — Revoir · Start a rewatch — À revoir · To rewatch — Retirer · Remove — Rien à revoir · Nothing to rewatch — Pas encore épinglé · Not pinned yet — Toujours épinglé · Still pinned.
 
 ## Members and archives
 

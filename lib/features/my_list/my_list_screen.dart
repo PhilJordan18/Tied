@@ -831,7 +831,7 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
           chosen: _onPins ? ListStatus.values.length : shown.index,
           builder: (context, nodes) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: TiedSpacing.sm,
+            spacing: TiedSpacing.lg,
             children: [
               Wrap(
                 spacing: TiedSpacing.sm,
@@ -1144,7 +1144,13 @@ class _StatusButton extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: 9,
               children: [
-                if (pins) Bookmark(size: const Size(12, 19), color: ink),
+                if (pins)
+                  Bookmark(
+                    size: MediaQuery.textScalerOf(context).scale(16) / 16 > 1.3
+                        ? const Size(20, 32)
+                        : const Size(12, 19),
+                    color: ink,
+                  ),
                 Flexible(
                   child: Text.rich(
                     TextSpan(
