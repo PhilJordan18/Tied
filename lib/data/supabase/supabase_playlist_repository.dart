@@ -107,23 +107,88 @@ class SupabasePlaylistRepository implements PlaylistRepository {
   @override
   bool get canReorder => false;
 
-  /// shortcut: false, and nothing sent, until the freeze functions of #44 are
-  /// in dev (Infrastructure); then the calls, true, and a real-server journey.
+  /// shortcut: false until the freeze functions of #44 (#290) are in dev and
+  /// on `tied-dev`; then true, with a real-server journey.
   @override
   bool get canFreeze => false;
 
   @override
-  Future<FreezeState> freezeState(String roomId) async => FreezeState.none;
+  Future<FreezeState> freezeState(String roomId) =>
+      withRetry(idempotent: true, () async {
+        final rows = rowsOf(
+          await _client
+              .rpc<List<dynamic>>(
+                'get_playlist_freeze',
+                params: {'p_room_id': checkedUuid(roomId)},
+              )
+              .retry(enabled: false),
+          (row) => switch (row) {
+            {
+              'freeze_id': final String id,
+              'frozen_entry_ids': final List<dynamic> entries,
+              'frozen_by_name': final String byName,
+              'frozen_at': final String at,
+            } =>
+              (
+                id: id,
+                entries: entries.whereType<String>().toList(),
+                byName: byName,
+                at: DateTime.parse(at),
+                unfrozenBy: row['unfrozen_by_name'] as String?,
+                unfrozenAt: switch (row['unfrozen_at']) {
+                  final String at => DateTime.parse(at),
+                  _ => null,
+                },
+              ),
+            _ => null,
+          },
+        );
+        final row = rows.firstOrNull;
+        if (row == null) return FreezeState.none;
+        return FreezeState(
+          frozen: row.entries.isEmpty
+              ? null
+              : PlaylistFreeze(
+                  id: row.id,
+                  entries: row.entries,
+                  byName: row.byName,
+                  at: row.at,
+                ),
+          unfrozen:
+              row.entries.isEmpty &&
+                  row.unfrozenBy != null &&
+                  row.unfrozenAt != null
+              ? (byName: row.unfrozenBy!, at: row.unfrozenAt!)
+              : null,
+        );
+      });
 
   @override
-  Future<void> freeze(String roomId, {required List<String> base}) =>
-      throw UnsupportedError('freeze_playlist is not on the server yet (#44)');
+  Future<void> freeze(String roomId, {required List<String> base}) => _change(
+    () => _client
+        .rpc<void>(
+          'freeze_playlist',
+          params: {
+            'p_room_id': checkedUuid(roomId),
+            'p_base': [for (final id in base) checkedUuid(id)],
+          },
+        )
+        .retry(enabled: false),
+  );
 
+  /// False from the server (that freeze was over already) is done too.
   @override
-  Future<void> unfreeze(String roomId, String freezeId) =>
-      throw UnsupportedError(
-        'unfreeze_playlist is not on the server yet (#44)',
-      );
+  Future<void> unfreeze(String roomId, String freezeId) => _change(
+    () => _client
+        .rpc<bool>(
+          'unfreeze_playlist',
+          params: {
+            'p_room_id': checkedUuid(roomId),
+            'p_freeze_id': checkedUuid(freezeId),
+          },
+        )
+        .retry(enabled: false),
+  );
 
   @override
   Future<Map<String, int>> groups(String roomId) =>

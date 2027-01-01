@@ -293,6 +293,120 @@ void main() {
     });
   }
 
+  group('freeze (#44)', () {
+    const freeze = '99999999-8888-4777-8666-555555555555';
+    const other = '22222222-3333-4444-8555-666666666666';
+
+    test('hidden until the server part is there', () {
+      final (playlists, _) = _on(() => _ok(null));
+      expect(playlists.canFreeze, isFalse);
+    });
+
+    test('a sequence in force: its entries, who and when', () async {
+      final (playlists, sent) = _on(
+        () => _ok([
+          {
+            'freeze_id': freeze,
+            'frozen_entry_ids': [_entry, other],
+            'frozen_by_name': 'Phil',
+            'frozen_at': '2027-01-01T20:00:00Z',
+            'unfrozen_by_name': null,
+            'unfrozen_at': null,
+          },
+        ]),
+      );
+      final state = await playlists.freezeState(_room);
+      expect(state.frozen!.id, freeze);
+      expect(state.frozen!.entries, [_entry, other]);
+      expect(state.frozen!.byName, 'Phil');
+      expect(state.frozen!.at, DateTime.utc(2027, 1, 1, 20));
+      expect(state.unfrozen, isNull);
+      expect(sent.single.url.path, '/rest/v1/rpc/get_playlist_freeze');
+      expect(jsonDecode(sent.single.body), {'p_room_id': _room});
+    });
+
+    test('ended by someone: who unfroze, and no sequence', () async {
+      final (playlists, _) = _on(
+        () => _ok([
+          {
+            'freeze_id': freeze,
+            'frozen_entry_ids': <String>[],
+            'frozen_by_name': 'Phil',
+            'frozen_at': '2027-01-01T20:00:00Z',
+            'unfrozen_by_name': 'Lina',
+            'unfrozen_at': '2027-01-02T20:00:00Z',
+          },
+        ]),
+      );
+      final state = await playlists.freezeState(_room);
+      expect(state.frozen, isNull);
+      expect(state.unfrozen, (
+        byName: 'Lina',
+        at: DateTime.utc(2027, 1, 2, 20),
+      ));
+    });
+
+    test('no row: never frozen, or ended by itself', () async {
+      final (playlists, _) = _on(() => _ok([]));
+      final state = await playlists.freezeState(_room);
+      expect(state.frozen, isNull);
+      expect(state.unfrozen, isNull);
+    });
+
+    test(
+      'freeze sends what the page showed; unfreeze names the freeze',
+      () async {
+        final (playlists, sent) = _on(() => _ok(true));
+        await playlists.freeze(_room, base: [_entry, other]);
+        await playlists.unfreeze(_room, freeze);
+        expect(
+          [for (final one in sent) one.url.path],
+          ['/rest/v1/rpc/freeze_playlist', '/rest/v1/rpc/unfreeze_playlist'],
+        );
+        expect(jsonDecode(sent.first.body), {
+          'p_room_id': _room,
+          'p_base': [_entry, other],
+        });
+        expect(jsonDecode(sent.last.body), {
+          'p_room_id': _room,
+          'p_freeze_id': freeze,
+        });
+      },
+    );
+
+    for (final (code, message, refusal) in [
+      ('23514', 'playlist_changed', PlaylistRefusal.changed),
+      ('23514', 'playlist_frozen', PlaylistRefusal.changed),
+      ('22023', 'invalid_playlist_order', PlaylistRefusal.unavailable),
+      ('23514', 'room_archived', PlaylistRefusal.unavailable),
+    ]) {
+      test('freeze: $message is said once', () async {
+        final (playlists, sent) = _on(() => _refusal(code, message));
+        await expectLater(
+          playlists.freeze(_room, base: [_entry]),
+          _refused(refusal),
+        );
+        expect(sent, hasLength(1));
+      });
+    }
+
+    test('unfreeze: a newer freeze is playlist_changed', () async {
+      final (playlists, _) = _on(() => _refusal('23514', 'playlist_changed'));
+      await expectLater(
+        playlists.unfreeze(_room, freeze),
+        _refused(PlaylistRefusal.changed),
+      );
+    });
+
+    test('stopping a frozen title that is not yours', () async {
+      final (playlists, _) = _on(() => _refusal('42501', 'proposal_not_yours'));
+      await expectLater(
+        playlists.stop(_room, _entry, inProgress: false),
+        _refused(PlaylistRefusal.notWithdrawable),
+      );
+    });
+  });
+
   test('a room that is closed to the person is not found', () async {
     final (playlists, _) = _on(() => _refusal('42501', 'room_unavailable'));
     await expectLater(playlists.playlist(_room), _fails(FailureKind.notFound));
