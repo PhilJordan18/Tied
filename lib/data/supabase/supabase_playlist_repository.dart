@@ -107,6 +107,24 @@ class SupabasePlaylistRepository implements PlaylistRepository {
   @override
   bool get canReorder => false;
 
+  /// shortcut: false, and nothing sent, until the freeze functions of #44 are
+  /// in dev (Infrastructure); then the calls, true, and a real-server journey.
+  @override
+  bool get canFreeze => false;
+
+  @override
+  Future<FreezeState> freezeState(String roomId) async => FreezeState.none;
+
+  @override
+  Future<void> freeze(String roomId, {required List<String> base}) =>
+      throw UnsupportedError('freeze_playlist is not on the server yet (#44)');
+
+  @override
+  Future<void> unfreeze(String roomId, String freezeId) =>
+      throw UnsupportedError(
+        'unfreeze_playlist is not on the server yet (#44)',
+      );
+
   @override
   Future<Map<String, int>> groups(String roomId) =>
       withRetry(idempotent: true, () async {
@@ -244,7 +262,7 @@ class SupabasePlaylistRepository implements PlaylistRepository {
         'display_name_required' => PlaylistRefusal.displayNameRequired,
         'proposal_not_yours' ||
         'title_already_started' => PlaylistRefusal.notWithdrawable,
-        'playlist_changed' => PlaylistRefusal.changed,
+        'playlist_changed' || 'playlist_frozen' => PlaylistRefusal.changed,
         'room_archived' ||
         'work_unavailable' ||
         'proposal_unavailable' ||
