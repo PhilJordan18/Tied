@@ -3,6 +3,7 @@
 #
 #   tool/real_journeys.sh web sessions   confirm, correct, delete an evening
 #   tool/real_journeys.sh web home       Home, À rattraper, watched alone, a notification
+#   tool/real_journeys.sh web endings    archive asked, declined, accepted; leave, hand over, close
 #   tool/real_journeys.sh web catalog    a very long title 360 px wide, then a real search
 #
 # The catalog group reads TMDB, with the token of ~/.config/tied/tmdb-read-token, and
@@ -20,9 +21,9 @@ cd "$(dirname "$0")/.."
 
 target=${1:-}
 group=${2:-}
-usage="Usage: tool/real_journeys.sh web sessions|home|catalog"
+usage="Usage: tool/real_journeys.sh web sessions|home|catalog|endings"
 [ "$target" = web ] || { echo "$usage" >&2; exit 2; }
-case "$group" in sessions | home | catalog) ;; *) echo "$usage" >&2; exit 2 ;; esac
+case "$group" in sessions | home | catalog | endings) ;; *) echo "$usage" >&2; exit 2 ;; esac
 token_file=~/.config/tied/tmdb-read-token
 if [ "$group" = catalog ] && [ ! -s "$token_file" ]; then
   echo "No TMDB token in $token_file. Nothing was started." >&2
