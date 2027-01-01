@@ -146,6 +146,8 @@ SELECT set_eq(
     'call start_title(uuid,uuid) -> TABLE(entry_id uuid, started_at timestamp with time zone, already_started boolean)',
     'call stop_title(uuid,uuid,boolean) -> boolean',
     'call move_title(uuid,uuid,uuid) -> void',
+    'call list_playlist_groups(uuid) -> TABLE(entry_id uuid, group_number integer)',
+    'call reorder_playlist(uuid,uuid[],uuid[]) -> void',
     'call get_current_title(uuid) -> TABLE(entry_id uuid, work_id uuid, proposer_display_name text, started_at timestamp with time zone, cycle_id uuid, resume_ordinal integer, state text)'
   ],
   'client roles hold exactly the reviewed columns and functions, with what they return'

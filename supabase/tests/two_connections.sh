@@ -39,6 +39,7 @@
 # 14. Titles moved (#39): two titles at once, or one twice; against a proposal and a
 #    withdrawal in both orders, a start, a stop that sends a title to the front, a
 #    removal and an archive. An up-to-date title sent to the front during a proposal.
+#    A whole new order (#42) against a move, in both orders, and sent twice.
 #    One order per room, no title lost, and nobody outside waits.
 # 15. Watching alone (#49): the first two evenings of a title at once open one viewing,
 #    and one recording sent twice is one; a catch-up against a removal and a new
@@ -736,15 +737,17 @@ if [ "$(cat "$start_again") $(cat "$stop_again")" != "t f" ]; then
 fi
 echo "PASS: one title in progress at most, and every call saw what came before it."
 
-echo "[14/25] Test: titles moved, twelve races on twelve rooms, side by side..."
+echo "[14/25] Test: titles moved, fifteen races on fifteen rooms, side by side..."
 third=91000000-0000-4000-8000-000000000003
 # move <race> <title> [the title it comes after]
 move() { local room="room_$1" entry="$2_$1" after=NULL a="${3:-}_$1"; if [ -n "${3:-}" ]; then after="'${!a}'"; fi; echo "SELECT public.move_title('${!room}', '${!entry}', $after);"; }
+# reorder <race>: the third title first, for someone who saw the three in that order.
+reorder() { local room="room_$1" s="series_$1" f="film_$1" t="third_$1"; echo "SELECT public.reorder_playlist('${!room}', ARRAY['${!s}', '${!f}', '${!t}']::uuid[], ARRAY['${!t}', '${!s}', '${!f}']::uuid[]);"; }
 # Each room has the series, the film and the third title, in that order, except where
 # the third one is proposed during the race. <race>: the first call, then the second.
 psql_exec -q -c "UPDATE public.works SET airing = true WHERE id = '$film';"
 for race in two_moves same_move move_propose propose_move move_withdraw withdraw_move start_move front_move \
-  move_front removed_move archived_move airing_propose; do
+  move_front removed_move archived_move airing_propose move_reorder reorder_move same_reorder; do
   declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('mv-$race-$run_id', 'mv-$race');")"
   room_id="room_$race"
   row=$(psql_exec -q <<SQL
@@ -781,6 +784,9 @@ hold "$as_creator" "$(remove "$room_removed_move" "$member_removed_move")" & pid
 hold "" "$(archive archived_move)" & pids+=($!)
 # The film is up to date: starting the series sends it back to the front.
 hold "$as_creator" "$(start airing_propose series)" & pids+=($!)
+hold "$as_creator" "$(move move_reorder film)" & pids+=($!)
+hold "$as_creator" "$(reorder reorder_move)" & pids+=($!)
+hold "$as_creator" "$(reorder same_reorder)" & pids+=($!)
 held
 expect_waited "$as_member $(move two_moves series film)" >/dev/null & pids+=($!)
 expect_waited "$as_member $(move same_move third series)" >/dev/null & pids+=($!)
@@ -794,19 +800,23 @@ expect_waited "$as_member $(stop move_front film)" >/dev/null & pids+=($!)
 expect_refused "room_unavailable" "$as_member $(move removed_move third)" & pids+=($!)
 expect_refused "room_archived" "$as_member $(move archived_move third)" & pids+=($!)
 expect_waited "$as_member $(propose airing_propose "$third")" >/dev/null & pids+=($!)
+expect_refused "playlist_changed" "$as_member $(reorder move_reorder)" & pids+=($!)
+expect_waited "$as_member $(move reorder_move film)" >/dev/null & pids+=($!)
+expect_waited "$as_member $(reorder same_reorder)" >/dev/null & pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done
 hold "" "SELECT 1 FROM public.rooms WHERE id = '$room_two_moves' FOR UPDATE;" 0 &
 p1=$!
 held
 outside=$(psql_exec -c "SET lock_timeout = '200ms'; $as_guest $(move two_moves third)" 2>&1 || true)
+outside_order=$(psql_exec -c "SET lock_timeout = '200ms'; $as_guest $(reorder two_moves)" 2>&1 || true)
 wait "$p1"
-case "$outside" in
-  *room_unavailable*) ;;
-  *) echo "FAIL: someone outside should be refused at once, got: $outside"; exit 1 ;;
+case "$outside$outside_order" in
+  *room_unavailable*room_unavailable*) ;;
+  *) echo "FAIL: someone outside should be refused at once, got: $outside $outside_order"; exit 1 ;;
 esac
 # Per room: the title in progress, then the waiting ones in order.
 found=$(psql_exec -c "SELECT string_agg(substr(r.name, 4) || ':' || (SELECT string_agg(right(e.work_id::text, 1) || CASE WHEN e.position IS NULL THEN 'now' ELSE '' END, ',' ORDER BY e.position NULLS FIRST) FROM public.playlist_entries e WHERE e.room_id = r.id), ' ' ORDER BY r.name COLLATE \"C\") FROM public.rooms r WHERE r.create_request_key LIKE 'mv-%-$run_id';")
-if [ "$found" != "airing_propose:1now,2,3 archived_move:1,2,3 front_move:2,3,1 move_front:2,3,1 move_propose:2,1,3 move_withdraw:3,1 propose_move:2,1,3 removed_move:1,2,3 same_move:1,3,2 start_move:2now,1,3 two_moves:3,2,1 withdraw_move:1,3" ]; then
+if [ "$found" != "airing_propose:1now,2,3 archived_move:1,2,3 front_move:2,3,1 move_front:2,3,1 move_propose:2,1,3 move_reorder:2,1,3 move_withdraw:3,1 propose_move:2,1,3 removed_move:1,2,3 reorder_move:2,3,1 same_move:1,3,2 same_reorder:3,1,2 start_move:2now,1,3 two_moves:3,2,1 withdraw_move:1,3" ]; then
   echo "FAIL: unexpected orders: $found"
   exit 1
 fi

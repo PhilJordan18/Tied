@@ -106,7 +106,7 @@ $$;
 CREATE FUNCTION pg_temp.reads(p_who text) RETURNS text LANGUAGE sql AS $$
   SELECT string_agg(q || pg_temp.as_(p_who, q)::text, E'\n' ORDER BY q) FROM (
     SELECT format('SELECT * FROM public.%s(%L)', f, '40000000-0000-4000-8000-0000000000e1')
-      FROM unnest(ARRAY['list_room_members', 'list_deleted_sessions', 'get_current_title', 'list_playlist', 'get_last_attendees', 'get_archive_request', 'list_invitations', 'list_join_requests']) f
+      FROM unnest(ARRAY['list_room_members', 'list_deleted_sessions', 'get_current_title', 'list_playlist', 'list_playlist_groups', 'get_last_attendees', 'get_archive_request', 'list_invitations', 'list_join_requests']) f
     UNION ALL SELECT format('SELECT * FROM public.list_room_sessions(%L, NULL)', '40000000-0000-4000-8000-0000000000e1')
     UNION ALL SELECT format('SELECT * FROM public.%s(%L)', f, cc.id) FROM unnest(ARRAY['get_cycle_progress', 'get_cycle_resume']) f, public.collective_cycles cc
     UNION ALL SELECT format('SELECT * FROM public.list_session_corrections(%L)', s.id) FROM public.watch_sessions s
