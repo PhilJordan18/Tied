@@ -52,6 +52,7 @@ void main() {
     overrides: [
       myListRepositoryProvider.overrideWithValue(server),
       historyRepositoryProvider.overrideWithValue(names),
+      rewatchRepositoryProvider.overrideWithValue(FakePins(server)),
     ],
     child: MaterialApp(
       theme: tiedTheme(AppearanceMode.noirEtBlanc),
