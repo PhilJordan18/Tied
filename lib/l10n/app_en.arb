@@ -254,7 +254,7 @@
   "@vocabCatchUp": {
     "description": "Shared vocabulary: the label of episodes a person has yet to watch (\"À rattraper\" in French), not the action."
   },
-  "vocabRewatchReminder": "Rewatch reminder",
+  "vocabRewatchReminder": "To rewatch",
   "@vocabRewatchReminder": {
     "description": "Shared vocabulary: a pin a member sets for themselves."
   },
@@ -1462,7 +1462,7 @@
   "@privacyKeepTitle": {
     "description": "Heading."
   },
-  "privacyKeep": "Your e-mail address, your name, your language, your list of titles, your rooms and what you do in them.",
+  "privacyKeep": "Your e-mail address, your name, your language, your list of titles, your “To rewatch” titles, your rooms and what you do in them.",
   "@privacyKeep": {
     "description": "Under privacyKeepTitle."
   },
@@ -1522,7 +1522,7 @@
   "@privacyLeaveTitle": {
     "description": "Heading about erasing an account."
   },
-  "privacyLeave": "Write to Philippe. Your address, your name, your language, your list of titles and your personal history are erased by hand. What you did in a shared room stays, without your name.",
+  "privacyLeave": "Write to Philippe. Your address, your name, your language, your list of titles, your “To rewatch” titles and your personal history are erased by hand. What you did in a shared room stays, without your name.",
   "@privacyLeave": {
     "description": "How an account is erased. Say “without your name”, never “anonymous” (#67)."
   },
@@ -2956,6 +2956,40 @@
   "listNotAdded": "Not in your list yet",
   "@listNotAdded": {
     "description": "Page of a title: adding it to My list failed."
+  },
+  "rewatchRemove": "Remove",
+  "@rewatchRemove": {
+    "description": "My list, tab To rewatch: unpins a title."
+  },
+  "rewatchRemoveSpoken": "Remove from “To rewatch”: {title}",
+  "@rewatchRemoveSpoken": {
+    "description": "rewatchRemove, for a screen reader.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "rewatchRemoved": "{title} removed from “To rewatch”",
+  "@rewatchRemoved": {
+    "description": "A title was unpinned.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "rewatchNone": "Nothing to rewatch",
+  "@rewatchNone": {
+    "description": "My list, tab To rewatch, without a title."
+  },
+  "rewatchUnavailable": "“To rewatch” unavailable",
+  "@rewatchUnavailable": {
+    "description": "The pinned titles could not be read. The rest of My list is there."
+  },
+  "rewatchNotPinned": "Not pinned yet",
+  "@rewatchNotPinned": {
+    "description": "Page of a title: pinning it as To rewatch failed."
   },
   "notificationsTitle": "Notifications",
   "@notificationsTitle": {

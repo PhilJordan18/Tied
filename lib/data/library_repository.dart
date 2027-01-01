@@ -45,18 +45,13 @@ class Viewing {
   final int? rating;
 }
 
-/// *Rewatch reminder* (« À revoir »): a private pin a member sets on one
-/// episode. It creates no viewing and is never a [CatchUp].
+/// *Rewatch reminder* (« À revoir »): a private pin a member sets on a
+/// whole title (#25). It creates no viewing and is never a [CatchUp].
 class RewatchReminder {
-  const RewatchReminder({
-    required this.memberId,
-    required this.titleId,
-    required this.episode,
-  });
+  const RewatchReminder({required this.memberId, required this.titleId});
 
   final String memberId;
   final String titleId;
-  final int episode;
 }
 
 abstract interface class LibraryRepository {

@@ -15,6 +15,7 @@ import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 import '../my_list/my_list_button.dart';
+import '../rewatch/rewatch_pin.dart';
 import '../solo/solo_provider.dart';
 import '../solo/solo_range.dart' show EpisodePlace, severalSeasons;
 import 'propose_to_room.dart';
@@ -59,6 +60,12 @@ class TitleScreen extends ConsumerStatefulWidget {
 }
 
 class _TitleScreenState extends ConsumerState<TitleScreen> {
+  /// The pin keeps what it does when the layout changes.
+  final _pin = GlobalKey();
+
+  /// What went wrong with it (#25).
+  String? _pinProblem;
+
   @override
   void initState() {
     super.initState();
@@ -124,6 +131,22 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
           onSignIn: widget.onSignIn,
         ),
         alone: alone,
+        pin: ref.watch(playlistShownProvider)
+            ? ({required wide}) => RewatchPin(
+                key: _pin,
+                workId: widget.workId,
+                color: wide
+                    ? TiedTheme.of(context).palette.accent
+                    : TiedTheme.of(context).palette.onAccent,
+                wide: wide,
+                onProblem: (problem) {
+                  if (problem == _pinProblem) return;
+                  setState(() => _pinProblem = problem);
+                },
+                onSignIn: widget.onSignIn,
+              )
+            : null,
+        pinProblem: _pinProblem,
         onWork: widget.onWork,
         onSignIn: widget.onSignIn,
       );
@@ -207,6 +230,8 @@ class _Page extends StatelessWidget {
     required this.back,
     required this.propose,
     required this.alone,
+    required this.pin,
+    required this.pinProblem,
     required this.onWork,
     required this.onSignIn,
   });
@@ -217,6 +242,10 @@ class _Page extends StatelessWidget {
 
   /// Null while the playlist is not shown, or without a known episode.
   final _Alone? alone;
+
+  /// Null while the playlist is not shown.
+  final Widget Function({required bool wide})? pin;
+  final String? pinProblem;
   final ValueChanged<String> onWork;
   final VoidCallback onSignIn;
 
@@ -270,7 +299,17 @@ class _Page extends StatelessWidget {
                       ),
                       child: Align(alignment: Alignment.topLeft, child: back),
                     ),
-                    right: _Heading(work: work, strip: false),
+                    right: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _Heading(work: work, strip: false)),
+                        if (pin?.call(wide: true) case final pin?)
+                          Padding(
+                            padding: const EdgeInsets.only(right: _edge),
+                            child: pin,
+                          ),
+                      ],
+                    ),
                   ),
                   _Columns(
                     left: const SizedBox.shrink(),
@@ -281,7 +320,7 @@ class _Page extends StatelessWidget {
                   ),
                 ]
               : [
-                  _Header(back: back, work: work),
+                  _Header(back: back, pin: pin?.call(wide: false), work: work),
                   _Heading(work: work, strip: true),
                   first,
                   ...rest,
@@ -316,6 +355,7 @@ class _Page extends StatelessWidget {
                         maxHeight: constraints.maxHeight * 0.6,
                         propose: propose,
                         alone: alone,
+                        pinProblem: pinProblem,
                         onSignIn: onSignIn,
                       ),
                     ),
@@ -347,12 +387,13 @@ class _Columns extends StatelessWidget {
   );
 }
 
-/// The accent header of a phone: the back control, and the ribbon coming
-/// from the left edge behind the tile, then turning down on the right.
+/// The accent header of a phone: the back control, the pin, and the ribbon
+/// coming from the left edge behind the tile, then turning down on the right.
 class _Header extends StatelessWidget {
-  const _Header({required this.back, required this.work});
+  const _Header({required this.back, required this.pin, required this.work});
 
   final Widget back;
+  final Widget? pin;
   final Work work;
 
   @override
@@ -360,12 +401,34 @@ class _Header extends StatelessWidget {
     final palette = TiedTheme.of(context).palette;
     const top = TiedSpacing.lg;
     const bandTop = top + (_tileHeight - _band) / 2;
+    final leave = Padding(
+      padding: const EdgeInsets.all(TiedSpacing.sm),
+      child: Align(alignment: Alignment.centerLeft, child: back),
+    );
+    final hanging = pin == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(right: TiedSpacing.lg),
+            child: pin,
+          );
     return ColoredBox(
       color: palette.accent,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(padding: const EdgeInsets.all(TiedSpacing.sm), child: back),
+          if (hanging == null)
+            leave
+          else if (largePin(context)) ...[
+            Align(alignment: Alignment.centerRight, child: hanging),
+            leave,
+          ] else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: leave),
+                hanging,
+              ],
+            ),
           SizedBox(
             height: _tileHeight + 2 * top,
             child: Stack(
@@ -1122,6 +1185,7 @@ class _Actions extends ConsumerStatefulWidget {
     required this.maxHeight,
     required this.propose,
     required this.alone,
+    required this.pinProblem,
     required this.onSignIn,
   });
 
@@ -1132,6 +1196,9 @@ class _Actions extends ConsumerStatefulWidget {
   final double maxHeight;
   final Widget propose;
   final _Alone? alone;
+
+  /// What went wrong with the pin (#25), which is out of sight further down.
+  final String? pinProblem;
   final VoidCallback onSignIn;
 
   @override
@@ -1150,7 +1217,17 @@ class _ActionsState extends ConsumerState<_Actions> {
   void _say(String? problem) {
     if (problem == _problem) return;
     setState(() => _problem = problem);
-    if (problem == null) return;
+    if (problem != null) _showSaid();
+  }
+
+  @override
+  void didUpdateWidget(_Actions old) {
+    super.didUpdateWidget(old);
+    final problem = widget.pinProblem;
+    if (problem != null && problem != old.pinProblem) _showSaid();
+  }
+
+  void _showSaid() {
     // It is above the buttons: in large text, maybe out of sight.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final said = _said.currentContext;
@@ -1202,15 +1279,22 @@ class _ActionsState extends ConsumerState<_Actions> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: _between,
               children: [
-                if (_problem case final problem?)
-                  Semantics(
+                if (widget.pinProblem != null || _problem != null)
+                  Column(
                     key: _said,
-                    container: true,
-                    liveRegion: true,
-                    child: Text(
-                      problem,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final problem in [?widget.pinProblem, ?_problem])
+                        Semantics(
+                          key: ValueKey(problem),
+                          container: true,
+                          liveRegion: true,
+                          child: Text(
+                            problem,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                    ],
                   ),
                 // The same widget in both layouts: it keeps what the button
                 // says.

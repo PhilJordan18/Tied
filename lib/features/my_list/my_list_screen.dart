@@ -6,17 +6,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../components/big_form.dart' show ButtonStatus, bigButtonStyle;
+import '../../components/bookmark.dart';
 import '../../components/dashed_border.dart';
 import '../../components/large_title.dart';
 import '../../components/poster.dart';
 import '../../components/state_views.dart';
 import '../../data/data_errors.dart';
+import '../../data/history_repository.dart' show PastWork;
 import '../../data/my_list_repository.dart';
 import '../../data/title_search_repository.dart' show foldForSearch;
 import '../../l10n/app_localizations.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
+import '../rewatch/rewatch_provider.dart';
 import '../rooms/confirm_sheet.dart' show showTiedSheet;
 import '../rooms/room_link.dart' show onTop;
 import '../rooms/room_playlist.dart' show NoteBox;
@@ -26,7 +29,8 @@ import 'my_list_words.dart';
 import 'status_sheet.dart';
 
 /// The person's own list (#21): one status at a time, each title on a ribbon
-/// that stops where they are.
+/// that stops where they are. Under the statuses, the titles pinned as
+/// "À revoir" (#25).
 class MyListScreen extends ConsumerStatefulWidget {
   const MyListScreen({
     super.key,
@@ -42,6 +46,9 @@ class MyListScreen extends ConsumerStatefulWidget {
   @override
   ConsumerState<MyListScreen> createState() => _MyListScreenState();
 }
+
+/// A pinned title and its names, null when Tied does not know it.
+typedef _Pinned = ({String workId, PastWork? work});
 
 /// What the bar at the bottom says, and what its button does.
 typedef _Message = ({String text, String? action, VoidCallback? onAction});
@@ -61,6 +68,9 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
 
   /// Chosen when the first titles arrive, then by the person only.
   ListStatus? _shown;
+
+  /// The pinned titles are shown instead (#25).
+  bool _onPins = false;
   _Message? _message;
 
   /// The button of [_message] is at work.
@@ -126,15 +136,21 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
       : motion.forward(from: 0).ignore();
 
   void _readAgain() {
-    if (mounted) ref.invalidate(myListProvider);
+    if (!mounted) return;
+    ref
+      ..invalidate(myListProvider)
+      ..invalidate(rewatchProvider)
+      ..invalidate(rewatchTitlesProvider);
   }
 
   Future<void> _refresh() async {
     _readAgain();
-    try {
-      await ref.read(myListProvider.future);
-    } on Object {
-      // The page says it.
+    for (final read in [myListProvider.future, rewatchTitlesProvider.future]) {
+      try {
+        await ref.read(read);
+      } on Object {
+        // The page says it.
+      }
     }
   }
 
@@ -169,24 +185,39 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
     _keepFocus();
   }
 
+  void _onPinsRead(
+    AsyncValue<Map<String, PastWork?>>? _,
+    AsyncValue<Map<String, PastWork?>> now,
+  ) {
+    if (now.isLoading) return;
+    if (now.hasError && _onPins) {
+      _say(now.hasValue ? _labels.homeStale : _labels.rewatchUnavailable);
+    }
+    _keepFocus();
+  }
+
+  /// The titles on screen, in their order.
+  List<String> _ids = const [];
+
+  List<String> _idsNow() => _onPins
+      ? [for (final pinned in _pinned()) pinned.workId]
+      : [
+          for (final title in _of(_shown ?? ListStatus.watching))
+            title.entry.workId,
+        ];
+
   /// The row with the focus may be gone: its status was changed on the page of
   /// the title, or elsewhere. The focus then goes to the one in its place.
   void _keepFocus() {
-    final shown = _shown;
-    final id = FocusManager.instance.primaryFocus?.context
-        ?.findAncestorWidgetOfExactType<_Row>()
-        ?.title
-        .entry
-        .workId;
-    if (id == null || shown == null) return;
-    // Still the order on screen: `_of` makes the new one.
-    final at = _sorted
-        .where((title) => title.entry.status == shown)
-        .toList()
-        .indexWhere((title) => title.entry.workId == id);
-    final now = _of(shown);
-    if (now.any((title) => title.entry.workId == id)) return;
-    _aimAt(now.isEmpty ? null : now[at.clamp(0, now.length - 1)].entry.workId);
+    final place = FocusManager.instance.primaryFocus?.context;
+    final id =
+        place?.findAncestorWidgetOfExactType<_Row>()?.title.entry.workId ??
+        place?.findAncestorWidgetOfExactType<_PinRow>()?.pinned.workId;
+    if (id == null || _shown == null) return;
+    final now = _idsNow();
+    if (now.contains(id)) return;
+    final at = _ids.indexOf(id);
+    _aimAt(now.isEmpty ? null : now[at.clamp(0, now.length - 1)]);
   }
 
   // The list ------------------------------------------------------------------
@@ -203,11 +234,23 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
     }
     _sortedFrom = titles;
     _sortedIn = language;
+    return _sorted = _byName(
+      titles,
+      name: (title) => listedName(title, language),
+      id: (title) => title.entry.workId,
+    );
+  }
+
+  static List<T> _byName<T>(
+    Iterable<T> titles, {
+    required String? Function(T title) name,
+    required String Function(T title) id,
+  }) {
     final named = [
       for (final title in titles)
         (
           title: title,
-          key: switch (listedName(title, language)) {
+          key: switch (name(title)) {
             final name? => foldForSearch(name),
             null => null,
           },
@@ -220,11 +263,24 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
         (_, null) => -1,
         (final x?, final y?) => x.compareTo(y),
       };
-      return byName != 0
-          ? byName
-          : a.title.entry.workId.compareTo(b.title.entry.workId);
+      return byName != 0 ? byName : id(a.title).compareTo(id(b.title));
     });
-    return _sorted = [for (final one in named) one.title];
+    return [for (final one in named) one.title];
+  }
+
+  /// The pinned titles whose names are read, by name like the others.
+  List<_Pinned> _pinned() {
+    final language = Localizations.localeOf(context).languageCode;
+    final pins = ref.read(rewatchProvider).value ?? const {};
+    final works = ref.read(rewatchTitlesProvider).value ?? const {};
+    return _byName(
+      [
+        for (final MapEntry(key: id, value: work) in works.entries)
+          if (pins.contains(id)) (workId: id, work: work),
+      ],
+      name: (pinned) => pinned.work?.titles.shown(language),
+      id: (pinned) => pinned.workId,
+    );
   }
 
   List<ListedTitle> _of(ListStatus status) => [
@@ -235,20 +291,30 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
   void _show(ListStatus status) {
     setState(() {
       _message = null;
-      if (_shown == status) return;
+      if (_shown == status && !_onPins) return;
       _shown = status;
+      _onPins = false;
       if (_scroll.hasClients) _scroll.jumpTo(0);
       _run(_unroll);
+    });
+  }
+
+  void _showPins() {
+    setState(() {
+      _message = null;
+      if (_onPins) return;
+      _onPins = true;
+      if (_scroll.hasClients) _scroll.jumpTo(0);
     });
   }
 
   /// The focus on the title [workId], else on the first one, else on what the
   /// page says without any.
   void _aimAt(String? workId) {
-    final rows = _of(_shown ?? ListStatus.watching);
-    var at = rows.indexWhere((title) => title.entry.workId == workId);
+    final rows = _idsNow();
+    var at = workId == null ? -1 : rows.indexOf(workId);
     if (at < 0 && rows.isNotEmpty) at = 0;
-    setState(() => _aimed = at < 0 ? null : rows[at].entry.workId);
+    setState(() => _aimed = at < 0 ? null : rows[at]);
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => at < 0 ? _land() : _reach(at, rows.length, 0),
     );
@@ -438,16 +504,94 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
     _aimAt(id);
   }
 
+  // The pins (#25) ------------------------------------------------------------
+
+  String _nameOf(_Pinned pinned) =>
+      pinned.work?.titles.shown(Localizations.localeOf(context).languageCode) ??
+      _labels.listGone;
+
+  Future<void> _unpin(_Pinned pinned) async {
+    setState(() => _message = null);
+    final at = _idsNow().indexOf(pinned.workId);
+    try {
+      await ref
+          .read(rewatchProvider.notifier)
+          .set(pinned.workId, pinned: false);
+    } on DataFailure catch (failure) {
+      if (!mounted) return;
+      return setState(
+        () => _message = _problem(
+          _labels.listNotRemoved,
+          failure,
+          () => _unpin(pinned),
+        ),
+      );
+    }
+    if (!mounted) return;
+    setState(
+      () => _message = (
+        text: _labels.rewatchRemoved(_nameOf(pinned)),
+        action: _labels.listUndo,
+        onAction: () => _work(() => _pinAgain(pinned)),
+      ),
+    );
+    // Not from another tab of the page, where the person has gone since.
+    if (!_onPins) return;
+    final left = _idsNow();
+    _aimAt(left.isEmpty ? null : left[at.clamp(0, left.length - 1)]);
+  }
+
+  Future<void> _pinAgain(_Pinned pinned) async {
+    try {
+      await ref.read(rewatchProvider.notifier).set(pinned.workId, pinned: true);
+    } on DataFailure catch (failure) {
+      if (!mounted) return;
+      return setState(
+        () => _message = _problem(
+          _labels.listNotPutBack,
+          failure,
+          () => _pinAgain(pinned),
+        ),
+      );
+    }
+    if (!mounted) return;
+    try {
+      await ref.read(rewatchTitlesProvider.future);
+    } on Object {
+      // The page says it.
+    }
+    if (!mounted) return;
+    setState(() => _message = null);
+    _say(
+      [
+        _nameOf(pinned),
+        _labels.vocabRewatchReminder,
+      ].join(_labels.listSeparator),
+    );
+    if (_onPins) _aimAt(pinned.workId);
+  }
+
   // Building ------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(myListProvider, _onRead);
+    ref
+      ..listen(myListProvider, _onRead)
+      ..listen(rewatchTitlesProvider, _onPinsRead);
     final state = ref.watch(myListProvider);
-    final titles = state.value;
-    if (_shown == null && titles != null && titles.isNotEmpty) {
-      final used = {for (final title in titles) title.entry.status};
-      _shown = ListStatus.values.firstWhere(used.contains);
+    final pins = ref.watch(rewatchProvider);
+    final works = ref.watch(rewatchTitlesProvider);
+    if (_shown == null) {
+      if (state.value case final titles?) {
+        final used = {for (final title in titles) title.entry.status};
+        if (used.isNotEmpty) {
+          _shown = ListStatus.values.firstWhere(used.contains);
+        } else if (pins.hasError || (pins.value?.isNotEmpty ?? false)) {
+          // Nothing but pins, or none that can be read.
+          _shown = ListStatus.watching;
+          _onPins = true;
+        }
+      }
     }
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -498,7 +642,7 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
                         child: SizedBox(height: slim ? 150 : 176, child: panel),
                       ),
                     const SliverToBoxAdapter(child: SizedBox(height: 20)),
-                    ..._body(state, layout),
+                    ..._body(state, pins, works, layout),
                     const SliverToBoxAdapter(
                       child: SizedBox(height: TiedSpacing.xl),
                     ),
@@ -543,7 +687,12 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
     );
   }
 
-  List<Widget> _body(AsyncValue<List<ListedTitle>> state, ListLayout layout) {
+  List<Widget> _body(
+    AsyncValue<List<ListedTitle>> state,
+    AsyncValue<Set<String>> pins,
+    AsyncValue<Map<String, PastWork?>> works,
+    ListLayout layout,
+  ) {
     final theme = Theme.of(context);
     Widget one(Widget child, {double top = 0}) => SliverToBoxAdapter(
       child: Padding(
@@ -576,9 +725,17 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
       ),
     );
 
+    final loading = one(
+      DefaultTextStyle.merge(
+        style: theme.textTheme.titleMedium,
+        child: ButtonStatus(_labels.loadingLabel),
+      ),
+    );
     final titles = state.value;
-    final signIn =
-        state.hasError && failureAction(state.error!) == FailureAction.signIn;
+    final signIn = [
+      state,
+      if (_onPins) works,
+    ].any((v) => v.hasError && failureAction(v.error!) == FailureAction.signIn);
     if (titles == null) {
       return state.hasError
           ? [
@@ -596,17 +753,11 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
                 ),
               ),
             ]
-          : [
-              one(
-                DefaultTextStyle.merge(
-                  style: theme.textTheme.titleMedium,
-                  child: ButtonStatus(_labels.loadingLabel),
-                ),
-              ),
-            ];
+          : [loading];
     }
     // Also while it reads again: its button keeps the focus.
-    final stale = state.hasError
+    final stale =
+        state.hasError || (_onPins && works.hasError && works.hasValue)
         ? one(
             _StaleLine(
               action: signIn
@@ -616,7 +767,11 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
             ),
           )
         : null;
-    if (titles.isEmpty) {
+    final count = pins.value?.length;
+    // Empty only when nothing is pinned either.
+    if (titles.isEmpty && count == null && !pins.hasError) return [loading];
+    if (titles.isEmpty && count == 0) {
+      _ids = const [];
       return [
         ?stale,
         one(top: stale == null ? 0 : 18, words(_labels.listEmpty)),
@@ -624,10 +779,14 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
       ];
     }
     final shown = _shown!;
-    final rows = _of(shown);
+    final rows = _onPins ? const <ListedTitle>[] : _of(shown);
+    final pinned = _onPins ? _pinned() : const <_Pinned>[];
+    _ids = _idsNow();
     final places = {
       for (final (i, title) in rows.indexed)
         ValueKey('list-row-${title.entry.workId}'): i,
+      for (final (i, title) in pinned.indexed)
+        ValueKey('pin-row-${title.workId}'): i,
     };
     return [
       ?stale,
@@ -635,27 +794,81 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
         top: stale == null ? 0 : 18,
         ArrowGroup(
           label: _labels.listStatus,
-          count: ListStatus.values.length,
-          chosen: shown.index,
-          builder: (context, nodes) => Wrap(
+          count: ListStatus.values.length + 1,
+          chosen: _onPins ? ListStatus.values.length : shown.index,
+          builder: (context, nodes) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             spacing: TiedSpacing.sm,
-            runSpacing: TiedSpacing.sm,
             children: [
-              for (final status in ListStatus.values)
-                _StatusButton(
-                  key: ValueKey('list-${status.name}'),
-                  word: statusWord(_labels, status),
-                  count: titles.where((t) => t.entry.status == status).length,
-                  chosen: status == shown,
-                  focusNode: nodes[status.index],
-                  onPressed: () => _show(status),
-                ),
+              Wrap(
+                spacing: TiedSpacing.sm,
+                runSpacing: TiedSpacing.sm,
+                children: [
+                  for (final status in ListStatus.values)
+                    _StatusButton(
+                      key: ValueKey('list-${status.name}'),
+                      word: statusWord(_labels, status),
+                      count: titles
+                          .where((t) => t.entry.status == status)
+                          .length,
+                      chosen: !_onPins && status == shown,
+                      focusNode: nodes[status.index],
+                      onPressed: () => _show(status),
+                    ),
+                ],
+              ),
+              _StatusButton(
+                key: const ValueKey('list-pins'),
+                word: _labels.vocabRewatchReminder,
+                count: count,
+                chosen: _onPins,
+                pins: true,
+                focusNode: nodes.last,
+                onPressed: _showPins,
+              ),
             ],
           ),
         ),
       ),
       const SliverToBoxAdapter(child: SizedBox(height: 20)),
-      if (rows.isEmpty)
+      if (_onPins && count == 0)
+        one(top: TiedSpacing.xl, words(_labels.rewatchNone))
+      else if (_onPins && !works.hasValue && works.hasError) ...[
+        one(top: TiedSpacing.md, words(_labels.rewatchUnavailable)),
+        one(
+          top: 18,
+          button(
+            works.isLoading
+                ? _labels.loadingLabel
+                : signIn
+                ? _labels.errorSignInAgain
+                : _labels.loadErrorRetry,
+            signIn ? widget.onSignIn : _retry,
+            working: works.isLoading,
+          ),
+        ),
+      ] else if (_onPins && pinned.isEmpty)
+        loading
+      else if (_onPins)
+        SliverList.separated(
+          itemCount: pinned.length,
+          findItemIndexCallback: (key) => places[key],
+          separatorBuilder: (_, _) => const SizedBox(height: _Row.gap),
+          itemBuilder: (context, i) {
+            final title = pinned[i];
+            final id = title.workId;
+            return _PinRow(
+              key: ValueKey('pin-row-$id'),
+              pinned: title,
+              name: _nameOf(title),
+              layout: layout,
+              focusNode: id == _aimed ? _row : null,
+              onOpen: () => widget.onTitle(id),
+              onRemove: () => _unpin(title),
+            );
+          },
+        )
+      else if (rows.isEmpty)
         one(top: TiedSpacing.xl, words(nothingWord(_labels, shown)))
       else
         // Only the rows near the screen are built: a list can be long.
@@ -846,7 +1059,8 @@ class _LoopPainter extends CustomPainter {
       old.turn != turn;
 }
 
-/// One of the five statuses, and how many titles have it.
+/// One of the five statuses, or the pinned titles on a ribbon (#25), and how
+/// many titles it has.
 class _StatusButton extends StatelessWidget {
   const _StatusButton({
     super.key,
@@ -855,11 +1069,15 @@ class _StatusButton extends StatelessWidget {
     required this.chosen,
     required this.focusNode,
     required this.onPressed,
+    this.pins = false,
   });
 
   final String word;
-  final int count;
+
+  /// Null when it is not known.
+  final int? count;
   final bool chosen;
+  final bool pins;
   final FocusNode focusNode;
   final VoidCallback onPressed;
 
@@ -873,42 +1091,227 @@ class _StatusButton extends StatelessWidget {
         selected: chosen,
         inMutuallyExclusiveGroup: true,
         child: TiedFocusRing(
-          radius: TiedSizes.button / 2,
+          radius: pins ? 0 : TiedSizes.button / 2,
           child: OutlinedButton(
             focusNode: focusNode,
             style: OutlinedButton.styleFrom(
               foregroundColor: ink,
               backgroundColor: chosen ? palette.accent : null,
-              shape: const StadiumBorder(),
+              shape: pins ? const _RibbonBorder() : const StadiumBorder(),
+              padding: pins
+                  ? const EdgeInsets.fromLTRB(13, 8, 13 + _RibbonBorder.cut, 8)
+                  : null,
               side: BorderSide(
                 color: chosen ? palette.accent : palette.onSurfaceMuted,
                 width: TiedSizes.stateOutline,
               ),
             ),
             onPressed: onPressed,
-            child: Text.rich(
-              TextSpan(
-                text: word,
-                children: [
-                  TextSpan(
-                    text: ' $count',
-                    style: style.copyWith(
-                      color: ink,
-                      fontWeight: FontWeight.w500,
-                      fontVariations: const [FontVariation.weight(500)],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 9,
+              children: [
+                if (pins) Bookmark(size: const Size(12, 19), color: ink),
+                Flexible(
+                  child: Text.rich(
+                    TextSpan(
+                      text: word,
+                      children: [
+                        if (count != null)
+                          TextSpan(
+                            text: ' $count',
+                            style: style.copyWith(
+                              color: ink,
+                              fontWeight: FontWeight.w500,
+                              fontVariations: const [FontVariation.weight(500)],
+                            ),
+                          ),
+                      ],
                     ),
+                    semanticsLabel: [
+                      word,
+                      if (count != null) '$count',
+                    ].join(AppLocalizations.of(context).listSeparator),
+                    style: style.copyWith(color: ink),
                   ),
-                ],
-              ),
-              semanticsLabel: [
-                word,
-                '$count',
-              ].join(AppLocalizations.of(context).listSeparator),
-              style: style.copyWith(color: ink),
+                ),
+              ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A ribbon whose end is cut like a tail: not the shape of a status.
+class _RibbonBorder extends OutlinedBorder {
+  const _RibbonBorder({super.side});
+
+  static const cut = 13.0;
+
+  Path _path(Rect rect) => Path()
+    ..addPolygon([
+      rect.topLeft,
+      rect.topRight,
+      rect.centerRight.translate(-cut, 0),
+      rect.bottomRight,
+      rect.bottomLeft,
+    ], true);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      _path(rect.deflate(side.width));
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) =>
+      canvas.drawPath(_path(rect.deflate(side.width / 2)), side.toPaint());
+
+  @override
+  _RibbonBorder copyWith({BorderSide? side}) =>
+      _RibbonBorder(side: side ?? this.side);
+
+  @override
+  ShapeBorder scale(double t) => _RibbonBorder(side: side.scale(t));
+}
+
+/// A pinned title (#25): only its poster, its name and the way to unpin it.
+class _PinRow extends StatelessWidget {
+  const _PinRow({
+    super.key,
+    required this.pinned,
+    required this.name,
+    required this.layout,
+    required this.focusNode,
+    required this.onOpen,
+    required this.onRemove,
+  });
+
+  final _Pinned pinned;
+  final String name;
+  final ListLayout layout;
+  final FocusNode? focusNode;
+  final VoidCallback onOpen;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final palette = TiedTheme.of(context).palette;
+    final gone =
+        pinned.work?.titles.shown(
+          Localizations.localeOf(context).languageCode,
+        ) ==
+        null;
+    final text = Text(
+      name,
+      style: theme.textTheme.titleMedium?.copyWith(
+        height: 1.15,
+        color: gone ? palette.onSurfaceMuted : null,
+      ),
+    );
+    final title = ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: layout.large ? TiedSizes.button : _Row.height,
+      ),
+      child: Row(
+        children: [
+          // Large text needs the width more (#204).
+          if (!layout.large) ...[
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                _Tile(
+                  name: name,
+                  poster: pinned.work?.titles.posterPath,
+                  gone: gone,
+                ),
+                Positioned(
+                  right: 8,
+                  top: 0,
+                  child: Bookmark(
+                    size: const Size(16, 26),
+                    color: palette.accent,
+                    edge: palette.background,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(width: 14),
+          ],
+          Expanded(child: text),
+        ],
+      ),
+    );
+    final open = gone
+        ? Semantics(container: true, child: title)
+        : TiedFocusRing(
+            child: MergeSemantics(
+              child: Semantics(
+                button: true,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    key: ValueKey('pin-open-${pinned.workId}'),
+                    onTap: onOpen,
+                    child: title,
+                  ),
+                ),
+              ),
+            ),
+          );
+    final remove = TiedFocusRing(
+      child: TextButton(
+        key: ValueKey('pin-remove-${pinned.workId}'),
+        focusNode: focusNode,
+        style: TextButton.styleFrom(
+          foregroundColor: palette.onSurface,
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: TiedSpacing.md),
+        ),
+        onPressed: onRemove,
+        child: Text(
+          labels.rewatchRemove,
+          semanticsLabel: labels.rewatchRemoveSpoken(name),
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            decoration: TextDecoration.underline,
+          ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.only(
+        left: layout.edge,
+        right: layout.wide
+            ? layout.edge
+            : layout.slim
+            ? TiedSpacing.sm
+            : TiedSpacing.md,
+      ),
+      child: layout.large
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                open,
+                // Its word starts where the name does.
+                Transform.translate(
+                  offset: const Offset(-TiedSpacing.md, 0),
+                  child: remove,
+                ),
+              ],
+            )
+          : Row(
+              spacing: TiedSpacing.sm,
+              children: [
+                Expanded(child: open),
+                remove,
+              ],
+            ),
     );
   }
 }
