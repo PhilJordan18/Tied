@@ -44,7 +44,7 @@
 #    and one recording sent twice is one; a catch-up against a removal and a new
 #    viewing of the room, in both orders. Nobody outside waits.
 # 16. A person's list (#21), on two devices: a status against a removal, in both orders,
-#    and two first statuses. The last one wins, without an error.
+#    and two first statuses. The last one wins, without an error. So do pins (#25).
 # 17. An evening looked for (#50) while it is being saved: found once it is; not found when the
 #    save is undone; and refused to someone removed meanwhile. Nobody outside waits.
 # 18. A member leaves (#59): twice at once, against a removal, an evening, a proposal and a

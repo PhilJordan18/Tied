@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(18);
+SELECT plan(21);
 
 -- Lina created room A; Phil and Noah are members. Zoe is in no room. Ann signed in
 -- anonymously, and is a member of room A on purpose.
@@ -95,6 +95,13 @@ BEGIN
   RETURN v_all;
 END;
 $$;
+-- Every column of every table that the app may read, as one statement per table.
+CREATE FUNCTION pg_temp.open_tables() RETURNS SETOF text LANGUAGE sql AS $$
+  SELECT format('SELECT * FROM (SELECT %s FROM public.%I) t ORDER BY t::text', string_agg(quote_ident(a.attname), ', ' ORDER BY a.attnum), c.relname)
+  FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+  WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND has_column_privilege('authenticated', c.oid, a.attnum, 'SELECT')
+  GROUP BY c.relname
+$$;
 -- Everything one person reads of the room, of Home, of their list and of their history.
 CREATE FUNCTION pg_temp.reads(p_who text) RETURNS text LANGUAGE sql AS $$
   SELECT string_agg(q || pg_temp.as_(p_who, q)::text, E'\n' ORDER BY q) FROM (
@@ -104,17 +111,28 @@ CREATE FUNCTION pg_temp.reads(p_who text) RETURNS text LANGUAGE sql AS $$
     UNION ALL SELECT format('SELECT * FROM public.%s(%L)', f, cc.id) FROM unnest(ARRAY['get_cycle_progress', 'get_cycle_resume']) f, public.collective_cycles cc
     UNION ALL SELECT format('SELECT * FROM public.list_session_corrections(%L)', s.id) FROM public.watch_sessions s
     UNION ALL SELECT unnest(ARRAY['SELECT * FROM public.list_resumes()', 'SELECT * FROM public.list_catch_ups()', 'SELECT * FROM public.list_library(NULL)', 'SELECT * FROM public.my_join_requests()', 'SELECT * FROM public.list_notifications()'])
-    UNION ALL SELECT 'SELECT * FROM public.' || r || ' ORDER BY 1, 2, 3' FROM unnest(ARRAY['rooms', 'memberships', 'viewings', 'viewing_episode_coverage', 'watch_sessions', 'watch_session_episodes', 'watch_session_attendees', 'playlist_entries']) r
+    UNION ALL SELECT pg_temp.open_tables()
+    UNION ALL SELECT format('SELECT * FROM public.get_confirmation(%L, %L)', '40000000-0000-4000-8000-0000000000e1', 's1')
   ) c(q)
 $$;
 
 -- The room watched 1 to 5 of a1 with Lina and Phil, then 6 and 7 without him. Phil has a1 in
--- his list, and watched the film alone.
+-- his list, and watched the film alone. The first evening was corrected: Noah was there too.
+-- The film is the title in progress, a4 waits, and there is a link.
 SELECT pg_temp.as_('e1', 'SELECT * FROM public.confirm_watch_session(%L, %L, NULL, %L, %L, %L, 1)', '40000000-0000-4000-8000-0000000000e1', '10000000-0000-4000-8000-0000000000a1', 's1',
   pg_temp.eps('a1', '1 2 3 4 5'), '{50000000-0000-4000-8000-0000000000e1,50000000-0000-4000-8000-0000000000e3}') -> 0 ->> 'cycle_id' AS cycle \gset
 SELECT pg_temp.as_('e1', 'SELECT * FROM public.confirm_watch_session(%L, %L, %L, %L, %L, %L, 6)', '40000000-0000-4000-8000-0000000000e1', '10000000-0000-4000-8000-0000000000a1', :'cycle', 's2',
   pg_temp.eps('a1', '6 7'), '{50000000-0000-4000-8000-0000000000e1}') AS missed \gset
 SELECT pg_temp.as_('e3', 'SELECT public.set_library_status(%L, %L)', '10000000-0000-4000-8000-0000000000a1', 'completed'), pg_temp.alone('e3', 'p1', 'a2', '1') \gset
+SELECT pg_temp.as_('e1', 'SELECT * FROM public.correct_watch_session(%L, %L, %L, 1, %L)', (SELECT id::text FROM public.watch_sessions WHERE confirmation_key = 's1'), pg_temp.eps('a1', '1 2 3 4 5'),
+  '{50000000-0000-4000-8000-0000000000e1,50000000-0000-4000-8000-0000000000e2,50000000-0000-4000-8000-0000000000e3}', 'c1') AS corrected \gset
+SELECT pg_temp.as_('e2', 'SELECT * FROM public.propose_title(%L, %L)', '40000000-0000-4000-8000-0000000000e1', '10000000-0000-4000-8000-0000000000a2') -> 0 ->> 'entry_id' AS film \gset
+SELECT pg_temp.as_('e1', 'SELECT * FROM public.start_title(%L, %L)', '40000000-0000-4000-8000-0000000000e1', :'film') AS started,
+  pg_temp.as_('e1', 'SELECT * FROM public.propose_title(%L, %L)', '40000000-0000-4000-8000-0000000000e1', '10000000-0000-4000-8000-0000000000a4') AS waiting, pg_temp.as_('e1', 'SELECT * FROM public.create_invitation(%L)', '40000000-0000-4000-8000-0000000000e1') AS link \gset
+SELECT is(
+  ARRAY[(SELECT count(*) FROM public.watch_session_corrections), (SELECT count(*) FROM public.playlist_entries WHERE position IS NULL), (SELECT count(*) FROM public.playlist_entries WHERE position = 1), (SELECT count(*) FROM public.invitations)],
+  ARRAY[1, 1, 1, 1]::bigint[], 'the room has a correction, a title in progress, one that waits and a link'
+);
 SELECT is(
   ARRAY[pg_temp.alone('e2', 'p2', 'a3', '1'), pg_temp.as_('e3', 'SELECT * FROM public.list_catch_ups()') -> 0 ->> 'episode_ordinals', pg_temp.as_('e2', 'SELECT * FROM public.get_cycle_progress(%L)', :'cycle') ->> 'code'],
   ARRAY['saved', '[6, 7]', NULL], 'the scene: something to read for everyone'
@@ -126,6 +144,10 @@ SELECT is(
 
 SELECT string_agg(pg_temp.reads(w), '' ORDER BY w) AS reads FROM unnest(ARRAY['e1', 'e2', 'e3', 'e4']) w \gset
 SELECT pg_temp.stored() AS stored \gset
+SELECT is(
+  ARRAY[pg_temp.reads('e1') LIKE '%"code": %', pg_temp.reads('e2') || pg_temp.reads('e3') || pg_temp.reads('e4') LIKE '%permission denied%'], ARRAY[false, false],
+  'the reads compared are real ones: none is refused to the creator, and no table to the others'
+);
 SELECT is(
   ARRAY[pg_temp.pins('e3'), pg_temp.pin('e3', 'a2'), pg_temp.pin('e3', 'a1'), pg_temp.pin('e3', 'a1'), pg_temp.pins('e3'), pg_temp.pins('e3', 'a2'), pg_temp.pins('e3', 'a4')],
   ARRAY['-', 'ok', 'ok', 'ok', 'a1 a2', 'a2', '-'], 'pinned once, even sent twice; all of them, or one title'
@@ -157,8 +179,10 @@ SELECT is(
     (SELECT string_agg(DISTINCT COALESCE(pg_temp.as_('e3', 'SELECT public.set_library_status(%L, %L)', '10000000-0000-4000-8000-0000000000a1', s) ->> 'message', 'ok') || ' ' || pg_temp.pins('e3'), ', ')
       FROM unnest(ARRAY['planned', 'watching', 'on_hold', 'completed', 'dropped']) s),
     pg_temp.as_('e3', 'SELECT public.remove_from_library(%L)', '10000000-0000-4000-8000-0000000000a1') -> 0 ->> 'remove_from_library', pg_temp.pins('e3'),
-    pg_temp.alone('e3', 'p3', 'a1', '1 2 3'), pg_temp.as_('e1', 'SELECT * FROM public.delete_watch_session(%L, 1)', :'session_') -> 0 ->> 'resume_ordinal', pg_temp.pins('e3')],
-  ARRAY['ok a1 a2 a4', 'true', 'a1 a2 a4', 'saved', '6', 'a1 a2 a4'], 'a status, leaving the list, watching it again, a session deleted'
+    pg_temp.alone('e3', 'p3', 'a1', '1 2 3'),
+    pg_temp.as_('e1', 'SELECT * FROM public.correct_watch_session(%L, %L, %L, 1, %L)', :'session_', pg_temp.eps('a1', '6 7'), '{50000000-0000-4000-8000-0000000000e1,50000000-0000-4000-8000-0000000000e3}', 'c2') ->> 'message', pg_temp.pins('e3'),
+    pg_temp.as_('e1', 'SELECT * FROM public.delete_watch_session(%L, 2)', :'session_') -> 0 ->> 'resume_ordinal', pg_temp.pins('e3')],
+  ARRAY['ok a1 a2 a4', 'true', 'a1 a2 a4', 'saved', NULL, 'a1 a2 a4', '6', 'a1 a2 a4'], 'a status, leaving the list, watching it again, a session corrected, then deleted'
 );
 UPDATE public.works SET title = '?', airing = NULL WHERE id = '10000000-0000-4000-8000-0000000000a2';
 SELECT is(ARRAY[pg_temp.pins('e3'), pg_temp.unpin('e3', 'a2'), pg_temp.pins('e3')], ARRAY['a1 a2 a4', 'true', 'a1 a4'], 'a title purged from the catalog stays pinned, and can be taken off');
@@ -186,6 +210,9 @@ SELECT is(
 );
 SELECT pg_temp.as_('e1', 'SELECT * FROM public.remove_member(%L, %L)', '40000000-0000-4000-8000-0000000000e1', '50000000-0000-4000-8000-0000000000e3') AS removed \gset
 SELECT is(ARRAY[pg_temp.pins('e3'), pg_temp.pin('e3', 'a3'), pg_temp.pins('e3')], ARRAY['a1 a4', 'ok', 'a1 a3 a4'], 'once removed from the room, his pins are still his');
+SELECT is(
+  ARRAY[pg_temp.pin('e2', 'a3'), pg_temp.as_('e2', 'SELECT * FROM public.leave_room(%L, %L)', '40000000-0000-4000-8000-0000000000e1', '50000000-0000-4000-8000-0000000000e2') ->> 'message', pg_temp.pins('e2')], ARRAY['ok', NULL, 'a3'], 'nor does leaving it take one off'
+);
 
 INSERT INTO auth.users (id, email) VALUES ('00000000-0000-4000-8000-0000000000e5', 'e5-pin@example.test');
 SELECT is(pg_temp.pin('e5', 'a1'), 'ok', 'a pin needs no display name');
@@ -199,9 +226,9 @@ UPDATE public.profiles SET display_name = NULL WHERE id = '00000000-0000-4000-80
 CREATE FUNCTION pg_temp.counts() RETURNS text LANGUAGE sql AS $$
   SELECT string_agg(right(member_id::text, 2) || ' ' || n, ', ' ORDER BY member_id) FROM (SELECT member_id, count(*) AS n FROM public.rewatch_reminders GROUP BY 1) l
 $$;
-SELECT is(pg_temp.counts(), 'e1 1, e3 3, e5 1', 'taking the name off the profile leaves the pins');
+SELECT is(pg_temp.counts(), 'e1 1, e2 1, e3 3, e5 1', 'taking the name off the profile leaves the pins');
 DELETE FROM public.rewatch_reminders WHERE member_id = '00000000-0000-4000-8000-0000000000e3';
-SELECT is(pg_temp.counts(), 'e1 1, e5 1', 'deleted by name, they go, and nobody else''s');
+SELECT is(pg_temp.counts(), 'e1 1, e2 1, e5 1', 'deleted by name, they go, and nobody else''s');
 
 SELECT * FROM finish();
 
