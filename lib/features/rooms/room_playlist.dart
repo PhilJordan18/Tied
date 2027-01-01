@@ -841,17 +841,26 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
                   if ((entries?.length ?? 0) >= 2 &&
                       ref.watch(playlistRepositoryProvider).canReorder)
                     TiedFocusRing(
-                      child: IconButton(
-                        key: const ValueKey('playlist-alternate'),
-                        focusNode: _alternateButton,
-                        tooltip: labels.alternate,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 44,
-                          height: 44,
-                        ),
-                        onPressed: idle ? _alternate : null,
-                        icon: const Icon(Icons.swap_vert),
-                      ),
+                      // From 840 px, the icon and its word (design, note 5).
+                      child: MediaQuery.sizeOf(context).width >= 840
+                          ? TextButton.icon(
+                              key: const ValueKey('playlist-alternate'),
+                              focusNode: _alternateButton,
+                              onPressed: idle ? _alternate : null,
+                              icon: const Icon(Icons.swap_vert),
+                              label: Text(labels.alternate),
+                            )
+                          : IconButton(
+                              key: const ValueKey('playlist-alternate'),
+                              focusNode: _alternateButton,
+                              tooltip: labels.alternate,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 44,
+                                height: 44,
+                              ),
+                              onPressed: idle ? _alternate : null,
+                              icon: const Icon(Icons.swap_vert),
+                            ),
                     ),
                 ],
               ),

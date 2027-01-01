@@ -148,7 +148,8 @@ class _After extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(TiedSpacing.md),
         decoration: BoxDecoration(
-          color: palette.surface,
+          // The palette has two grounds: the sheet has one, the cards the other.
+          color: palette.background,
           borderRadius: BorderRadius.circular(TiedRadii.card),
         ),
         child: Row(
