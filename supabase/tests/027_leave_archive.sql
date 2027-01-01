@@ -210,6 +210,7 @@ INSERT INTO operation VALUES
   ('propose_title(uuid, uuid)', 'write', '({room}, {f4})', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('withdraw_title(uuid, uuid)', 'write', '({room}, {entry2})', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('move_title(uuid, uuid, uuid)', 'write', '({room}, {entry3}, NULL)', '{ok!,ok!}', '{room_archived,room_archived}'),
+  ('reorder_playlist(uuid, uuid[], uuid[])', 'write', '({room}, ARRAY[{entry2}, {entry3}]::uuid[], ARRAY[{entry3}, {entry2}]::uuid[])', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('start_title(uuid, uuid)', 'write', '({room}, {entry2})', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('stop_title(uuid, uuid, boolean)', 'write', '({room}, {entry1}, true)', '{ok!,ok!}', '{room_archived,room_archived}'),
   -- The only write an archive accepts.
@@ -221,7 +222,7 @@ FROM (VALUES ('current_actor_id()', '()', ''), ('my_active_room_ids()', '()', ''
   ('list_invitations(uuid)', '({room})', 'creator'), ('preview_invitation(text)', '({token})', 'ended'), ('my_join_requests()', '()', ''), ('list_join_requests(uuid)', '({room})', 'creator'),
   ('get_archive_request(uuid)', '({room})', ''), ('get_confirmation(uuid, text)', '({room}, ''f1'')', ''), ('get_last_attendees(uuid)', '({room})', ''), ('list_room_sessions(uuid, uuid)', '({room}, NULL)', ''),
   ('list_session_corrections(uuid)', '({session})', ''), ('list_deleted_sessions(uuid)', '({room})', ''), ('list_library(uuid)', '(NULL)', ''), ('list_resumes()', '()', ''), ('list_catch_ups()', '()', ''),
-  ('list_playlist(uuid)', '({room})', ''), ('get_current_title(uuid)', '({room})', '')) r(signature, call, answer);
+  ('list_playlist(uuid)', '({room})', ''), ('list_playlist_groups(uuid)', '({room})', ''), ('get_current_title(uuid)', '({room})', '')) r(signature, call, answer);
 
 -- The functions really open, with their arguments, that the list does not have; and the reverse.
 CREATE FUNCTION pg_temp.unlisted() RETURNS text LANGUAGE sql AS $$
