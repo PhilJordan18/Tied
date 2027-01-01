@@ -5,6 +5,7 @@ import '../../data/history_repository.dart';
 import '../../data/my_list_repository.dart';
 import '../../data/repository_providers.dart';
 import '../../data/retry.dart' show operationBudget;
+import '../rooms/room_provider.dart' show readRoomsAgainProvider;
 
 /// A title of the list and its names, null when Tied does not know it.
 typedef ListedTitle = ({ListEntry entry, PastWork? work});
@@ -94,7 +95,7 @@ class MyList extends AsyncNotifier<List<ListedTitle>> {
     final write = _last.then((_) async {
       // Another person may have signed in while it waited its turn.
       if (!ref.mounted) throw const DataFailure(FailureKind.authExpired);
-      await sendOnce(repository, on, send, made: made);
+      await sendOnce(ref, repository, on, send, made: made);
       if (!ref.mounted) return;
       if (state.value case final titles?) {
         state = AsyncData([
@@ -112,13 +113,16 @@ class MyList extends AsyncNotifier<List<ListedTitle>> {
 }
 
 /// Sends a write once. After a failure only its answer may be lost: what the
-/// server holds then says whether it was [made].
+/// server holds then says whether it was [made]. The list of rooms is read
+/// again either way: a dropped title has no reminder there (#26).
 Future<void> sendOnce(
+  Ref ref,
   MyListRepository repository,
   String workId,
   Future<void> Function() send, {
   required bool Function(ListEntry? now) made,
 }) async {
+  final readRooms = ref.read(readRoomsAgainProvider);
   try {
     await send();
   } on DataFailure {
@@ -128,6 +132,8 @@ Future<void> sendOnce(
       // The first failure is the one to tell.
     }
     rethrow;
+  } finally {
+    readRooms();
   }
 }
 
