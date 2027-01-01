@@ -700,7 +700,11 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
                       maxHeight: constraints.maxHeight / 2,
                     ),
                     child: SingleChildScrollView(
-                      child: _MessageBar(message: message, working: _working),
+                      child: _MessageBar(
+                        message: message,
+                        working: _working,
+                        large: layout.large,
+                      ),
                     ),
                   ),
                 ),
@@ -1666,72 +1670,88 @@ class _StaleLine extends StatelessWidget {
 
 /// What was just done, and the way to undo it.
 class _MessageBar extends StatelessWidget {
-  const _MessageBar({required this.message, required this.working});
+  const _MessageBar({
+    required this.message,
+    required this.working,
+    required this.large,
+  });
 
   final _Message message;
   final bool working;
+
+  /// In a large text the button is under the words, not beside them.
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
     final palette = TiedTheme.of(context).palette;
     final style = Theme.of(context).textTheme.titleMedium!
         .copyWith(color: palette.background);
+    final words = Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: TiedSpacing.md,
+        vertical: TiedSpacing.sm,
+      ),
+      child: Semantics(
+        container: true,
+        liveRegion: true,
+        // Changes while it works, so that a second failure is read out too.
+        child: DefaultTextStyle.merge(
+          style: style,
+          child: working
+              ? ButtonStatus(AppLocalizations.of(context).sessionSaving)
+              : Text(message.text),
+        ),
+      ),
+    );
+    final button = switch (message.action) {
+      null => null,
+      final action => TiedFocusRing(
+        inside: true,
+        color: palette.background,
+        child: TextButton(
+          key: const ValueKey('list-message-action'),
+          style: TextButton.styleFrom(
+            foregroundColor: palette.background,
+            minimumSize: const Size(48, 48),
+            // That of the words: under them, both start at the same place.
+            padding: const EdgeInsets.symmetric(
+              horizontal: TiedSpacing.md,
+              vertical: TiedSpacing.sm,
+            ),
+          ),
+          // Still pressable while it works: it keeps the focus.
+          onPressed: message.onAction,
+          child: Text(
+            action,
+            style: style.copyWith(
+              decoration: TextDecoration.underline,
+              decorationColor: palette.background,
+            ),
+          ),
+        ),
+      ),
+    };
     return Container(
       key: const ValueKey('list-message'),
       constraints: const BoxConstraints(minHeight: 56, maxWidth: 420),
-      padding: const EdgeInsets.fromLTRB(18, 4, 6, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(
         color: palette.onSurface,
         borderRadius: BorderRadius.circular(TiedRadii.card),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              alignment: WrapAlignment.spaceBetween,
-              spacing: TiedSpacing.md,
+      child: large
+          ? Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [words, ?button],
+            )
+          : Row(
               children: [
-                Semantics(
-                  container: true,
-                  liveRegion: true,
-                  // Changes while it works, so that a second failure is
-                  // read out too.
-                  child: DefaultTextStyle.merge(
-                    style: style,
-                    child: working
-                        ? ButtonStatus(
-                            AppLocalizations.of(context).sessionSaving,
-                          )
-                        : Text(message.text),
-                  ),
-                ),
-                if (message.action case final action?)
-                  TiedFocusRing(
-                    inside: true,
-                    color: palette.background,
-                    child: TextButton(
-                      key: const ValueKey('list-message-action'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: palette.background,
-                        minimumSize: const Size(48, 48),
-                      ),
-                      // Still pressable while it works: it keeps the focus.
-                      onPressed: message.onAction,
-                      child: Text(
-                        action,
-                        style: style.copyWith(
-                          decoration: TextDecoration.underline,
-                          decorationColor: palette.background,
-                        ),
-                      ),
-                    ),
-                  ),
+                Expanded(child: words),
+                ?button,
               ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }

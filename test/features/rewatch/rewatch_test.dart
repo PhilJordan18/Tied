@@ -12,6 +12,7 @@ import 'package:tied/data/repository_providers.dart';
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/data/work_repository.dart' show WorkTitles;
 import 'package:tied/session/session_gate.dart';
+import 'package:tied/theme/tied_tokens.dart';
 
 import '../../app/support.dart';
 import '../../support/fonts.dart';
@@ -428,6 +429,40 @@ void main() {
       expect(_rows(tester), ['elite', Fx.haikyu, 'film', 'gone']);
       expect(_key('list-message'), findsNothing);
     });
+
+    for (final (size, scale) in [
+      (const Size(390, 844), 1.0),
+      (const Size(320, 1100), 2.0),
+    ]) {
+      testWidgets('the words and the button of the bar, text × $scale', (
+        tester,
+      ) async {
+        await list(tester, size: size, textScale: scale);
+        await press(tester, _tab);
+        await press(tester, _key('pin-remove-elite'));
+        Finder inBar(Finder matching) =>
+            find.descendant(of: _key('list-message'), matching: matching);
+        final bar = tester.getRect(_key('list-message'));
+        final words = tester.getRect(inBar(find.byType(Text)).first);
+        final button = tester.getRect(inBar(find.text(_fr.listUndo)));
+        if (scale == 1) {
+          // Beside the words, even when they take two lines.
+          expect(button.left, greaterThan(words.right));
+          expect(
+            button.center.dy,
+            moreOrLessEquals(words.center.dy, epsilon: 1),
+          );
+        } else {
+          expect(button.top, greaterThanOrEqualTo(words.bottom));
+          expect(button.left, words.left);
+        }
+        expect(
+          words.top - bar.top,
+          greaterThanOrEqualTo(TiedSpacing.sm),
+          reason: 'not against the edge',
+        );
+      });
+    }
 
     testWidgets('what Tied erased can be taken out', (tester) async {
       await list(tester);
