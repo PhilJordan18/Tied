@@ -153,7 +153,7 @@ SELECT ('20000000-0000-4000-8000-00000000006' || n)::uuid, '10000000-0000-4000-8
 UNION ALL SELECT '20000000-0000-4000-8000-000000000069'::uuid, '10000000-0000-4000-8000-000000000062'::uuid, 'film', NULL, NULL, 1;
 
 SELECT pg_temp.as_('61', 'SELECT * FROM public.propose_title(%L, %L)', :'ra', '10000000-0000-4000-8000-000000000062') AS proposed \gset
-SELECT pg_temp.as_('61', 'SELECT public.start_next_cycle(%L, %L) AS id', :'ra', '10000000-0000-4000-8000-000000000061') -> 0 ->> 'id' AS cycle \gset
+SELECT public.start_next_cycle(:'ra', '10000000-0000-4000-8000-000000000061', '00000000-0000-4000-8000-000000000061') AS cycle \gset
 SELECT pg_temp.as_('61', 'SELECT * FROM public.confirm_watch_session(%L, %L, %L, %L, ARRAY[%L]::uuid[], %L, 1)', :'ra', '10000000-0000-4000-8000-000000000061', :'cycle', 's1', '20000000-0000-4000-8000-000000000061', format('{%s,%s}', :'lina', :'phil')) AS evening \gset
 SELECT pg_temp.as_('61', 'SELECT * FROM public.record_solo_viewing(%L, ARRAY[%L]::uuid[], %L)', '10000000-0000-4000-8000-000000000062', '20000000-0000-4000-8000-000000000069', 'solo') AS solo \gset
 SELECT pg_temp.as_('61', 'SELECT public.set_library_status(%L, %L)', '10000000-0000-4000-8000-000000000061', 'watching') AS listed \gset

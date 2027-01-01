@@ -154,7 +154,7 @@ WHERE session_id = :'s3';
 SELECT is(pg_temp.history('c1') -> 1 -> 'other_attendee_names', '["Former member", "Former member"]', 'two people under one wording stay two');
 
 -- A re-watch of the series, without episode 2.
-SELECT pg_temp.as_('c1', 'SELECT public.start_next_cycle(%L, %L) AS id', '40000000-0000-4000-8000-0000000000c1', '10000000-0000-4000-8000-0000000000c1') -> 0 ->> 'id' AS cycle2 \gset
+SELECT public.start_next_cycle('40000000-0000-4000-8000-0000000000c1', '10000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000c1') AS cycle2 \gset
 SELECT pg_temp.confirm('c1', 'c1', :'cycle2', 'h5', '3 1', 'c1', '1') AS s5 \gset
 SELECT is(split_part(pg_temp.short(pg_temp.history('c1')), ' | ', 1), 'c1/2: 1 3, - + me', 'a re-watch has its own number; a gap stays a gap; someone alone has nobody beside them');
 SELECT is(pg_temp.resume(:'cycle') || ' ' || pg_temp.resume(:'cycle2'), '11 4', 'each viewing keeps its own resume point');

@@ -103,6 +103,11 @@ CREATE FUNCTION pg_temp.catch_up_all(p_who text) RETURNS text LANGUAGE sql AS $$
     c ->> 'work_id', ARRAY(SELECT jsonb_array_elements_text(c -> 'episode_ids'))::text, gen_random_uuid()::text, c ->> 'cycle_id')), ', '), 'nothing sent')
   FROM jsonb_array_elements(pg_temp.as_(p_who, 'SELECT * FROM public.list_catch_ups()')) c
 $$;
+-- The room goes on to another viewing of a title, finished or not.
+CREATE FUNCTION pg_temp.again(p_room text, p_work text, p_who text) RETURNS text LANGUAGE sql AS $$
+  SELECT CASE WHEN public.start_next_cycle(('40000000-0000-4000-8000-0000000000' || p_room)::uuid, ('10000000-0000-4000-8000-0000000000' || p_work)::uuid,
+    ('00000000-0000-4000-8000-0000000000' || p_who)::uuid) IS NOT NULL THEN 'ok' END
+$$;
 -- The room as Lina sees it: where it resumes, and its past sessions.
 CREATE FUNCTION pg_temp.room_a() RETURNS text LANGUAGE sql AS $$
   SELECT pg_temp.as_('e1', 'SELECT public.get_cycle_resume(%L) AS resume', pg_temp.cycle('a0', 'a1'))::text
@@ -152,7 +157,7 @@ BEGIN
   WHERE NOT EXISTS (SELECT 1 FROM public.memberships WHERE room_id = '40000000-0000-4000-8000-0000000000d0');
   UPDATE public.rooms SET archived_at = NULL WHERE name = 'D';
   IF pg_temp.cycle('d0', 'a1') IS NOT NULL THEN
-    PERFORM pg_temp.as_('e2', 'SELECT public.start_next_cycle(''40000000-0000-4000-8000-0000000000d0'', ''10000000-0000-4000-8000-0000000000a1'')');
+    PERFORM public.start_next_cycle('40000000-0000-4000-8000-0000000000d0', '10000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000e2');
   END IF;
   FOREACH v_step IN ARRAY string_to_array(p_steps, '|') LOOP
     v_answer := CASE left(v_step, 1)
@@ -217,7 +222,7 @@ SELECT is(
 INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES ('40000000-0000-4000-8000-0000000000c0', '00000000-0000-4000-8000-0000000000e3', 'Phil');
 SELECT is(ARRAY[pg_temp.gaps('e3'), pg_temp.evening('c0', 'a1', '5', 'e1'), pg_temp.gaps('e3')], ARRAY['-', 'ok', 'C a1 5'], 'let in again: only what came since');
 SELECT is(
-  ARRAY[pg_temp.ok(pg_temp.as_('e1', 'SELECT public.start_next_cycle(''40000000-0000-4000-8000-0000000000c0'', ''10000000-0000-4000-8000-0000000000a1'')')), pg_temp.gaps('e3'),
+  ARRAY[pg_temp.again('c0', 'a1', 'e1'), pg_temp.gaps('e3'),
     pg_temp.evening('c0', 'a1', '1', 'e1'), pg_temp.gaps('e3')],
   ARRAY['ok', '-', 'ok', 'C a1 1'], 'the room watches it again: the old gap leaves for good, the new one starts from nothing'
 );
@@ -231,7 +236,7 @@ SELECT is(
   ARRAY['-', 'not_authenticated', 'permission denied for function list_catch_ups'], 'someone outside, an anonymous sign-in who is a member on purpose, and nobody signed in'
 );
 SELECT is(
-  ARRAY[pg_temp.evening('c0', 'a2', '1', 'e1'), pg_temp.evening('a0', 'a2', '1', 'e1'), pg_temp.ok(pg_temp.as_('e1', 'SELECT public.start_next_cycle(''40000000-0000-4000-8000-0000000000a0'', ''10000000-0000-4000-8000-0000000000a2'')')),
+  ARRAY[pg_temp.evening('c0', 'a2', '1', 'e1'), pg_temp.evening('a0', 'a2', '1', 'e1'), pg_temp.again('a0', 'a2', 'e1'),
     pg_temp.evening('a0', 'a2', '1', 'e1'), pg_temp.gaps('e3')],
   ARRAY['ok', 'ok', 'ok', 'ok', 'A a2 1 | C a2 1 | C a1 1'], 'three rows, by date'
 );
@@ -277,7 +282,7 @@ BEGIN
         v_answer := pg_temp.as_('e2', 'SELECT * FROM public.remove_member(%L, %L)', v_room::text, v_mine::text);
         v_mine := NULL;
       ELSE
-        v_answer := pg_temp.as_('e2', 'SELECT public.start_next_cycle(%L, %L)', v_room::text, v_work::text);
+        v_answer := to_jsonb(public.start_next_cycle(v_room, v_work, '00000000-0000-4000-8000-0000000000e2'));
       END IF;
       IF v_answer ? 'code' THEN v_refused := v_refused || (v_answer ->> 'message') || '; '; END IF;
     END LOOP;

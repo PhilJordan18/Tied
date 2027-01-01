@@ -200,13 +200,13 @@ INSERT INTO operation VALUES
   ('answer_archive_request(uuid, boolean)', 'write', '({request}, false)', NULL, '{room_unavailable,archive_request_closed}'),
   ('cancel_archive_request(uuid)', 'write', '({request})', NULL, '{archive_request_closed,room_unavailable}'),
   ('archive_room(uuid, uuid)', 'write', '({room}, {me})', '{members_remain,room_unavailable}', '{ok,room_unavailable}'),
-  ('start_next_cycle(uuid, uuid)', 'write', '({room}, {f1})', '{ok!,room_unavailable}', '{room_archived,room_unavailable}'),
+  ('start_room_rewatch(uuid, uuid)', 'write', '({room}, {cycle})', '{ok!,room_unavailable}', '{room_archived,room_unavailable}'),
   ('confirm_watch_session(uuid, uuid, uuid, text, uuid[], uuid[], integer)', 'write', '({room}, {f2}, NULL, ''new'', ARRAY[{film2}]::uuid[], ARRAY[{me}]::uuid[], 1)', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('correct_watch_session(uuid, uuid[], uuid[], integer, text)', 'write', '({session}, ARRAY[{film1}]::uuid[], ARRAY[{me}]::uuid[], 1, ''fix'')', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('preview_session_correction(uuid, uuid[], uuid[], integer)', 'write', '({session}, ARRAY[{film1}]::uuid[], ARRAY[{me}]::uuid[], 1)', '{ok,ok}', '{room_archived,room_archived}'),
   ('delete_watch_session(uuid, integer)', 'write', '({session}, 1)', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('preview_session_deletion(uuid, integer)', 'write', '({session}, 1)', '{ok,ok}', '{room_archived,room_archived}'),
-  ('record_solo_viewing(uuid, uuid[], text, uuid)', 'write', '({f1}, ARRAY[{film1}]::uuid[], ''alone'', {cycle})', '{ok!,ok!}', '{room_archived,room_archived}'),
+  ('record_solo_viewing(uuid, uuid[], text, uuid, uuid)', 'write', '({f1}, ARRAY[{film1}]::uuid[], ''alone'', {cycle})', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('propose_title(uuid, uuid)', 'write', '({room}, {f4})', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('withdraw_title(uuid, uuid)', 'write', '({room}, {entry2})', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('move_title(uuid, uuid, uuid)', 'write', '({room}, {entry3}, NULL)', '{ok!,ok!}', '{room_archived,room_archived}'),
@@ -221,7 +221,7 @@ SELECT signature, 'read', call, CASE answer WHEN 'creator' THEN '{ok,room_unavai
 FROM (VALUES ('current_actor_id()', '()', ''), ('my_active_room_ids()', '()', ''), ('list_room_members(uuid)', '({room})', ''), ('get_cycle_progress(uuid)', '({cycle})', ''), ('get_cycle_resume(uuid)', '({cycle})', ''),
   ('list_invitations(uuid)', '({room})', 'creator'), ('preview_invitation(text)', '({token})', 'ended'), ('my_join_requests()', '()', ''), ('list_join_requests(uuid)', '({room})', 'creator'),
   ('get_archive_request(uuid)', '({room})', ''), ('get_confirmation(uuid, text)', '({room}, ''f1'')', ''), ('get_last_attendees(uuid)', '({room})', ''), ('list_room_sessions(uuid, uuid)', '({room}, NULL)', ''),
-  ('list_session_corrections(uuid)', '({session})', ''), ('list_deleted_sessions(uuid)', '({room})', ''), ('list_library(uuid)', '(NULL)', ''), ('list_rewatch_reminders(uuid)', '(NULL)', ''), ('list_resumes()', '()', ''), ('list_catch_ups()', '()', ''),
+  ('list_session_corrections(uuid)', '({session})', ''), ('list_deleted_sessions(uuid)', '({room})', ''), ('list_library(uuid)', '(NULL)', ''), ('list_rewatch_reminders(uuid)', '(NULL)', ''), ('list_viewings(uuid)', '({f1})', ''), ('list_resumes()', '()', ''), ('list_catch_ups()', '()', ''),
   ('list_playlist(uuid)', '({room})', ''), ('list_playlist_groups(uuid)', '({room})', ''), ('get_current_title(uuid)', '({room})', '')) r(signature, call, answer);
 
 -- The functions really open, with their arguments, that the list does not have; and the reverse.

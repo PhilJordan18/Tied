@@ -120,7 +120,7 @@ SELECT set_eq(
     'call list_notifications() -> TABLE(id uuid, kind text, room_name text, room_id uuid, created_at timestamp with time zone, read_at timestamp with time zone)',
     'call mark_notifications_read(uuid[]) -> void',
     'call set_my_display_name(text) -> TABLE(id uuid, display_name text)',
-    'call start_next_cycle(uuid,uuid) -> uuid',
+    'call start_room_rewatch(uuid,uuid) -> TABLE(cycle_id uuid, cycle_number integer, started_at timestamp with time zone, already_started boolean)',
     'call confirm_watch_session(uuid,uuid,uuid,text,uuid[],uuid[],integer) -> TABLE(session_id uuid, cycle_id uuid, confirmed_at timestamp with time zone, episode_ids uuid[], attendee_names text[], resume_ordinal integer, already_recorded boolean)',
     'call get_confirmation(uuid,text) -> uuid',
     'call get_last_attendees(uuid) -> TABLE(membership_id uuid)',
@@ -131,7 +131,8 @@ SELECT set_eq(
     'call delete_watch_session(uuid,integer) -> TABLE(session_id uuid, resume_ordinal integer, already_deleted boolean)',
     'call preview_session_deletion(uuid,integer) -> TABLE(resume_before integer, resume_after integer, state_before text, state_after text, is_current_title boolean, was_only_session boolean, membership_id uuid, display_name text, removed_ordinals integer[], entering_ordinals integer[], leaving_ordinals integer[])',
     'call list_deleted_sessions(uuid) -> TABLE(session_id uuid, work_id uuid, cycle_number integer, confirmed_at timestamp with time zone, deleted_by_name text, deleted_at timestamp with time zone, episode_ordinals integer[], attended boolean, other_attendee_names text[], former_attendee_names text[], revision integer)',
-    'call record_solo_viewing(uuid,uuid[],text,uuid) -> TABLE(viewing_id uuid, episode_ids uuid[], added_episode_ids uuid[], already_recorded boolean)',
+    'call list_viewings(uuid) -> TABLE(viewing_id uuid, viewing_number integer, kind text, room_id uuid, room_name text, cycle_number integer, first_recorded_at timestamp with time zone, last_recorded_at timestamp with time zone, episode_ids uuid[], missed_episode_ids uuid[])',
+    'call record_solo_viewing(uuid,uuid[],text,uuid,uuid) -> TABLE(viewing_id uuid, episode_ids uuid[], added_episode_ids uuid[], already_recorded boolean)',
     'call set_library_status(uuid,text) -> void',
     'call remove_from_library(uuid) -> boolean',
     'call add_rewatch_reminder(uuid) -> void',
@@ -384,7 +385,7 @@ SELECT is(
     pg_temp.run_as('00000000-0000-4000-8000-000000000034', $q$ SELECT * FROM public.list_room_members('40000000-0000-4000-8000-000000000031') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000034', $q$ SELECT * FROM public.get_cycle_progress('70000000-0000-4000-8000-000000000031') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000034', $q$ SELECT public.get_cycle_resume('70000000-0000-4000-8000-000000000031') $q$),
-    pg_temp.run_as('00000000-0000-4000-8000-000000000034', $q$ SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000031', '10000000-0000-4000-8000-000000000031') $q$),
+    pg_temp.run_as('00000000-0000-4000-8000-000000000034', $q$ SELECT * FROM public.start_room_rewatch('40000000-0000-4000-8000-000000000031', '70000000-0000-4000-8000-000000000031') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000034', $q$ SELECT public.confirm_watch_session('40000000-0000-4000-8000-000000000031', '10000000-0000-4000-8000-000000000031', '70000000-0000-4000-8000-000000000031', 'a1', ARRAY['20000000-0000-4000-8000-000000000301','20000000-0000-4000-8000-000000000302','20000000-0000-4000-8000-000000000303']::uuid[], ARRAY['50000000-0000-4000-8000-000000000031','50000000-0000-4000-8000-000000000032','50000000-0000-4000-8000-000000000033']::uuid[], 1) AS id $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000034', $q$ SELECT public.record_solo_viewing('10000000-0000-4000-8000-000000000031', ARRAY['20000000-0000-4000-8000-000000000304']::uuid[], 'x', '70000000-0000-4000-8000-000000000031') $q$)
   ],
@@ -396,7 +397,7 @@ SELECT is(
     pg_temp.run_as('00000000-0000-4000-8000-000000000035', $q$ SELECT * FROM public.list_room_members('40000000-0000-4000-8000-000000000031') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000035', $q$ SELECT * FROM public.get_cycle_progress('70000000-0000-4000-8000-000000000031') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000035', $q$ SELECT public.get_cycle_resume('70000000-0000-4000-8000-000000000031') $q$),
-    pg_temp.run_as('00000000-0000-4000-8000-000000000035', $q$ SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000031', '10000000-0000-4000-8000-000000000031') $q$),
+    pg_temp.run_as('00000000-0000-4000-8000-000000000035', $q$ SELECT * FROM public.start_room_rewatch('40000000-0000-4000-8000-000000000031', '70000000-0000-4000-8000-000000000031') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000035', $q$ SELECT public.confirm_watch_session('40000000-0000-4000-8000-000000000031', '10000000-0000-4000-8000-000000000031', '70000000-0000-4000-8000-000000000031', 'a1', ARRAY['20000000-0000-4000-8000-000000000301','20000000-0000-4000-8000-000000000302','20000000-0000-4000-8000-000000000303']::uuid[], ARRAY['50000000-0000-4000-8000-000000000031','50000000-0000-4000-8000-000000000032','50000000-0000-4000-8000-000000000033']::uuid[], 1) AS id $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000035', $q$ SELECT public.record_solo_viewing('10000000-0000-4000-8000-000000000031', ARRAY['20000000-0000-4000-8000-000000000304']::uuid[], 'x', '70000000-0000-4000-8000-000000000031') $q$)
   ],
@@ -408,7 +409,7 @@ SELECT is(
     pg_temp.run_as('00000000-0000-4000-8000-000000000034', $q$ SELECT * FROM public.list_room_members('99999999-0000-4000-8000-000000000000') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000034', $q$ SELECT * FROM public.get_cycle_progress('99999999-0000-4000-8000-000000000000') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000034', $q$ SELECT public.get_cycle_resume('99999999-0000-4000-8000-000000000000') $q$),
-    pg_temp.run_as('00000000-0000-4000-8000-000000000034', $q$ SELECT public.start_next_cycle('99999999-0000-4000-8000-000000000000', '10000000-0000-4000-8000-000000000031') $q$),
+    pg_temp.run_as('00000000-0000-4000-8000-000000000034', $q$ SELECT * FROM public.start_room_rewatch('99999999-0000-4000-8000-000000000000', '99999999-0000-4000-8000-000000000000') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000034', $q$ SELECT public.confirm_watch_session('99999999-0000-4000-8000-000000000000', '10000000-0000-4000-8000-000000000031', '99999999-0000-4000-8000-000000000000', 'a1', ARRAY['20000000-0000-4000-8000-000000000301','20000000-0000-4000-8000-000000000302','20000000-0000-4000-8000-000000000303']::uuid[], ARRAY['50000000-0000-4000-8000-000000000031','50000000-0000-4000-8000-000000000032','50000000-0000-4000-8000-000000000033']::uuid[], 1) AS id $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000034', $q$ SELECT public.record_solo_viewing('10000000-0000-4000-8000-000000000031', ARRAY['20000000-0000-4000-8000-000000000304']::uuid[], 'x', '99999999-0000-4000-8000-000000000000') $q$)
   ],
@@ -420,7 +421,7 @@ SELECT is(
     pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT * FROM public.list_room_members('40000000-0000-4000-8000-000000000032') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT * FROM public.get_cycle_progress('70000000-0000-4000-8000-000000000032') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT public.get_cycle_resume('70000000-0000-4000-8000-000000000032') $q$),
-    pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000032', '10000000-0000-4000-8000-000000000031') $q$),
+    pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT * FROM public.start_room_rewatch('40000000-0000-4000-8000-000000000032', '70000000-0000-4000-8000-000000000032') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT public.confirm_watch_session('40000000-0000-4000-8000-000000000032', '10000000-0000-4000-8000-000000000031', '70000000-0000-4000-8000-000000000032', 'a1', ARRAY['20000000-0000-4000-8000-000000000301','20000000-0000-4000-8000-000000000302','20000000-0000-4000-8000-000000000303']::uuid[], ARRAY['50000000-0000-4000-8000-000000000031','50000000-0000-4000-8000-000000000032','50000000-0000-4000-8000-000000000033']::uuid[], 1) AS id $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT public.record_solo_viewing('10000000-0000-4000-8000-000000000031', ARRAY['20000000-0000-4000-8000-000000000304']::uuid[], 'x', '70000000-0000-4000-8000-000000000032') $q$)
   ],
@@ -432,7 +433,7 @@ SELECT is(
     pg_temp.run_as('00000000-0000-4000-8000-000000000036', $q$ SELECT * FROM public.list_room_members('40000000-0000-4000-8000-000000000031') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000036', $q$ SELECT * FROM public.get_cycle_progress('70000000-0000-4000-8000-000000000031') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000036', $q$ SELECT public.get_cycle_resume('70000000-0000-4000-8000-000000000031') $q$),
-    pg_temp.run_as('00000000-0000-4000-8000-000000000036', $q$ SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000031', '10000000-0000-4000-8000-000000000031') $q$),
+    pg_temp.run_as('00000000-0000-4000-8000-000000000036', $q$ SELECT * FROM public.start_room_rewatch('40000000-0000-4000-8000-000000000031', '70000000-0000-4000-8000-000000000031') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000036', $q$ SELECT public.confirm_watch_session('40000000-0000-4000-8000-000000000031', '10000000-0000-4000-8000-000000000031', '70000000-0000-4000-8000-000000000031', 'a1', ARRAY['20000000-0000-4000-8000-000000000301','20000000-0000-4000-8000-000000000302','20000000-0000-4000-8000-000000000303']::uuid[], ARRAY['50000000-0000-4000-8000-000000000031','50000000-0000-4000-8000-000000000032','50000000-0000-4000-8000-000000000033']::uuid[], 1) AS id $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000036', $q$ SELECT public.record_solo_viewing('10000000-0000-4000-8000-000000000031', ARRAY['20000000-0000-4000-8000-000000000304']::uuid[], 'x', '70000000-0000-4000-8000-000000000031') $q$)
   ],
@@ -445,7 +446,7 @@ SELECT is(
   'an anonymous sign-in cannot set a name'
 );
 SELECT is(
-  pg_temp.run_as('00000000-0000-4000-8000-000000000032', $q$ SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000031', '10000000-0000-4000-8000-000000000031') $q$),
+  pg_temp.run_as('00000000-0000-4000-8000-000000000032', $q$ SELECT * FROM public.start_room_rewatch('40000000-0000-4000-8000-000000000031', '70000000-0000-4000-8000-000000000031') $q$),
   pg_temp.refusal('room_unavailable'),
   'a member who is not the creator cannot start a cycle'
 );
@@ -454,7 +455,7 @@ SELECT is(
     pg_temp.run_as(NULL, $q$ SELECT * FROM public.list_room_members('40000000-0000-4000-8000-000000000031') $q$),
     pg_temp.run_as(NULL, $q$ SELECT * FROM public.get_cycle_progress('70000000-0000-4000-8000-000000000031') $q$),
     pg_temp.run_as(NULL, $q$ SELECT public.get_cycle_resume('70000000-0000-4000-8000-000000000031') $q$),
-    pg_temp.run_as(NULL, $q$ SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000031', '10000000-0000-4000-8000-000000000031') $q$),
+    pg_temp.run_as(NULL, $q$ SELECT * FROM public.start_room_rewatch('40000000-0000-4000-8000-000000000031', '70000000-0000-4000-8000-000000000031') $q$),
     pg_temp.run_as(NULL, $q$ SELECT public.confirm_watch_session('40000000-0000-4000-8000-000000000031', '10000000-0000-4000-8000-000000000031', '70000000-0000-4000-8000-000000000031', 'a1', ARRAY['20000000-0000-4000-8000-000000000301','20000000-0000-4000-8000-000000000302','20000000-0000-4000-8000-000000000303']::uuid[], ARRAY['50000000-0000-4000-8000-000000000031','50000000-0000-4000-8000-000000000032','50000000-0000-4000-8000-000000000033']::uuid[], 1) AS id $q$),
     pg_temp.run_as(NULL, $q$ SELECT public.record_solo_viewing('10000000-0000-4000-8000-000000000031', ARRAY['20000000-0000-4000-8000-000000000304']::uuid[], 'x', '70000000-0000-4000-8000-000000000031') $q$)
   ]) a WHERE a ->> 'code' = '42501' AND a ->> 'message' LIKE 'permission denied for function %'),
@@ -467,14 +468,14 @@ SELECT is(
   'nobody can call the version that takes a caller ID'
 );
 SELECT is(
-  pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000031', '99999999-0000-4000-8000-000000000000') $q$),
-  '{"code": "22023", "message": "work_unavailable", "detail": "", "hint": ""}'::jsonb,
-  'an unknown work gets a stable refusal, without a table name'
+  pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT * FROM public.start_room_rewatch('40000000-0000-4000-8000-000000000031', '99999999-0000-4000-8000-000000000000') $q$),
+  pg_temp.refusal('room_unavailable'),
+  'an unknown cycle gets a stable refusal, without a table name'
 );
 SELECT is(
-  pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000031', NULL) $q$),
-  pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000031', '99999999-0000-4000-8000-000000000000') $q$),
-  'a missing work gets the same refusal'
+  pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT * FROM public.start_room_rewatch('40000000-0000-4000-8000-000000000031', NULL) $q$),
+  pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT * FROM public.start_room_rewatch('40000000-0000-4000-8000-000000000031', '99999999-0000-4000-8000-000000000000') $q$),
+  'a missing cycle gets the same refusal'
 );
 -- A closed admission of room A, for the comparison.
 INSERT INTO public.memberships (id, room_id, member_id, display_name_snapshot, started_at, ended_at, end_reason)
@@ -644,7 +645,7 @@ SELECT is(
     pg_temp.run_as('00000000-0000-4000-8000-000000000033', $q$ SELECT * FROM public.list_room_members('40000000-0000-4000-8000-000000000031') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000033', $q$ SELECT * FROM public.get_cycle_progress('70000000-0000-4000-8000-000000000031') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000033', $q$ SELECT public.get_cycle_resume('70000000-0000-4000-8000-000000000031') $q$),
-    pg_temp.run_as('00000000-0000-4000-8000-000000000033', $q$ SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000031', '10000000-0000-4000-8000-000000000031') $q$),
+    pg_temp.run_as('00000000-0000-4000-8000-000000000033', $q$ SELECT * FROM public.start_room_rewatch('40000000-0000-4000-8000-000000000031', '70000000-0000-4000-8000-000000000031') $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000033', $q$ SELECT public.confirm_watch_session('40000000-0000-4000-8000-000000000031', '10000000-0000-4000-8000-000000000031', '70000000-0000-4000-8000-000000000031', 'a1', ARRAY['20000000-0000-4000-8000-000000000301','20000000-0000-4000-8000-000000000302','20000000-0000-4000-8000-000000000303']::uuid[], ARRAY['50000000-0000-4000-8000-000000000031','50000000-0000-4000-8000-000000000032','50000000-0000-4000-8000-000000000033']::uuid[], 1) AS id $q$),
     pg_temp.run_as('00000000-0000-4000-8000-000000000033', $q$ SELECT public.record_solo_viewing('10000000-0000-4000-8000-000000000031', ARRAY['20000000-0000-4000-8000-000000000304']::uuid[], 'x', '70000000-0000-4000-8000-000000000031') $q$)
   ],
@@ -683,7 +684,7 @@ SELECT is(
   'every read still answers'
 );
 SELECT is(
-  split_part(pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000031', '10000000-0000-4000-8000-000000000031') $q$) ->> 'message', ':', 1),
+  split_part(pg_temp.run_as('00000000-0000-4000-8000-000000000031', $q$ SELECT * FROM public.start_room_rewatch('40000000-0000-4000-8000-000000000031', '70000000-0000-4000-8000-000000000031') $q$) ->> 'message', ':', 1),
   'room_archived',
   'a new cycle is refused'
 );

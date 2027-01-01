@@ -104,7 +104,8 @@ CREATE FUNCTION pg_temp.rights(p_who text, p_link text, p_request text, p_member
     pg_temp.try(p_who, 'SELECT * FROM public.answer_join_request(%L, true, %L)', p_request, 'Max'),
     pg_temp.try(p_who, 'SELECT * FROM public.remove_member(%L, %L)', '40000000-0000-4000-8000-0000000000a0', p_member),
     pg_temp.try(p_who, 'SELECT public.withdraw_title(%L, %L)', '40000000-0000-4000-8000-0000000000a0', p_entry),
-    pg_temp.try(p_who, 'SELECT public.start_next_cycle(%L, %L)', '40000000-0000-4000-8000-0000000000a0', '10000000-0000-4000-8000-000000000061'))
+    pg_temp.try(p_who, 'SELECT * FROM public.start_room_rewatch(%L, %L)', '40000000-0000-4000-8000-0000000000a0',
+      (SELECT id::text FROM public.collective_cycles WHERE room_id = '40000000-0000-4000-8000-0000000000a0' AND work_id = '10000000-0000-4000-8000-000000000064')))
 $$;
 -- The open memberships of a room, oldest first, the creator with a star.
 CREATE FUNCTION pg_temp.people(p_room text) RETURNS text LANGUAGE sql AS $$
@@ -148,17 +149,20 @@ FROM (VALUES
 ) m(id, who, role, name, started, ended, reason);
 INSERT INTO public.works (id, kind, title, airing) VALUES
   ('10000000-0000-4000-8000-000000000061', 'series', 'Series', false), ('10000000-0000-4000-8000-000000000062', 'film', 'Film', NULL),
-  ('10000000-0000-4000-8000-000000000063', 'film', 'Film 2', NULL);
+  ('10000000-0000-4000-8000-000000000063', 'film', 'Film 2', NULL), ('10000000-0000-4000-8000-000000000064', 'film', 'Film 3', NULL);
 INSERT INTO public.episodes (id, work_id, kind, season_number, episode_number, ordinal)
 SELECT ('20000000-0000-4000-8000-00000000006' || n)::uuid, '10000000-0000-4000-8000-000000000061'::uuid, 'regular', 1, n, n FROM generate_series(1, 4) n
 UNION ALL SELECT '20000000-0000-4000-8000-000000000069'::uuid, '10000000-0000-4000-8000-000000000062'::uuid, 'film', NULL, NULL, 1
-UNION ALL SELECT '20000000-0000-4000-8000-000000000068'::uuid, '10000000-0000-4000-8000-000000000063'::uuid, 'film', NULL, NULL, 1;
+UNION ALL SELECT '20000000-0000-4000-8000-000000000068'::uuid, '10000000-0000-4000-8000-000000000063'::uuid, 'film', NULL, NULL, 1
+UNION ALL SELECT '20000000-0000-4000-8000-000000000067'::uuid, '10000000-0000-4000-8000-000000000064'::uuid, 'film', NULL, NULL, 1;
 
 SELECT pg_temp.as_('61', 'SELECT * FROM public.propose_title(%L, %L)', :'ra', '10000000-0000-4000-8000-000000000061') -> 0 ->> 'entry_id' AS current \gset
 SELECT pg_temp.as_('61', 'SELECT * FROM public.start_title(%L, %L)', :'ra', :'current') AS started \gset
 SELECT pg_temp.as_('62', 'SELECT * FROM public.propose_title(%L, %L)', :'ra', '10000000-0000-4000-8000-000000000062') -> 0 ->> 'entry_id' AS of_noah \gset
 SELECT pg_temp.as_('63', 'SELECT * FROM public.propose_title(%L, %L)', :'ra', '10000000-0000-4000-8000-000000000063') -> 0 ->> 'entry_id' AS of_phil \gset
-SELECT pg_temp.as_('61', 'SELECT public.start_next_cycle(%L, %L) AS id', :'ra', '10000000-0000-4000-8000-000000000061') -> 0 ->> 'id' AS cycle \gset
+SELECT public.start_next_cycle(:'ra', '10000000-0000-4000-8000-000000000061', '00000000-0000-4000-8000-000000000061') AS cycle \gset
+-- The room has finished a film: it can watch it again.
+SELECT pg_temp.as_('61', 'SELECT * FROM public.confirm_watch_session(%L, %L, NULL, %L, ARRAY[%L]::uuid[], %L, 1)', :'ra', '10000000-0000-4000-8000-000000000064', 's0', '20000000-0000-4000-8000-000000000067', format('{%s,%s,%s}', :'lina', :'noah', :'phil')) AS s0 \gset
 -- Phil missed the second evening: he has something to catch up.
 SELECT pg_temp.as_('61', 'SELECT * FROM public.confirm_watch_session(%L, %L, %L, %L, ARRAY[%L]::uuid[], %L, 1)', :'ra', '10000000-0000-4000-8000-000000000061', :'cycle', 's1', '20000000-0000-4000-8000-000000000061', format('{%s,%s,%s}', :'lina', :'noah', :'phil')) AS s1 \gset
 SELECT pg_temp.as_('61', 'SELECT * FROM public.confirm_watch_session(%L, %L, %L, %L, ARRAY[%L]::uuid[], %L, 2)', :'ra', '10000000-0000-4000-8000-000000000061', :'cycle', 's2', '20000000-0000-4000-8000-000000000062', format('{%s,%s}', :'lina', :'noah')) AS s2 \gset

@@ -333,7 +333,7 @@ INSERT INTO public.memberships (id, room_id, member_id, display_name_snapshot)
 VALUES ('50000000-0000-4000-8000-000000000078', '40000000-0000-4000-8000-000000000071', '00000000-0000-4000-8000-000000000072', 'Noah');
 SELECT is(pg_temp.last('73'), '71 73 78', 'back in the room, he is, under his new admission');
 
-SELECT pg_temp.as_('71', 'SELECT public.start_next_cycle(%L, %L) AS id', '40000000-0000-4000-8000-000000000071', '10000000-0000-4000-8000-000000000071') -> 0 ->> 'id' AS again \gset
+SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000071', '10000000-0000-4000-8000-000000000071', '00000000-0000-4000-8000-000000000071') AS again \gset
 SELECT pg_temp.written() AS before \gset
 SELECT is(
   ARRAY[
