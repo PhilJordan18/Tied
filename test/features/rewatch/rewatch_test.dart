@@ -49,6 +49,10 @@ List<String> _rows(WidgetTester tester) {
   return [for (final row in all) row.id];
 }
 
+List<String> said(WidgetTester tester) => [
+  for (final one in tester.takeAnnouncements()) one.message,
+];
+
 String? _focused() => FocusManager.instance.primaryFocus?.debugLabel;
 
 void main() {
@@ -138,7 +142,7 @@ void main() {
       await open(tester);
       server.failures['unpin'] = _offline;
       await press(tester, _pin);
-      expect(find.text(_fr.listNotRemoved), findsOneWidget);
+      expect(find.text(_fr.rewatchStillPinned), findsOneWidget);
       expect(_on(tester), isTrue);
     });
 
@@ -194,6 +198,36 @@ void main() {
       expect(
         find.descendant(of: _pin, matching: find.text(_fr.errorSignInAgain)),
         findsOneWidget,
+      );
+    });
+
+    testWidgets('a failure is told after the pin has scrolled away', (
+      tester,
+    ) async {
+      await open(tester, size: const Size(390, 600));
+      server.failures['pin'] = _offline;
+      final hold = server.holds['pin'] = Completer();
+      await tester.tap(_pin);
+      await tester.pump();
+      final page = tester.state<ScrollableState>(
+        find.ancestor(of: _pin, matching: find.byType(Scrollable)).first,
+      );
+      await tester.tap(find.bySemanticsLabel(RegExp('^Saison 1')).first);
+      await tester.pumpAndSettle();
+      page.position.jumpTo(page.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(page.position.pixels, greaterThan(600));
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(_fr.rewatchNotPinned), findsOneWidget);
+    });
+
+    testWidgets('not known yet: neither on nor off', (tester) async {
+      server.failures['pins'] = _offline;
+      await open(tester);
+      expect(
+        tester.getSemantics(_pin).flagsCollection.isToggled,
+        Tristate.none,
       );
     });
 
@@ -385,6 +419,33 @@ void main() {
       expect(find.text(_fr.rewatchRemoved('Your Name.')), findsOneWidget);
     });
 
+    testWidgets('it says that it works, sends once, and the button to try '
+        'again keeps the focus', (tester) async {
+      await list(tester);
+      await press(tester, _tab);
+      server.failures['unpin'] = _offline;
+      final hold = server.holds['unpin'] = Completer();
+      await tester.tap(_key('pin-remove-film'));
+      await tester.pump();
+      expect(find.text(_fr.sessionSaving), findsOneWidget);
+      await tester.tap(_key('pin-remove-film'));
+      await tester.pump();
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(server.count('unpin'), 1);
+      final again = find.descendant(
+        of: _key('list-message-action'),
+        matching: find.text(_fr.loadErrorRetry),
+      );
+      Focus.of(tester.element(again)).requestFocus();
+      await tester.pump();
+      final held = FocusManager.instance.primaryFocus;
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(server.count('unpin'), 2);
+      expect(FocusManager.instance.primaryFocus, same(held));
+    });
+
     testWidgets('an undo whose answer is lost is done all the same', (
       tester,
     ) async {
@@ -430,8 +491,10 @@ void main() {
       await list(tester);
       expect(_key('list-row-${Fx.haikyu}'), findsOneWidget);
       expect(find.bySemanticsLabel('À revoir'), findsOneWidget);
+      tester.takeAnnouncements();
       await press(tester, _tab);
       expect(find.bySemanticsLabel(_fr.rewatchUnavailable), findsOneWidget);
+      expect(said(tester), [_fr.rewatchUnavailable]);
       server.failures.clear();
       await press(tester, _key('list-main'));
       expect(_rows(tester), hasLength(4));
@@ -443,10 +506,12 @@ void main() {
     ) async {
       await list(tester);
       await press(tester, _tab);
-      server.failures['pins'] = _offline;
+      server.failures['pins'] = server.failures['entries'] = _offline;
       await press(tester, nav('rooms'));
+      tester.takeAnnouncements();
       await press(tester, nav('myList'));
       expect(_rows(tester), hasLength(4));
+      expect(said(tester), [_fr.homeStale]);
       expect(_key('list-stale-action'), findsOneWidget);
     });
 
@@ -472,6 +537,21 @@ void main() {
       await list(tester);
       expect(find.bySemanticsLabel(_fr.listEmpty), findsNothing);
       expect(find.bySemanticsLabel(_fr.rewatchUnavailable), findsOneWidget);
+      expect(said(tester), [_fr.rewatchUnavailable]);
+    });
+
+    testWidgets('pinned elsewhere, then the names fail: no endless wait', (
+      tester,
+    ) async {
+      pins.held.clear();
+      await list(tester);
+      await press(tester, _tab);
+      pins.held.add('film');
+      server.failures['works'] = _offline;
+      await press(tester, nav('rooms'));
+      await press(tester, nav('myList'));
+      expect(find.bySemanticsLabel(_fr.rewatchUnavailable), findsOneWidget);
+      expect(find.text(_fr.loadingLabel), findsNothing);
     });
 
     testWidgets('the tab is in the same stop as the statuses', (tester) async {
@@ -521,7 +601,7 @@ void main() {
           await press(tester, _key('pin-open-${Fx.haikyu}'));
           server.failures['unpin'] = _offline;
           await press(tester, _pin);
-          expect(find.text(l10n.listNotRemoved), findsOneWidget);
+          expect(find.text(l10n.rewatchStillPinned), findsOneWidget);
           expect(tester.takeException(), isNull);
           expect(touchProblems(tester), isEmpty);
           expect(await readingProblems(tester), isEmpty);

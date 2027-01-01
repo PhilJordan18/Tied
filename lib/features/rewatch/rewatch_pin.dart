@@ -36,12 +36,17 @@ class RewatchPin extends ConsumerStatefulWidget {
   ConsumerState<RewatchPin> createState() => _RewatchPinState();
 }
 
-class _RewatchPinState extends ConsumerState<RewatchPin> {
+class _RewatchPinState extends ConsumerState<RewatchPin>
+    with AutomaticKeepAliveClientMixin {
   /// What the person last asked for, shown until the pins say it.
   bool? _asked;
   int _asks = 0;
   bool _sending = false;
   bool _signIn = false;
+
+  /// Scrolled out of sight while it works, it must still say what went wrong.
+  @override
+  bool get wantKeepAlive => _sending;
 
   void _onRead(AsyncValue<Set<String>>? _, AsyncValue<Set<String>> now) {
     if (_sending || now.isLoading || now.hasError) return;
@@ -61,6 +66,7 @@ class _RewatchPinState extends ConsumerState<RewatchPin> {
       _asked = !pinned;
       _sending = true;
     });
+    updateKeepAlive();
     widget.onProblem(null);
     DataFailure? failure;
     try {
@@ -78,18 +84,21 @@ class _RewatchPinState extends ConsumerState<RewatchPin> {
       _signIn =
           failure != null && failureAction(failure) == FailureAction.signIn;
     });
+    updateKeepAlive();
     if (failure != null) {
       widget.onProblem(
-        pinned ? labels.listNotRemoved : labels.rewatchNotPinned,
+        pinned ? labels.rewatchStillPinned : labels.rewatchNotPinned,
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     ref.listen(rewatchProvider, _onRead);
     final pins = ref.watch(rewatchProvider).value;
-    final pinned = _asked ?? pins?.contains(widget.workId) ?? false;
+    final known = _asked ?? pins?.contains(widget.workId);
+    final pinned = known ?? false;
     final labels = AppLocalizations.of(context);
     final large = largePin(context);
     final size = large ? const Size(40, 86) : Size(28, widget.wide ? 74 : 54);
@@ -99,7 +108,8 @@ class _RewatchPinState extends ConsumerState<RewatchPin> {
       child: MergeSemantics(
         child: Semantics(
           button: true,
-          toggled: _signIn ? null : pinned,
+          // Not said while it is not known.
+          toggled: _signIn ? null : known,
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(

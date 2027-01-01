@@ -1284,16 +1284,20 @@ class _ActionsState extends ConsumerState<_Actions> {
                     key: _said,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final problem in [?widget.pinProblem, ?_problem])
-                        Semantics(
-                          key: ValueKey(problem),
-                          container: true,
-                          liveRegion: true,
-                          child: Text(
-                            problem,
-                            style: Theme.of(context).textTheme.titleMedium,
+                      for (final (i, problem) in [
+                        widget.pinProblem,
+                        _problem,
+                      ].indexed)
+                        if (problem != null)
+                          Semantics(
+                            key: ValueKey('$i-$problem'),
+                            container: true,
+                            liveRegion: true,
+                            child: Text(
+                              problem,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
                           ),
-                        ),
                     ],
                   ),
                 // The same widget in both layouts: it keeps what the button

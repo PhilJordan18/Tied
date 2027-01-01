@@ -2991,6 +2991,10 @@
   "@rewatchNotPinned": {
     "description": "Page of a title: pinning it as To rewatch failed."
   },
+  "rewatchStillPinned": "Still pinned",
+  "@rewatchStillPinned": {
+    "description": "Page of a title: unpinning it failed."
+  },
   "notificationsTitle": "Notifications",
   "@notificationsTitle": {
     "description": "Title of the page, and name of its button when nothing is new."

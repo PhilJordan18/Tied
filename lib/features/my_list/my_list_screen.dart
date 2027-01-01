@@ -157,13 +157,14 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
   /// From a button that goes away once it worked.
   Future<void> _retry() async {
     await _refresh();
-    if (!mounted) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Only when it was lost: not from where the person has gone since.
-      final now = FocusManager.instance.primaryFocus;
-      if (mounted && (now == null || now is FocusScopeNode)) _aimAt(null);
-    });
+    if (mounted) _aimIfLost();
   }
+
+  void _aimIfLost() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    // Not from where the person has gone since.
+    final now = FocusManager.instance.primaryFocus;
+    if (mounted && (now == null || now is FocusScopeNode)) _aimAt(null);
+  });
 
   void _say(String words) => SemanticsService.sendAnnouncement(
     View.of(context),
@@ -178,7 +179,15 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
     if (now.isLoading) return;
     // Neither is a live region: each is announced once.
     if (now.hasError) {
-      _say(now.hasValue ? _labels.homeStale : _labels.playlistLoadError);
+      final pins = ref.read(rewatchTitlesProvider);
+      // One line on screen for both reads.
+      final said =
+          _onPins && pins.hasError && !pins.isLoading && _pinned().isNotEmpty;
+      if (!now.hasValue) {
+        _say(_labels.playlistLoadError);
+      } else if (!said) {
+        _say(_labels.homeStale);
+      }
     } else if (before?.value == null) {
       _run(_unroll);
     }
@@ -191,7 +200,13 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
   ) {
     if (now.isLoading) return;
     if (now.hasError && _onPins) {
-      _say(now.hasValue ? _labels.homeStale : _labels.rewatchUnavailable);
+      final list = ref.read(myListProvider);
+      if (_pinned().isEmpty) {
+        _say(_labels.rewatchUnavailable);
+      } else if (!list.hasError || list.isLoading) {
+        // One line on screen for both reads.
+        _say(_labels.homeStale);
+      }
     }
     _keepFocus();
   }
@@ -306,6 +321,15 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
       _onPins = true;
       if (_scroll.hasClients) _scroll.jumpTo(0);
     });
+    _sayUnavailable();
+  }
+
+  /// The pins failed before they were on screen: said when they are.
+  void _sayUnavailable() {
+    final works = ref.read(rewatchTitlesProvider);
+    if (works.hasError && !works.isLoading && _pinned().isEmpty) {
+      _say(_labels.rewatchUnavailable);
+    }
   }
 
   /// The focus on the title [workId], else on the first one, else on what the
@@ -510,8 +534,14 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
       pinned.work?.titles.shown(Localizations.localeOf(context).languageCode) ??
       _labels.listGone;
 
+  /// From its row: the bar says that it is at work.
+  void _startUnpin(_Pinned pinned) {
+    if (_working) return;
+    _message = (text: '', action: null, onAction: null);
+    _work(() => _unpin(pinned)).ignore();
+  }
+
   Future<void> _unpin(_Pinned pinned) async {
-    setState(() => _message = null);
     final at = _idsNow().indexOf(pinned.workId);
     try {
       await ref
@@ -568,7 +598,7 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
         _labels.vocabRewatchReminder,
       ].join(_labels.listSeparator),
     );
-    if (_onPins) _aimAt(pinned.workId);
+    _onPins ? _aimAt(pinned.workId) : _aimIfLost();
   }
 
   // Building ------------------------------------------------------------------
@@ -590,6 +620,9 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
           // Nothing but pins, or none that can be read.
           _shown = ListStatus.watching;
           _onPins = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _sayUnavailable();
+          });
         }
       }
     }
@@ -757,7 +790,7 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
     }
     // Also while it reads again: its button keeps the focus.
     final stale =
-        state.hasError || (_onPins && works.hasError && works.hasValue)
+        state.hasError || (_onPins && works.hasError && _pinned().isNotEmpty)
         ? one(
             _StaleLine(
               action: signIn
@@ -793,7 +826,7 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
       one(
         top: stale == null ? 0 : 18,
         ArrowGroup(
-          label: _labels.listStatus,
+          label: _labels.shellMyList,
           count: ListStatus.values.length + 1,
           chosen: _onPins ? ListStatus.values.length : shown.index,
           builder: (context, nodes) => Column(
@@ -833,7 +866,7 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
       const SliverToBoxAdapter(child: SizedBox(height: 20)),
       if (_onPins && count == 0)
         one(top: TiedSpacing.xl, words(_labels.rewatchNone))
-      else if (_onPins && !works.hasValue && works.hasError) ...[
+      else if (_onPins && works.hasError && pinned.isEmpty) ...[
         one(top: TiedSpacing.md, words(_labels.rewatchUnavailable)),
         one(
           top: 18,
@@ -864,7 +897,7 @@ class _MyListScreenState extends ConsumerState<MyListScreen>
               layout: layout,
               focusNode: id == _aimed ? _row : null,
               onOpen: () => widget.onTitle(id),
-              onRemove: () => _unpin(title),
+              onRemove: () => _startUnpin(title),
             );
           },
         )
@@ -1222,24 +1255,26 @@ class _PinRow extends StatelessWidget {
         children: [
           // Large text needs the width more (#204).
           if (!layout.large) ...[
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                _Tile(
-                  name: name,
-                  poster: pinned.work?.titles.posterPath,
-                  gone: gone,
-                ),
-                Positioned(
-                  right: 8,
-                  top: 0,
-                  child: Bookmark(
-                    size: const Size(16, 26),
-                    color: palette.accent,
-                    edge: palette.background,
+            ExcludeSemantics(
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  _Tile(
+                    name: name,
+                    poster: pinned.work?.titles.posterPath,
+                    gone: gone,
                   ),
-                ),
-              ],
+                  Positioned(
+                    right: 8,
+                    top: 0,
+                    child: Bookmark(
+                      size: const Size(16, 26),
+                      color: palette.accent,
+                      edge: palette.background,
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(width: 14),
           ],

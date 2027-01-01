@@ -549,6 +549,7 @@
   "rewatchNone": "Rien à revoir",
   "rewatchUnavailable": "« À revoir » indisponible",
   "rewatchNotPinned": "Pas encore épinglé",
+  "rewatchStillPinned": "Toujours épinglé",
   "notificationsTitle": "Notifications",
   "notificationsBell": "Notifications, {count, plural, one{{count} nouvelle} other{{count} nouvelles}}",
   "notificationsNew": "Nouveau",
