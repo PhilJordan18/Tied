@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(13);
+SELECT plan(14);
 
 -- Lina created room A, with Noah and Phil. Phil created room B, joined later, alone.
 -- Zoe is in no room. Ann signed in anonymously, and is a member of room A on purpose.
@@ -123,13 +123,20 @@ CREATE FUNCTION pg_temp.list(p_who text, p_work text, p_status text) RETURNS tex
   SELECT COALESCE(CASE WHEN p_status IS NULL THEN pg_temp.as_(p_who, 'SELECT public.remove_from_library(%L)', '10000000-0000-4000-8000-0000000000' || p_work)
     ELSE pg_temp.as_(p_who, 'SELECT public.set_library_status(%L, %L)', '10000000-0000-4000-8000-0000000000' || p_work, p_status) END ->> 'message', 'ok')
 $$;
+-- Every column of every table that the app may read, as one statement per table.
+CREATE FUNCTION pg_temp.open_tables() RETURNS SETOF text LANGUAGE sql AS $$
+  SELECT format('SELECT * FROM (SELECT %s FROM public.%I) t ORDER BY t::text', string_agg(quote_ident(a.attname), ', ' ORDER BY a.attnum), c.relname)
+  FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+  WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND has_column_privilege('authenticated', c.oid, a.attnum, 'SELECT')
+  GROUP BY c.relname
+$$;
 -- Everything one person reads of room A, and of their own history.
 CREATE FUNCTION pg_temp.reads(p_who text) RETURNS text LANGUAGE sql AS $$
   SELECT string_agg(q || pg_temp.as_(p_who, q)::text, E'\n' ORDER BY q) FROM (
     SELECT format(CASE WHEN f = 'list_room_sessions' THEN 'SELECT * FROM public.%s(%L, NULL)' ELSE 'SELECT * FROM public.%s(%L)' END, f, '40000000-0000-4000-8000-0000000000a0')
     FROM unnest(ARRAY['list_room_members', 'list_room_sessions', 'list_deleted_sessions', 'get_current_title', 'list_playlist', 'get_last_attendees']) f
     UNION ALL SELECT format('SELECT * FROM public.%s(%L)', f, pg_temp.cycle('a0', 'a1')) FROM unnest(ARRAY['get_cycle_progress', 'get_cycle_resume']) f
-    UNION ALL SELECT 'SELECT * FROM public.' || r || ' ORDER BY 1, 2, 3' FROM unnest(ARRAY['viewings', 'viewing_episode_coverage', 'watch_sessions', 'watch_session_attendees']) r
+    UNION ALL SELECT pg_temp.open_tables()
   ) c(q)
 $$;
 
@@ -146,6 +153,9 @@ SELECT pg_temp.home('e1') || pg_temp.gaps('e1') || pg_temp.reads('e1') || pg_tem
 SELECT is(
   ARRAY[pg_temp.home('e3'), pg_temp.gaps('e3'), pg_temp.home('e2'), pg_temp.gaps('e2')],
   ARRAY['alone a3 watching 2 | alone a1 watching 2 | A a1 watching 10 missed 6,7,8,9 | B', 'A a1 6,7,8,9', 'A a1 watching 10 missed 6,7,8,9', 'A a1 6,7,8,9'], 'before any status'
+);
+SELECT is(
+  (SELECT array_agg(w) FROM unnest(ARRAY['e1', 'e2', 'e3']) w WHERE pg_temp.reads(w) LIKE '%"code": %'), NULL, 'none of the reads compared below is a refusal'
 );
 SELECT is(
   ARRAY[pg_temp.list('e3', 'a3', 'dropped'), pg_temp.home('e3'), pg_temp.gaps('e3')],
