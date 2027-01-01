@@ -190,7 +190,7 @@ SELECT is(
 
 SELECT id AS session_ FROM public.watch_sessions ORDER BY confirmed_at DESC LIMIT 1 \gset
 SELECT is(
-  ARRAY[pg_temp.list('e3', 'a1', 'dropped'), pg_temp.ok(pg_temp.as_('e1', 'SELECT * FROM public.delete_watch_session(%L, 0)', :'session_')), pg_temp.home('e3'), pg_temp.gaps('e3'), pg_temp.gaps('e2')],
+  ARRAY[pg_temp.list('e3', 'a1', 'dropped'), pg_temp.ok(pg_temp.as_('e1', 'SELECT * FROM public.delete_watch_session(%L, 1)', :'session_')), pg_temp.home('e3'), pg_temp.gaps('e3'), pg_temp.gaps('e2')],
   ARRAY['ok', 'ok', 'A a1 watching 6 | B', '-', '-'], 'a deleted session leaves no gap, dropped or not'
 );
 SELECT is(
