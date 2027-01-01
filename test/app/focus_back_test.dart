@@ -1,17 +1,21 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/adaptive_shell.dart';
 import 'package:tied/app/app_routes.dart';
+import 'package:tied/app/tied_app.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
+import 'package:tied/data/fixtures/fixture_providers.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/rooms/room_provider.dart';
 import 'package:tied/session/session_gate.dart';
+import 'package:tied/theme/appearance_mode.dart';
 import 'package:tied/theme/tied_focus_ring.dart';
 import 'package:tied/theme/tied_theme.dart';
-import 'package:tied/theme/appearance_mode.dart';
 
 import '../support/l10n.dart';
 import '../support/touch.dart';
@@ -314,12 +318,26 @@ void main() {
     tester,
   ) async {
     await _open(tester, AppPaths.rooms);
-    // The list is read again on the way back, with its buttons.
-    await _enter(tester, _fr.roomCreate);
+    await _enter(tester, 'Les Corbeaux');
+    final app = ProviderScope.containerOf(tester.element(find.byType(TiedApp)));
+    app
+        .read(fixtureStoreProvider)
+        .rooms
+        .removeWhere((r) => r.room.id == Fx.lesCorbeaux);
+    app.read(readRoomsAgainProvider)();
     await _browser(tester, AppPaths.rooms);
     expect(_focused(tester), isNull);
     await _key(tester, LogicalKeyboardKey.tab);
-    expect(_focused(tester), startsWith('Les Corbeaux'));
+    expect(_focused(tester), startsWith('Nous deux'));
+  }, variant: _computer);
+
+  testWidgets('a list read again on the way back keeps its buttons (#26)', (
+    tester,
+  ) async {
+    await _open(tester, AppPaths.rooms);
+    await _enter(tester, _fr.roomCreate);
+    await _browser(tester, AppPaths.rooms);
+    expect(_focused(tester), _fr.roomCreate);
   }, variant: _computer);
 
   testWidgets('a dialog open during the way back keeps the focus', (

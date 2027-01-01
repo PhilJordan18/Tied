@@ -71,10 +71,18 @@ void main() {
       tester,
       language: AppLanguage.fr,
       location: '/rooms',
-      controls: const FixtureControls(delay: Duration(milliseconds: 100)),
+      controls: const FixtureControls(delay: Duration(seconds: 1)),
     );
+    // The answers come one after the other, a second each.
+    Future<void> answers() async {
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+    }
+
+    await answers();
     Focus.of(tester.element(find.text('Les Corbeaux'))).requestFocus();
-    await tester.pumpAndSettle();
+    await tester.pump();
     final at = FocusManager.instance.primaryFocus;
     _container(tester).read(readRoomsAgainProvider)();
     await tester.pump();
@@ -82,7 +90,8 @@ void main() {
     expect(_container(tester).read(roomsListProvider).isLoading, isTrue);
     expect(find.byType(LoadingSkeleton), findsNothing);
     expect(find.text('Les Corbeaux'), findsOneWidget);
-    await tester.pumpAndSettle(const Duration(seconds: 1));
+    await answers();
+    expect(_container(tester).read(roomsListProvider).isLoading, isFalse);
     expect(at, isNot(isA<FocusScopeNode>()));
     expect(FocusManager.instance.primaryFocus, same(at));
   });
