@@ -202,7 +202,7 @@ SELECT is(
 );
 SELECT is(
   (SELECT string_agg(p.oid::regprocedure::text, ' ') FROM pg_proc p WHERE p.proname = 'record_solo_viewing' AND p.pronamespace = 'public'::regnamespace),
-  'record_solo_viewing(uuid,uuid[],text,uuid)', 'one version is left: none takes a caller ID'
+  'record_solo_viewing(uuid,uuid[],text,uuid,uuid)', 'one version is left: none takes a caller ID'
 );
 
 -- A failure midway leaves nothing.

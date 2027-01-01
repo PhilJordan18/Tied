@@ -293,6 +293,55 @@ void main() {
     });
   }
 
+  test('reorders where the server can', () {
+    final (playlists, _) = _on(() => _ok(null));
+    expect(playlists.canReorder, isTrue);
+  });
+
+  test('groups: one read, the entry and its number only', () async {
+    const other = '22222222-3333-4444-8555-666666666666';
+    final (playlists, sent) = _on(
+      () => _ok([
+        {'entry_id': _entry, 'group_number': 1},
+        {'entry_id': other, 'group_number': 2},
+      ]),
+    );
+    expect(await playlists.groups(_room), {_entry: 1, other: 2});
+    expect(sent.single.url.path, '/rest/v1/rpc/list_playlist_groups');
+    expect(jsonDecode(sent.single.body), {'p_room_id': _room});
+  });
+
+  test('reorder sends the order it started from and the new one', () async {
+    const other = '22222222-3333-4444-8555-666666666666';
+    final (playlists, sent) = _on(() => http.Response('', 204));
+    await playlists.reorder(
+      _room,
+      base: [_entry, other],
+      order: [other, _entry],
+    );
+    expect(sent.single.url.path, '/rest/v1/rpc/reorder_playlist');
+    expect(jsonDecode(sent.single.body), {
+      'p_room_id': _room,
+      'p_base': [_entry, other],
+      'p_order': [other, _entry],
+    });
+  });
+
+  for (final (code, message, refusal) in [
+    ('23514', 'playlist_changed', PlaylistRefusal.changed),
+    ('22023', 'invalid_playlist_order', PlaylistRefusal.unavailable),
+    ('23514', 'room_archived', PlaylistRefusal.unavailable),
+  ]) {
+    test('reorder: $message is said once', () async {
+      final (playlists, sent) = _on(() => _refusal(code, message));
+      await expectLater(
+        playlists.reorder(_room, base: [_entry], order: [_entry]),
+        _refused(refusal),
+      );
+      expect(sent, hasLength(1));
+    });
+  }
+
   test('a room that is closed to the person is not found', () async {
     final (playlists, _) = _on(() => _refusal('42501', 'room_unavailable'));
     await expectLater(playlists.playlist(_room), _fails(FailureKind.notFound));

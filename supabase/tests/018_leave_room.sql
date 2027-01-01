@@ -97,7 +97,7 @@ CREATE FUNCTION pg_temp.seen(p_who text, p_room text, p_cycle text) RETURNS json
       ('links()', format('SELECT * FROM public.list_invitations(%L)', p_room)),
       ('new link()', format('SELECT * FROM public.create_invitation(%L)', p_room)),
       ('requests()', format('SELECT * FROM public.list_join_requests(%L)', p_room)),
-      ('cycle()', format('SELECT public.start_next_cycle(%L, %L)', p_room, '10000000-0000-4000-8000-000000000061')),
+      ('cycle()', format('SELECT * FROM public.start_room_rewatch(%L, %L)', p_room, p_cycle)),
       ('confirm()', format('SELECT public.confirm_watch_session(%L, %L, %L, %L, ARRAY[%L]::uuid[], %L, 0)', p_room, '10000000-0000-4000-8000-000000000061', p_cycle, 's1', '20000000-0000-4000-8000-000000000061', '{}')),
       ('someone else leaves()', format('SELECT * FROM public.leave_room(%L, %L)', p_room, '50000000-0000-4000-8000-000000000061')),
       ('saved?()', format('SELECT public.get_confirmation(%L, %L)', p_room, 's1')),
@@ -159,7 +159,7 @@ UNION ALL SELECT '20000000-0000-4000-8000-000000000069'::uuid, '10000000-0000-40
 SELECT pg_temp.as_('61', 'SELECT * FROM public.propose_title(%L, %L)', :'ra', '10000000-0000-4000-8000-000000000061') -> 0 ->> 'entry_id' AS entry \gset
 SELECT pg_temp.as_('61', 'SELECT * FROM public.start_title(%L, %L)', :'ra', :'entry') AS started \gset
 SELECT pg_temp.as_('63', 'SELECT * FROM public.propose_title(%L, %L)', :'ra', '10000000-0000-4000-8000-000000000062') AS proposed \gset
-SELECT pg_temp.as_('61', 'SELECT public.start_next_cycle(%L, %L) AS id', :'ra', '10000000-0000-4000-8000-000000000061') -> 0 ->> 'id' AS cycle \gset
+SELECT public.start_next_cycle(:'ra', '10000000-0000-4000-8000-000000000061', '00000000-0000-4000-8000-000000000061') AS cycle \gset
 SELECT pg_temp.watch(:'ra', :'cycle', 1, format('{%s,%s,%s}', :'lina', :'noah', :'phil')) AS evening \gset
 SELECT pg_temp.as_(who, 'SELECT * FROM public.record_solo_viewing(%L, ARRAY[%L]::uuid[], %L)', '10000000-0000-4000-8000-000000000061', '20000000-0000-4000-8000-000000000064', 'solo')
 FROM unnest(ARRAY['62', '63']) who \g /dev/null

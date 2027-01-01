@@ -110,6 +110,57 @@ class FakePlaylists implements PlaylistRepository, WorkRepository {
     return _answer('move', () => place(roomId, entryId, afterId));
   }
 
+  /// False as on a server without the part of #42.
+  bool reorderable = true;
+
+  /// The orders sent, as (base, order).
+  final List<(List<String>, List<String>)> reorders = [];
+
+  @override
+  bool get canReorder => reorderable;
+
+  /// Grouped by name here: the fake knows no one else.
+  @override
+  Future<Map<String, int>> groups(String roomId) => _answer('groups', () {
+    final numbers = <String, int>{};
+    return {
+      for (final entry in lists[roomId] ?? const <PlaylistEntry>[])
+        entry.id: numbers.putIfAbsent(
+          entry.proposerName,
+          () => numbers.length + 1,
+        ),
+    };
+  });
+
+  @override
+  Future<void> reorder(
+    String roomId, {
+    required List<String> base,
+    required List<String> order,
+  }) {
+    reorders.add((base, order));
+    return _answer('reorder', () => arrange(roomId, base, order));
+  }
+
+  /// As `reorder_playlist`; also what a call whose answer was lost does.
+  void arrange(String roomId, List<String> base, List<String> order) {
+    final list = lists[roomId] ?? [];
+    final now = [for (final entry in list) entry.id];
+    if (order.length != base.length ||
+        order.toSet().length != order.length ||
+        !order.toSet().containsAll(base)) {
+      throw const PlaylistRefused(PlaylistRefusal.unavailable);
+    }
+    if (_same(now, order)) return;
+    if (!_same(now, base)) throw const PlaylistRefused(PlaylistRefusal.changed);
+    final byId = {for (final entry in list) entry.id: entry};
+    lists[roomId] = [for (final id in order) byId[id]!];
+  }
+
+  static bool _same(List<String> a, List<String> b) =>
+      a.length == b.length &&
+      [for (var i = 0; i < a.length; i++) a[i] == b[i]].every((x) => x);
+
   @override
   Future<CurrentTitle?> current(String roomId) =>
       _answer('current', () => playing[roomId]);

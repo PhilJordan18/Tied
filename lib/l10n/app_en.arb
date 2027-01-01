@@ -3591,5 +3591,74 @@
   "archiveRefuseSpoken": "Decline archiving",
   "@archiveRefuseSpoken": {
     "description": "Read by a screen reader instead of archiveRefuse."
+  },
+  "alternate": "Alternate",
+  "@alternate": {
+    "description": "Button and sheet title (#42): one title per member, in turn."
+  },
+  "alternateBefore": "Before",
+  "@alternateBefore": {
+    "description": "The order now, in the preview of #42."
+  },
+  "alternateAfter": "After",
+  "@alternateAfter": {
+    "description": "The order once applied, in the preview of #42."
+  },
+  "alternateApply": "Apply",
+  "@alternateApply": {
+    "description": "Applies the previewed order (#42)."
+  },
+  "alternateUp": "{count, plural, =1{Up one place} other{Up {count} places}}",
+  "@alternateUp": {
+    "description": "How a title moves in the preview of #42.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "alternateDown": "{count, plural, =1{Down one place} other{Down {count} places}}",
+  "@alternateDown": {
+    "description": "How a title moves in the preview of #42.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "alternateSame": "Nothing to change",
+  "@alternateSame": {
+    "description": "The preview of #42 when nothing would change."
+  },
+  "alternateDone": "Titles alternated",
+  "@alternateDone": {
+    "description": "Announced once the order of #42 is applied."
+  },
+  "alternateRowSpoken": "{position}. {title}, {by}",
+  "@alternateRowSpoken": {
+    "description": "A row of the preview of #42, for a screen reader.",
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      },
+      "by": {
+        "type": "String"
+      }
+    }
+  },
+  "alternateBeforeRow": "{position} · {title}",
+  "@alternateBeforeRow": {
+    "description": "A row of the order before, in the preview of #42.",
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -436,7 +436,7 @@ SELECT is(pg_temp.correct('82', :'s3', '8', '82', '1', 'e2'), 'not_authenticated
 UPDATE auth.users SET banned_until = NULL WHERE id = '00000000-0000-4000-8000-000000000082';
 
 SELECT is(pg_temp.correct('82', :'s3', '8', '82', '1', 'e3'), '2: 8, Noé Phil, 11', 'Noah corrects the last evening');
-SELECT pg_temp.as_('85', 'SELECT public.start_next_cycle(%L, %L)', '40000000-0000-4000-8000-000000000081', '10000000-0000-4000-8000-000000000081') AS x \gset
+SELECT public.start_next_cycle('40000000-0000-4000-8000-000000000081', '10000000-0000-4000-8000-000000000081', '00000000-0000-4000-8000-000000000085') AS x \gset
 SELECT is(
   ARRAY[pg_temp.correct('82', :'s3', '9', '82', '2', 'e4'), pg_temp.preview('82', :'s3', '9', '82', '2'), pg_temp.history('82', :'s3') ->> 'can_correct', pg_temp.correct('82', :'s3', '8', '82', '1', 'e3')],
   ARRAY['cycle_closed', 'cycle_closed', 'false', '2: 8, Noé Phil, 11 again'], 'the room started the title again: no correction, but an answer to the one already made'

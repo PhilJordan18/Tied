@@ -310,7 +310,7 @@ SELECT is(
   ARRAY['"4 up_to_date, 5 ready, 6 ready, 1 finished out"', pg_temp.err('23514', 'title_already_finished')],
   'proposed again, the list says that it is finished, and it does not start'
 );
-SELECT pg_temp.as_('91', 'SELECT public.start_next_cycle(%L, %L)', :'ra', pg_temp.work(1)) AS cycle \gset
+SELECT pg_temp.as_('91', 'SELECT * FROM public.start_room_rewatch(%L, %L)', :'ra', (SELECT id::text FROM public.collective_cycles WHERE room_id = :'ra' AND work_id = pg_temp.work(1)::uuid AND closed_at IS NULL)) AS cycle \gset
 SELECT is(
   ARRAY[pg_temp.list('93', :'ra'), pg_temp.start('93', :'ra', :'e1') ->> 'already_started', pg_temp.current('93', :'ra')],
   ARRAY['4 up_to_date, 5 ready, 6 ready, 1 ready out', 'false', '1 watching 1'],

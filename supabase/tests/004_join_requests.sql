@@ -83,7 +83,7 @@ INSERT INTO public.works (id, kind, title) VALUES ('10000000-0000-4000-8000-0000
 INSERT INTO public.episodes (id, work_id, kind, ordinal) VALUES ('20000000-0000-4000-8000-000000000051', '10000000-0000-4000-8000-000000000051', 'film', 1);
 INSERT INTO public.playlist_entries (room_id, work_id, proposer_id, proposer_display_name_snapshot, position)
   VALUES (:'ra', '10000000-0000-4000-8000-000000000051', '00000000-0000-4000-8000-000000000051', 'Lina', 1);
-SELECT pg_temp.as_('51', 'SELECT public.start_next_cycle(%L, %L) AS id', :'ra', '10000000-0000-4000-8000-000000000051') -> 0 ->> 'id' AS cycle \gset
+SELECT public.start_next_cycle(:'ra', '10000000-0000-4000-8000-000000000051', '00000000-0000-4000-8000-000000000051') AS cycle \gset
 SELECT pg_temp.as_('51', 'SELECT public.confirm_watch_session(%L, %L, %L, %L, ARRAY[%L]::uuid[], ARRAY(SELECT membership_id FROM public.list_room_members(%L)), 1) AS id',
   :'ra', '10000000-0000-4000-8000-000000000051', :'cycle', 's1', '20000000-0000-4000-8000-000000000051', :'ra') AS session \gset
 SELECT pg_temp.new_link('51', :'ra') AS la \gset
@@ -162,7 +162,7 @@ CREATE FUNCTION pg_temp.seen(p_who text, p_room text, p_cycle text) RETURNS json
       ('links()', format('SELECT * FROM public.list_invitations(%L)', p_room)),
       ('new link()', format('SELECT * FROM public.create_invitation(%L)', p_room)),
       ('requests()', format('SELECT * FROM public.list_join_requests(%L)', p_room)),
-      ('cycle()', format('SELECT public.start_next_cycle(%L, %L)', p_room, '10000000-0000-4000-8000-000000000051')),
+      ('cycle()', format('SELECT * FROM public.start_room_rewatch(%L, %L)', p_room, p_cycle)),
       ('confirm()', format('SELECT public.confirm_watch_session(%L, %L, %L, %L, ARRAY[%L]::uuid[], %L, 0)', p_room, '10000000-0000-4000-8000-000000000051', p_cycle, 'w', '20000000-0000-4000-8000-000000000051', '{}')),
       ('catch-up()', format('SELECT public.record_solo_viewing(%L, ARRAY[%L]::uuid[], %L, %L)', '10000000-0000-4000-8000-000000000051', '20000000-0000-4000-8000-000000000051', 'w', p_cycle))
   ) s(name, sql), LATERAL pg_temp.as_(p_who, replace(s.sql, '%', '%%')) r

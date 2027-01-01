@@ -484,6 +484,20 @@ class FixturePlaylistRepository implements PlaylistRepository {
   }) => _store.answer(() => _store.move(roomId, entryId, afterId));
 
   @override
+  bool get canReorder => true;
+
+  @override
+  Future<Map<String, int>> groups(String roomId) =>
+      _store.answer(() => _store.groupsOf(roomId));
+
+  @override
+  Future<void> reorder(
+    String roomId, {
+    required List<String> base,
+    required List<String> order,
+  }) => _store.answer(() => _store.reorder(roomId, base, order));
+
+  @override
   Future<CurrentTitle?> current(String roomId) =>
       _store.answer(() => _store.currentOf(roomId));
 
@@ -567,6 +581,7 @@ class FixtureSessionsRepository implements SessionsRepository {
                 for (final n in episodes.toList()..sort())
                   n: fixtureEpisodeId(titleId, n),
               }),
+              dropped: _store.dropped(titleId),
             ),
           );
         }

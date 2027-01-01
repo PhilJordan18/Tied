@@ -270,14 +270,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   static String _idOf(Resume card) => '${card.room?.id}/${card.workId}';
 
-  void _onRead(AsyncValue<HomeView>? before, AsyncValue<HomeView> now) {
-    if (now.isLoading) return;
+  /// What has the focus may leave with the read that has just come.
+  void _holdFocus() {
     final at = FocusManager.instance.primaryFocus;
     if (at is! FocusScopeNode &&
         at?.context?.findAncestorStateOfType<_HomeScreenState>() == this) {
-      // What has the focus may leave with this read.
       WidgetsBinding.instance.addPostFrameCallback((_) => _keepFocus());
     }
+  }
+
+  void _onRead(AsyncValue<HomeView>? before, AsyncValue<HomeView> now) {
+    if (now.isLoading) return;
+    _holdFocus();
     // What is shown here is not a live region: it is announced once.
     if (now.hasError) {
       // A start says how it went itself.
@@ -406,7 +410,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(homeProvider, _onRead);
+    ref
+      ..listen(homeProvider, _onRead)
+      // The gaps come before the names of the cards: "Rattraper" leaves first.
+      ..listen(catchUpsProvider, (_, now) {
+        if (!now.isLoading) _holdFocus();
+      });
     final state = ref.watch(homeProvider);
     final view = state.value;
     final first = view?.cards.firstOrNull;
@@ -766,7 +775,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     };
     final pill = _pill(view, first);
     final missed = first.missed;
-    final gaps = ref.watch(catchUpsProvider).value;
+    final gaps = [
+      for (final gap in ref.watch(catchUpsProvider).value ?? const <CatchUp>[])
+        if (!gap.dropped) gap,
+    ];
     // The first card's gap has its own button; the section lists the others.
     final firstGap = switch ((room, missed.isEmpty ? null : first.workId)) {
       (final room?, final work?) => gapOf(gaps, room.id, work),
@@ -776,7 +788,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       for (final card in view.cards) ?card.room?.id: card.room?.name,
     };
     final others = [
-      for (final gap in gaps ?? const <CatchUp>[])
+      for (final gap in gaps)
         // An archived room has no card, and a catch-up there is refused.
         if (gap != firstGap && names[gap.roomId] != null) gap,
     ];
