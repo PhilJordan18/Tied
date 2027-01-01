@@ -102,10 +102,9 @@ class SupabasePlaylistRepository implements PlaylistRepository {
         .retry(enabled: false),
   );
 
-  /// shortcut: false until `list_playlist_groups` and `reorder_playlist` are in
-  /// dev (Infrastructure, #42); then true, with a real-server journey.
+  /// `list_playlist_groups` and `reorder_playlist` (#282).
   @override
-  bool get canReorder => false;
+  bool get canReorder => true;
 
   @override
   Future<Map<String, int>> groups(String roomId) =>
