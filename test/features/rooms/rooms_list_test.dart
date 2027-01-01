@@ -12,6 +12,7 @@ import 'package:tied/data/fixtures/fixture_controls.dart';
 import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/rooms/room_provider.dart';
 import 'package:tied/features/rooms/rooms_list_provider.dart';
 import 'package:tied/features/rooms/rooms_list_screen.dart';
 import 'package:tied/features/sessions/pending_session_store.dart';
@@ -61,6 +62,29 @@ void main() {
     }
     expect(find.byType(LoadingSkeleton), findsNothing);
     expect(find.text('Les Corbeaux'), findsOneWidget);
+  });
+
+  testWidgets('read again, the cards stay, and the focus on them (#26)', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      language: AppLanguage.fr,
+      location: '/rooms',
+      controls: const FixtureControls(delay: Duration(milliseconds: 100)),
+    );
+    Focus.of(tester.element(find.text('Les Corbeaux'))).requestFocus();
+    await tester.pumpAndSettle();
+    final at = FocusManager.instance.primaryFocus;
+    _container(tester).read(readRoomsAgainProvider)();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(_container(tester).read(roomsListProvider).isLoading, isTrue);
+    expect(find.byType(LoadingSkeleton), findsNothing);
+    expect(find.text('Les Corbeaux'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(at, isNot(isA<FocusScopeNode>()));
+    expect(FocusManager.instance.primaryFocus, same(at));
   });
 
   testWidgets('rooms list shows empty', (tester) async {

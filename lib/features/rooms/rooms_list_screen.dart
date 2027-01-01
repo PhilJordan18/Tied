@@ -110,7 +110,12 @@ class _RoomsListScreenState extends ConsumerState<RoomsListScreen> {
               if (departed != null)
                 _DepartedCard(departed, key: ObjectKey(departed)),
               AsyncStateView(
-                value: ref.watch(roomsListProvider),
+                // Read again, the cards stay, and the focus on them. Not when
+                // another person signs in: that is no refresh.
+                value: switch (ref.watch(roomsListProvider)) {
+                  AsyncData(isLoading: true, :final value) => AsyncData(value),
+                  final read => read,
+                },
                 onRetry: ref.read(readRoomsAgainProvider),
                 onSignIn: () => ref.read(authClientProvider).signOut(),
                 leaveLabel: widget.onHome == null

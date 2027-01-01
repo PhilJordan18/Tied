@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/data/repository_providers.dart';
@@ -311,6 +313,28 @@ void main() {
       ];
       await comeBack(tester);
       expect(order(), isNot(contains('room-R3/w3')));
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'home-main');
+    });
+
+    testWidgets('goes to the main button when "Rattraper" leaves before the '
+        'names are read (#26)', (tester) async {
+      gaps.gaps = [
+        gap('room-Corbeaux', [6], work: 'haikyu'),
+      ];
+      server.cards = [
+        inRoom('Corbeaux', work: 'haikyu', resume: 7, missed: [6]),
+      ];
+      await open(tester);
+      Focus.of(tester.element(find.text('Rattraper'))).requestFocus();
+      await tester.pumpAndSettle();
+      expect(focused(), contains('home-catch-up'));
+      gaps.gaps = [];
+      server.cards = [inRoom('Corbeaux', work: 'haikyu', resume: 7)];
+      final names = server.holds['works'] = Completer();
+      await comeBack(tester);
+      expect(_key('home-catch-up'), findsNothing);
+      names.complete();
+      await tester.pumpAndSettle();
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'home-main');
     });
 
