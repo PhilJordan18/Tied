@@ -66,6 +66,7 @@ class AlternateSheet extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
+                    flex: 2,
                     child: Text(
                       labels.alternateBeforeRow(i + 1, row.title),
                       semanticsLabel: labels.alternateRowSpoken(
@@ -76,7 +77,8 @@ class AlternateSheet extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: TiedSpacing.sm),
-                  Flexible(
+                  // A third of the row, against the right edge; a long name wraps.
+                  Expanded(
                     child: ExcludeSemantics(
                       child: Text(
                         row.by,
