@@ -73,7 +73,7 @@ void main() {
     tester,
   ) async {
     final solo = FakeSolo(all: [1])..holdRead = Completer();
-    await open(tester, solo, settle: false);
+    await open(tester, solo, size: const Size(390, 1000), settle: false);
     await tester.pump();
     await tester.pump();
     expect(find.text('SHOW'), findsWidgets);

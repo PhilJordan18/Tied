@@ -153,10 +153,10 @@ void main() {
       FakeSolo.of([for (var n = 9; n > 0; n--) viewing(n, to(23))]),
       size: const Size(1280, 800),
     );
-    expect(key('viewing-9').hitTestable(), findsOneWidget);
+    expect(find.text('VISIONNAGE 9').hitTestable(), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
     await tester.pumpAndSettle();
-    expect(key('viewing-9').hitTestable(), findsNothing);
+    expect(find.text('VISIONNAGE 9').hitTestable(), findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
   testWidgets('a film is watched, not counted', (tester) async {
