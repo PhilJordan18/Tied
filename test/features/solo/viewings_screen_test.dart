@@ -195,13 +195,15 @@ void main() {
 
   testWidgets('never seen, or not read: the title has no link', (tester) async {
     await open(tester, FakeSolo(), at: '/titles/w1');
-    expect(key('viewings'), findsNothing);
+    expect(key('viewings').hitTestable(), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('Visionnage')), findsNothing);
     await open(
       tester,
       FakeSolo.of(three)..readFailure = offline,
       at: '/titles/w1',
     );
-    expect(key('viewings'), findsNothing);
+    expect(key('viewings').hitTestable(), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('Visionnage')), findsNothing);
     expect(find.text('J’ai regardé'), findsOneWidget);
   });
 

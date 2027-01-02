@@ -573,8 +573,11 @@ class _Heading extends StatelessWidget {
                 // Its own padding makes the touch target; the words stay
                 // under the others.
                 padding: const EdgeInsets.only(left: foldEdge - TiedSpacing.sm),
-                child: Visibility.maintain(
+                child: Visibility(
                   visible: viewing != null,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
                   child: _ViewingLink(
                     number: viewing ?? 1,
                     onTap: alone.onViewings,
