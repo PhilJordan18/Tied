@@ -26,6 +26,9 @@ import 'support/drive.dart';
 /// `tool/first_evening_codes.py`, beside the stack.
 const _helper = String.fromEnvironment('EVENING_HELPER');
 
+/// `tool/lost_answer.py`, between the app and the stack. Only for `sessions`.
+const _relay = String.fromEnvironment('JOURNEY_RELAY');
+
 /// The IDs of Haikyu!!, 86 EIGHTY-SIX and I Want to Eat Your Pancreas, and in
 /// the catalog group the long title of `tool/real_journeys_catalog.sql`.
 const _titles = String.fromEnvironment('JOURNEY_TITLES');
@@ -127,6 +130,55 @@ void main() {
           await run.signOut();
         },
       );
+
+      await run.step('4. Lina confirms 6–7, the answer never comes', () async {
+        await run.signIn(_lina);
+        await run.openRoom(_corbeaux);
+        await run.tap(run.key('session-confirm'));
+        await run.read((l) => l.sessionHowFar);
+        await run.tap(find.text('7'));
+        await run.press((l) => l.sessionContinue);
+        await run.read((l) => l.sessionPeopleCount(3));
+        await run.relay('hold');
+        await run.press((l) => l.sessionConfirm);
+        // The app gives up by itself, and never says "saved" meanwhile.
+        await run.until(() {
+          if (run.shows((l) => l.sessionSaved)) {
+            fail('saved, without an answer');
+          }
+          return run.shows((l) => l.sessionNotSaved);
+        }, 'not saved yet');
+        await run.read((l) => l.errorTimeout);
+      });
+
+      await run.step('4b. Lina sends it again: one evening', () async {
+        final first = await run.relay('release');
+        expect(first, hasLength(1), reason: 'the server recorded it');
+        expect(first.single['already'], isFalse);
+        await run.openRoom(_corbeaux);
+        await run.tap(run.key('pending-send-button'));
+        // Exactly: "Not saved yet" has the same word.
+        await run.see(find.text(run.labels.pendingSaved));
+        await run.gone(run.key('pending-send-button'));
+        final both = await run.relay('release');
+        expect(both, hasLength(2));
+        expect(both.last['session'], first.single['session']);
+        expect(both.last['already'], isTrue, reason: 'the same key again');
+        await run.openHistory(_corbeaux);
+        await run.count(run.keyFrom('history-session-'), 2);
+        await run.signOut();
+      });
+
+      await run.step('4c. Noah reads it: two evenings, resume at 8', () async {
+        await run.signIn(_noah);
+        await run.see(run.key('home-open'));
+        await run.read((l) => l.resumeEpisode(8));
+        await run.openHistory(_corbeaux);
+        await run.count(run.keyFrom('history-session-'), 2);
+        await run.stillAbsent(run.keyFrom('history-session-').at(2));
+        await run.read((l) => l.episodeNumbers([6, 7]));
+        await run.signOut();
+      });
     } else if (_group == 'endings') {
       final card = run.key('archive-request');
       await run.step(
@@ -565,6 +617,19 @@ class _Run extends Driver {
       );
     }
     passed.add(name);
+  }
+
+  /// Words of the app on screen now, whatever their capitals.
+  bool shows(String Function(AppLocalizations) words) {
+    final wanted = words(labels).toLowerCase();
+    return screen.any((text) => text.toLowerCase().contains(wanted));
+  }
+
+  /// Tells the relay to `hold` or `release` the answers. Returns the
+  /// confirmations the server recorded since the last hold.
+  Future<List<Map<String, dynamic>>> relay(String order) async {
+    final answer = await http.get(Uri.parse('$_relay/relay/$order'));
+    return (jsonDecode(answer.body) as List).cast();
   }
 
   Future<void> count(Finder finder, int count) =>

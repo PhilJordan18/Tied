@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Journeys first built on fixtures, in the real app on a disposable stack (#11).
 #
-#   tool/real_journeys.sh web sessions   confirm, correct, delete an evening
+#   tool/real_journeys.sh web sessions   confirm, correct, delete an evening; one whose answer is lost (#50)
 #   tool/real_journeys.sh web home       Home, À rattraper, watched alone, a notification
 #   tool/real_journeys.sh web endings    archive asked, declined, accepted; leave, hand over, close
 #   tool/real_journeys.sh web catalog    a very long title 360 px wide, then a real search
@@ -35,6 +35,7 @@ mail=http://127.0.0.1:55324
 codes_port=55329
 web_port=55330
 driver_port=55331
+relay_port=55332
 
 chromedriver=${CHROMEDRIVER:-chromedriver}
 command -v "$chromedriver" > /dev/null || { echo "chromedriver was not found: set CHROMEDRIVER. Nothing was started." >&2; exit 2; }
@@ -46,10 +47,10 @@ cli=$(grep -o 'supabase@[0-9][0-9.]*' README.md | sort -u)
 
 work=$(mktemp -d)
 log="$work/run.log"
-stack='' codes='' driver='' serve=''
+stack='' codes='' driver='' serve='' relay=''
 started=$(date +%s)
 cleanup() {
-  for helper in $codes $driver $serve; do
+  for helper in $codes $driver $serve $relay; do
     kill "$helper" 2> /dev/null || true
     wait "$helper" 2> /dev/null || true
   done
@@ -141,14 +142,24 @@ for _ in 1 2 3 4 5 6; do
 done
 [ -n "$warm" ] || failed "the first mail with a code"
 
+# Only here, the app speaks to the server through a relay that can lose an answer.
+app_api=$api
+if [ "$group" = sessions ]; then
+  python3 tool/lost_answer.py "$relay_port" "$api" > "$log" 2>&1 &
+  relay=$!
+  app_api=http://127.0.0.1:$relay_port
+  curl -s -o /dev/null --retry 10 --retry-connrefused --retry-delay 1 "$app_api/relay/release" || failed "the relay"
+fi
+
 cat > "$work/defines.json" <<JSON
 {
-  "SUPABASE_URL": "$api",
+  "SUPABASE_URL": "$app_api",
   "SUPABASE_PUBLISHABLE_KEY": "$key",
   "TIED_DATA_SOURCE": "supabase",
   "TIED_PLAYLIST": "true",
   "TIED_PUBLIC_ADDRESS": "https://tied.example",
   "EVENING_HELPER": "http://127.0.0.1:$codes_port",
+  "JOURNEY_RELAY": "$app_api",
   "JOURNEY_TITLES": "$titles",
   "JOURNEY_GROUP": "$group"
 }
