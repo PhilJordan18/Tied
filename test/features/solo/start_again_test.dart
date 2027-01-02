@@ -41,20 +41,24 @@ void main() {
     Size size = const Size(390, 844),
     double textScale = 1,
     MemorySessionGate? gate,
-  }) => pumpApp(
-    tester,
-    language: language,
-    location: at,
-    size: size,
-    textScale: textScale,
-    session: gate,
-    overrides: [
-      playlistShownProvider.overrideWithValue(true),
-      workRepositoryProvider.overrideWithValue(works ?? FakeWorks([23])),
-      soloRepositoryProvider.overrideWithValue(solo),
-      rewatchRepositoryProvider.overrideWithValue(pins),
-    ],
-  );
+  }) async {
+    // A test may open several: none keeps what the one before had read.
+    await tester.pumpWidget(const SizedBox());
+    await pumpApp(
+      tester,
+      language: language,
+      location: at,
+      size: size,
+      textScale: textScale,
+      session: gate,
+      overrides: [
+        playlistShownProvider.overrideWithValue(true),
+        workRepositoryProvider.overrideWithValue(works ?? FakeWorks([23])),
+        soloRepositoryProvider.overrideWithValue(solo),
+        rewatchRepositoryProvider.overrideWithValue(pins),
+      ],
+    );
+  }
 
   Future<void> tap(WidgetTester tester, Finder what) async {
     await tester.ensureVisible(what);

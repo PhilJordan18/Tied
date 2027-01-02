@@ -35,20 +35,24 @@ void main() {
     bool playlist = true,
     bool settle = true,
     MemorySessionGate? gate,
-  }) => pumpApp(
-    tester,
-    language: language,
-    location: at ?? _page,
-    size: size,
-    textScale: textScale,
-    settle: settle,
-    session: gate,
-    overrides: [
-      playlistShownProvider.overrideWithValue(playlist),
-      workRepositoryProvider.overrideWithValue(works ?? FakeWorks([23])),
-      soloRepositoryProvider.overrideWithValue(solo),
-    ],
-  );
+  }) async {
+    // A test may open several: none keeps what the one before had read.
+    await tester.pumpWidget(const SizedBox());
+    await pumpApp(
+      tester,
+      language: language,
+      location: at ?? _page,
+      size: size,
+      textScale: textScale,
+      settle: settle,
+      session: gate,
+      overrides: [
+        playlistShownProvider.overrideWithValue(playlist),
+        workRepositoryProvider.overrideWithValue(works ?? FakeWorks([23])),
+        soloRepositoryProvider.overrideWithValue(solo),
+      ],
+    );
+  }
 
   final three = <OwnViewing>[
     viewing(3, to(12), day: 28),
@@ -77,7 +81,7 @@ void main() {
     expect(find.textContaining('Depuis le 28 déc.'), findsOneWidget);
     expect(find.text('2 déc. au 9 déc. 2026'), findsOneWidget);
     expect(find.text('1 déc. 2026'), findsOneWidget);
-    expect(find.text('Épisodes 3 et 4 à rattraper'), findsOneWidget);
+    expect(find.text('Épisodes 3 à 4 à rattraper'), findsOneWidget);
     await tester.tap(find.text('‹ Show'));
     await tester.pumpAndSettle();
     expect(location(tester), '/titles/w1');
@@ -89,7 +93,7 @@ void main() {
     expect(
       tester.getSemantics(key('viewing-1')).label,
       'Viewing 1\n5 of 23\nLes Corbeaux\nDec 1, 2026\n'
-      'Episodes 3 and 4 to catch up',
+      'Episodes 3 to 4 to catch up',
     );
     semantics.dispose();
   });
@@ -149,10 +153,10 @@ void main() {
       FakeSolo.of([for (var n = 9; n > 0; n--) viewing(n, to(23))]),
       size: const Size(1280, 800),
     );
-    final before = tester.getTopLeft(key('viewing-9')).dy;
+    expect(key('viewing-9').hitTestable(), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(key('viewing-9')).dy, lessThan(before));
+    expect(key('viewing-9').hitTestable(), findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
   testWidgets('a film is watched, not counted', (tester) async {
@@ -223,12 +227,14 @@ void main() {
     final gate = MemorySessionGate('phil');
     final solo = FakeSolo.of(three);
     await open(tester, solo, gate: gate);
+    gate.signOut();
+    await tester.pumpAndSettle();
     solo
       ..list = []
       ..holdRead = Completer();
     gate.signIn('lina');
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(location(tester), _page);
     expect(key('viewing-3'), findsNothing);
     solo.holdRead!.complete();
     await tester.pumpAndSettle();

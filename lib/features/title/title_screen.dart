@@ -528,6 +528,7 @@ class _Heading extends StatelessWidget {
         ? labels.searchFilm
         : labels.searchSeries;
     final year = work.year;
+    final alone = this.alone;
     final viewing = alone?.viewing;
     final facts = Semantics(
       container: true,
@@ -536,7 +537,7 @@ class _Heading extends StatelessWidget {
           foldEdge,
           TiedSpacing.lg,
           strip ? TiedSpacing.lg : foldEdge,
-          viewing == null ? TiedSpacing.lg : 0,
+          alone == null ? TiedSpacing.lg : 0,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -561,20 +562,24 @@ class _Heading extends StatelessWidget {
         ),
       ),
     );
-    final text = viewing == null
+    // The place of the link is kept: nothing moves when it comes.
+    final text = alone == null
         ? facts
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               facts,
               Padding(
-                padding: const EdgeInsets.only(
-                  // Its own padding makes the touch target; the words stay
-                  // under the others.
-                  left: foldEdge - TiedSpacing.sm,
-                  bottom: TiedSpacing.sm,
+                // Its own padding makes the touch target; the words stay
+                // under the others.
+                padding: const EdgeInsets.only(left: foldEdge - TiedSpacing.sm),
+                child: Visibility.maintain(
+                  visible: viewing != null,
+                  child: _ViewingLink(
+                    number: viewing ?? 1,
+                    onTap: alone.onViewings,
+                  ),
                 ),
-                child: _ViewingLink(number: viewing, onTap: alone!.onViewings),
               ),
             ],
           );

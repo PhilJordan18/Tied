@@ -123,7 +123,7 @@ void main() {
     expect(location(tester), AppPaths.watched(Fx.haikyu));
     await _go(tester, _title);
     expect(find.text(_home), findsOneWidget);
-    await _press(tester, _fr.soloWatched);
+    await _press(tester, _fr.startAgain);
     await _go(tester, _title);
     expect(find.text(_home), findsOneWidget);
   });
@@ -230,7 +230,7 @@ void main() {
 
       // Through another page of the title, then back at once.
       await _key(tester, LogicalKeyboardKey.enter);
-      await _enter(tester, _fr.soloWatched);
+      await _enter(tester, _fr.startAgain);
       expect(location(tester), startsWith(AppPaths.watched(Fx.haikyu)));
       await _go(tester, AppPaths.home);
       expect(_focused(tester), startsWith('Haikyu'));

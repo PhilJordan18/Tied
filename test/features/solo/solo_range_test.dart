@@ -33,7 +33,7 @@ void main() {
     expect(start(seen([1, 2, 3])), 4);
     expect(start(seen([1, 2, 3, 9], [1, 2])), 3, reason: 'a room is ahead');
     expect(start(seen([2, 7])), 8, reason: 'after the highest');
-    expect(start(seen([24], [24])), 24, reason: 'nothing is left');
+    expect(start(seen([], [24])), 1, reason: 'the first one missing');
   });
 
   test('a number: from the next one in its season, else alone', () {
