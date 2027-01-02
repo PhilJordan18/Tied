@@ -362,7 +362,7 @@ CREATE FUNCTION pg_temp.reads() RETURNS SETOF text LANGUAGE sql AS $$
     END, 'UNKNOWN_' || a.name), ', ' ORDER BY a.n)
     FROM unnest(p.proargnames[1:p.pronargs]) WITH ORDINALITY a(name, n)), ''))
   FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
-    AND p.proname <> ALL ('{set_my_display_name,create_room,create_invitation,revoke_invitation,request_to_join,answer_join_request,remove_member,leave_room,hand_over_room,close_room,request_archive,answer_archive_request,cancel_archive_request,archive_room,mark_notifications_read,start_room_rewatch,confirm_watch_session,correct_watch_session,delete_watch_session,record_solo_viewing,set_library_status,remove_from_library,add_rewatch_reminder,remove_rewatch_reminder,propose_title,withdraw_title,start_title,stop_title,move_title,reorder_playlist}')
+    AND p.proname <> ALL ('{set_my_display_name,create_room,create_invitation,revoke_invitation,request_to_join,answer_join_request,remove_member,leave_room,hand_over_room,close_room,request_archive,answer_archive_request,cancel_archive_request,archive_room,mark_notifications_read,start_room_rewatch,confirm_watch_session,correct_watch_session,delete_watch_session,record_solo_viewing,rate_viewing,set_library_status,remove_from_library,add_rewatch_reminder,remove_rewatch_reminder,propose_title,withdraw_title,start_title,stop_title,move_title,reorder_playlist,freeze_playlist,unfreeze_playlist}')
   UNION ALL SELECT pg_temp.open_tables()
 $$;
 -- What one person reads. Their own lists apart: they are about the viewing itself.
@@ -374,6 +374,7 @@ $$;
 SELECT pg_temp.as_('e5', 'SELECT * FROM public.propose_title(%L, %L)', '40000000-0000-4000-8000-0000000000b0', '10000000-0000-4000-8000-0000000000f2') -> 0 ->> 'entry_id' AS entry \gset
 SELECT pg_temp.as_('e5', 'SELECT * FROM public.start_title(%L, %L)', '40000000-0000-4000-8000-0000000000b0', :'entry') AS x, pg_temp.as_('e3', 'SELECT * FROM public.propose_title(%L, %L)', '40000000-0000-4000-8000-0000000000b0', '10000000-0000-4000-8000-0000000000f3') AS y,
   pg_temp.as_('e5', 'SELECT * FROM public.create_invitation(%L)', '40000000-0000-4000-8000-0000000000b0') AS z \gset
+SELECT pg_temp.as_('e5', 'SELECT public.freeze_playlist(%L, %L)', '40000000-0000-4000-8000-0000000000b0', ARRAY(SELECT id FROM public.playlist_entries WHERE room_id = '40000000-0000-4000-8000-0000000000b0' AND position IS NOT NULL ORDER BY position)::text) AS frozen \gset
 SELECT set_config('test.token', :'z'::jsonb -> 0 ->> 'token', true) AS token \gset
 SELECT is(ARRAY[pg_temp.alone('e3', 'seen', 'f2', '1'), pg_temp.mine('e3', 'f2')], ARRAY['1, added 1', '1: alone [1]'], 'Phil has seen the film');
 SELECT pg_temp.latest('e3', 'f2') AS own \gset
@@ -382,7 +383,7 @@ SELECT pg_temp.as_('e5', 'SELECT * FROM public.correct_watch_session(%L, %L, %L,
 SELECT pg_temp.seen('e5') AS omar, pg_temp.seen('e3') AS phil \gset
 SELECT is(
   ARRAY[(SELECT string_agg(r.key || r.value::text, '; ') FROM jsonb_each(:'omar'::jsonb) r WHERE r.key ~ 'UNKNOWN_' OR r.value ? 'code'),
-    (SELECT string_agg(f, ', ') FROM unnest('{get_cycle_progress,get_cycle_resume,get_current_title,get_last_attendees,get_confirmation,list_room_sessions,list_room_members,list_playlist,list_playlist_groups,list_deleted_sessions,list_session_corrections,list_invitations,list_viewings,preview_session_correction,preview_session_deletion}'::text[]) f
+    (SELECT string_agg(f, ', ') FROM unnest('{get_cycle_progress,get_cycle_resume,get_current_title,get_last_attendees,get_confirmation,list_room_sessions,list_room_members,list_playlist,list_playlist_groups,get_playlist_freeze,list_deleted_sessions,list_session_corrections,list_invitations,list_viewings,preview_session_correction,preview_session_deletion}'::text[]) f
       WHERE NOT EXISTS (SELECT 1 FROM jsonb_each(:'omar'::jsonb) r WHERE r.key LIKE '%public.' || f || '(%' AND jsonb_typeof(r.value) = 'array' AND r.value <> '[]'))],
   ARRAY[NULL, NULL]::text[], 'every read was called and accepted, and each one of the room had something to give'
 );

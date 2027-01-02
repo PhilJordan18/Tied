@@ -207,10 +207,14 @@ INSERT INTO operation VALUES
   ('delete_watch_session(uuid, integer)', 'write', '({session}, 1)', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('preview_session_deletion(uuid, integer)', 'write', '({session}, 1)', '{ok,ok}', '{room_archived,room_archived}'),
   ('record_solo_viewing(uuid, uuid[], text, uuid, uuid)', 'write', '({f1}, ARRAY[{film1}]::uuid[], ''alone'', {cycle})', '{ok!,ok!}', '{room_archived,room_archived}'),
+  ('rate_viewing(uuid, integer)', 'write', '({viewing}, 7)', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('propose_title(uuid, uuid)', 'write', '({room}, {f4})', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('withdraw_title(uuid, uuid)', 'write', '({room}, {entry2})', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('move_title(uuid, uuid, uuid)', 'write', '({room}, {entry3}, NULL)', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('reorder_playlist(uuid, uuid[], uuid[])', 'write', '({room}, ARRAY[{entry2}, {entry3}]::uuid[], ARRAY[{entry3}, {entry2}]::uuid[])', '{ok!,ok!}', '{room_archived,room_archived}'),
+  ('freeze_playlist(uuid, uuid[])', 'write', '({room}, ARRAY[{entry2}, {entry3}]::uuid[])', '{ok!,ok!}', '{room_archived,room_archived}'),
+  -- Nothing is frozen here: refused for that, once past the check of the archive.
+  ('unfreeze_playlist(uuid, uuid)', 'write', '({room}, {entry2})', '{playlist_changed,playlist_changed}', '{room_archived,room_archived}'),
   ('start_title(uuid, uuid)', 'write', '({room}, {entry2})', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('stop_title(uuid, uuid, boolean)', 'write', '({room}, {entry1}, true)', '{ok!,ok!}', '{room_archived,room_archived}'),
   -- The only write an archive accepts.
@@ -222,7 +226,7 @@ FROM (VALUES ('current_actor_id()', '()', ''), ('my_active_room_ids()', '()', ''
   ('list_invitations(uuid)', '({room})', 'creator'), ('preview_invitation(text)', '({token})', 'ended'), ('my_join_requests()', '()', ''), ('list_join_requests(uuid)', '({room})', 'creator'),
   ('get_archive_request(uuid)', '({room})', ''), ('get_confirmation(uuid, text)', '({room}, ''f1'')', ''), ('get_last_attendees(uuid)', '({room})', ''), ('list_room_sessions(uuid, uuid)', '({room}, NULL)', ''),
   ('list_session_corrections(uuid)', '({session})', ''), ('list_deleted_sessions(uuid)', '({room})', ''), ('list_library(uuid)', '(NULL)', ''), ('list_rewatch_reminders(uuid)', '(NULL)', ''), ('list_viewings(uuid)', '({f1})', ''), ('list_resumes()', '()', ''), ('list_catch_ups()', '()', ''),
-  ('list_playlist(uuid)', '({room})', ''), ('list_playlist_groups(uuid)', '({room})', ''), ('get_current_title(uuid)', '({room})', '')) r(signature, call, answer);
+  ('list_playlist(uuid)', '({room})', ''), ('list_playlist_groups(uuid)', '({room})', ''), ('get_current_title(uuid)', '({room})', ''), ('get_playlist_freeze(uuid)', '({room})', '')) r(signature, call, answer);
 
 -- The functions really open, with their arguments, that the list does not have; and the reverse.
 CREATE FUNCTION pg_temp.unlisted() RETURNS text LANGUAGE sql AS $$
@@ -256,6 +260,7 @@ CREATE FUNCTION pg_temp.value_of(p_name text, p_who text) RETURNS text LANGUAGE 
     WHEN p_name = 'request' THEN (SELECT id::text FROM public.archive_requests WHERE room_id = pg_temp.room('04')::uuid)
     WHEN p_name = 'session' THEN (SELECT id::text FROM public.watch_sessions WHERE room_id = pg_temp.room('04')::uuid AND deleted_at IS NULL)
     WHEN p_name = 'cycle' THEN (SELECT id::text FROM public.collective_cycles WHERE room_id = pg_temp.room('04')::uuid AND work_id::text LIKE '%f1')
+    WHEN p_name = 'viewing' THEN (SELECT id::text FROM public.viewings WHERE membership_id = pg_temp.seat('04', p_who)::uuid AND work_id::text LIKE '%f1')
     WHEN p_name LIKE 'entry_' THEN (SELECT id::text FROM public.playlist_entries WHERE room_id = pg_temp.room('04')::uuid AND work_id::text LIKE '%f' || right(p_name, 1))
     WHEN p_name LIKE 'film_' THEN '20000000-0000-4000-8000-0000000000f' || right(p_name, 1)
     WHEN p_name LIKE 'f_' THEN '10000000-0000-4000-8000-0000000000' || p_name
