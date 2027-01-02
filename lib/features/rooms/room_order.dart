@@ -40,9 +40,13 @@ class RoomOrder extends StatefulWidget {
     required this.onMove,
     required this.onPressed,
     required this.builder,
+    this.above = 0,
   });
 
   final List<OrderRow> rows;
+
+  /// How many titles are above these, frozen (#44): the ranks start after.
+  final int above;
 
   /// The focus of the handle of an entry.
   final FocusNode Function(String id) nodeOf;
@@ -173,7 +177,11 @@ class _RoomOrderState extends State<RoomOrder> {
     final say = pickedUp ? labels.orderPickedUp : labels.orderPosition;
     SemanticsService.sendAnnouncement(
       View.of(context),
-      say(_order[at].title, at + 1, _order.length),
+      say(
+        _order[at].title,
+        widget.above + at + 1,
+        widget.above + _order.length,
+      ),
       Directionality.of(context),
     ).ignore();
   }
@@ -358,7 +366,12 @@ class _RoomOrderState extends State<RoomOrder> {
           child: Opacity(
             // No lower: these words are read to choose the place (4.5:1).
             opacity: _dragging && !held ? 0.75 : 1,
-            child: widget.builder(row, index + 1, _handle(row), id == _lifted),
+            child: widget.builder(
+              row,
+              widget.above + index + 1,
+              _handle(row),
+              id == _lifted,
+            ),
           ),
         ),
       );

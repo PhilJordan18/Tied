@@ -85,12 +85,44 @@ enum PlaylistRefusal {
   /// Not theirs, or the room has started it.
   notWithdrawable,
 
-  /// The title above the place that was chosen has left (#39).
+  /// The title above the place that was chosen has left (#39), or the frozen
+  /// sequence is not what the page showed (#44).
   changed,
 
   /// The room is archived, the work is gone, or the playlist is not what the
   /// page showed any more.
   unavailable,
+}
+
+/// The frozen sequence of a room (#44): its first waiting titles, which no move
+/// changes. Who froze it is the name they had then.
+class PlaylistFreeze {
+  const PlaylistFreeze({
+    required this.id,
+    required this.entries,
+    required this.byName,
+    required this.at,
+  });
+
+  /// Named when unfreezing: a late request never ends a newer freeze.
+  final String id;
+
+  /// The frozen entries that still wait, in their order.
+  final List<String> entries;
+  final String byName;
+  final DateTime at;
+}
+
+/// The freeze in force, or the last unfreeze, or neither.
+class FreezeState {
+  const FreezeState({this.frozen, this.unfrozen});
+
+  static const none = FreezeState();
+
+  final PlaylistFreeze? frozen;
+
+  /// Who unfroze last, and when, until the next freeze.
+  final ({String byName, DateTime at})? unfrozen;
 }
 
 class PlaylistRefused extends DataFailure {
@@ -133,6 +165,20 @@ abstract interface class PlaylistRepository {
     required List<String> base,
     required List<String> order,
   });
+
+  /// Whether [freezeState], [freeze] and [unfreeze] work here (#44).
+  bool get canFreeze;
+
+  Future<FreezeState> freezeState(String roomId);
+
+  /// Freezes the titles that wait, which [base] names as the page showed them.
+  /// A freeze in force already: done, and it stays as it was. [base] not what
+  /// waits now: [PlaylistRefused] with [PlaylistRefusal.changed].
+  Future<void> freeze(String roomId, {required List<String> base});
+
+  /// Ends the freeze [freezeId]. Already over: done. Another one in force:
+  /// [PlaylistRefused] with [PlaylistRefusal.changed].
+  Future<void> unfreeze(String roomId, String freezeId);
 
   /// What the room is watching, or null.
   Future<CurrentTitle?> current(String roomId);

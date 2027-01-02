@@ -3660,5 +3660,57 @@
         "type": "String"
       }
     }
+  },
+  "freeze": "Freeze",
+  "@freeze": {
+    "description": "The frozen sequence of the playlist (#44)."
+  },
+  "unfreeze": "Unfreeze",
+  "@unfreeze": {
+    "description": "The frozen sequence of the playlist (#44)."
+  },
+  "freezeTitle": "Frozen sequence",
+  "@freezeTitle": {
+    "description": "The frozen sequence of the playlist (#44)."
+  },
+  "freezeBy": "By {name} · {date}",
+  "@freezeBy": {
+    "description": "The frozen sequence of the playlist (#44).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "unfrozenBy": "Unfrozen by {name} · {date}",
+  "@unfrozenBy": {
+    "description": "The frozen sequence of the playlist (#44).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "freezeAfter": "After the sequence",
+  "@freezeAfter": {
+    "description": "The frozen sequence of the playlist (#44)."
+  },
+  "frozen": "Frozen",
+  "@frozen": {
+    "description": "The frozen sequence of the playlist (#44)."
+  },
+  "freezeDone": "Sequence frozen",
+  "@freezeDone": {
+    "description": "The frozen sequence of the playlist (#44)."
+  },
+  "unfreezeDone": "Sequence unfrozen",
+  "@unfreezeDone": {
+    "description": "The frozen sequence of the playlist (#44)."
   }
 }
