@@ -17,7 +17,8 @@ Out of scope: video streaming, Teleparty-style synchronisation, manual import of
 | Séance | Watch session | One confirmed viewing by the room: a film, one episode or a range, with the list of attendees. |
 | À rattraper | Catch up | Episodes the room watched in a session a member did not attend. Derived from data. |
 | À revoir | To rewatch | A voluntary pin a member sets for themselves on a whole title. Creates no viewing. |
-| Rewatch | Rewatch | A new viewing with its own context, progress and rating. The earlier viewing is kept. |
+| Visionnage | Viewing | One time a member watches a title, alone or in a room, with its own context, progress and rating. Each member numbers their own. |
+| Recommencer | Start again | Opens a new viewing of a title. The earlier viewing is kept. |
 
 *Catch up* and *To rewatch* are never merged.
 
