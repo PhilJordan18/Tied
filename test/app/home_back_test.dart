@@ -128,6 +128,15 @@ void main() {
     expect(find.text(_home), findsOneWidget);
   });
 
+  testWidgets('still so after "Mes visionnages" (#53)', (tester) async {
+    await _open(tester);
+    await _press(tester, 'Haikyu');
+    await _go(tester, AppPaths.viewings(Fx.haikyu));
+    expect(location(tester), AppPaths.viewings(Fx.haikyu));
+    await _go(tester, _title);
+    expect(find.text(_home), findsOneWidget);
+  });
+
   testWidgets('still so after the page to type a name', (tester) async {
     await _open(tester, profiles: FakeProfiles());
     await _press(tester, 'Haikyu');

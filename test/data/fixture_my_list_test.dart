@@ -22,7 +22,7 @@ void main() {
 
     await list.remove(film);
     expect(await list.entry(film), isNull);
-    expect((await solo.seen(film)).all, hasLength(1), reason: 'still watched');
+    expect(await solo.viewings(film), hasLength(1), reason: 'still watched');
     await list.add(film, ListStatus.planned);
     expect((await list.entry(film))!.seen, 1);
   });

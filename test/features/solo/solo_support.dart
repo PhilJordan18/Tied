@@ -8,15 +8,44 @@ import 'package:tied/data/sessions_repository.dart';
 import 'package:tied/data/solo_repository.dart';
 import 'package:tied/data/work_repository.dart';
 
-/// The viewings of one person on a server the test controls: it keeps what it
-/// is sent, as the SQL of #49 does. Episodes have the ids "1", "2"…
-class FakeSolo implements SoloRepository {
-  FakeSolo({Iterable<int> all = const [], Iterable<int> alone = const []})
-    : alone = {for (final n in alone) '$n'},
-      elsewhere = {for (final n in all) '$n'};
+/// A viewing, on [day] of December 2026 or from one day to another. Episodes
+/// have the ids "1", "2"…
+OwnViewing viewing(
+  int number,
+  Iterable<int> episodes, {
+  bool alone = true,
+  String? room,
+  int? day,
+  int? to,
+  Iterable<int> missed = const [],
+}) => OwnViewing(
+  id: 'v$number',
+  number: number,
+  alone: alone && room == null,
+  room: room,
+  first: DateTime(2026, 12, day ?? number),
+  last: DateTime(2026, 12, to ?? day ?? number),
+  episodes: {for (final n in episodes) '$n'},
+  missed: {for (final n in missed) '$n'},
+);
 
-  Set<String> alone;
-  Set<String> elsewhere;
+/// The viewings of one person on a server the test controls: it keeps what it
+/// is sent, as the SQL of #49 and #53 does. Episodes have the ids "1", "2"…
+class FakeSolo implements SoloRepository {
+  /// [all] in a room first, then [alone].
+  FakeSolo({Iterable<int> all = const [], Iterable<int> alone = const []})
+    : this.of([
+        if (alone.isNotEmpty) viewing(all.isEmpty ? 1 : 2, alone),
+        if (all.isNotEmpty) viewing(1, all, room: 'Les Corbeaux'),
+      ]);
+
+  FakeSolo.of(List<OwnViewing> latestFirst) : list = [...latestFirst];
+
+  /// The latest first.
+  List<OwnViewing> list;
+
+  Set<String> get alone =>
+      list.where((v) => v.alone).firstOrNull?.episodes ?? const {};
   int reads = 0;
 
   /// Every recording asked for.
@@ -35,12 +64,15 @@ class FakeSolo implements SoloRepository {
   /// The catch-up cycle of each recording; null from a title (#24).
   final cycles = <String?>[];
 
+  /// The viewing each recording follows (#53).
+  final afters = <String?>[];
+
   @override
-  Future<SoloSeen> seen(String workId) async {
+  Future<List<OwnViewing>> viewings(String workId) async {
     reads++;
     await holdRead?.future;
     if (readFailure case final failure?) throw failure;
-    return SoloSeen(all: {...elsewhere, ...alone}, alone: {...alone});
+    return [...list];
   }
 
   @override
@@ -49,14 +81,28 @@ class FakeSolo implements SoloRepository {
     required Set<String> episodeIds,
     required String key,
     String? catchUpCycleId,
+    String? after,
   }) async {
     sent.add((key: key, episodes: episodeIds));
     cycles.add(catchUpCycleId);
+    afters.add(after);
     await hold?.future;
     if (failure != null && !lost) throw failure!;
     final answer = _byKey[key] ??= () {
-      final added = episodeIds.difference(alone);
-      alone = {...alone, ...episodeIds};
+      final latest = list.indexWhere((v) => v.alone);
+      final opens = latest < 0 || list[latest].id == after;
+      final added = opens ? episodeIds : episodeIds.difference(alone);
+      final all = {if (!opens) ...alone, ...episodeIds}.map(int.parse);
+      if (opens) {
+        final number = (list.firstOrNull?.number ?? 0) + 1;
+        list = [viewing(number, all), ...list];
+      } else {
+        list[latest] = viewing(
+          list[latest].number,
+          all,
+          day: list[latest].first.day,
+        );
+      }
       return SoloRecording(covered: {...alone}, added: added);
     }();
     if (failure != null) throw failure!;

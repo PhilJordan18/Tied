@@ -85,6 +85,18 @@ void main() {
       );
     });
 
+    test('a title started again, and the viewings (#53)', () {
+      final again = AppPaths.watched('t1', again: true);
+      expect(safeFrom(again), '/titles/t1/watched?again=1');
+      expect(safeFrom('$again&next=//evil.example'), again);
+      expect(safeFrom('/titles/t1/watched?again=2'), '/titles/t1/watched');
+      const viewings = (kind: AppLinkKind.viewings, id: 't1');
+      expect(parse(AppPaths.viewings('t1')), viewings);
+      expect(parse('/titles/t1/viewings/'), viewings);
+      expect(parse('/titles/a b/viewings'), isNull);
+      expect(safeFrom('/titles/t1/viewings?x=1'), '/titles/t1/viewings');
+    });
+
     test('one trailing slash and a query are accepted', () {
       expect(parse('/rooms/')?.kind, AppLinkKind.rooms);
       expect(parse('/rooms/r1/')?.id, 'r1');

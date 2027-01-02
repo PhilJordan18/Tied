@@ -145,7 +145,12 @@ class SystemBack extends ChangeNotifier with WidgetsBindingObserver {
   void _onNavigation() {
     if (_page(_current) != _arrival) _from = _arrival = null;
     // The name page is on the way to propose a title.
-    const around = {AppLinkKind.title, AppLinkKind.watched, AppLinkKind.name};
+    const around = {
+      AppLinkKind.title,
+      AppLinkKind.watched,
+      AppLinkKind.viewings,
+      AppLinkKind.name,
+    };
     if (!around.contains(parseAppLink(_current)?.kind)) {
       _titleFrom = AppDestination.discover;
     }

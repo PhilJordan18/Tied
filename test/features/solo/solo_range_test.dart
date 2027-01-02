@@ -1,10 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tied/data/solo_repository.dart';
 import 'package:tied/data/work_repository.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/solo/solo_provider.dart';
 import 'package:tied/features/solo/solo_range.dart';
 
 import '../../support/l10n.dart';
+import 'solo_support.dart';
 
 /// Two seasons of 12, ids "1" to "24".
 final two = [
@@ -18,16 +19,16 @@ final two = [
 ];
 final one = two.sublist(0, 12);
 
-SoloSeen seen(Iterable<int> all, [Iterable<int> alone = const []]) => SoloSeen(
-  all: {for (final n in all) '$n'},
-  alone: {for (final n in alone) '$n'},
+SoloView seen(Iterable<int> all, [Iterable<int> alone = const []]) => SoloView(
+  episodes: two,
+  viewings: FakeSolo(all: all, alone: alone).list,
 );
 
 (int, int) ends(EpisodeRange range) => (range.from + 1, range.to + 1);
 
 void main() {
   test('starts after the evening alone, else after what was seen, else 1', () {
-    int start(SoloSeen s) => EpisodeRange.start(two, s).from + 1;
+    int start(SoloView s) => EpisodeRange.start(s).from + 1;
     expect(start(seen([])), 1);
     expect(start(seen([1, 2, 3])), 4);
     expect(start(seen([1, 2, 3, 9], [1, 2])), 3, reason: 'a room is ahead');
@@ -36,8 +37,8 @@ void main() {
   });
 
   test('a number: from the next one in its season, else alone', () {
-    (int, int) tap(SoloSeen s, int season, int number) =>
-        ends(EpisodeRange.start(two, s, at: (season: season, number: number)));
+    (int, int) tap(SoloView s, int season, int number) =>
+        ends(EpisodeRange.start(s, at: (season: season, number: number)));
     final five = seen([1, 2, 3, 4, 5]);
     expect(tap(five, 1, 9), (6, 9));
     expect(tap(five, 1, 6), (6, 6));

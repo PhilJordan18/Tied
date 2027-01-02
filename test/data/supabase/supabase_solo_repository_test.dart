@@ -57,76 +57,94 @@ http.Response _rows(List<Object?> rows, {int from = 0, int? total}) =>
       },
     );
 
-Map<String, Object?> _covered(String viewing, int n) => {
-  'viewing_id': viewing,
-  'episode_id': _ep(n),
+final _own = <String, Object?>{
+  'viewing_id': _alone,
+  'viewing_number': 3,
+  'kind': 'solo',
+  'room_id': null,
+  'room_name': null,
+  'cycle_number': null,
+  'first_recorded_at': '2026-12-28T20:00:00+00:00',
+  'last_recorded_at': '2026-12-29T20:00:00+00:00',
+  'episode_ids': [_ep(1), _ep(2)],
+  'missed_episode_ids': null,
 };
-
-bool _viewings(http.Request request) => request.url.path.endsWith('/viewings');
+final _inRoom = <String, Object?>{
+  ..._own,
+  'viewing_id': _room,
+  'viewing_number': 2,
+  'kind': 'room',
+  'room_id': _room,
+  'room_name': 'Les Corbeaux',
+  'cycle_number': 1,
+  'missed_episode_ids': [_ep(3)],
+};
+final _left = <String, Object?>{
+  ..._inRoom,
+  'viewing_number': 1,
+  'room_id': null,
+  'room_name': null,
+  'missed_episode_ids': null,
+};
 
 Matcher _fails(FailureKind kind) =>
     throwsA(isA<DataFailure>().having((e) => e.kind, 'kind', kind));
 
 void main() {
-  test('seen: every viewing, and the newest one alone apart', () async {
+  test('viewings: as the server tells them, in its order', () async {
+    final (solo, sent) = _on((_) => _rows([_own, _inRoom, _left]));
+    final [own, room, left] = await solo.viewings(_work);
+    expect(sent.single.url.path, '/rest/v1/rpc/list_viewings');
+    expect(jsonDecode(sent.single.body), {'p_work_id': _work});
+    expect((own.id, own.number, own.alone), (_alone, 3, true));
+    expect(own.episodes, {_ep(1), _ep(2)});
+    expect(own.first, DateTime.utc(2026, 12, 28, 20));
+    expect(own.last, DateTime.utc(2026, 12, 29, 20));
+    expect(own.missed, isEmpty);
+    expect((room.alone, room.room), (false, 'Les Corbeaux'));
+    expect(room.missed, {_ep(3)});
+    expect((left.alone, left.room), (false, null));
+  });
+
+  test('viewings: none, and a strange answer is a failure', () async {
+    final (none, _) = _on((_) => _rows([]));
+    expect(await none.viewings(_work), isEmpty);
+    for (final strange in [
+      {..._own, 'viewing_number': null},
+      {
+        ..._own,
+        'episode_ids': [null],
+      },
+      {
+        ..._inRoom,
+        'missed_episode_ids': [3],
+      },
+    ]) {
+      final (solo, _) = _on((_) => _rows([strange]));
+      await expectLater(solo.viewings(_work), _fails(FailureKind.unexpected));
+    }
+  });
+
+  test('record: the viewing it follows is sent; one refused is told', () async {
     final (solo, sent) = _on(
-      (request) => _viewings(request)
-          ? _rows([
-              {'id': _alone},
-            ])
-          : _rows([
-              _covered(_alone, 1),
-              _covered(_alone, 2),
-              _covered(_room, 2),
-              _covered(_room, 3),
-            ]),
+      (_) => http.Response(
+        jsonEncode({'code': '42501', 'message': 'viewing_unavailable'}),
+        403,
+        headers: {'content-type': 'application/json'},
+      ),
     );
-    final seen = await solo.seen(_work);
-    expect(seen.all, {_ep(1), _ep(2), _ep(3)});
-    expect(seen.alone, {_ep(1), _ep(2)});
-    final asked = sent.singleWhere(_viewings).url.queryParameters;
-    // The viewing that the server would join: newest, alone, not a catch-up.
-    expect(asked['work_id'], 'eq.$_work');
-    expect(asked['kind'], 'eq.solo');
-    expect(asked['catch_up_target_viewing_id'], 'is.null');
-    expect(asked['order'], startsWith('created_at.desc'));
-    expect(asked['order'], contains('id.desc'));
-    expect(asked['limit'], '1');
-    final read = sent.singleWhere((r) => !_viewings(r)).url;
-    expect(read.path, '/rest/v1/viewing_episode_coverage');
-    expect(read.queryParameters['work_id'], 'eq.$_work');
-  });
-
-  test('seen: more than one page, and nothing at all', () async {
-    final (solo, _) = _on((request) {
-      if (_viewings(request)) return _rows([]);
-      final from = int.parse(request.url.queryParameters['offset'] ?? '0');
-      final size = from == 0 ? 1000 : 5;
-      return _rows(
-        [for (var i = 0; i < size; i++) _covered(_room, from + i)],
-        from: from,
-        total: 1005,
-      );
-    });
-    final seen = await solo.seen(_work);
-    expect(seen.all, hasLength(1005));
-    expect(seen.alone, isEmpty);
-
-    final (empty, _) = _on((_) => _rows([]));
-    expect((await empty.seen(_work)).all, isEmpty);
-  });
-
-  test('seen: a cut or strange answer is a failure', () async {
-    final (cut, _) = _on((r) => _viewings(r) ? _rows([]) : _rows([], total: 3));
-    await expectLater(cut.seen(_work), _fails(FailureKind.unexpected));
-    final (strange, _) = _on(
-      (r) => _viewings(r)
-          ? _rows([])
-          : _rows([
-              {'viewing_id': _alone, 'episode_id': null},
-            ]),
+    await expectLater(
+      solo.record(_work, episodeIds: {_ep(1)}, key: 'k', after: _alone),
+      throwsA(isA<DataFailure>()),
     );
-    await expectLater(strange.seen(_work), _fails(FailureKind.unexpected));
+    expect(sent.map((r) => jsonDecode(r.body)), [
+      {
+        'p_work_id': _work,
+        'p_episode_ids': [_ep(1)],
+        'p_request_key': 'k',
+        'p_after_viewing_id': _alone,
+      },
+    ]);
   });
 
   test('record: no cycle is sent, and only what the server says', () async {
@@ -194,7 +212,7 @@ void main() {
     );
     await expectLater(send(strange), _fails(FailureKind.unexpected));
     final (bad, none) = _on((_) => _rows([]));
-    await expectLater(bad.seen('nope'), _fails(FailureKind.notFound));
+    await expectLater(bad.viewings('nope'), _fails(FailureKind.notFound));
     expect(none, isEmpty);
   });
 

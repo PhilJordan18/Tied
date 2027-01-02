@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/app_routes.dart';
@@ -10,6 +11,7 @@ import 'package:tied/data/fixtures/fixture_data.dart';
 import 'package:tied/data/my_list_repository.dart';
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/features/language/app_language.dart';
+import 'package:tied/features/rewatch/rewatch_provider.dart';
 import 'package:tied/data/work_repository.dart' show WorkTitles;
 import 'package:tied/session/session_gate.dart';
 import 'package:tied/theme/tied_tokens.dart';
@@ -346,6 +348,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
+  });
+
+  test('the person changes while the pins are read after a failure: what was '
+      'read is not kept (#53)', () async {
+    final gate = MemorySessionGate(Fx.phil);
+    final container = ProviderContainer(
+      overrides: [
+        sessionGateProvider.overrideWithValue(gate),
+        rewatchRepositoryProvider.overrideWithValue(pins),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(rewatchProvider, (_, _) {});
+    expect(await container.read(rewatchProvider.future), isEmpty);
+    server
+      ..failures['pin'] = _offline
+      ..lost.add('pin');
+    final hold = server.holds['pins'] = Completer();
+    final outcome = expectLater(
+      container.read(rewatchProvider.notifier).set(Fx.haikyu, pinned: true),
+      throwsA(_offline),
+    );
+    await pumpEventQueue();
+    expect(server.count('pins'), 2, reason: 'being read again');
+    gate.signIn(Fx.lina);
+    hold.complete();
+    await outcome;
+    expect(container.read(rewatchProvider).value, isEmpty);
   });
 
   group('in "Ma liste"', () {
