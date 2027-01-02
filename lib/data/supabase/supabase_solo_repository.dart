@@ -1,6 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../data_errors.dart';
 import '../retry.dart';
 import '../sessions_repository.dart';
 import '../solo_repository.dart';
@@ -13,84 +12,50 @@ class SupabaseSoloRepository implements SoloRepository {
 
   final SupabaseClient _client;
 
-  /// The API's default limit: a longer answer is cut without an error.
-  static const _page = 1000;
-
   @override
-  Future<SoloSeen> seen(String workId) => withRetry(() async {
-    final work = checkedUuid(workId);
-    // The viewing `record_solo_viewing` would join, by the same rule.
-    final newestCall = Future.value(
-      _client
-          .from('viewings')
-          .select('id')
-          .eq('work_id', work)
-          .eq('kind', 'solo')
-          .isFilter('catch_up_target_viewing_id', null)
-          .order('created_at', ascending: false)
-          .order('id', ascending: false)
-          .limit(1)
-          .retry(enabled: false),
-    );
-    final coveredCall = _covered(work);
-    await Future.wait(<Future<Object?>>[newestCall, coveredCall]);
-    final newest = rowsOf(
-      await newestCall,
+  Future<List<OwnViewing>> viewings(String workId) => withRetry(() async {
+    final answer = await _client
+        .rpc<List<dynamic>>(
+          'list_viewings',
+          params: {'p_work_id': checkedUuid(workId)},
+        )
+        .retry(enabled: false);
+    return rowsOf(
+      answer,
       (row) => switch (row) {
-        {'id': final String id} => id,
+        {
+          'viewing_id': final String id,
+          'viewing_number': final int number,
+          'kind': final String kind,
+          'room_name': final String? room,
+          'first_recorded_at': final String first,
+          'last_recorded_at': final String last,
+          'episode_ids': final List<dynamic> episodes,
+          'missed_episode_ids': final List<dynamic>? missed,
+        }
+            when episodes.every((id) => id is String) &&
+                (missed ?? const []).every((id) => id is String) =>
+          OwnViewing(
+            id: id,
+            number: number,
+            alone: kind == 'solo',
+            room: room,
+            first: DateTime.parse(first),
+            last: DateTime.parse(last),
+            episodes: {...episodes.cast<String>()},
+            missed: {...?missed?.cast<String>()},
+          ),
         _ => null,
-      },
-    ).firstOrNull;
-    final covered = await coveredCall;
-    return SoloSeen(
-      all: {for (final (_, episode) in covered) episode},
-      alone: {
-        for (final (viewing, episode) in covered)
-          if (viewing == newest) episode,
       },
     );
   }, idempotent: true);
-
-  /// Each episode of each viewing, checked against the server's exact count.
-  Future<List<(String viewing, String episode)>> _covered(String work) async {
-    final found = <(String, String)>[];
-    for (var from = 0; ; from += _page) {
-      final answer = await _client
-          .from('viewing_episode_coverage')
-          .select('viewing_id,episode_id')
-          .eq('work_id', work)
-          .order('viewing_id', ascending: true)
-          .order('episode_id', ascending: true)
-          .range(from, from + _page - 1)
-          .count(CountOption.exact)
-          .retry(enabled: false);
-      found.addAll(
-        rowsOf(
-          answer.data,
-          (row) => switch (row) {
-            {
-              'viewing_id': final String viewing,
-              'episode_id': final String episode,
-            } =>
-              (viewing, episode),
-            _ => null,
-          },
-        ),
-      );
-      if (found.length >= answer.count || answer.data.isEmpty) {
-        if (found.length != answer.count) {
-          throw const DataFailure(FailureKind.unexpected);
-        }
-        return found;
-      }
-    }
-  }
 
   Future<List<dynamic>> _send(
     String workId,
     Set<String> episodeIds,
     String key,
     String? cycleId,
+    String? after,
   ) async {
     try {
       return await _client
@@ -101,6 +66,7 @@ class SupabaseSoloRepository implements SoloRepository {
               'p_episode_ids': [for (final id in episodeIds) checkedUuid(id)],
               'p_request_key': key,
               if (cycleId != null) 'p_catch_up_cycle_id': checkedUuid(cycleId),
+              if (after != null) 'p_after_viewing_id': checkedUuid(after),
             },
           )
           .retry(enabled: false);
@@ -122,11 +88,12 @@ class SupabaseSoloRepository implements SoloRepository {
     required Set<String> episodeIds,
     required String key,
     String? catchUpCycleId,
+    String? after,
   }) {
     final member = _client.auth.currentUser?.id;
     return withRetry(
       () async => rowOf<SoloRecording>(
-        await _send(workId, episodeIds, key, catchUpCycleId),
+        await _send(workId, episodeIds, key, catchUpCycleId, after),
         (row) => switch (row) {
           {
             'episode_ids': final List<dynamic> covered,

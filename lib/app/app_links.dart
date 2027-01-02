@@ -19,6 +19,7 @@ enum AppLinkKind {
   searchResult,
   title,
   watched,
+  viewings,
   myList,
   profile,
   notifications,
@@ -93,6 +94,7 @@ AppLink? parseAppLink(Uri uri) {
     ),
     ['titles', _] => withId(AppLinkKind.title),
     ['titles', _, AppPaths.watchedSegment] => withId(AppLinkKind.watched),
+    ['titles', _, AppPaths.viewingsSegment] => withId(AppLinkKind.viewings),
     ['my-list'] => page(AppLinkKind.myList),
     ['notifications'] => page(AppLinkKind.notifications),
     ['me'] => page(AppLinkKind.profile),
@@ -158,11 +160,18 @@ String privacyWayOut(
       : (season: season, number: number);
 }
 
+/// Whether [uri] asks to start the title again (#53).
+bool againIn(Uri uri) => uri.queryParameters['again'] == '1';
+
 /// Where [link], read from [uri], is: its path, the token of an invitation,
-/// and the episode of a recording. Any other `#` or `?` is dropped.
+/// and the episode or the new start of a recording. Any other `#` or `?` is dropped.
 String _locationOf(AppLink link, Uri uri) => switch (link.kind) {
   AppLinkKind.invitation => AppPaths.invitation(link.id!),
-  AppLinkKind.watched => AppPaths.watched(link.id!, at: episodeIn(uri)),
+  AppLinkKind.watched => AppPaths.watched(
+    link.id!,
+    at: episodeIn(uri),
+    again: againIn(uri),
+  ),
   _ => _pathOf(uri.pathSegments),
 };
 

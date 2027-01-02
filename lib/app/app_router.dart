@@ -29,6 +29,7 @@ import '../features/search/title_search_controller.dart';
 import '../features/search/title_search_screen.dart';
 import '../features/solo/catch_up_screen.dart';
 import '../features/solo/solo_screen.dart';
+import '../features/solo/viewings_screen.dart';
 import '../features/title/title_screen.dart';
 import '../l10n/app_localizations.dart';
 import 'screens/link_pages.dart';
@@ -547,6 +548,11 @@ GoRouter createAppRouter({
                             onSignIn: () => signOut(context),
                             onWatched: (at) =>
                                 context.go(AppPaths.watched(titleId, at: at)),
+                            onViewings: () =>
+                                context.go(AppPaths.viewings(titleId)),
+                            onStartAgain: () => context.go(
+                              AppPaths.watched(titleId, again: true),
+                            ),
                           );
                         },
                       ),
@@ -561,11 +567,37 @@ GoRouter createAppRouter({
                               ProviderScope.containerOf(context)
                                   .read(playlistShownProvider)
                               ? SoloScreen(
-                                  key: ValueKey(titleId),
+                                  key: ValueKey((titleId, againIn(state.uri))),
                                   workId: titleId,
                                   at: episodeIn(state.uri),
+                                  again: againIn(state.uri),
                                   onTitle: () =>
                                       context.go(AppPaths.title(titleId)),
+                                  onResume: () =>
+                                      context.go(AppPaths.watched(titleId)),
+                                  onSignIn: () => signOut(context),
+                                )
+                              : notFound(context),
+                        ),
+                      ),
+                      GoRoute(
+                        path: AppPaths.viewingsSegment,
+                        builder: (context, state) => checked(
+                          context,
+                          state,
+                          (titleId) =>
+                              ProviderScope.containerOf(context)
+                                  .read(playlistShownProvider)
+                              ? ViewingsScreen(
+                                  key: ValueKey(titleId),
+                                  workId: titleId,
+                                  onTitle: () =>
+                                      context.go(AppPaths.title(titleId)),
+                                  onResume: () =>
+                                      context.go(AppPaths.watched(titleId)),
+                                  onStartAgain: () => context.go(
+                                    AppPaths.watched(titleId, again: true),
+                                  ),
                                   onSignIn: () => signOut(context),
                                 )
                               : notFound(context),
@@ -667,6 +699,7 @@ String pageName(AppLocalizations labels, String path) =>
       AppLinkKind.corrections => labels.correctionsTitle,
       AppLinkKind.deleted => labels.deletedTitle,
       AppLinkKind.watched => labels.soloWatched,
+      AppLinkKind.viewings => labels.viewingsTitle,
       AppLinkKind.myList => labels.shellMyList,
       AppLinkKind.profile => labels.shellProfile,
       AppLinkKind.notifications => labels.notificationsTitle,

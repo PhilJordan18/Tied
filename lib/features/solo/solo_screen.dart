@@ -22,21 +22,26 @@ import '../../theme/tied_theme.dart';
 import '../../theme/tied_tokens.dart';
 import '../appearance/preview_widgets.dart' show PreviewPill;
 import '../auth/sign_in_motion.dart' show SignInMotion;
+import '../rewatch/rewatch_provider.dart';
 import '../rooms/room_playlist.dart' show NoteBox;
 import '../title/work_provider.dart';
 import 'solo_provider.dart';
 import 'solo_range.dart';
+import 'start_again_card.dart';
+import 'start_again_sheet.dart';
 
 /// Records what someone watched alone (#49). Nobody else sees it, and no room
-/// moves.
+/// moves. With [again], it starts the title again as a new viewing (#53).
 class SoloScreen extends ConsumerStatefulWidget {
   const SoloScreen({
     super.key,
     required this.workId,
     required this.onTitle,
     required this.onSignIn,
+    this.onResume,
     this.at,
-  });
+    this.again = false,
+  }) : assert(!again || onResume != null);
 
   final String workId;
 
@@ -44,8 +49,12 @@ class SoloScreen extends ConsumerStatefulWidget {
   final VoidCallback onTitle;
   final VoidCallback onSignIn;
 
+  /// Goes on with the viewing under way instead of starting again.
+  final VoidCallback? onResume;
+
   /// The episode touched on that page.
   final EpisodePlace? at;
+  final bool again;
 
   @override
   ConsumerState<SoloScreen> createState() => _SoloScreenState();
@@ -55,6 +64,25 @@ class _SoloScreenState extends ConsumerState<SoloScreen> {
   /// As first read: a later read, once something was sent, must not move what
   /// is being chosen.
   ({Work work, SoloView solo})? _shown;
+
+  /// Opened again from its address, maybe after an answer that was lost: the
+  /// new viewing may exist already, so nothing is sent before they say so.
+  Future<void> _ask(Work work, SoloView solo) async {
+    if (!widget.again ||
+        ref.read(startAgainAskedProvider).take(widget.workId) ||
+        !leavesUnfinished(solo)) {
+      return;
+    }
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final again = await askToStartAgain(
+      context,
+      title: _nameOf(context, work),
+      solo: solo,
+    );
+    if (!mounted || (again ?? false)) return;
+    again == null ? widget.onTitle() : widget.onResume!();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +95,7 @@ class _SoloScreenState extends ConsumerState<SoloScreen> {
         AsyncData(value: final solo),
       )) {
         _shown = (work: work, solo: solo);
+        _ask(work, solo).ignore();
       }
     }
     if (_shown case final shown? when shown.solo.episodes.isNotEmpty) {
@@ -74,6 +103,7 @@ class _SoloScreenState extends ConsumerState<SoloScreen> {
         work: shown.work,
         solo: shown.solo,
         at: widget.at,
+        again: widget.again,
         onTitle: widget.onTitle,
         onSignIn: widget.onSignIn,
       );
@@ -96,7 +126,9 @@ class _SoloScreenState extends ConsumerState<SoloScreen> {
             onSignIn: widget.onSignIn,
             leaveLabel: labels.soloBack(name),
             onLeave: widget.onTitle,
-            errorTitle: labels.loadErrorTitle,
+            errorTitle: widget.again && !work.hasError
+                ? labels.viewingsUnavailable
+                : labels.loadErrorTitle,
             builder: (_) => const LoadingSkeleton.rows(count: 1),
           ),
       ],
@@ -115,6 +147,7 @@ class _Recording extends ConsumerStatefulWidget {
     required this.work,
     required this.solo,
     required this.at,
+    required this.again,
     required this.onTitle,
     required this.onSignIn,
   });
@@ -122,6 +155,7 @@ class _Recording extends ConsumerStatefulWidget {
   final Work work;
   final SoloView solo;
   final EpisodePlace? at;
+  final bool again;
   final VoidCallback onTitle;
   final VoidCallback onSignIn;
 
@@ -131,11 +165,17 @@ class _Recording extends ConsumerStatefulWidget {
 
 class _RecordingState extends ConsumerState<_Recording>
     with TickerProviderStateMixin {
-  late EpisodeRange _range = EpisodeRange.start(
-    _episodes,
-    widget.solo.seen,
-    at: widget.at,
-  );
+  late EpisodeRange _range = widget.again
+      ? const EpisodeRange(0, 0)
+      : EpisodeRange.start(widget.solo, at: widget.at);
+
+  /// Starting again, the viewing this one follows: fixed when the page opens,
+  /// so that sending again cannot open a third one. Null when there was none
+  /// alone: the recording opens the first.
+  late final _after = widget.again ? widget.solo.alone?.id : null;
+
+  /// The number of the viewing that starts.
+  late final _viewing = (widget.solo.viewings.firstOrNull?.number ?? 0) + 1;
 
   /// The season on screen: the range may be in another one.
   late int? _season = _episodes[_range.to].seasonNumber;
@@ -304,6 +344,7 @@ class _RecordingState extends ConsumerState<_Recording>
                 e.id,
             },
             key: _key,
+            after: _after,
           );
     } on DataFailure catch (error) {
       failure = error;
@@ -366,8 +407,11 @@ class _RecordingState extends ConsumerState<_Recording>
 
   @override
   Widget build(BuildContext context) {
-    _seen =
-        (ref.watch(soloProvider(widget.work.id)).value ?? widget.solo).seen.all;
+    final solo = ref.watch(soloProvider(widget.work.id)).value ?? widget.solo;
+    // Starting again, nothing is seen until the new viewing exists.
+    _seen = widget.again && solo.alone?.id == _after ? const {} : solo.counted;
+    // Read from now on, for the card once it is saved.
+    if (widget.again) ref.watch(rewatchProvider);
     return ListenableBuilder(
       listenable: Listenable.merge([_tie, _recoil]),
       builder: (context, _) {
@@ -407,9 +451,16 @@ class _RecordingState extends ConsumerState<_Recording>
     final locked = _phase != _Phase.choosing;
     return [
       PageHeading(title: _nameOf(context, widget.work)),
+      if (widget.again && (_film || _season == null))
+        Text(
+          labels.viewingNumber(_viewing),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
       if (_season case final season? when !_film)
         _SeasonLine(
-          season: season,
+          name: widget.again
+              ? labels.viewingOfSeason(_viewing, season)
+              : labels.titleSeason(season),
           previousNode: _previous,
           nextNode: _following,
           onPrevious: _several ? () => _step(-1) : null,
@@ -512,6 +563,8 @@ class _RecordingState extends ConsumerState<_Recording>
           excludeSemantics: true,
           child: PreviewPill(label: next),
         ),
+      if (widget.again)
+        KeepPinCard(workId: widget.work.id, onSignIn: widget.onSignIn),
     ];
   }
 
@@ -774,7 +827,7 @@ class SoloFrame extends StatelessWidget {
 /// The season on screen, between the ways to the others.
 class _SeasonLine extends StatelessWidget {
   const _SeasonLine({
-    required this.season,
+    required this.name,
     required this.previousNode,
     required this.nextNode,
     required this.onPrevious,
@@ -783,7 +836,7 @@ class _SeasonLine extends StatelessWidget {
     required this.atLast,
   });
 
-  final int season;
+  final String name;
   final FocusNode previousNode;
   final FocusNode nextNode;
 
@@ -796,14 +849,11 @@ class _SeasonLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context);
-    final name = Semantics(
+    final words = Semantics(
       liveRegion: onNext != null,
-      child: Text(
-        labels.titleSeason(season),
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
+      child: Text(name, style: Theme.of(context).textTheme.titleMedium),
     );
-    if (onNext == null) return name;
+    if (onNext == null) return words;
     Widget arrow(
       String id,
       FocusNode node,
@@ -822,7 +872,7 @@ class _SeasonLine extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Flexible(child: name),
+        Flexible(child: words),
         const SizedBox(width: TiedSpacing.sm),
         arrow(
           'solo-previous',

@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
-import '../../data/solo_repository.dart';
 import '../../data/work_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/episode_format.dart';
+import 'solo_provider.dart';
 
 /// An episode as it is chosen on the title page: its season and its number.
 typedef EpisodePlace = ({int season, int number});
@@ -14,22 +14,11 @@ class EpisodeRange {
   const EpisodeRange(this.from, this.to, {this.movesStart = false})
     : assert(from <= to);
 
-  /// Where the screen opens: the episode after what they watched alone, or
-  /// after what they have seen anywhere. [at] is the number they touched: the
-  /// end of the range when it goes on from there in the same season, else that
-  /// episode alone.
-  factory EpisodeRange.start(
-    List<WorkEpisode> episodes,
-    SoloSeen seen, {
-    EpisodePlace? at,
-  }) {
-    int last(Set<String> ids) =>
-        episodes.lastIndexWhere((e) => ids.contains(e.id));
-    final alone = last(seen.alone);
-    final next = math.min(
-      (alone < 0 ? last(seen.all) : alone) + 1,
-      episodes.length - 1,
-    );
+  /// Where the screen opens: at the next episode. [at] is the number they
+  /// touched: the end of the range when it goes on from there in the same
+  /// season, else that episode alone.
+  factory EpisodeRange.start(SoloView solo, {EpisodePlace? at}) {
+    final SoloView(:episodes, :next, :counted) = solo;
     final touched = at == null
         ? -1
         : episodes.indexWhere(
@@ -39,7 +28,7 @@ class EpisodeRange {
     final goesOn =
         touched >= next &&
         episodes[touched].seasonNumber == episodes[next].seasonNumber &&
-        !seen.all.contains(episodes[touched].id);
+        !counted.contains(episodes[touched].id);
     return EpisodeRange(goesOn ? next : touched, touched);
   }
 

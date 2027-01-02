@@ -2,17 +2,38 @@
 /// Private: nobody else ever reads it, and no room moves.
 library;
 
-/// The episodes of one title a person has seen, by id. Specials may be among
-/// them: they are in no numbering.
-class SoloSeen {
-  const SoloSeen({this.all = const {}, this.alone = const {}});
+/// One of the person's own viewings of a title (#53). What they caught up alone
+/// is part of the viewing of its room.
+class OwnViewing {
+  const OwnViewing({
+    required this.id,
+    required this.number,
+    required this.alone,
+    required this.first,
+    required this.last,
+    required this.episodes,
+    this.room,
+    this.missed = const {},
+  });
 
-  /// In every viewing, alone or in a room, each episode once.
-  final Set<String> all;
+  final String id;
 
-  /// In the viewing that the next recording alone joins: the newest one, not a
-  /// catch-up. Empty when that recording opens it.
-  final Set<String> alone;
+  /// 1 for their first viewing of the title, whatever the place.
+  final int number;
+  final bool alone;
+
+  /// When its first and its last episodes were recorded.
+  final DateTime first;
+  final DateTime last;
+
+  /// By id. Specials may be among them: they are in no numbering.
+  final Set<String> episodes;
+
+  /// The name of its room; null alone, and for a room they are no longer in.
+  final String? room;
+
+  /// What they can still catch up in it.
+  final Set<String> missed;
 }
 
 /// What the server holds after a recording.
@@ -27,7 +48,8 @@ class SoloRecording {
 }
 
 abstract interface class SoloRepository {
-  Future<SoloSeen> seen(String workId);
+  /// The person's own viewings of a title, the latest first.
+  Future<List<OwnViewing>> viewings(String workId);
 
   /// Records [episodeIds] as watched alone. Sent again with the same [key], it
   /// records nothing more; another selection or cycle needs another key.
@@ -38,10 +60,14 @@ abstract interface class SoloRepository {
   /// `room_unavailable` (see `isRoomUnavailable`); never sent again without
   /// the cycle. What is left is read again with `SessionsRepository.catchUps`:
   /// [SoloRecording.added] does not say the gap shrank.
+  ///
+  /// With [after], their latest viewing alone, it opens the next one (#53). If
+  /// another device already did, it joins that one. Never with a cycle.
   Future<SoloRecording> record(
     String workId, {
     required Set<String> episodeIds,
     required String key,
     String? catchUpCycleId,
+    String? after,
   });
 }

@@ -80,11 +80,25 @@ abstract final class AppPaths {
   static const String watchedSegment = 'watched';
 
   /// Recording what someone watched alone (#49), from the episode they touched
-  /// on the page of the title, if any.
-  static String watched(String titleId, {({int season, int number})? at}) => [
+  /// on the page of the title, if any. With [again], the title is started again
+  /// from its first episode (#53).
+  static String watched(
+    String titleId, {
+    ({int season, int number})? at,
+    bool again = false,
+  }) => [
     '${title(titleId)}/$watchedSegment',
-    if (at != null) 'season=${at.season}&episode=${at.number}',
+    if (again)
+      'again=1'
+    else if (at != null)
+      'season=${at.season}&episode=${at.number}',
   ].join('?');
+
+  static const String viewingsSegment = 'viewings';
+
+  /// The person's own viewings of a title (#53).
+  static String viewings(String titleId) =>
+      '${title(titleId)}/$viewingsSegment';
 
   /// The token comes after a `#` (#77): a browser sends that part to no
   /// server, so it is in nobody's logs.

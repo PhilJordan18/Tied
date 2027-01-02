@@ -1168,38 +1168,81 @@ class FixtureStore {
             viewing.titleId == titleId &&
             viewing.context is SoloContext,
       )
-      .fold<Viewing?>(
-        null,
-        (newest, viewing) =>
-            newest == null || viewing.startedOn.isAfter(newest.startedOn)
-            ? viewing
-            : newest,
-      );
+      .lastOrNull;
 
-  SoloSeen seenOf(String titleId) => SoloSeen(
-    all: {
+  /// The sample viewer's viewings of a title, as `list_viewings` gives them.
+  List<OwnViewing> ownViewings(String titleId) {
+    Set<String> ids(Iterable<int> episodes) => {
+      for (final n in episodes) fixtureEpisodeId(title(titleId).id, n),
+    };
+    final own = [
       for (final viewing in viewings)
-        if (viewing.memberId == Fx.phil && viewing.titleId == titleId)
-          for (final episode in viewing.watched)
-            fixtureEpisodeId(titleId, episode),
-    },
-    alone: {
-      for (final episode in _alone(title(titleId).id)?.watched ?? const <int>{})
-        fixtureEpisodeId(titleId, episode),
-    },
-  );
+        if (viewing.memberId == Fx.phil &&
+            viewing.titleId == titleId &&
+            viewing.watched.isNotEmpty)
+          viewing,
+    ];
+    mergeSort(own, compare: (a, b) => a.startedOn.compareTo(b.startedOn));
+    return [
+      for (final (i, viewing) in own.indexed)
+        switch (viewing.context) {
+          SoloContext() => OwnViewing(
+            id: viewing.id,
+            number: i + 1,
+            alone: true,
+            first: viewing.startedOn,
+            last: viewing == _alone(titleId)
+                ? _aloneAt[titleId] ?? viewing.startedOn
+                : viewing.startedOn,
+            episodes: ids(viewing.watched),
+          ),
+          RoomContext(:final roomId) => OwnViewing(
+            id: viewing.id,
+            number: i + 1,
+            alone: false,
+            room: memberIds(roomId).contains(Fx.phil)
+                ? room(roomId).name
+                : null,
+            first: viewing.startedOn,
+            last: sessionsOf(roomId, titleId)
+                .where((s) => s.attendeeIds.contains(Fx.phil))
+                .map((s) => s.confirmedAt)
+                .fold(
+                  viewing.startedOn,
+                  (last, at) => at.isAfter(last) ? at : last,
+                ),
+            episodes: ids(viewing.watched),
+            missed:
+                room(roomId).archived || !memberIds(roomId).contains(Fx.phil)
+                ? const {}
+                : ids(
+                    rules.catchUpEpisodes(
+                      sessions: sessionsOf(roomId, titleId),
+                      memberId: Fx.phil,
+                      watched: viewing.watched,
+                    ),
+                  ),
+          ),
+        },
+    ].reversed.toList();
+  }
 
   List<ListEntry> listEntries() => [
     for (final MapEntry(key: id, value: status) in myList.entries)
       (
         workId: id,
         status: status,
-        seen: seenOf(id).all.length,
+        seen: {for (final v in ownViewings(id)) ...v.episodes}.length,
         total: title(id).episodeCount,
       ),
   ];
 
-  SoloRecording recordAlone(String titleId, Set<String> ids, String key) {
+  SoloRecording recordAlone(
+    String titleId,
+    Set<String> ids,
+    String key, {
+    String? after,
+  }) {
     if (_aloneByKey[key] case (:final asked, :final cycle, :final answer)) {
       return asked.length == ids.length &&
               asked.containsAll(ids) &&
@@ -1209,7 +1252,8 @@ class FixtureStore {
     }
     final episodes = {for (final id in ids) int.parse(id.split('#').last)};
     _checkEpisodes(titleId, episodes);
-    final before = _alone(titleId);
+    final latest = _alone(titleId);
+    final before = latest?.id == after ? null : latest;
     final watched = {...?before?.watched, ...episodes};
     final updated = Viewing(
       id: before?.id ?? 'fx-viewing-${viewings.length + 1}',

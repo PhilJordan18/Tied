@@ -729,8 +729,8 @@ class FixtureSoloRepository implements SoloRepository {
   final FixtureStore _store;
 
   @override
-  Future<SoloSeen> seen(String workId) =>
-      _store.answer(() => _store.seenOf(workId));
+  Future<List<OwnViewing>> viewings(String workId) =>
+      _store.answer(() => _store.ownViewings(workId));
 
   @override
   Future<SoloRecording> record(
@@ -738,9 +738,10 @@ class FixtureSoloRepository implements SoloRepository {
     required Set<String> episodeIds,
     required String key,
     String? catchUpCycleId,
+    String? after,
   }) => _store.answer(
     () => catchUpCycleId == null
-        ? _store.recordAlone(workId, episodeIds, key)
+        ? _store.recordAlone(workId, episodeIds, key, after: after)
         : _store.recordCatchUp(workId, catchUpCycleId, episodeIds, key),
   );
 }

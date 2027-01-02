@@ -3712,5 +3712,132 @@
   "unfreezeDone": "Sequence unfrozen",
   "@unfreezeDone": {
     "description": "The frozen sequence of the playlist (#44)."
+  },
+  "viewingNumber": "Viewing {number}",
+  "@viewingNumber": {
+    "description": "One of the person's own viewings of a title (#53): a link, and the name of a row.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "viewingOfSeason": "Viewing {number} · season {season}",
+  "@viewingOfSeason": {
+    "description": "Above the episodes of a viewing that starts a title again.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "season": {
+        "type": "int"
+      }
+    }
+  },
+  "viewingHint": "Opens “My viewings”",
+  "@viewingHint": {
+    "description": "Spoken hint of the link \"Viewing 2\"."
+  },
+  "viewingsTitle": "My viewings",
+  "@viewingsTitle": {
+    "description": "The page that lists the person's own viewings of a title."
+  },
+  "viewingsUnavailable": "Viewings unavailable",
+  "@viewingsUnavailable": {
+    "description": "The viewings cannot be read. A button tries again."
+  },
+  "viewingsNone": "No viewing yet",
+  "@viewingsNone": {
+    "description": "The page of the viewings, opened for a title never watched."
+  },
+  "viewingAlone": "On your own",
+  "@viewingAlone": {
+    "description": "Where a viewing took place: alone."
+  },
+  "viewingRoomLeft": "A room you left",
+  "@viewingRoomLeft": {
+    "description": "Where a viewing took place. The room is never named."
+  },
+  "viewingSince": "Since {date}",
+  "@viewingSince": {
+    "description": "When a viewing that goes on started.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "viewingSpan": "{first} to {last}",
+  "@viewingSpan": {
+    "description": "The first and the last day of a viewing.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "startAgain": "Start again",
+  "@startAgain": {
+    "description": "The button that starts a title again, as a new viewing (#53)."
+  },
+  "startAgainAsk": "Start {title} again?",
+  "@startAgainAsk": {
+    "description": "Title of the sheet shown before the end of a viewing alone.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "startAgainStays": "Your viewing {number} stays at {count} of {total}.",
+  "@startAgainStays": {
+    "description": "What starting again does to the viewing under way.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "startAgainEnds": "You won’t be able to continue it.",
+  "@startAgainEnds": {
+    "description": "After \"Your viewing 1 stays at 12 of 23.\""
+  },
+  "startAgainResume": "Resume at episode {number}",
+  "@startAgainResume": {
+    "description": "The main button of that sheet: goes on with the viewing.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "startAgainResumeOfSeason": "Resume at season {season}, episode {number}",
+  "@startAgainResumeOfSeason": {
+    "description": "The same for a title of several seasons.",
+    "placeholders": {
+      "season": {
+        "type": "int"
+      },
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "rewatchKeep": "Keep in “To rewatch”?",
+  "@rewatchKeep": {
+    "description": "After a title was started again, when it is pinned. \"Remove\" is beside it; no answer keeps the pin."
+  },
+  "rewatchOff": "Removed from “To rewatch”",
+  "@rewatchOff": {
+    "description": "The pin was just taken off. \"Undo\" is beside it."
   }
 }
