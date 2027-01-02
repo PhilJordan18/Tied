@@ -272,6 +272,40 @@ void main() {
     expect(find.text(fr.orderNotChanged), findsNothing);
   });
 
+  testWidgets('after a sequence of two, the first free title is 3, shown and '
+      'said', (tester) async {
+    final handle = tester.ensureSemantics();
+    final playlists = _list(['Lina', 'Noah', 'Lina', 'Noah']);
+    playlists.fix('r1', ['e0', 'e1', 'e2', 'e3']);
+    playlists.freezes['r1']!.$2.removeAll(['e2', 'e3']);
+    await _open(tester, playlists);
+    await tester.ensureVisible(_moving('Film c'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byType(RoomOrder), matching: find.text('3')),
+      findsOneWidget,
+    );
+    expect(
+      tester.getSemantics(_moving('Film c')),
+      isSemantics(label: '3\nFilm c\n${fr.playlistBy('Lina')}'),
+    );
+    tester.takeAnnouncements();
+    await _press(tester, find.byKey(const ValueKey('playlist-options-d')));
+    await _press(tester, find.byKey(const ValueKey('playlist-first')));
+    expect([
+      for (final said in tester.takeAnnouncements()) said.message,
+    ], contains(fr.orderPosition('Film d', 3, 4)));
+    handle.dispose();
+  });
+
+  testWidgets('without the server part, the freeze is never read', (
+    tester,
+  ) async {
+    final playlists = _list(['Lina', 'Noah'])..freezable = false;
+    await _open(tester, playlists);
+    expect(playlists.calls, isNot(contains('freezeState')));
+  });
+
   testWidgets('no lock without the server part, nor with nothing waiting', (
     tester,
   ) async {
