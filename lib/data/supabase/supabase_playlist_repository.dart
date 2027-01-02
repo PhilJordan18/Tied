@@ -102,10 +102,92 @@ class SupabasePlaylistRepository implements PlaylistRepository {
         .retry(enabled: false),
   );
 
-  /// shortcut: false until `list_playlist_groups` and `reorder_playlist` are in
-  /// dev (Infrastructure, #42); then true, with a real-server journey.
+  /// `list_playlist_groups` and `reorder_playlist` (#282).
   @override
-  bool get canReorder => false;
+  bool get canReorder => true;
+
+  /// shortcut: false until the freeze functions of #44 (#290) are in dev and
+  /// on `tied-dev`; then true, with a real-server journey.
+  @override
+  bool get canFreeze => false;
+
+  @override
+  Future<FreezeState> freezeState(String roomId) =>
+      withRetry(idempotent: true, () async {
+        final rows = rowsOf(
+          await _client
+              .rpc<List<dynamic>>(
+                'get_playlist_freeze',
+                params: {'p_room_id': checkedUuid(roomId)},
+              )
+              .retry(enabled: false),
+          (row) => switch (row) {
+            {
+              'freeze_id': final String id,
+              'frozen_entry_ids': final List<dynamic> entries,
+              'frozen_by_name': final String byName,
+              'frozen_at': final String at,
+            } =>
+              (
+                id: id,
+                entries: entries.whereType<String>().toList(),
+                byName: byName,
+                at: DateTime.parse(at),
+                unfrozenBy: row['unfrozen_by_name'] as String?,
+                unfrozenAt: switch (row['unfrozen_at']) {
+                  final String at => DateTime.parse(at),
+                  _ => null,
+                },
+              ),
+            _ => null,
+          },
+        );
+        final row = rows.firstOrNull;
+        if (row == null) return FreezeState.none;
+        return FreezeState(
+          frozen: row.entries.isEmpty
+              ? null
+              : PlaylistFreeze(
+                  id: row.id,
+                  entries: row.entries,
+                  byName: row.byName,
+                  at: row.at,
+                ),
+          unfrozen:
+              row.entries.isEmpty &&
+                  row.unfrozenBy != null &&
+                  row.unfrozenAt != null
+              ? (byName: row.unfrozenBy!, at: row.unfrozenAt!)
+              : null,
+        );
+      });
+
+  @override
+  Future<void> freeze(String roomId, {required List<String> base}) => _change(
+    () => _client
+        .rpc<void>(
+          'freeze_playlist',
+          params: {
+            'p_room_id': checkedUuid(roomId),
+            'p_base': [for (final id in base) checkedUuid(id)],
+          },
+        )
+        .retry(enabled: false),
+  );
+
+  /// False from the server (that freeze was over already) is done too.
+  @override
+  Future<void> unfreeze(String roomId, String freezeId) => _change(
+    () => _client
+        .rpc<bool>(
+          'unfreeze_playlist',
+          params: {
+            'p_room_id': checkedUuid(roomId),
+            'p_freeze_id': checkedUuid(freezeId),
+          },
+        )
+        .retry(enabled: false),
+  );
 
   @override
   Future<Map<String, int>> groups(String roomId) =>
@@ -244,7 +326,7 @@ class SupabasePlaylistRepository implements PlaylistRepository {
         'display_name_required' => PlaylistRefusal.displayNameRequired,
         'proposal_not_yours' ||
         'title_already_started' => PlaylistRefusal.notWithdrawable,
-        'playlist_changed' => PlaylistRefusal.changed,
+        'playlist_changed' || 'playlist_frozen' => PlaylistRefusal.changed,
         'room_archived' ||
         'work_unavailable' ||
         'proposal_unavailable' ||

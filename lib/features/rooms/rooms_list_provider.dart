@@ -129,7 +129,9 @@ Future<List<RoomSummary>> _load(Ref ref) async {
           resumeEpisode: resume == 1 ? null : resume,
           catchUp: {
             for (final entry in catchUps)
-              if (entry.roomId == room.id && entry.titleId == titleId)
+              if (entry.roomId == room.id &&
+                  entry.titleId == titleId &&
+                  !entry.dropped)
                 ...entry.episodes,
           },
         );

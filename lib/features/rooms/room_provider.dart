@@ -133,11 +133,19 @@ class RoomTitles {
     required this.current,
     required this.entries,
     required this.titles,
+    this.freeze = FreezeState.none,
   });
 
   final CurrentTitle? current;
   final List<PlaylistEntry> entries;
   final Map<String, WorkTitles> titles;
+  final FreezeState freeze;
+
+  /// The frozen titles that wait: the top of [entries] (#44).
+  List<PlaylistEntry> get frozen => [
+    for (final entry in entries)
+      if (freeze.frozen?.entries.contains(entry.id) ?? false) entry,
+  ];
 
   bool startable(PlaylistEntry entry) =>
       canStartAfter(current?.state) && entry.state == TitleState.toWatch;
@@ -155,7 +163,10 @@ final playlistProvider = FutureProvider.autoDispose.family<RoomTitles, String>((
   final playlists = ref.watch(playlistRepositoryProvider);
   final currentCall = playlists.current(roomId);
   final entriesCall = playlists.playlist(roomId);
-  await Future.wait([currentCall, entriesCall]);
+  final freezeCall = playlists.canFreeze
+      ? playlists.freezeState(roomId)
+      : Future.value(FreezeState.none);
+  await Future.wait([currentCall, entriesCall, freezeCall]);
   final current = await currentCall;
   final entries = [
     // Two reads: started or stopped in between, it can be in both.
@@ -165,6 +176,7 @@ final playlistProvider = FutureProvider.autoDispose.family<RoomTitles, String>((
   return RoomTitles(
     current: current,
     entries: entries,
+    freeze: await freezeCall,
     titles: await works.titles({
       ?current?.workId,
       for (final entry in entries) entry.workId,

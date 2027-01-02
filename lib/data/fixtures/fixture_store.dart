@@ -77,6 +77,14 @@ class FixtureStore {
 
   /// The entry in progress, by room, and how many sessions its title had then.
   final Map<String, ({String entry, int sessions})> _current = {};
+
+  /// #44: the last freeze of each room. It is in force while one of its
+  /// entries waits.
+  final Map<String, ({String id, Set<String> entries, String by, DateTime at})>
+  _freezes = {};
+  final Map<String, ({String by, DateTime at})> _unfrozen = {};
+  final Set<String> _endedFreezes = {};
+  var _freezeCount = 0;
   final List<WatchSession> sessions = [...Fx.sessions];
   final List<Viewing> viewings = [...Fx.viewings];
   final Map<String, ListStatus> myList = {...Fx.myList};
@@ -405,10 +413,81 @@ class FixtureStore {
             mine: by == Fx.phil,
             canWithdraw:
                 (creator || by == Fx.phil) && sessionsOf(room, titleId).isEmpty,
-            canStop: sessionsOf(room, titleId).isNotEmpty,
+            // Frozen: as a withdrawal, the proposer or the creator (#65).
+            canStop:
+                sessionsOf(room, titleId).isNotEmpty &&
+                (creator ||
+                    by == Fx.phil ||
+                    !(_freezes[room]?.entries.contains(id) ?? false)),
             state: _stateOf(room, titleId),
           ),
     ];
+  }
+
+  /// The frozen entries that wait, in their order: the top of the list.
+  List<String> frozenOf(String roomId) {
+    final freeze = _freezes[roomId];
+    return [
+      for (final entry in playlistOf(roomId))
+        if (freeze?.entries.contains(entry.id) ?? false) entry.id,
+    ];
+  }
+
+  FreezeState freezeOf(String roomId) {
+    final frozen = frozenOf(roomId);
+    final freeze = _freezes[roomId];
+    final unfrozen = _unfrozen[roomId];
+    return FreezeState(
+      frozen: frozen.isEmpty || freeze == null
+          ? null
+          : PlaylistFreeze(
+              id: freeze.id,
+              entries: frozen,
+              byName: nameOf(freeze.by),
+              at: freeze.at,
+            ),
+      unfrozen: unfrozen == null
+          ? null
+          : (byName: nameOf(unfrozen.by), at: unfrozen.at),
+    );
+  }
+
+  /// As `freeze_playlist` (#44): the room, a freeze in force (done), the form
+  /// of [base], then the order.
+  void freeze(String roomId, List<String> base) {
+    final now = [for (final entry in playlistOf(roomId)) entry.id];
+    if (frozenOf(roomId).isNotEmpty) return;
+    if (base.isEmpty || base.toSet().length != base.length) {
+      throw const PlaylistRefused(PlaylistRefusal.unavailable);
+    }
+    if (!listEquals(now, base)) {
+      throw const PlaylistRefused(PlaylistRefusal.changed);
+    }
+    _freezes[roomId] = (
+      id: 'fx-freeze-${++_freezeCount}',
+      entries: base.toSet(),
+      by: Fx.phil,
+      at: _clock(),
+    );
+    _unfrozen.remove(roomId);
+  }
+
+  /// As `unfreeze_playlist` (#44): that freeze in force is ended; over, done;
+  /// any other, [PlaylistRefusal.changed].
+  void unfreeze(String roomId, String freezeId) {
+    playlistOf(roomId);
+    final freeze = _freezes[roomId];
+    final inForce = frozenOf(roomId).isNotEmpty;
+    if (freeze?.id == freezeId && inForce) {
+      _endedFreezes.add('$roomId/$freezeId');
+      _freezes.remove(roomId);
+      _unfrozen[roomId] = (by: Fx.phil, at: _clock());
+      return;
+    }
+    if (_endedFreezes.contains('$roomId/$freezeId') || freeze?.id == freezeId) {
+      return;
+    }
+    throw const PlaylistRefused(PlaylistRefusal.changed);
   }
 
   /// As `list_playlist_groups` (#42): 1 for the first proposer met, and so on.
@@ -434,6 +513,11 @@ class FixtureStore {
     if (!listEquals(now, base)) {
       throw const PlaylistRefused(PlaylistRefusal.changed);
     }
+    // The frozen titles stay first, in their order (#44).
+    final frozen = frozenOf(roomId);
+    if (!listEquals(order.take(frozen.length).toList(), frozen)) {
+      throw const PlaylistRefused(PlaylistRefusal.changed);
+    }
     // The room's waiting titles take the same places in the whole list.
     final places = [
       for (var i = 0; i < playlist.length; i++)
@@ -453,6 +537,14 @@ class FixtureStore {
       throw const PlaylistRefused(PlaylistRefusal.unavailable);
     }
     if (afterId != null && !ids.contains(afterId)) {
+      throw const PlaylistRefused(PlaylistRefusal.changed);
+    }
+    // Nothing frozen moves, and nothing goes above the end of the sequence.
+    final frozen = frozenOf(roomId);
+    if (frozen.contains(entryId) ||
+        frozen.isNotEmpty &&
+            (afterId == null ||
+                frozen.contains(afterId) && afterId != frozen.last)) {
       throw const PlaylistRefused(PlaylistRefusal.changed);
     }
     if (afterId == entryId) return;
@@ -519,6 +611,16 @@ class FixtureStore {
       (e) => e.id == entryId && e.roomId == roomId,
     );
     if (at < 0 || (current?.entry == entryId) != inProgress) return false;
+    if (!inProgress &&
+        !(playlistOf(roomId)
+                .where((e) => e.id == entryId)
+                .firstOrNull
+                ?.canStop ??
+            true)) {
+      // As `proposal_not_yours` (#44).
+      throw const PlaylistRefused(PlaylistRefusal.notWithdrawable);
+    }
+    final inForce = frozenOf(roomId).isNotEmpty;
     final entry = playlist.removeAt(at);
     final watched = sessionsOf(roomId, entry.titleId).length;
     if (!inProgress) {
@@ -531,6 +633,9 @@ class FixtureStore {
     if (watched == current!.sessions &&
         _stateOf(roomId, entry.titleId) != TitleState.finished) {
       playlist.insert(0, entry);
+      // In force, it joins the sequence; ended, it comes back not frozen (#44).
+      final entries = _freezes[roomId]?.entries;
+      inForce ? entries?.add(entry.id) : entries?.remove(entry.id);
     }
     return true;
   }
@@ -1172,6 +1277,9 @@ class FixtureStore {
     return answer;
   }
 
+  /// Whether the viewer dropped the title: nothing then reminds them of it.
+  bool dropped(String titleId) => myList[titleId] == ListStatus.dropped;
+
   /// The cards of Home (#22), as `list_resumes` gives them.
   List<Resume> resumes() {
     final cards = <({Resume card, DateTime? at})>[
@@ -1188,7 +1296,7 @@ class FixtureStore {
       for (final title in Fx.titles)
         if (_alone(title.id) case final viewing?)
           if (viewing.watched.reduce(math.max) case final last
-              when last < title.episodeCount)
+              when last < title.episodeCount && !dropped(title.id))
             (
               card: Resume(
                 room: null,
@@ -1223,7 +1331,10 @@ class FixtureStore {
       workId: current?.workId,
       state: current?.state,
       resume: current?.resume,
-      missed: current == null || current.state == TitleState.finished
+      missed:
+          current == null ||
+              current.state == TitleState.finished ||
+              dropped(current.workId)
           ? const []
           : (rules
                 .catchUpEpisodes(

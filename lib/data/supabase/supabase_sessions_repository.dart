@@ -64,6 +64,8 @@ class SupabaseSessionsRepository implements SessionsRepository {
             episodeIds: Map.unmodifiable({
               for (final (i, n) in ordinals.indexed) n as int: ids[i] as String,
             }),
+            // Missing on a server from before #26.
+            dropped: row['dropped'] == true,
           ),
         _ => null,
       },

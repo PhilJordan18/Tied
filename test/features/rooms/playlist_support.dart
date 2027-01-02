@@ -99,6 +99,13 @@ class FakePlaylists implements PlaylistRepository, WorkRepository {
     if (afterId != null && !list.any((e) => e.id == afterId)) {
       throw const PlaylistRefused(PlaylistRefusal.changed);
     }
+    final fixed = frozenOf(roomId);
+    if (fixed.contains(entryId) ||
+        fixed.isNotEmpty &&
+            (afterId == null ||
+                fixed.contains(afterId) && afterId != fixed.last)) {
+      throw const PlaylistRefused(PlaylistRefusal.changed);
+    }
     if (afterId == entryId) return;
     list.remove(entry);
     list.insert(list.indexWhere((e) => e.id == afterId) + 1, entry);
@@ -153,9 +160,87 @@ class FakePlaylists implements PlaylistRepository, WorkRepository {
     }
     if (_same(now, order)) return;
     if (!_same(now, base)) throw const PlaylistRefused(PlaylistRefusal.changed);
+    final fixed = frozenOf(roomId);
+    if (!_same(order.take(fixed.length).toList(), fixed)) {
+      throw const PlaylistRefused(PlaylistRefusal.changed);
+    }
     final byId = {for (final entry in list) entry.id: entry};
     lists[roomId] = [for (final id in order) byId[id]!];
   }
+
+  /// False as on a server without the part of #44.
+  bool freezable = true;
+
+  /// By room: the freeze, as (id, entries, by, at), and the last unfreeze.
+  final Map<String, (String, Set<String>, String, DateTime)> freezes = {};
+  final Map<String, (String, DateTime)> unfrozen = {};
+  var _freezes = 0;
+
+  /// The frozen entries that wait, in their order.
+  List<String> frozenOf(String roomId) => [
+    for (final entry in lists[roomId] ?? const <PlaylistEntry>[])
+      if (freezes[roomId]?.$2.contains(entry.id) ?? false) entry.id,
+  ];
+
+  @override
+  bool get canFreeze => freezable;
+
+  @override
+  Future<FreezeState> freezeState(String roomId) => _answer('freezeState', () {
+    final frozen = frozenOf(roomId);
+    final freeze = freezes[roomId];
+    final un = unfrozen[roomId];
+    return FreezeState(
+      frozen: frozen.isEmpty || freeze == null
+          ? null
+          : PlaylistFreeze(
+              id: freeze.$1,
+              entries: frozen,
+              byName: freeze.$3,
+              at: freeze.$4,
+            ),
+      unfrozen: un == null ? null : (byName: un.$1, at: un.$2),
+    );
+  });
+
+  /// As `freeze_playlist`; also what a call whose answer was lost does.
+  void fix(String roomId, List<String> base, {String by = 'Phil'}) {
+    final now = [
+      for (final e in lists[roomId] ?? const <PlaylistEntry>[]) e.id,
+    ];
+    if (frozenOf(roomId).isNotEmpty) return;
+    if (base.isEmpty || base.toSet().length != base.length) {
+      throw const PlaylistRefused(PlaylistRefusal.unavailable);
+    }
+    if (!_same(now, base)) throw const PlaylistRefused(PlaylistRefusal.changed);
+    freezes[roomId] = (
+      'f${_freezes++}',
+      base.toSet(),
+      by,
+      DateTime.utc(2027, 1, 1, 20),
+    );
+    unfrozen.remove(roomId);
+  }
+
+  @override
+  Future<void> freeze(String roomId, {required List<String> base}) =>
+      _answer('freeze', () => fix(roomId, base));
+
+  /// As `unfreeze_playlist`.
+  void unfix(String roomId, String freezeId, {String by = 'Phil'}) {
+    final freeze = freezes[roomId];
+    if (freeze?.$1 != freezeId) {
+      throw const PlaylistRefused(PlaylistRefusal.changed);
+    }
+    if (frozenOf(roomId).isEmpty) return;
+    // Kept, empty: the same request sent again is then done.
+    freeze!.$2.clear();
+    unfrozen[roomId] = (by, DateTime.utc(2027, 1, 2, 20));
+  }
+
+  @override
+  Future<void> unfreeze(String roomId, String freezeId) =>
+      _answer('unfreeze', () => unfix(roomId, freezeId));
 
   static bool _same(List<String> a, List<String> b) =>
       a.length == b.length &&

@@ -382,6 +382,40 @@ void main() {
           await run.signOut();
         },
       );
+
+      await run.step('11. Phil alternates Nous deux; Lina reads it', () async {
+        // Above one another on the screen, from the top.
+        Future<void> inOrder(List<String> titles) => run.until(() {
+          final tops = [
+            for (final title in titles)
+              find.text(title).evaluate().firstOrNull?.renderObject,
+          ];
+          if (tops.contains(null)) return false;
+          final ys = [
+            for (final box in tops)
+              (box! as RenderBox).localToGlobal(Offset.zero).dy,
+          ];
+          for (var i = 1; i < ys.length; i++) {
+            if (ys[i] <= ys[i - 1]) return false;
+          }
+          return true;
+        }, titles.join(' > '));
+        const battle = 'Haikyu!! The Dumpster Battle';
+        const pancreasTitle = 'I Want to Eat Your Pancreas';
+        const haikyu = 'Haikyu!!';
+        await run.signIn(_phil);
+        await run.openRoom(_nousDeux);
+        await inOrder([battle, haikyu, pancreasTitle]);
+        await run.tap(run.key('playlist-alternate'));
+        await run.read((l) => l.alternateUp(1));
+        await run.press((l) => l.alternateApply);
+        await inOrder([battle, pancreasTitle, haikyu]);
+        await run.signOut();
+        await run.signIn(_lina);
+        await run.openRoom(_nousDeux);
+        await inOrder([battle, pancreasTitle, haikyu]);
+        await run.signOut();
+      });
     } else {
       await run.step(
         '4. Lina on Home: both rooms, episode 3 to catch up',

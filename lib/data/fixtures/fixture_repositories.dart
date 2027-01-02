@@ -480,6 +480,21 @@ class FixturePlaylistRepository implements PlaylistRepository {
   }) => _store.answer(() => _store.reorder(roomId, base, order));
 
   @override
+  bool get canFreeze => true;
+
+  @override
+  Future<FreezeState> freezeState(String roomId) =>
+      _store.answer(() => _store.freezeOf(roomId));
+
+  @override
+  Future<void> freeze(String roomId, {required List<String> base}) =>
+      _store.answer(() => _store.freeze(roomId, base));
+
+  @override
+  Future<void> unfreeze(String roomId, String freezeId) =>
+      _store.answer(() => _store.unfreeze(roomId, freezeId));
+
+  @override
   Future<CurrentTitle?> current(String roomId) =>
       _store.answer(() => _store.currentOf(roomId));
 
@@ -563,6 +578,7 @@ class FixtureSessionsRepository implements SessionsRepository {
                 for (final n in episodes.toList()..sort())
                   n: fixtureEpisodeId(titleId, n),
               }),
+              dropped: _store.dropped(titleId),
             ),
           );
         }
