@@ -3,7 +3,7 @@
 
 BEGIN;
 
-SELECT plan(24);
+SELECT plan(25);
 
 -- Lina created room A; Noah, Phil and Max are members. Zoe is in no room.
 INSERT INTO auth.users (id, email, raw_user_meta_data)
@@ -163,6 +163,8 @@ SELECT pg_temp.alone('e2', 'f1', '2', NULL, pg_temp.cycle('a0', 'f1')) AS caught
 SELECT is(
   ARRAY[pg_temp.rate('e2', :'caught', '5'), pg_temp.rated('e2', 'f1')], ARRAY['viewing_unavailable', '#1 [1 2] 3'], 'a catch-up has no rating: it is part of the viewing of the room'
 );
+SELECT pg_temp.alone('e5', 'f1', '1', NULL, pg_temp.cycle('a0', 'f1')) AS only_caught \gset
+SELECT is(ARRAY[pg_temp.rate('e5', pg_temp.place('e5', 1), '6'), pg_temp.rated('e5', 'f1')], ARRAY['ok', '#1 [1] 6'], 'Max was never there and only caught up: his viewing of the room can be rated');
 SELECT throws_ok(format('UPDATE public.viewings SET rating = 5 WHERE id = %L', :'caught'), '23514', NULL, 'nor could the table hold one');
 
 -- ---------------------------------------------------------------------------

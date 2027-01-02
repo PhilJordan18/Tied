@@ -81,8 +81,8 @@
 # 26. The waiting titles frozen (#44): against a move, a whole new order, a proposal, a start, a
 #    withdrawal, a title sent back to the front, an unfreeze and an archive, in both orders; two
 #    freezes, two unfreezes, and after a removal. One freeze, no frozen title moves, nobody outside waits.
-# 27. A rating (#55) against an archive and a departure, in both orders, and two at once: none
-#    moves once the room is archived or left.
+# 27. A rating (#55) against an archive, a departure and a deletion, in both orders, after a
+#    removal, and two at once: none moves once the room is archived or left, or the viewing empty.
 # 28. A block (#183) set while a member waits to withdraw someone else's title, to correct
 #    or delete a session, to freeze or unfreeze a playlist, or to rate a viewing: refused, and nothing changes. One set on the person chosen while a handover waits: refused.
 # A refusal counts only with the message it should have, and a concurrent call
@@ -1690,9 +1690,10 @@ if [ "$found" != "archive_freeze:1,2,3 freeze_archive:1*,2*,3*/Creator freeze_fr
 fi
 echo "PASS: one freeze at a time, no frozen title moved, and every call saw what came before it."
 
-echo "[27/28] Test: a rating against an archive, a departure and another rating, side by side..."
+echo "[27/28] Test: a rating against an archive, a departure, a removal, a deletion and another rating, side by side..."
+wipe() { local room="room_$1"; echo "SELECT already_deleted FROM public.delete_watch_session((SELECT id FROM public.watch_sessions WHERE room_id = '${!room}'), 1);"; }
 rate() { local viewing="viewing_$1"; echo "SELECT public.rate_viewing('${!viewing}', $2);"; }
-for race in rate_archive archive_rate rate_leave leave_rate two_rates bl_rate; do
+for race in rate_archive archive_rate rate_leave leave_rate remove_rate rate_delete delete_rate two_rates bl_rate; do
   declare "room_$race=$(psql_exec -q -c "$as_creator SELECT id FROM public.create_room('rt-$race-$run_id', 'rt-$race');")"
   room_id="room_$race" member_id="member_$race"
   declare "member_$race=$(psql_exec -q -c "INSERT INTO public.memberships (room_id, member_id, display_name_snapshot) VALUES ('${!room_id}', '90000000-0000-4000-8000-000000000002', 'Member') RETURNING id;")"
@@ -1704,20 +1705,26 @@ hold "$as_member" "$(rate rate_archive 7)" & pids+=($!)
 hold "" "$(archive archive_rate)" & pids+=($!)
 hold "$as_member" "$(rate rate_leave 7)" & pids+=($!)
 hold "$as_member" "$(leave leave_rate)" & pids+=($!)
+hold "$as_creator" "$(remove "$room_remove_rate" "$member_remove_rate")" & pids+=($!)
+hold "$as_member" "$(rate rate_delete 7)" & pids+=($!)
+hold "$as_member" "$(wipe delete_rate)" & pids+=($!)
 hold "$as_member" "$(rate two_rates 7)" & pids+=($!)
 held
 expect_waited "$(archive rate_archive)" >/dev/null & pids+=($!)
 expect_refused "room_archived" "$as_member $(rate archive_rate 7)" & pids+=($!)
 expect_waited "$as_member $(leave rate_leave)" >/dev/null & pids+=($!)
 expect_refused "room_unavailable" "$as_member $(rate leave_rate 7)" & pids+=($!)
+expect_refused "room_unavailable" "$as_member $(rate remove_rate 7)" & pids+=($!)
+expect_waited "$as_member $(wipe rate_delete)" >/dev/null & pids+=($!)
+expect_refused "viewing_unavailable" "$as_member $(rate delete_rate 7)" & pids+=($!)
 expect_waited "$as_member $(rate two_rates 8)" >/dev/null & pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done
 found=$(psql_exec -c "SELECT string_agg(substr(r.name, 4) || ':' || coalesce(v.rating::text, '-'), ' ' ORDER BY r.name COLLATE \"C\") FROM public.rooms r JOIN public.viewings v ON v.room_id = r.id WHERE r.create_request_key LIKE 'rt-%-$run_id';")
-if [ "$found" != "archive_rate:- bl_rate:- leave_rate:- rate_archive:7 rate_leave:7 two_rates:8" ]; then
+if [ "$found" != "archive_rate:- bl_rate:- delete_rate:- leave_rate:- rate_archive:7 rate_delete:7 rate_leave:7 remove_rate:- two_rates:8" ]; then
   echo "FAIL: unexpected ratings: $found"
   exit 1
 fi
-echo "PASS: no rating moves once the room is archived or left, and the last of two stays."
+echo "PASS: no rating moves once the room is archived or left, none is given to an empty viewing, and the last of two stays."
 
 echo "[28/28] Test: a block set while a call waits..."
 # Last: the member stays blocked until cleanup removes the account.
