@@ -138,7 +138,7 @@ class ViewingsScreen extends ConsumerWidget {
                 below: i == solo.viewings.length - 1
                     ? null
                     : (i.isEven ? entry.other : entry),
-                lead: wide && i == 0 ? constraints.maxWidth / 3 : null,
+                flushLeft: wide && i == 0,
               ),
         ];
         final action = solo == null || solo.viewings.isEmpty
@@ -189,9 +189,7 @@ class ViewingsScreen extends ConsumerWidget {
                       child: ListView(
                         // Nothing in it takes the focus: the keys scroll it.
                         primary: true,
-                        // The ribbon comes from under the heading.
-                        clipBehavior: Clip.none,
-                        padding: const EdgeInsets.only(top: 96),
+                        padding: const EdgeInsets.only(top: foldEdge),
                         children: rows,
                       ),
                     ),
@@ -282,7 +280,7 @@ class _Row extends StatelessWidget {
     required this.missed,
     required this.above,
     required this.below,
-    required this.lead,
+    required this.flushLeft,
   });
 
   final OwnViewing viewing;
@@ -296,8 +294,8 @@ class _Row extends StatelessWidget {
   final FoldSide? above;
   final FoldSide? below;
 
-  /// How far the ribbon comes from on the left, in a wide window.
-  final double? lead;
+  /// In a wide window, the ribbon comes from the accent on the left.
+  final bool flushLeft;
 
   String _when(BuildContext context) {
     final labels = AppLocalizations.of(context);
@@ -382,14 +380,7 @@ class _Row extends StatelessWidget {
                 ),
                 top: below,
                 bottom: above,
-                flushLeft: lead != null,
-                lead: switch (lead) {
-                  final width? => (
-                    widget: ColoredBox(color: palette.background),
-                    width: width,
-                  ),
-                  null => null,
-                },
+                flushLeft: flushLeft,
               ),
               Stack(
                 children: [
