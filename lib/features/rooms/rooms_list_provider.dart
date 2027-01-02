@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../components/member_avatars.dart';
@@ -18,9 +20,12 @@ typedef RoomSummary = ({
   /// Null while the room is in use. An archive has nothing else to show: the
   /// rest is not read (#61).
   DateTime? archivedAt,
-  List<AvatarMember> members,
 
-  /// Whether the viewer answers its requests (#17).
+  /// Null when they could not be read (#213), which is not an empty room.
+  List<AvatarMember>? members,
+
+  /// Whether the viewer answers its requests (#17). False too when [members]
+  /// is null: the role comes with them.
   bool creator,
 
   /// The first title of the room's playlist, or null when it is empty or when
@@ -40,11 +45,17 @@ typedef RoomSummary = ({
   Set<int> catchUp,
 });
 
+/// The limit is for the whole list, which takes several calls.
+const _listBudget = operationBudget;
+
+/// What one card waits for: less than the list, or a call that never answers
+/// would take the whole page with it (#213).
+final _cardBudget = _listBudget - const Duration(seconds: 1);
+
 /// The rooms of the signed-in member (#6).
 final roomsListProvider = FutureProvider.autoDispose<List<RoomSummary>>(
-  // The limit is for the whole list, which takes several calls.
   (ref) => _load(ref).timeout(
-    operationBudget,
+    _listBudget,
     onTimeout: () => throw const DataFailure(FailureKind.timeout),
   ),
   // Nothing is retried behind the person's back: the page has a button.
@@ -141,64 +152,73 @@ Future<List<RoomSummary>> _load(Ref ref) async {
 
 /// On the server: N + 3 requests for N rooms (#213). `rooms`, `list_resumes`
 /// once, `members` for each room, and the names and posters of every title
-/// at once. A failed `list_resumes` or `titles` leaves the cards without a
-/// title; only a failed `rooms` is the page's error.
+/// at once. What fails or never answers is missing from its card: the title,
+/// or the members of one room. Only a failed `rooms`, or a session that is
+/// over, is the page's error.
 Future<List<RoomSummary>> _fromServer(
   Ref ref,
   String viewer,
   List<AvatarMember> Function(List<Member>) avatars,
   bool Function(List<Member>) creates,
 ) async {
-  final roomsRepository = ref.watch(roomsRepositoryProvider);
-  final roomsCall = roomsRepository.rooms(viewer);
-  final resumesCall = _orNull(ref.watch(resumesRepositoryProvider).resumes());
-  await Future.wait([roomsCall, resumesCall]);
-  final rooms = await roomsCall;
-  final resumes = {
-    // Titles watched alone have no room: they are Home's only.
-    for (final line in await resumesCall ?? const <Resume>[])
-      if (line.room case final room?) room.id: line,
-  };
-  // The title in progress, unless finished; else the next one to start.
-  String? shownWork(Resume? line) => line == null
-      ? null
-      : (line.state == TitleState.finished ? null : line.workId) ??
-            line.next?.workId ??
-            line.workId;
-  final works = {for (final room in rooms) ?shownWork(resumes[room.id])};
-  final membersCalls = [
-    for (final room in rooms)
-      room.archived
-          ? Future.value(const <Member>[])
-          : roomsRepository.members(room.id),
-  ];
-  final titlesCall = works.isEmpty
-      ? Future.value(const <String, WorkTitles>{})
-      : _orNull(ref.watch(workRepositoryProvider).titles(works));
-  await Future.wait([...membersCalls, titlesCall]);
-  final titles = await titlesCall;
-  return [
-    for (final (i, room) in rooms.indexed)
-      if (room.archived)
-        _archived(room)
-      else
-        _summary(
-          room,
-          await membersCalls[i],
-          resumes[room.id],
-          titles,
-          shownWork,
-          avatars,
-          creates,
-        ),
-  ];
+  final tooLate = Completer<void>();
+  final timer = Timer(_cardBudget, tooLate.complete);
+  Future<T?> orNull<T>(Future<T> call) =>
+      Future.any<T?>([_orNull(call), tooLate.future.then((_) => null)]);
+  try {
+    final roomsRepository = ref.watch(roomsRepositoryProvider);
+    final roomsCall = roomsRepository.rooms(viewer);
+    final resumesCall = orNull(ref.watch(resumesRepositoryProvider).resumes());
+    await Future.wait([roomsCall, resumesCall]);
+    final rooms = await roomsCall;
+    final resumes = {
+      // Titles watched alone have no room: they are Home's only.
+      for (final line in await resumesCall ?? const <Resume>[])
+        if (line.room case final room?) room.id: line,
+    };
+    // The title in progress, unless finished; else the next one to start.
+    String? shownWork(Resume? line) => line == null
+        ? null
+        : (line.state == TitleState.finished ? null : line.workId) ??
+              line.next?.workId ??
+              line.workId;
+    final works = {for (final room in rooms) ?shownWork(resumes[room.id])};
+    final membersCalls = [
+      for (final room in rooms)
+        room.archived
+            ? Future<List<Member>?>.value()
+            : orNull(roomsRepository.members(room.id)),
+    ];
+    final titlesCall = works.isEmpty
+        ? Future.value(const <String, WorkTitles>{})
+        : orNull(ref.watch(workRepositoryProvider).titles(works));
+    await Future.wait([...membersCalls, titlesCall]);
+    final titles = await titlesCall;
+    return [
+      for (final (i, room) in rooms.indexed)
+        if (room.archived)
+          _archived(room)
+        else
+          _summary(
+            room,
+            await membersCalls[i],
+            resumes[room.id],
+            titles,
+            shownWork,
+            avatars,
+            creates,
+          ),
+    ];
+  } finally {
+    timer.cancel();
+  }
 }
 
 RoomSummary _archived(Room room) => (
   id: room.id,
   name: room.name,
   archivedAt: room.archivedAt,
-  members: const [],
+  members: null,
   creator: false,
   currentTitle: null,
   titles: null,
@@ -209,7 +229,7 @@ RoomSummary _archived(Room room) => (
 
 RoomSummary _summary(
   Room room,
-  List<Member> members,
+  List<Member>? members,
   Resume? line,
   Map<String, WorkTitles>? titles,
   String? Function(Resume?) shownWork,
@@ -226,8 +246,8 @@ RoomSummary _summary(
     id: room.id,
     name: room.name,
     archivedAt: null,
-    members: avatars(members),
-    creator: creates(members),
+    members: members == null ? null : avatars(members),
+    creator: members != null && creates(members),
     currentTitle: work == null ? null : titles![work]?.title,
     titles: work == null ? null : titles![work],
     titlesKnown: known,
@@ -241,7 +261,8 @@ RoomSummary _summary(
 Future<T?> _orNull<T>(Future<T> call) async {
   try {
     return await call;
-  } on DataFailure {
+  } on DataFailure catch (failure) {
+    if (failure.kind == FailureKind.authExpired) rethrow;
     return null;
   }
 }

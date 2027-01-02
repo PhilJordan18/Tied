@@ -1,14 +1,20 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/config/data_source.dart';
 import 'package:tied/data/data_errors.dart';
+import 'package:tied/data/join_requests_repository.dart';
 import 'package:tied/data/playlist_repository.dart' show TitleState;
 import 'package:tied/data/repository_providers.dart';
 import 'package:tied/data/resumes_repository.dart';
 import 'package:tied/data/rooms_repository.dart';
 import 'package:tied/data/work_repository.dart';
 import 'package:tied/features/rooms/rooms_list_provider.dart';
+import 'package:tied/components/member_avatars.dart';
 import 'package:tied/components/title_row.dart';
+import 'package:tied/data/retry.dart' show operationBudget;
 import 'package:tied/features/language/app_language.dart';
 import 'package:tied/session/session_gate.dart';
 
@@ -17,6 +23,20 @@ import '../../support/fonts.dart';
 
 import 'playlist_support.dart';
 import 'support.dart';
+
+/// The members of one room can fail, or never come.
+class _Server extends FakeServer {
+  final Map<String, DataFailure> unreadable = {};
+  final Set<String> silent = {};
+
+  @override
+  Future<List<Member>> members(String roomId) async {
+    final members = await super.members(roomId);
+    if (unreadable[roomId] case final failure?) throw failure;
+    if (silent.contains(roomId)) await Completer<void>().future;
+    return members;
+  }
+}
 
 class _Resumes implements ResumesRepository {
   _Resumes(this.lines);
@@ -62,11 +82,11 @@ const _solo = Resume(
 
 void main() {
   setUpAll(loadTiedFonts);
-  late FakeServer server;
+  late _Server server;
   late FakePlaylists works;
 
   setUp(() {
-    server = FakeServer()
+    server = _Server()
       ..addRoom('r1', 'Les Corbeaux', role: MemberRole.member, others: 2)
       ..addRoom('r2', 'Nous deux', role: MemberRole.creator, others: 1)
       ..addRoom('r3', 'Vide', role: MemberRole.member, others: 0);
@@ -214,6 +234,110 @@ void main() {
     expect(row.title, 'Haikyu!! FR');
     expect(row.posterFile, '/h.jpg');
     expect(find.text('Reprise · épisode 10'), findsOneWidget);
+  });
+
+  const offline = DataFailure(FailureKind.offline);
+  _Resumes watching() => _Resumes([
+    _line('r1', work: 'w1', state: TitleState.toWatch, resume: 10, missed: {7}),
+    _line('r2', work: 'w1', state: TitleState.toWatch, resume: 10, missed: {7}),
+    _line('r3', next: 'w2'),
+  ]);
+
+  test('the members of one room fail: they are unknown, not none, and the '
+      'rest of the list is complete', () async {
+    server.unreadable['r2'] = offline;
+    final rooms = await load(watching());
+    expect(rooms, hasLength(3));
+    final r2 = of(rooms, 'r2');
+    expect(r2.members, isNull);
+    expect(r2.creator, isFalse, reason: 'the role came with the members');
+    expect(r2.titles?.posterPath, '/h.jpg');
+    expect(r2.resumeEpisode, 10);
+    expect(r2.catchUp, {7});
+    expect(of(rooms, 'r1').members, hasLength(3));
+    expect(of(rooms, 'r3').members, hasLength(1));
+  });
+
+  test('the members of every room fail: the names stay', () async {
+    server.failures['members'] = offline;
+    final rooms = await load(watching());
+    expect(rooms.map((room) => room.name), [
+      'Les Corbeaux',
+      'Nous deux',
+      'Vide',
+    ]);
+    expect(rooms.every((room) => room.members == null), isTrue);
+  });
+
+  test('the session is over: that is the page error, not a card', () async {
+    server.unreadable['r2'] = const DataFailure(FailureKind.authExpired);
+    await expectLater(
+      load(watching()),
+      throwsA(
+        isA<DataFailure>().having(
+          (failure) => failure.kind,
+          'kind',
+          FailureKind.authExpired,
+        ),
+      ),
+    );
+  });
+
+  Future<void> open(WidgetTester tester, {bool settle = true}) => pumpApp(
+    tester,
+    settle: settle,
+    language: AppLanguage.fr,
+    location: '/rooms',
+    dataSource: DataSource.supabase,
+    session: MemorySessionGate('me'),
+    resumes: watching(),
+    overrides: [
+      roomsRepositoryProvider.overrideWithValue(server),
+      joinRequestsRepositoryProvider.overrideWithValue(server),
+      workRepositoryProvider.overrideWithValue(works),
+    ],
+  );
+  Finder inCard(String room, Finder what) => find.descendant(
+    of: find.byKey(ValueKey('room-card-$room')),
+    matching: what,
+  );
+
+  testWidgets('a room without its members: no avatars and no empty label; a '
+      'pull brings them back, with the requests', (tester) async {
+    final semantics = tester.ensureSemantics();
+    server.asks['r2'] = [const JoinRequest(id: 'q1', displayName: 'Sami')];
+    server.unreadable['r2'] = offline;
+    await open(tester);
+    final avatars = find.byType(MemberAvatarStack);
+    expect(inCard('r1', avatars), findsOneWidget);
+    expect(inCard('r2', avatars), findsNothing);
+    expect(inCard('r2', find.text('Reprise · épisode 10')), findsOneWidget);
+    expect(inCard('r2', find.text('1 demande')), findsNothing);
+    String said() =>
+        tester.getSemantics(find.byKey(const ValueKey('room-card-r2'))).label;
+    expect(said(), contains('Nous deux'));
+    expect(said(), isNot(contains('Membre')));
+
+    server.unreadable.clear();
+    await tester.fling(find.text('Les Corbeaux'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(inCard('r2', avatars), findsOneWidget);
+    expect(inCard('r2', find.text('1 demande')), findsOneWidget);
+    expect(said(), contains('Membre'));
+    semantics.dispose();
+  });
+
+  testWidgets('the members of one room never come: the list shows before its '
+      'own limit', (tester) async {
+    server.silent.add('r2');
+    await open(tester, settle: false);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Nous deux'), findsNothing);
+    await tester.pump(operationBudget - const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(find.text('Nous deux'), findsOneWidget);
+    expect(inCard('r1', find.byType(MemberAvatarStack)), findsOneWidget);
+    expect(inCard('r2', find.byType(MemberAvatarStack)), findsNothing);
   });
 
   test('rooms fails: that is the page error', () async {

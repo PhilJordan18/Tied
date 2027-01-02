@@ -314,11 +314,10 @@ class _RoomCard extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: TiedSpacing.xs),
-                    MemberAvatarStack(
-                      members: room.members,
-                      ringColor: surface,
-                    ),
+                    if (room.members case final members?) ...[
+                      const SizedBox(height: TiedSpacing.xs),
+                      MemberAvatarStack(members: members, ringColor: surface),
+                    ],
                     if (room.titlesKnown)
                       const SizedBox(height: TiedSpacing.md),
                     if ((room.titles?.shown(
