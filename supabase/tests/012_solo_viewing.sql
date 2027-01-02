@@ -225,8 +225,8 @@ SELECT is(
 
 SELECT is(
   (SELECT string_agg(conname, ' ' ORDER BY conname) FROM pg_constraint WHERE conrelid = 'public.viewings'::regclass AND contype <> 'n'),
-  'viewings_catch_up_target_fk viewings_cycle_fk viewings_id_member_id_work_id_kind_key viewings_id_work_id_key viewings_kind_check viewings_member_id_fkey viewings_membership_fk viewings_no_self_link_chk viewings_pkey viewings_room_fields_chk viewings_work_id_fkey',
-  'viewings keeps every constraint that did not concern the key'
+  'viewings_catch_up_target_fk viewings_cycle_fk viewings_id_member_id_work_id_kind_key viewings_id_work_id_key viewings_kind_check viewings_member_id_fkey viewings_membership_fk viewings_no_self_link_chk viewings_pkey viewings_rating_check viewings_rating_chk viewings_room_fields_chk viewings_work_id_fkey',
+  'viewings keeps every constraint that did not concern the key, and has those of the rating'
 );
 SELECT is(
   (SELECT regexp_replace(pg_get_constraintdef(oid), '[()]|::text', '', 'g') FROM pg_constraint WHERE conname = 'viewings_room_fields_chk'),
