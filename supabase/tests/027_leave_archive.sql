@@ -207,6 +207,7 @@ INSERT INTO operation VALUES
   ('delete_watch_session(uuid, integer)', 'write', '({session}, 1)', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('preview_session_deletion(uuid, integer)', 'write', '({session}, 1)', '{ok,ok}', '{room_archived,room_archived}'),
   ('record_solo_viewing(uuid, uuid[], text, uuid, uuid)', 'write', '({f1}, ARRAY[{film1}]::uuid[], ''alone'', {cycle})', '{ok!,ok!}', '{room_archived,room_archived}'),
+  ('rate_viewing(uuid, integer)', 'write', '({viewing}, 7)', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('propose_title(uuid, uuid)', 'write', '({room}, {f4})', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('withdraw_title(uuid, uuid)', 'write', '({room}, {entry2})', '{ok!,ok!}', '{room_archived,room_archived}'),
   ('move_title(uuid, uuid, uuid)', 'write', '({room}, {entry3}, NULL)', '{ok!,ok!}', '{room_archived,room_archived}'),
@@ -259,6 +260,7 @@ CREATE FUNCTION pg_temp.value_of(p_name text, p_who text) RETURNS text LANGUAGE 
     WHEN p_name = 'request' THEN (SELECT id::text FROM public.archive_requests WHERE room_id = pg_temp.room('04')::uuid)
     WHEN p_name = 'session' THEN (SELECT id::text FROM public.watch_sessions WHERE room_id = pg_temp.room('04')::uuid AND deleted_at IS NULL)
     WHEN p_name = 'cycle' THEN (SELECT id::text FROM public.collective_cycles WHERE room_id = pg_temp.room('04')::uuid AND work_id::text LIKE '%f1')
+    WHEN p_name = 'viewing' THEN (SELECT id::text FROM public.viewings WHERE membership_id = pg_temp.seat('04', p_who)::uuid AND work_id::text LIKE '%f1')
     WHEN p_name LIKE 'entry_' THEN (SELECT id::text FROM public.playlist_entries WHERE room_id = pg_temp.room('04')::uuid AND work_id::text LIKE '%f' || right(p_name, 1))
     WHEN p_name LIKE 'film_' THEN '20000000-0000-4000-8000-0000000000f' || right(p_name, 1)
     WHEN p_name LIKE 'f_' THEN '10000000-0000-4000-8000-0000000000' || p_name

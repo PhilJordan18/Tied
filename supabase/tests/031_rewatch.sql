@@ -362,7 +362,7 @@ CREATE FUNCTION pg_temp.reads() RETURNS SETOF text LANGUAGE sql AS $$
     END, 'UNKNOWN_' || a.name), ', ' ORDER BY a.n)
     FROM unnest(p.proargnames[1:p.pronargs]) WITH ORDINALITY a(name, n)), ''))
   FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
-    AND p.proname <> ALL ('{set_my_display_name,create_room,create_invitation,revoke_invitation,request_to_join,answer_join_request,remove_member,leave_room,hand_over_room,close_room,request_archive,answer_archive_request,cancel_archive_request,archive_room,mark_notifications_read,start_room_rewatch,confirm_watch_session,correct_watch_session,delete_watch_session,record_solo_viewing,set_library_status,remove_from_library,add_rewatch_reminder,remove_rewatch_reminder,propose_title,withdraw_title,start_title,stop_title,move_title,reorder_playlist,freeze_playlist,unfreeze_playlist}')
+    AND p.proname <> ALL ('{set_my_display_name,create_room,create_invitation,revoke_invitation,request_to_join,answer_join_request,remove_member,leave_room,hand_over_room,close_room,request_archive,answer_archive_request,cancel_archive_request,archive_room,mark_notifications_read,start_room_rewatch,confirm_watch_session,correct_watch_session,delete_watch_session,record_solo_viewing,rate_viewing,set_library_status,remove_from_library,add_rewatch_reminder,remove_rewatch_reminder,propose_title,withdraw_title,start_title,stop_title,move_title,reorder_playlist,freeze_playlist,unfreeze_playlist}')
   UNION ALL SELECT pg_temp.open_tables()
 $$;
 -- What one person reads. Their own lists apart: they are about the viewing itself.
