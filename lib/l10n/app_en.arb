@@ -3674,5 +3674,13 @@
   "unfreezeDone": "Sequence unfrozen",
   "@unfreezeDone": {
     "description": "The frozen sequence of the playlist (#44)."
+  },
+  "shuffle": "Shuffle",
+  "shuffleDone": "Titles shuffled",
+  "@shuffle": {
+    "description": "The playlist button that previews a shuffled order of the titles after the frozen sequence (#43)."
+  },
+  "@shuffleDone": {
+    "description": "Announced once a shuffled order is applied (#43)."
   }
 }

@@ -24,6 +24,7 @@ import 'room_current.dart';
 import 'room_order.dart';
 import 'room_link.dart' show onTop;
 import 'room_provider.dart';
+import 'shuffle.dart';
 
 /// What the room watches now (#40), then what it has still to watch, in order,
 /// and the way to propose a title (#38).
@@ -86,10 +87,14 @@ enum _Action {
   final IconData? icon;
 }
 
+/// The header row that holds its title and three buttons with their words.
+const _wordsWidth = 560.0;
+
 class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
   final _heading = FocusNode(debugLabel: 'playlist');
   final _current = FocusNode(debugLabel: 'current-title');
   final _alternateButton = FocusNode(debugLabel: 'alternate');
+  final _shuffleButton = FocusNode(debugLabel: 'shuffle');
   final _freezeButton = FocusNode(debugLabel: 'freeze');
   final _noteFocus = _NoteFocus();
   final _errorFocus = _NoteFocus();
@@ -145,6 +150,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
     _heading.dispose();
     _current.dispose();
     _alternateButton.dispose();
+    _shuffleButton.dispose();
     _freezeButton.dispose();
     _noteFocus.dispose();
     _errorFocus.dispose();
@@ -405,23 +411,79 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
       ], groups),
     ];
     _busy = true;
-    final apply = await askToAlternate(context, [
-      for (final entry in now)
-        (
-          id: entry.id,
-          title: _title(entry.workId),
-          name: entry.proposerName,
-          by: entry.mine
-              ? _labels.playlistByYou
-              : _labels.playlistBy(entry.proposerName),
-        ),
-    ], order);
+    final apply = await askToAlternate(context, _previewRows(now), order);
     _busy = false;
     if (!mounted) return;
     if (!apply) {
       _focus(_alternateButton, false);
       return _idle();
     }
+    await _sendOrder(
+      base,
+      order,
+      then: _alternateButton,
+      done: _labels.alternateDone,
+      retry: _alternate,
+    );
+  }
+
+  /// A shuffled preview of the titles after the sequence, then Apply (#43).
+  Future<void> _shuffle() async {
+    if (!_canMove()) return;
+    final free = _free;
+    if (free.length < 2) return;
+    final now = _entries ?? const <PlaylistEntry>[];
+    final base = [for (final entry in now) entry.id];
+    final order = [
+      ..._frozen,
+      ...shuffled(free, ref.read(shuffleRandomProvider)),
+    ];
+    _busy = true;
+    final apply = await askToAlternate(
+      context,
+      _previewRows(now),
+      order,
+      title: _labels.shuffle,
+    );
+    _busy = false;
+    if (!mounted) return;
+    if (!apply) {
+      _focus(_shuffleButton, false);
+      return _idle();
+    }
+    await _sendShuffled(base, order);
+  }
+
+  /// Try again sends the same order on the same base, never a new draw.
+  Future<void> _sendShuffled(List<String> base, List<String> order) =>
+      _sendOrder(
+        base,
+        order,
+        then: _shuffleButton,
+        done: _labels.shuffleDone,
+        retry: () => _sendShuffled(base, order),
+      );
+
+  List<AlternateRow> _previewRows(List<PlaylistEntry> entries) => [
+    for (final entry in entries)
+      (
+        id: entry.id,
+        title: _title(entry.workId),
+        name: entry.proposerName,
+        by: entry.mine
+            ? _labels.playlistByYou
+            : _labels.playlistBy(entry.proposerName),
+      ),
+  ];
+
+  /// One whole new order (#42, #43), with the conflict rule of #41.
+  Future<void> _sendOrder(
+    List<String> base,
+    List<String> order, {
+    required FocusNode then,
+    required String done,
+    required Future<void> Function() retry,
+  }) async {
     await _change(
       start: () {
         _wanted = order;
@@ -429,7 +491,7 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
       },
       send: (playlists) =>
           playlists.reorder(widget.roomId, base: base, order: order),
-      then: _alternateButton,
+      then: then,
       after: (error) {
         if (error case PlaylistRefused(refusal: PlaylistRefusal.changed)) {
           _left = null;
@@ -441,10 +503,10 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
         if (error == null || listEquals(ids, order)) {
           // The person's own change: nobody tells them of it (#41).
           _left = ids.cast<String>();
-          _say(_labels.alternateDone);
+          _say(done);
           return null;
         }
-        return _failed(_labels.orderNotChanged, error, _alternate);
+        return _failed(_labels.orderNotChanged, error, retry);
       },
     );
   }
@@ -895,59 +957,67 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
               padding: EdgeInsets.only(
                 top: current != null || next != null ? TiedSpacing.md : 0,
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TiedFocusRing(
-                      child: Focus(
-                        focusNode: _heading,
-                        skipTraversal: true,
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            (empty
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  // shortcut: words from 840 px and a row this wide, measured for the three
+                  // buttons in FR and EN (#43); else the icons with their tooltips.
+                  final words =
+                      MediaQuery.sizeOf(context).width >= 840 &&
+                      box.maxWidth >= _wordsWidth;
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: TiedFocusRing(
+                          child: Focus(
+                            focusNode: _heading,
+                            skipTraversal: true,
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                (empty
+                                        ? labels.playlistEmpty
+                                        : labels.playlistTitle)
+                                    .toUpperCase(),
+                                semanticsLabel: empty
                                     ? labels.playlistEmpty
-                                    : labels.playlistTitle)
-                                .toUpperCase(),
-                            semanticsLabel: empty
-                                ? labels.playlistEmpty
-                                : labels.playlistTitle,
-                            style: theme.textTheme.titleLarge,
+                                    : labels.playlistTitle,
+                                style: theme.textTheme.titleLarge,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                  // Removed, not greyed, where the server cannot do it yet.
-                  if (_free.length >= 2 &&
-                      ref.watch(playlistRepositoryProvider).canReorder)
-                    TiedFocusRing(
-                      // From 840 px, the icon and its word (design, note 5).
-                      child: MediaQuery.sizeOf(context).width >= 840
-                          ? TextButton.icon(
-                              key: const ValueKey('playlist-alternate'),
-                              focusNode: _alternateButton,
-                              onPressed: idle ? _alternate : null,
-                              icon: const Icon(Icons.swap_vert),
-                              label: Text(labels.alternate),
-                            )
-                          : IconButton(
-                              key: const ValueKey('playlist-alternate'),
-                              focusNode: _alternateButton,
-                              tooltip: labels.alternate,
-                              constraints: const BoxConstraints.tightFor(
-                                width: 44,
-                                height: 44,
-                              ),
-                              onPressed: idle ? _alternate : null,
-                              icon: const Icon(Icons.swap_vert),
-                            ),
-                    ),
-                  if (!empty &&
-                      entries != null &&
-                      ref.watch(playlistRepositoryProvider).canFreeze)
-                    _freezeToggle(theme, idle, frozen: freeze != null),
-                ],
+                      // Removed, not greyed, where the server cannot do it yet.
+                      if (_free.length >= 2 &&
+                          ref.watch(playlistRepositoryProvider).canReorder) ...[
+                        _tool(
+                          const ValueKey('playlist-alternate'),
+                          _alternateButton,
+                          const Icon(Icons.swap_vert),
+                          labels.alternate,
+                          idle ? _alternate : null,
+                          words: words,
+                        ),
+                        _tool(
+                          const ValueKey('playlist-shuffle'),
+                          _shuffleButton,
+                          const Icon(Icons.shuffle),
+                          labels.shuffle,
+                          idle ? _shuffle : null,
+                          words: words,
+                        ),
+                      ],
+                      if (!empty &&
+                          entries != null &&
+                          ref.watch(playlistRepositoryProvider).canFreeze)
+                        _freezeToggle(
+                          idle,
+                          frozen: freeze != null,
+                          words: words,
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
           if (freeze != null)
@@ -1046,34 +1116,48 @@ class _RoomPlaylistState extends ConsumerState<RoomPlaylist> {
       MaterialLocalizations.of(context).formatShortDate(at.toLocal());
 
   /// The lock: a toggle, filled in the accent while frozen (design, note 5).
-  Widget _freezeToggle(ThemeData theme, bool idle, {required bool frozen}) {
+  Widget _freezeToggle(bool idle, {required bool frozen, required bool words}) {
     final palette = TiedTheme.of(context).palette;
-    final words = frozen ? _labels.unfreeze : _labels.freeze;
-    final icon = Icon(
-      frozen ? Icons.lock : Icons.lock_open,
-      color: frozen ? palette.accent : null,
-    );
-    const key = ValueKey('playlist-freeze');
     // Its name says what a press does; the banner says the state.
-    return TiedFocusRing(
-      child: MediaQuery.sizeOf(context).width >= 840
-          ? TextButton.icon(
-              key: key,
-              focusNode: _freezeButton,
-              onPressed: idle ? _freezeOrNot : null,
-              icon: icon,
-              label: Text(words),
-            )
-          : IconButton(
-              key: key,
-              focusNode: _freezeButton,
-              tooltip: words,
-              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-              onPressed: idle ? _freezeOrNot : null,
-              icon: icon,
-            ),
+    return _tool(
+      const ValueKey('playlist-freeze'),
+      _freezeButton,
+      Icon(
+        frozen ? Icons.lock : Icons.lock_open,
+        color: frozen ? palette.accent : null,
+      ),
+      frozen ? _labels.unfreeze : _labels.freeze,
+      idle ? _freezeOrNot : null,
+      words: words,
     );
   }
+
+  /// A header button: 44 px with a tooltip, or its icon and word (note 5).
+  Widget _tool(
+    Key key,
+    FocusNode focusNode,
+    Widget icon,
+    String label,
+    VoidCallback? onPressed, {
+    required bool words,
+  }) => TiedFocusRing(
+    child: words
+        ? TextButton.icon(
+            key: key,
+            focusNode: focusNode,
+            onPressed: onPressed,
+            icon: icon,
+            label: Text(label),
+          )
+        : IconButton(
+            key: key,
+            focusNode: focusNode,
+            tooltip: label,
+            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+            onPressed: onPressed,
+            icon: icon,
+          ),
+  );
 
   Widget _freezeBanner(ThemeData theme, String title, String by) {
     final palette = TiedTheme.of(context).palette;

@@ -13,21 +13,30 @@ import 'confirm_sheet.dart';
 /// initial.
 typedef AlternateRow = ({String id, String title, String name, String by});
 
-/// The order before and after, then Apply (#42). True when the person applies.
+/// The order before and after, then Apply (#42, and #43 with [title]). True when the person applies.
 /// Nothing is sent from here, and nobody else sees it.
 Future<bool> askToAlternate(
   BuildContext context,
   List<AlternateRow> before,
-  List<String> order,
-) async =>
+  List<String> order, {
+  String? title,
+}) async =>
     await showTiedSheet<bool>(
       context,
-      AlternateSheet(before: before, order: order),
+      AlternateSheet(before: before, order: order, title: title),
     ) ??
     false;
 
 class AlternateSheet extends StatelessWidget {
-  const AlternateSheet({super.key, required this.before, required this.order});
+  const AlternateSheet({
+    super.key,
+    required this.before,
+    required this.order,
+    this.title,
+  });
+
+  /// Alternate by default; Shuffle for #43.
+  final String? title;
 
   final List<AlternateRow> before;
 
@@ -55,7 +64,7 @@ class AlternateSheet extends StatelessWidget {
     );
 
     return ChoiceSheet(
-      title: labels.alternate,
+      title: title ?? labels.alternate,
       children: [
         if (same)
           Text(labels.alternateSame, style: theme.textTheme.bodyLarge)

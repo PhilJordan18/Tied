@@ -667,5 +667,7 @@
   "freezeAfter": "À la suite",
   "frozen": "Figé",
   "freezeDone": "Séquence figée",
-  "unfreezeDone": "Séquence dégelée"
+  "unfreezeDone": "Séquence dégelée",
+  "shuffle": "Mélanger",
+  "shuffleDone": "Titres mélangés"
 }
