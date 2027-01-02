@@ -26,6 +26,7 @@ import 'notifications_repository.dart';
 import 'playlist_repository.dart';
 import 'profile_repository.dart';
 import 'resumes_repository.dart';
+import 'rewatch_repository.dart';
 import 'rooms_repository.dart';
 import 'sessions_repository.dart';
 import 'solo_repository.dart';
@@ -41,6 +42,7 @@ import 'supabase/supabase_notifications_repository.dart';
 import 'supabase/supabase_playlist_repository.dart';
 import 'supabase/supabase_profile_repository.dart';
 import 'supabase/supabase_resumes_repository.dart';
+import 'supabase/supabase_rewatch_repository.dart';
 import 'supabase/supabase_rooms_repository.dart';
 import 'supabase/supabase_sessions_repository.dart';
 import 'supabase/supabase_solo_repository.dart';
@@ -292,6 +294,17 @@ final myListRepositoryProvider = Provider<MyListRepository>(
           ? FixtureMyListRepository(ref.watch(fixtureStoreProvider))
           : noFixtures(),
     DataSource.supabase => SupabaseMyListRepository(Supabase.instance.client),
+  },
+);
+
+/// The titles the person pinned as "À revoir" (#25).
+final rewatchRepositoryProvider = Provider<RewatchRepository>(
+  (ref) => switch (ref.watch(dataSourceProvider)) {
+    DataSource.fixtures =>
+      fixturesInBuild
+          ? FixtureRewatchRepository(ref.watch(fixtureStoreProvider))
+          : noFixtures(),
+    DataSource.supabase => SupabaseRewatchRepository(Supabase.instance.client),
   },
 );
 

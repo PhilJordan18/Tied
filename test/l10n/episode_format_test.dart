@@ -84,7 +84,7 @@ void main() {
     expect((fr.vocabCatchUp, en.vocabCatchUp), ('À rattraper', 'Catch up'));
     expect(
       (fr.vocabRewatchReminder, en.vocabRewatchReminder),
-      ('À revoir', 'Rewatch reminder'),
+      ('À revoir', 'To rewatch'),
     );
   });
 }

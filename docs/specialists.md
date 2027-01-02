@@ -32,7 +32,7 @@ How “review-only” is enforced differs by tool. On Claude Code it is enforced
 - Every action is reachable by touch, by keyboard and by screen reader, with visible focus and meaningful labels in both languages.
 - No overflow on a narrow phone at larger text sizes; touch targets are large enough.
 - No hard-coded user-visible string; French and English both exist; plurals, dates and episode ranges are formatted per locale.
-- Shared vocabulary is used as defined in [product.md](product.md): salon / room, séance / watch session, À rattraper / Catch up, À revoir / Rewatch reminder.
+- Shared vocabulary is used as defined in [product.md](product.md): salon / room, séance / watch session, À rattraper / Catch up, À revoir / To rewatch.
 - Interface language, country, audio language and subtitle language stay independent.
 - *Unknown* and *confirmed unavailable* remain distinct in wording, not only in colour.
 

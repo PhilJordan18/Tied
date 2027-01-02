@@ -10,6 +10,7 @@ import '../notifications_repository.dart';
 import '../playlist_repository.dart';
 import '../profile_repository.dart';
 import '../resumes_repository.dart';
+import '../rewatch_repository.dart';
 import '../rooms_repository.dart';
 import '../data_errors.dart';
 import '../deletions_repository.dart';
@@ -290,6 +291,23 @@ class FixtureMyListRepository implements MyListRepository {
   @override
   Future<void> remove(String workId) =>
       _store.answer(() => _store.myList.remove(workId));
+}
+
+class FixtureRewatchRepository implements RewatchRepository {
+  const FixtureRewatchRepository(this._store);
+
+  final FixtureStore _store;
+
+  @override
+  Future<Set<String>> pins() => _store.answer(() => {..._store.pins});
+
+  @override
+  Future<void> pin(String workId) =>
+      _store.answer(() => _store.pins.add(_store.title(workId).id));
+
+  @override
+  Future<void> unpin(String workId) =>
+      _store.answer(() => _store.pins.remove(workId));
 }
 
 class FixtureNotificationsRepository implements NotificationsRepository {

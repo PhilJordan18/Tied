@@ -249,6 +249,6 @@ abstract final class Fx {
   };
 
   static const rewatchReminders = [
-    RewatchReminder(memberId: phil, titleId: eightySix, episode: 11),
+    RewatchReminder(memberId: phil, titleId: eightySix),
   ];
 }
