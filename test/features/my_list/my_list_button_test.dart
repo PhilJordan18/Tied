@@ -47,6 +47,7 @@ Future<void> _open(
     playlistShownProvider.overrideWithValue(shown),
     myListRepositoryProvider.overrideWithValue(server),
     historyRepositoryProvider.overrideWithValue(FakeNames(server)),
+    rewatchRepositoryProvider.overrideWithValue(FakePins(FakeList())),
   ],
 );
 

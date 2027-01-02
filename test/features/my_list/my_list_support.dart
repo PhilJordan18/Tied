@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tied/data/history_repository.dart';
 import 'package:tied/data/my_list_repository.dart';
+import 'package:tied/data/rewatch_repository.dart';
 import 'package:tied/data/work_repository.dart';
 
 /// The list on a server the test controls. The names of the calls: entries,
@@ -82,4 +83,23 @@ class FakeNames extends Fake implements HistoryRepository {
     'works',
     () => {for (final id in workIds) id: ?server.names[id]},
   );
+}
+
+/// The pins (#25) on the same server. The names of the calls: pins, pin,
+/// unpin.
+class FakePins implements RewatchRepository {
+  FakePins(this.server, [Set<String> held = const {}]) : held = {...held};
+  final FakeList server;
+  final Set<String> held;
+
+  @override
+  Future<Set<String>> pins() => server.answer('pins', () => {...held});
+
+  @override
+  Future<void> pin(String workId) =>
+      server.answer('pin', () => held.add(workId));
+
+  @override
+  Future<void> unpin(String workId) =>
+      server.answer('unpin', () => held.remove(workId));
 }

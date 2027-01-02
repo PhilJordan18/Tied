@@ -277,7 +277,6 @@ Enable RLS on every table in the exposed schema and deny client table operations
 | Sessions and viewings have no cycle | #7 aligns both room models to cycle identity. |
 | `watchedSolo` stored on the room viewing | #7 aligns to separate solo viewings linked to the exact room viewing. |
 | Rating of a viewing | `viewings.rating` (#55), a whole number from 1 to 10, or null: at most one per viewing, never copied to another one. |
-| Rewatch reminder type | It pins an episode, with a date; the server pins a title, without one (#25, Philippe, 2026-12-31). The client follows in the screens of #25. |
 | Caller passes member ID | Server ignores a supplied actor ID and derives the actor from Auth. |
 | Attendance keyed by member ID | Server resolves active admission IDs for the target room. |
 | Progress keyed by episode number | Resolve to stable work-scoped episode IDs before writing. |

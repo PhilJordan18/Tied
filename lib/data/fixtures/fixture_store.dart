@@ -89,6 +89,12 @@ class FixtureStore {
   final List<Viewing> viewings = [...Fx.viewings];
   final Map<String, ListStatus> myList = {...Fx.myList};
 
+  /// The titles the viewer pinned (#25).
+  final Set<String> pins = {
+    for (final reminder in Fx.rewatchReminders)
+      if (reminder.memberId == Fx.phil) reminder.titleId,
+  };
+
   /// The sample viewer's notifications (#62), newest first.
   late final List<RoomNotification> notifications = [
     (

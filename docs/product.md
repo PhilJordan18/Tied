@@ -16,10 +16,10 @@ Out of scope: video streaming, Teleparty-style synchronisation, manual import of
 | Playlist | Playlist | The room's ordered list of proposed titles, each with its author. |
 | Séance | Watch session | One confirmed viewing by the room: a film, one episode or a range, with the list of attendees. |
 | À rattraper | Catch up | Episodes the room watched in a session a member did not attend. Derived from data. |
-| À revoir | Rewatch reminder | A voluntary pin a member sets for themselves. Creates no viewing. |
+| À revoir | To rewatch | A voluntary pin a member sets for themselves on a whole title. Creates no viewing. |
 | Rewatch | Rewatch | A new viewing with its own context, progress and rating. The earlier viewing is kept. |
 
-*Catch up* and *Rewatch reminder* are never merged.
+*Catch up* and *To rewatch* are never merged.
 
 ## Invariants
 
