@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/screens/placeholder_screen.dart' show BackLink, PageHeading;
+import '../../app/screens/placeholder_screen.dart' show BackLink;
+import '../../components/large_title.dart';
 import '../../components/state_views.dart';
 import '../../data/catalog_repository.dart' show TitleKind;
 import '../../data/solo_repository.dart';
@@ -72,16 +73,11 @@ class ViewingsScreen extends ConsumerWidget {
         ),
       ),
     );
-    final theme = Theme.of(context);
-    final heading = Theme(
-      data: theme.copyWith(
-        textTheme: theme.textTheme.copyWith(
-          headlineLarge: theme.textTheme.headlineLarge?.copyWith(
-            color: palette.onAccent,
-          ),
-        ),
-      ),
-      child: PageHeading(title: labels.viewingsTitle),
+    Widget heading(double room) => LargeTitle(
+      labels.viewingsTitle,
+      room: room,
+      style: Theme.of(context).textTheme.headlineLarge
+          ?.copyWith(color: palette.onAccent),
     );
 
     return LayoutBuilder(
@@ -126,8 +122,10 @@ class ViewingsScreen extends ConsumerWidget {
                         solo.countedFor(viewing).length,
                         solo.episodes.length,
                       ),
-                // The latest may still go on.
-                since: i == 0 && !solo.finished,
+                // Alone, it can be resumed; in a room, the latest may go on.
+                since:
+                    solo.countedFor(viewing).length < solo.episodes.length &&
+                    (viewing == solo.alone || (i == 0 && viewing.room != null)),
                 missed: [
                   for (final e in solo.episodes)
                     if (viewing.missed.contains(e.id)) e.ordinal,
@@ -177,7 +175,7 @@ class ViewingsScreen extends ConsumerWidget {
                       back,
                       Padding(
                         padding: const EdgeInsets.all(foldEdge),
-                        child: heading,
+                        child: heading(constraints.maxWidth / 3 - 2 * foldEdge),
                       ),
                     ],
                   ),
@@ -189,6 +187,8 @@ class ViewingsScreen extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: ListView(
+                        // Nothing in it takes the focus: the keys scroll it.
+                        primary: true,
                         // The ribbon comes from under the heading.
                         clipBehavior: Clip.none,
                         padding: const EdgeInsets.only(top: 96),
@@ -222,7 +222,12 @@ class ViewingsScreen extends ConsumerWidget {
                               TiedSpacing.md,
                               TiedSpacing.xl,
                             ),
-                            child: heading,
+                            child: heading(
+                              constraints.maxWidth -
+                                  2 * foldEdge -
+                                  foldBand -
+                                  TiedSpacing.md,
+                            ),
                           ),
                         ],
                       ),
@@ -350,6 +355,10 @@ class _Row extends StatelessWidget {
               labels.deleteToCatchUp(
                 missed.length,
                 labels.episodeNumbers(missed),
+              ),
+              semanticsLabel: labels.deleteToCatchUp(
+                missed.length,
+                labels.episodeNumbersSpoken(missed),
               ),
               style: theme.textTheme.bodyMedium,
             ),

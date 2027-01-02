@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../components/big_form.dart' show ButtonStatus;
 import '../../components/bookmark.dart';
 import '../../components/state_views.dart' show FailureAction, failureAction;
 import '../../data/data_errors.dart';
@@ -14,9 +15,15 @@ import '../rooms/room_playlist.dart' show NoteBox;
 /// Once a title is started again (#53): whether it stays in "À revoir". Shown
 /// only when it is pinned; without an answer, the pin stays.
 class KeepPinCard extends ConsumerStatefulWidget {
-  const KeepPinCard({super.key, required this.workId, required this.onSignIn});
+  const KeepPinCard({
+    super.key,
+    required this.workId,
+    required this.title,
+    required this.onSignIn,
+  });
 
   final String workId;
+  final String title;
   final VoidCallback onSignIn;
 
   @override
@@ -24,21 +31,15 @@ class KeepPinCard extends ConsumerStatefulWidget {
 }
 
 class _KeepPinCardState extends ConsumerState<KeepPinCard> {
-  /// It was pinned: the card stays once it no longer is.
-  bool _shown = false;
-
-  /// What the person last asked for, shown until the pins say it.
-  bool? _asked;
+  /// What the server last said; null while it was never pinned.
+  bool? _pinned;
   bool _sending = false;
   DataFailure? _failure;
 
-  Future<void> _set({required bool pinned}) async {
+  Future<void> _change() async {
     if (_sending) return;
-    setState(() {
-      _asked = pinned;
-      _sending = true;
-      _failure = null;
-    });
+    final pinned = !_pinned!;
+    setState(() => _sending = true);
     DataFailure? failure;
     try {
       await ref
@@ -51,25 +52,27 @@ class _KeepPinCardState extends ConsumerState<KeepPinCard> {
     setState(() {
       _sending = false;
       _failure = failure;
+      if (failure == null) _pinned = pinned;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final pins = ref.watch(rewatchProvider).value;
-    if (pins?.contains(widget.workId) ?? false) _shown = true;
-    if (!_shown) return const SizedBox.shrink();
+    if (pins?.contains(widget.workId) ?? false) _pinned ??= true;
+    final pinned = _pinned;
+    if (pinned == null) return const SizedBox.shrink();
     final labels = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final failure = _failure;
-    final asked = _asked;
-    // A failure leaves the pin as it was.
-    final pinned = failure != null ? !asked! : asked ?? true;
     final signIn =
         failure != null && failureAction(failure) == FailureAction.signIn;
-    final words = failure == null
-        ? (pinned ? labels.rewatchKeep : labels.rewatchOff)
-        : (asked! ? labels.rewatchNotPinned : labels.playlistNotWithdrawn);
+    final words = switch ((pinned, failure)) {
+      (true, null) => labels.rewatchKeep,
+      (false, null) => labels.rewatchOff,
+      (true, _) => labels.rewatchStillPinned,
+      (false, _) => labels.rewatchNotPinned,
+    };
     final action = signIn
         ? labels.errorSignInAgain
         : failure != null
@@ -104,11 +107,16 @@ class _KeepPinCardState extends ConsumerState<KeepPinCard> {
                   child: TextButton(
                     key: const ValueKey('keep-pin-action'),
                     // Still there while it works: it keeps the focus.
-                    onPressed: signIn
-                        ? widget.onSignIn
-                        : () =>
-                              _set(pinned: failure != null ? asked! : !pinned),
-                    child: Text(action),
+                    onPressed: signIn ? widget.onSignIn : _change,
+                    child: _sending
+                        ? ButtonStatus(labels.sessionSaving)
+                        : Text(
+                            action,
+                            // Alone, "Remove" could be the recording.
+                            semanticsLabel: failure == null && pinned
+                                ? labels.rewatchRemoveSpoken(widget.title)
+                                : null,
+                          ),
                   ),
                 ),
               ],

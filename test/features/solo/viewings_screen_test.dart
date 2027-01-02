@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tied/app/app_routes.dart';
@@ -91,6 +93,67 @@ void main() {
     );
     semantics.dispose();
   });
+
+  testWidgets('"since" is for what can go on, wherever it is', (tester) async {
+    Finder since(int n) => find.descendant(
+      of: key('viewing-$n'),
+      matching: find.textContaining('Depuis'),
+    );
+    await open(
+      tester,
+      FakeSolo.of([
+        viewing(2, to(5), room: 'Les Corbeaux', missed: [6, 7, 8]),
+        viewing(1, to(23)),
+      ]),
+    );
+    expect(since(2), findsOneWidget, reason: 'the room goes on');
+    expect(since(1), findsNothing);
+    expect(
+      tester.getSemantics(key('viewing-2')).label,
+      contains('Épisodes 6 à 8 à rattraper'),
+    );
+    await open(
+      tester,
+      FakeSolo.of([viewing(2, to(23), room: 'B'), viewing(1, to(12))]),
+    );
+    expect(since(2), findsNothing);
+    expect(since(1), findsOneWidget, reason: 'it can be resumed');
+    await open(tester, FakeSolo.of([viewing(1, to(5), alone: false)]));
+    expect(since(1), findsNothing, reason: 'a room left');
+  });
+
+  testWidgets('no word of the heading is cut, 320 × 2', (tester) async {
+    await open(
+      tester,
+      FakeSolo.of(three),
+      size: const Size(320, 640),
+      textScale: 2,
+    );
+    expect(tester.getSize(find.text('MES VISIONNAGES')).width, lessThan(210));
+    final lines = tester
+        .renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text('MES VISIONNAGES'),
+            matching: find.byType(RichText),
+          ),
+        )
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 4, extentOffset: 15),
+        );
+    expect(lines, hasLength(1));
+  });
+
+  testWidgets('a wide window: the keys reach the oldest', (tester) async {
+    await open(
+      tester,
+      FakeSolo.of([for (var n = 9; n > 0; n--) viewing(n, to(23))]),
+      size: const Size(1280, 800),
+    );
+    final before = tester.getTopLeft(key('viewing-9')).dy;
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(key('viewing-9')).dy, lessThan(before));
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
   testWidgets('a film is watched, not counted', (tester) async {
     await open(

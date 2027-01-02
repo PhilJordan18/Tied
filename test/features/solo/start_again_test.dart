@@ -282,7 +282,7 @@ void main() {
       final solo = await restart(tester);
       server.failures['unpin'] = offline;
       await tap(tester, key('keep-pin-action'));
-      expect(find.text('Pas encore retiré'), findsOneWidget);
+      expect(find.text('Toujours épinglé'), findsOneWidget);
       expect(filled(tester), isTrue);
       expect(find.text('C’EST NOTÉ'), findsOneWidget);
       server.failures.clear();
@@ -299,6 +299,8 @@ void main() {
       await tester.pump();
       await tester.tap(key('keep-pin-action'));
       await tester.pump();
+      expect(filled(tester), isTrue, reason: 'not before it is done');
+      expect(find.text('Enregistrement…'), findsOneWidget);
       await tester.tap(key('keep-pin-action'));
       hold.complete();
       await tester.pumpAndSettle();

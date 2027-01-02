@@ -564,7 +564,11 @@ class _RecordingState extends ConsumerState<_Recording>
           child: PreviewPill(label: next),
         ),
       if (widget.again)
-        KeepPinCard(workId: widget.work.id, onSignIn: widget.onSignIn),
+        KeepPinCard(
+          workId: widget.work.id,
+          title: _nameOf(context, widget.work),
+          onSignIn: widget.onSignIn,
+        ),
     ];
   }
 

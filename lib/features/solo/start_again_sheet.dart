@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/screens/placeholder_screen.dart' show PageHeading;
 import '../../components/big_form.dart';
 import '../../components/tied_knot.dart' show secondRibbon;
+import '../../components/whole_words.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/tied_focus_ring.dart';
 import '../../theme/tied_theme.dart';
@@ -61,7 +61,10 @@ class _StartAgainSheet extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: TiedSpacing.md,
               children: [
-                PageHeading(title: labels.startAgainAsk(title)),
+                WholeWords.title(
+                  labels.startAgainAsk(title),
+                  style: theme.textTheme.headlineLarge!,
+                ),
                 Text(
                   labels.startAgainStays(
                     solo.alone!.number,
